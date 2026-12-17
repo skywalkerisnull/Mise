@@ -1,0 +1,47 @@
+<div id="shopping-list">
+    @if (Items.Count == 0)
+    {
+        <section class="empty">
+            <p>Nothing to buy yet: plan some meals for this week first.</p>
+        </section>
+    }
+    else
+    {
+        var toBuy = Items.Where(i => !i.Checked).ToList();
+        var have = Items.Where(i => i.Checked).ToList();
+        <h2>To buy <span class="muted">(@toBuy.Count)</span></h2>
+        <ul class="shopping-items">
+            @foreach (var item in toBuy) { @Row(item) }
+        </ul>
+        @if (have.Count > 0)
+        {
+            <h2>Already have <span class="muted">(@have.Count)</span></h2>
+            <ul class="shopping-items have">
+                @foreach (var item in have) { @Row(item) }
+            </ul>
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string WeekStart { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<ShoppingItem> Items { get; set; } = [];
+
+    private RenderFragment Row(ShoppingItem item) => __builder =>
+    {
+        <li class="shopping-item @(item.Checked ? "checked" : "")">
+            <form method="post" action="/shopping/@WeekStart/check" hx-post="/shopping/@WeekStart/check" hx-target="#shopping-list" hx-swap="outerHTML">
+                <AntiforgeryToken />
+                <input type="hidden" name="key" value="@item.Key" />
+                <input type="hidden" name="checked" value="@(item.Checked ? "false" : "true")" />
+                <button type="submit" class="tick" aria-pressed="@(item.Checked ? "true" : "false")"
+                        aria-label="@(item.Checked ? $"Need {item.Name} after all" : $"Already have {item.Name}")">@(item.Checked ? "✓" : "")</button>
+            </form>
+            <div class="item-text">
+                <span class="item-name">@item.Name</span>
+                <span class="item-amount">@PlanView.FormatAmounts(item)</span>
+                <span class="item-sources muted small">@string.Join(", ", item.RecipeTitles)</span>
+            </div>
+        </li>
+    };
+}

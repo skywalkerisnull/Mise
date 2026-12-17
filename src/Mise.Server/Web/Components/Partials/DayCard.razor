@@ -1,0 +1,91 @@
+<section class="day @(Day.Date == Today ? "today" : "")" id="@Day.Id">
+    <h2><span class="day-name">@Day.DayName</span> <span class="day-date">@Day.ShortDate</span></h2>
+
+    <div class="slot slot-dinner">
+        <h3>Dinner</h3>
+        @SlotBody(MealSlot.Dinner)
+    </div>
+
+    <details class="other-slots" open="@(Day.Entries.Any(e => e.Slot != MealSlot.Dinner))">
+        <summary>Breakfast &amp; lunch</summary>
+        <div class="slot">
+            <h3>Breakfast</h3>
+            @SlotBody(MealSlot.Breakfast)
+        </div>
+        <div class="slot">
+            <h3>Lunch</h3>
+            @SlotBody(MealSlot.Lunch)
+        </div>
+    </details>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public DayModel Day { get; set; } = null!;
+    [Parameter] public DateOnly? Today { get; set; }
+
+    private RenderFragment SlotBody(MealSlot slot) => __builder =>
+    {
+        var entries = Day.In(slot).ToList();
+        var candidates = entries.Count(e => e.Status == MealEntryStatus.Candidate);
+        if (entries.Count == 0 && !Day.IsParent)
+        {
+            <p class="muted small">Nothing planned.</p>
+        }
+        <ul class="entries">
+            @foreach (var e in entries)
+            {
+                var isCandidate = e.Status == MealEntryStatus.Candidate;
+                <li class="entry @(isCandidate ? "candidate" : "planned")">
+                    <div class="entry-main">
+                        @if (isCandidate) { <span class="badge">Option</span> }
+                        <a href="/recipes/@e.RecipeId">@e.RecipeTitle</a>
+                        <span class="muted small">serves @e.Servings</span>
+                    </div>
+                    @if (isCandidate)
+                    {
+                        <div class="votes">
+                            <span class="vote-count">@e.VoterNames.Count @(e.VoterNames.Count == 1 ? "vote" : "votes")</span>
+                            @if (e.VoterNames.Count > 0) { <span class="muted small">@string.Join(", ", e.VoterNames)</span> }
+                        </div>
+                    }
+                    <div class="entry-actions">
+                        @if (isCandidate)
+                        {
+                            @ActionForm($"/plan/entries/{e.Id}/vote", e.VotedByMe ? "Unvote" : "Vote", e.VotedByMe ? "button small" : "button small primary")
+                            @if (Day.IsParent) { @ActionForm($"/plan/entries/{e.Id}/choose", "Pick", "button small") }
+                        }
+                        @if (Day.IsParent) { @ActionForm($"/plan/entries/{e.Id}/delete", "Remove", "button small subtle") }
+                    </div>
+                </li>
+            }
+        </ul>
+        @if (Day.IsParent)
+        {
+            <form method="post" action="/plan/@Day.WeekStart/entries" class="add-entry"
+                  hx-post="/plan/@Day.WeekStart/entries" hx-target="closest .day" hx-swap="outerHTML">
+                <AntiforgeryToken />
+                <input type="hidden" name="date" value="@Day.DateText" />
+                <input type="hidden" name="slot" value="@((int)slot)" />
+                <label class="visually-hidden" for="@($"r-{Day.Id}-{(int)slot}")">Recipe for @PlanView.SlotName(slot) on @Day.DayName</label>
+                <select id="@($"r-{Day.Id}-{(int)slot}")" name="recipeId" required>
+                    <option value="">Add a recipe…</option>
+                    @foreach (var r in Day.Recipes) { <option value="@r.Id">@r.Title</option> }
+                </select>
+                <label class="visually-hidden" for="@($"s-{Day.Id}-{(int)slot}")">Servings</label>
+                <input id="@($"s-{Day.Id}-{(int)slot}")" name="servings" type="number" min="1" max="100" placeholder="serves" class="servings" />
+                <button type="submit" name="mode" value="plan" class="button small primary">Plan</button>
+                <button type="submit" name="mode" value="vote" class="button small" title="Add as an option for the family to vote on">Add option</button>
+                @if (candidates > 0) { <span class="muted small">@candidates up for a vote</span> }
+            </form>
+        }
+    };
+
+    private RenderFragment ActionForm(string action, string label, string css) => __builder =>
+    {
+        <form method="post" action="@action" class="inline-form" hx-post="@action" hx-target="closest .day" hx-swap="outerHTML">
+            <AntiforgeryToken />
+            <input type="hidden" name="date" value="@Day.DateText" />
+            <button type="submit" class="@css">@label</button>
+        </form>
+    };
+}

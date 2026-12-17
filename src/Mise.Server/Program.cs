@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Mise.Server.Auth;
 using Mise.Server.Data;
 using Mise.Server.Infrastructure;
+using Mise.Server.Plans;
 using Mise.Server.Recipes;
 using Mise.Server.Web;
 using Mise.Server.Web.Components;
@@ -55,6 +56,7 @@ app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => fa
 app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = c => c.Tags.Contains("ready") }).AllowAnonymous();
 
 app.MapGrpcService<RecipeGrpcService>();
+app.MapGrpcService<MealPlanGrpcService>();
 app.MapWebEndpoints();
 app.MapRazorComponents<App>();
 

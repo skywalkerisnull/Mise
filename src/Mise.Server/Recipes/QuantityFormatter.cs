@@ -19,6 +19,12 @@ public static class QuantityFormatter
             return "";
         }
 
+        // Large amounts (usually grams or millilitres) read better as whole numbers: 333.33 g → 333 g.
+        if (q >= 10)
+        {
+            return Math.Round(q).ToString("0", CultureInfo.InvariantCulture);
+        }
+
         var whole = decimal.Truncate(q);
         var frac = q - whole;
         if (frac < 0.02m)
@@ -39,9 +45,6 @@ public static class QuantityFormatter
             }
         }
 
-        // Large metric amounts read better rounded: 333.33 g → 333 g.
-        return q >= 10
-            ? Math.Round(q).ToString("0", CultureInfo.InvariantCulture)
-            : Math.Round(q, 2).ToString("0.##", CultureInfo.InvariantCulture);
+        return Math.Round(q, 2).ToString("0.##", CultureInfo.InvariantCulture);
     }
 }

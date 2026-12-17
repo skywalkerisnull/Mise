@@ -1,0 +1,47 @@
+@page "/plan"
+@page "/plan/{Week}"
+@inject MiseApiClient Api
+@inject TimeProvider Clock
+@inject IConfiguration Configuration
+
+<PageTitle>Plan · Mise</PageTitle>
+
+@if (week is not null)
+{
+    <div class="page-head">
+        <h1>Week of @Start.ToString("d MMMM", System.Globalization.CultureInfo.GetCultureInfo("en-AU"))</h1>
+        <nav class="week-nav" aria-label="Weeks">
+            <a class="button small" href="/plan/@Weeks.ToText(Start.AddDays(-7))" aria-label="Previous week">← Prev</a>
+            <a class="button small" href="/plan/@Weeks.ToText(Weeks.StartOf(today))">This week</a>
+            <a class="button small" href="/plan/@Weeks.ToText(Start.AddDays(7))" aria-label="Next week">Next →</a>
+            <a class="button small primary" href="/shopping/@week.WeekStart">Shopping list</a>
+        </nav>
+    </div>
+
+    <div class="week">
+        @foreach (var day in days)
+        {
+            <DayCard Day="day" Today="today" />
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public string? Week { get; set; }
+    [CascadingParameter] public HttpContext HttpContext { get; set; } = null!;
+
+    private Week? week;
+    private IReadOnlyList<DayModel> days = [];
+    private DateOnly today;
+    private DateOnly Start => Weeks.TryParse(week?.WeekStart, out var d) ? d : Weeks.StartOf(today);
+
+    protected override async Task OnInitializedAsync()
+    {
+        today = Weeks.Today(Clock, Configuration);
+        var requested = Weeks.TryParse(Week, out var w) ? w : today;
+        var isParent = PlanView.IsParent(HttpContext.User);
+        var loaded = await Api.GetWeekAsync(Weeks.ToText(Weeks.StartOf(requested)));
+        days = PlanView.Days(loaded, await PlanView.RecipeOptionsAsync(Api, isParent, default), isParent);
+        week = loaded;
+    }
+}

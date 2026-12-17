@@ -45,6 +45,10 @@ One ASP.NET Core host (`src/Mise.Server`) holds both halves; `src/Mise.AppHost` 
   (`Auth:RoleClaimType`, `Auth:RoleMap`) to the `mise_role` claim; the fallback policy requires parent or child.
 - **Data** — `MiseDbContext` with snake_case tables; migrations apply at boot. Tag search uses a mapped
   `array_to_string` because EF can't translate predicates over the `text[]` column.
+- **Plans** — `MealPlanGrpcService` (`proto/mise/plans/v1`). Weeks run **Saturday–Friday** (`Plans/Weeks.cs`); any
+  date in a week addresses it. Entries are PLANNED or CANDIDATE: parents add candidates, anyone votes (one vote per
+  person per day+slot, re-voting withdraws), a parent's `:choose` plans one and drops the rest. The shopping list is
+  built on read by the pure `ShoppingListBuilder` from PLANNED entries only; only pantry ticks are stored.
 - **Import** — `RecipeImporter` reads schema.org Recipe JSON-LD. Outbound fetches go through `SafeHttp`, which
   refuses private/loopback addresses at connect time (including redirects): Mise is internet-facing.
 

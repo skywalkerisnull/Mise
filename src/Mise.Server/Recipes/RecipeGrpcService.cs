@@ -1,11 +1,11 @@
 using System.Text;
-using Google.Rpc;
 using Grpc.Core;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Mise.Contracts.Recipes.V1;
 using Mise.Server.Auth;
 using Mise.Server.Data;
+using Mise.Server.Infrastructure;
 using Status = Grpc.Core.Status;
 
 namespace Mise.Server.Recipes;
@@ -144,19 +144,7 @@ public sealed class RecipeGrpcService(MiseDbContext db, RecipeImporter importer,
         if (errors.Count > 0) throw Invalid(errors);
     }
 
-    /// <summary>INVALID_ARGUMENT carrying google.rpc.BadRequest field violations, so clients can show them per field.</summary>
-    private static RpcException Invalid(Dictionary<string, string> errors)
-    {
-        var badRequest = new BadRequest();
-        badRequest.FieldViolations.AddRange(errors.Select(e => new BadRequest.Types.FieldViolation { Field = e.Key, Description = e.Value }));
-        var status = new Google.Rpc.Status
-        {
-            Code = (int)Code.InvalidArgument,
-            Message = string.Join(" ", errors.Values),
-            Details = { Google.Protobuf.WellKnownTypes.Any.Pack(badRequest) },
-        };
-        return status.ToRpcException();
-    }
+    private static RpcException Invalid(Dictionary<string, string> errors) => RpcErrors.Invalid(errors);
 
     private static int DecodePageToken(string token)
     {

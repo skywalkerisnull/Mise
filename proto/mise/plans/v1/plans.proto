@@ -1,0 +1,221 @@
+syntax = "proto3";
+
+package mise.plans.v1;
+
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option csharp_namespace = "Mise.Contracts.Plans.V1";
+
+// The household's weekly meal plan and the shopping list it produces. Weeks run
+// Saturday to Friday. Reading and voting need any household role; changing the
+// plan needs the parent role.
+service MealPlanService {
+  // Returns the week containing week_start (any date in the week is accepted and
+  // normalised to its Saturday), with every planned meal and vote candidate.
+  rpc GetWeek(GetWeekRequest) returns (GetWeekResponse) {
+    option (google.api.http) = {
+      get: "/v1/weeks/{week_start}"
+      response_body: "week"
+    };
+  }
+
+  // Adds a recipe to a day's slot, either as planned or as a candidate to vote on.
+  rpc CreateMealEntry(CreateMealEntryRequest) returns (CreateMealEntryResponse) {
+    option (google.api.http) = {
+      post: "/v1/meal-entries"
+      body: "entry"
+      response_body: "entry"
+    };
+  }
+
+  // Removes a planned meal or a candidate, with its votes.
+  rpc DeleteMealEntry(DeleteMealEntryRequest) returns (DeleteMealEntryResponse) {
+    option (google.api.http) = {delete: "/v1/meal-entries/{id}"};
+  }
+
+  // Casts the caller's vote for a candidate. Each person has one vote per day and
+  // slot: voting for another candidate there moves the vote. Voting again for the
+  // same candidate withdraws it.
+  rpc VoteForMealEntry(VoteForMealEntryRequest) returns (VoteForMealEntryResponse) {
+    option (google.api.http) = {
+      post: "/v1/meal-entries/{id}:vote"
+      body: "*"
+      response_body: "entry"
+    };
+  }
+
+  // Settles a vote: the chosen candidate becomes planned and the other candidates
+  // for that day and slot are removed.
+  rpc ChooseMealEntry(ChooseMealEntryRequest) returns (ChooseMealEntryResponse) {
+    option (google.api.http) = {
+      post: "/v1/meal-entries/{id}:choose"
+      body: "*"
+      response_body: "entry"
+    };
+  }
+
+  // The week's planned meals as one shopping list: each recipe scaled to its
+  // planned servings, like ingredients combined. Candidates are not included.
+  rpc GetShoppingList(GetShoppingListRequest) returns (GetShoppingListResponse) {
+    option (google.api.http) = {
+      get: "/v1/weeks/{week_start}/shopping-list"
+      response_body: "shopping_list"
+    };
+  }
+
+  // Marks a shopping list item as already in the pantry (checked) or needed.
+  rpc SetShoppingItemChecked(SetShoppingItemCheckedRequest) returns (SetShoppingItemCheckedResponse) {
+    option (google.api.http) = {
+      post: "/v1/weeks/{week_start}/shopping-list:check"
+      body: "*"
+    };
+  }
+}
+
+// Which meal of the day an entry is for.
+enum MealSlot {
+  MEAL_SLOT_UNSPECIFIED = 0;
+  MEAL_SLOT_BREAKFAST = 1;
+  MEAL_SLOT_LUNCH = 2;
+  MEAL_SLOT_DINNER = 3;
+}
+
+// Whether an entry is decided or still up for a vote.
+enum MealEntryStatus {
+  MEAL_ENTRY_STATUS_UNSPECIFIED = 0;
+  // On the plan; counted in the shopping list.
+  MEAL_ENTRY_STATUS_PLANNED = 1;
+  // One of the options for a day and slot that the family votes on.
+  MEAL_ENTRY_STATUS_CANDIDATE = 2;
+}
+
+// One week of the plan.
+message Week {
+  // The Saturday the week starts on, as YYYY-MM-DD.
+  string week_start = 1;
+  // Every entry in the week, ordered by date, then slot, then creation.
+  repeated MealEntry entries = 2;
+}
+
+// A recipe placed on a day's slot.
+message MealEntry {
+  // Server-assigned identifier (UUID). Empty on create.
+  string id = 1;
+  // The day, as YYYY-MM-DD.
+  string date = 2;
+  // Breakfast, lunch or dinner. Required.
+  MealSlot slot = 3;
+  // The recipe's id. Required.
+  string recipe_id = 4;
+  // The recipe's current title. Output only.
+  string recipe_title = 5;
+  // How many people this meal is cooked for; 0 on create means the recipe's own servings.
+  int32 servings = 6;
+  // Planned or candidate. Unspecified on create means planned.
+  MealEntryStatus status = 7;
+  // Who has voted for this candidate. Output only; empty for planned meals.
+  repeated string voter_names = 8;
+  // Whether the caller has voted for this candidate. Output only.
+  bool voted_by_me = 9;
+  // When the entry was added. Output only.
+  google.protobuf.Timestamp create_time = 10;
+}
+
+// One line of the shopping list: an ingredient, combined across the week's meals.
+message ShoppingItem {
+  // Stable identifier for the ingredient within the week (its normalised name).
+  string key = 1;
+  // Display name.
+  string name = 2;
+  // Combined amounts, one per unit that could not be merged (e.g. 500 g and 2 tbsp).
+  repeated Amount amounts = 3;
+  // True when at least one recipe lists this ingredient without a quantity ("salt, to taste").
+  bool has_unquantified = 4;
+  // Titles of the planned recipes that use it.
+  repeated string recipe_titles = 5;
+  // Whether it has been ticked off as already in the pantry.
+  bool checked = 6;
+}
+
+// A quantity in a unit. An empty unit is a plain count.
+message Amount {
+  double quantity = 1;
+  string unit = 2;
+}
+
+// The combined shopping list for a week.
+message ShoppingList {
+  // The Saturday the week starts on, as YYYY-MM-DD.
+  string week_start = 1;
+  // Items ordered by name.
+  repeated ShoppingItem items = 2;
+}
+
+message GetWeekRequest {
+  // Any date in the week, as YYYY-MM-DD.
+  string week_start = 1;
+}
+
+message GetWeekResponse {
+  // The week.
+  Week week = 1;
+}
+
+message CreateMealEntryRequest {
+  // The entry to add: date, slot, recipe_id, and optionally servings and status.
+  MealEntry entry = 1;
+}
+
+message CreateMealEntryResponse {
+  // The created entry.
+  MealEntry entry = 1;
+}
+
+message DeleteMealEntryRequest {
+  // The entry's id.
+  string id = 1;
+}
+
+message DeleteMealEntryResponse {}
+
+message VoteForMealEntryRequest {
+  // The candidate's id.
+  string id = 1;
+}
+
+message VoteForMealEntryResponse {
+  // The candidate after the vote.
+  MealEntry entry = 1;
+}
+
+message ChooseMealEntryRequest {
+  // The candidate's id.
+  string id = 1;
+}
+
+message ChooseMealEntryResponse {
+  // The entry, now planned.
+  MealEntry entry = 1;
+}
+
+message GetShoppingListRequest {
+  // Any date in the week, as YYYY-MM-DD.
+  string week_start = 1;
+}
+
+message GetShoppingListResponse {
+  // The list.
+  ShoppingList shopping_list = 1;
+}
+
+message SetShoppingItemCheckedRequest {
+  // Any date in the week, as YYYY-MM-DD.
+  string week_start = 1;
+  // The item's key.
+  string key = 2;
+  // True when it's already in the pantry.
+  bool checked = 3;
+}
+
+message SetShoppingItemCheckedResponse {}

@@ -1,0 +1,34 @@
+@page "/shopping"
+@page "/shopping/{Week}"
+@inject MiseApiClient Api
+@inject TimeProvider Clock
+@inject IConfiguration Configuration
+
+<PageTitle>Shopping · Mise</PageTitle>
+
+@if (list is not null)
+{
+    <div class="page-head">
+        <h1>Shopping for the week of @start.ToString("d MMMM", System.Globalization.CultureInfo.GetCultureInfo("en-AU"))</h1>
+        <nav class="week-nav" aria-label="Weeks">
+            <a class="button small" href="/shopping/@Weeks.ToText(start.AddDays(-7))">← Prev</a>
+            <a class="button small" href="/shopping/@Weeks.ToText(start.AddDays(7))">Next →</a>
+            <a class="button small" href="/plan/@list.WeekStart">Back to the plan</a>
+        </nav>
+    </div>
+    <p class="muted">Tick off what's already in the pantry. Quantities are scaled to the servings you planned.</p>
+    <ShoppingListView WeekStart="@list.WeekStart" Items="list.Items" />
+}
+
+@code {
+    [Parameter] public string? Week { get; set; }
+    private ShoppingList? list;
+    private DateOnly start;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var requested = Weeks.TryParse(Week, out var w) ? w : Weeks.Today(Clock, Configuration);
+        start = Weeks.StartOf(requested);
+        list = await Api.GetShoppingListAsync(Weeks.ToText(start));
+    }
+}

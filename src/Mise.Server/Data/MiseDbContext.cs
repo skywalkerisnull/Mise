@@ -5,6 +5,9 @@ namespace Mise.Server.Data;
 public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbContext(options)
 {
     public DbSet<RecipeEntity> Recipes => Set<RecipeEntity>();
+    public DbSet<MealEntryEntity> MealEntries => Set<MealEntryEntity>();
+    public DbSet<MealVoteEntity> MealVotes => Set<MealVoteEntity>();
+    public DbSet<ShoppingCheckEntity> ShoppingChecks => Set<ShoppingCheckEntity>();
 
     /// <summary>PostgreSQL's array_to_string, so tag search can run in the database.</summary>
     public static string ArrayToString(string[] array, string separator) => throw new NotSupportedException("Database-only function.");
@@ -54,6 +57,49 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             e.Property(s => s.RecipeId).HasColumnName("recipe_id");
             e.Property(s => s.Position).HasColumnName("position");
             e.Property(s => s.Text).HasColumnName("text").HasMaxLength(4000).IsRequired();
+        });
+
+        model.Entity<MealEntryEntity>(e =>
+        {
+            e.ToTable("meal_entries");
+            e.HasKey(m => m.Id);
+            e.Property(m => m.Id).HasColumnName("id");
+            e.Property(m => m.Date).HasColumnName("date");
+            e.Property(m => m.Slot).HasColumnName("slot");
+            e.Property(m => m.RecipeId).HasColumnName("recipe_id");
+            e.Property(m => m.Servings).HasColumnName("servings");
+            e.Property(m => m.Status).HasColumnName("status");
+            e.Property(m => m.CreatedBy).HasColumnName("created_by").HasMaxLength(200).IsRequired();
+            e.Property(m => m.CreatedAt).HasColumnName("created_at");
+            e.HasIndex(m => new { m.Date, m.Slot });
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_meal_entries_servings", "servings BETWEEN 1 AND 100");
+                t.HasCheckConstraint("ck_meal_entries_slot", "slot BETWEEN 1 AND 3");
+                t.HasCheckConstraint("ck_meal_entries_status", "status BETWEEN 1 AND 2");
+            });
+            // Deleting a recipe takes it off the plan.
+            e.HasOne(m => m.Recipe).WithMany().HasForeignKey(m => m.RecipeId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(m => m.Votes).WithOne().HasForeignKey(v => v.EntryId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        model.Entity<MealVoteEntity>(e =>
+        {
+            e.ToTable("meal_votes");
+            e.HasKey(v => new { v.EntryId, v.VoterSubject });
+            e.Property(v => v.EntryId).HasColumnName("entry_id");
+            e.Property(v => v.VoterSubject).HasColumnName("voter_subject").HasMaxLength(200);
+            e.Property(v => v.VoterName).HasColumnName("voter_name").HasMaxLength(200).IsRequired();
+            e.Property(v => v.CreatedAt).HasColumnName("created_at");
+        });
+
+        model.Entity<ShoppingCheckEntity>(e =>
+        {
+            e.ToTable("shopping_checks");
+            e.HasKey(c => new { c.WeekStart, c.ItemKey });
+            e.Property(c => c.WeekStart).HasColumnName("week_start");
+            e.Property(c => c.ItemKey).HasColumnName("item_key").HasMaxLength(200);
+            e.Property(c => c.CheckedAt).HasColumnName("checked_at");
         });
     }
 }

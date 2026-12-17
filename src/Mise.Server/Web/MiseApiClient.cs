@@ -5,6 +5,7 @@ using System.Text.Json;
 using Google.Protobuf;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Mise.Contracts.Plans.V1;
 using Mise.Contracts.Recipes.V1;
 
 namespace Mise.Server.Web;
@@ -76,6 +77,37 @@ public sealed class MiseApiClient(HttpClient http)
         if (request.Lines.Count == 0) return [];
         return (await SendAsync<ParseIngredientsResponse>(HttpMethod.Post, "v1/ingredients:parse", request, ct)).Ingredients;
     }
+
+    public Task<Week> GetWeekAsync(string weekStart, CancellationToken ct = default) =>
+        SendAsync<Week>(HttpMethod.Get, $"v1/weeks/{Uri.EscapeDataString(weekStart)}", null, ct);
+
+    public Task<MealEntry> CreateMealEntryAsync(MealEntry entry, CancellationToken ct = default) =>
+        SendAsync<MealEntry>(HttpMethod.Post, "v1/meal-entries", entry, ct);
+
+    public async Task DeleteMealEntryAsync(string id, CancellationToken ct = default)
+    {
+        try
+        {
+            await SendAsync<DeleteMealEntryResponse>(HttpMethod.Delete, $"v1/meal-entries/{Uri.EscapeDataString(id)}", null, ct);
+        }
+        catch (ApiNotFoundException)
+        {
+            // Already gone: the outcome the caller wanted.
+        }
+    }
+
+    public Task<MealEntry> VoteForMealEntryAsync(string id, CancellationToken ct = default) =>
+        SendAsync<MealEntry>(HttpMethod.Post, $"v1/meal-entries/{Uri.EscapeDataString(id)}:vote", new VoteForMealEntryRequest(), ct);
+
+    public Task<MealEntry> ChooseMealEntryAsync(string id, CancellationToken ct = default) =>
+        SendAsync<MealEntry>(HttpMethod.Post, $"v1/meal-entries/{Uri.EscapeDataString(id)}:choose", new ChooseMealEntryRequest(), ct);
+
+    public Task<ShoppingList> GetShoppingListAsync(string weekStart, CancellationToken ct = default) =>
+        SendAsync<ShoppingList>(HttpMethod.Get, $"v1/weeks/{Uri.EscapeDataString(weekStart)}/shopping-list", null, ct);
+
+    public Task SetShoppingItemCheckedAsync(string weekStart, string key, bool isChecked, CancellationToken ct = default) =>
+        SendAsync<SetShoppingItemCheckedResponse>(HttpMethod.Post, $"v1/weeks/{Uri.EscapeDataString(weekStart)}/shopping-list:check",
+            new SetShoppingItemCheckedRequest { WeekStart = weekStart, Key = key, Checked = isChecked }, ct);
 
     private async Task<T> SendAsync<T>(HttpMethod method, string url, IMessage? body, CancellationToken ct) where T : IMessage, new()
     {

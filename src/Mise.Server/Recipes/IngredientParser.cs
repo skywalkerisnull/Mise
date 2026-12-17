@@ -44,7 +44,8 @@ public static partial class IngredientParser
     };
 
     // A leading amount: "2", "1.5", "1/2", "2 1/2", "½", "1½", optionally a range "1-2" / "1 to 2".
-    [GeneratedRegex(@"^\s*(?<qty>(?:\d+(?:[.,]\d+)?)?\s*(?:\d+/\d+|[½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞])?)(?:\s*(?:-|–|to)\s*(?<max>\d+(?:[.,]\d+)?(?:\s*\d+/\d+)?|[½⅓⅔¼¾⅛]))?\s*(?<rest>.*)$", RegexOptions.CultureInvariant)]
+    // Alternatives are ordered so "2 1/2" and "1/2" win over a bare leading "2" or "1".
+    [GeneratedRegex(@"^\s*(?<qty>\d+\s+\d+/\d+|\d+/\d+|\d+(?:[.,]\d+)?(?:\s*[½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞])?|[½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞])(?:\s*(?:-|–|to)\s*(?<max>\d+(?:[.,]\d+)?(?:\s*\d+/\d+)?|[½⅓⅔¼¾⅛]))?\s*(?<rest>.*)$", RegexOptions.CultureInvariant)]
     private static partial Regex LeadingAmount();
 
     // "200g", "500ml": a number fused to its unit.
@@ -63,7 +64,7 @@ public static partial class IngredientParser
 
         var notes = new List<string>();
         var amount = LeadingAmount().Match(text);
-        var qtyText = amount.Groups["qty"].Value.Trim();
+        var qtyText = amount.Success ? amount.Groups["qty"].Value.Trim() : "";
         if (qtyText.Length > 0 && TryParseQuantity(qtyText, out var qty))
         {
             ingredient.Quantity = (double)Math.Round(qty, 4);
