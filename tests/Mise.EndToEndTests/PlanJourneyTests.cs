@@ -25,11 +25,12 @@ public class PlanJourneyTests(E2eFixture fixture)
 
     private static ILocator Day(IPage page, string date) => page.Locator($"#d-{date}");
 
-    private static async Task AddAsync(IPage page, string date, string title, string button, string? servings = null)
+    private static async Task AddAsync(IPage page, string date, string title, string button, string? servings = null, string? freeze = null)
     {
         var form = Day(page, date).Locator(".slot-dinner form.add-entry");
-        await form.Locator("select[name=recipeId]").SelectOptionAsync(new SelectOptionValue { Label = title });
+        await form.Locator("select[name=meal]").SelectOptionAsync(new SelectOptionValue { Label = title });
         if (servings is not null) await form.Locator("input[name=servings]").FillAsync(servings);
+        if (freeze is not null) await form.Locator("input[name=extraToFreeze]").FillAsync(freeze);
         await form.Locator($"button:has-text('{button}')").ClickAsync();
     }
 
@@ -112,5 +113,67 @@ public class PlanJourneyTests(E2eFixture fixture)
 
         await Day(page, week).Locator(".entry.planned button:has-text('Remove')").ClickAsync();
         await Expect(Day(page, week).Locator(".entry")).ToHaveCountAsync(0);
+    }
+
+    [Fact]
+    public async Task A_double_batch_goes_in_the_freezer_and_comes_back_out_onto_the_plan()
+    {
+        var page = await fixture.SignInAsync("ashley");
+        var id = Guid.NewGuid().ToString("N")[..6];
+        var goulash = await CreateRecipeAsync(page, $"Goulash {id}", $"500 g beef-{id}");
+        var week = FreshWeek();
+        var nextWeek = FreshWeek(); // a later week of its own, so no other test shares it
+
+        // Cook a double batch: the shopping list covers both, and the extra goes in the freezer.
+        await page.GotoAsync($"{fixture.BaseUrl}/plan/{week}");
+        await AddAsync(page, week, goulash, "Plan", servings: "4", freeze: "4");
+        var planned = Day(page, week).Locator(".entry.planned", new() { HasText = goulash });
+        await Expect(planned).ToContainTextAsync("+4 to freeze");
+        await page.GotoAsync($"{fixture.BaseUrl}/shopping/{week}");
+        await Expect(page.Locator(".shopping-item", new() { HasText = $"beef-{id}" }).Locator(".item-amount")).ToHaveTextAsync("1 kg");
+
+        await page.GotoAsync($"{fixture.BaseUrl}/plan/{week}");
+        await Day(page, week).Locator(".entry.planned", new() { HasText = goulash }).Locator("button:has-text('Cooked & froze')").ClickAsync();
+        await Expect(Day(page, week).Locator(".entry.planned", new() { HasText = goulash })).ToContainTextAsync("Cooked");
+
+        await page.ClickAsync("nav a:has-text('Freezer')");
+        var batch = page.Locator(".freezer-item", new() { HasText = goulash });
+        await Expect(batch.Locator(".item-amount")).ToHaveTextAsync("4 portions");
+
+        // Next week, eat three of them from the freezer: nothing to buy, one left.
+        await page.GotoAsync($"{fixture.BaseUrl}/plan/{nextWeek}");
+        await AddAsync(page, nextWeek, $"{goulash} (4 portions left)", "Plan", servings: "3");
+        await Expect(Day(page, nextWeek).Locator(".entry.planned .badge.freezer")).ToHaveTextAsync("Freezer");
+        await page.GotoAsync($"{fixture.BaseUrl}/freezer");
+        await Expect(page.Locator(".freezer-item", new() { HasText = goulash }).Locator(".item-amount")).ToHaveTextAsync("1 portion");
+
+        // Asking for more than is left explains why, rather than failing.
+        await page.GotoAsync($"{fixture.BaseUrl}/plan/{nextWeek}");
+        var sunday = DateOnly.Parse(nextWeek).AddDays(1).ToString("yyyy-MM-dd");
+        await AddAsync(page, sunday, $"{goulash} (1 portion left)", "Plan", servings: "2");
+        await Expect(Day(page, sunday).Locator(".form-error")).ToContainTextAsync("Only 1 portion");
+    }
+
+    [Fact]
+    public async Task Freezer_stock_can_be_added_and_adjusted_without_javascript()
+    {
+        var page = await fixture.SignInAsync("ashley-nojs", javaScript: false);
+        var name = $"Lasagne {Guid.NewGuid():N}"[..14];
+
+        await page.GotoAsync($"{fixture.BaseUrl}/freezer");
+        await page.FillAsync("#fz-name", name);
+        await page.FillAsync("#fz-portions", "2");
+        await page.ClickAsync("button:has-text('Add to freezer')");
+        var row = page.Locator(".freezer-item", new() { HasText = name });
+        await Expect(row.Locator(".item-amount")).ToHaveTextAsync("2 portions");
+
+        await row.Locator("button:has-text('−1')").ClickAsync();
+        await Expect(page.Locator(".freezer-item", new() { HasText = name }).Locator(".item-amount")).ToHaveTextAsync("1 portion");
+
+        var kid = await fixture.SignInAsync("child-alex");
+        await kid.GotoAsync($"{fixture.BaseUrl}/freezer");
+        await Expect(kid.Locator(".freezer-item", new() { HasText = name })).ToHaveCountAsync(1);
+        await Expect(kid.Locator("button:has-text('Add to freezer')")).ToHaveCountAsync(0);
+        await Expect(kid.Locator(".freezer-item button")).ToHaveCountAsync(0);
     }
 }

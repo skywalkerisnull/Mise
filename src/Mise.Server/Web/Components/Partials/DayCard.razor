@@ -1,5 +1,6 @@
 <section class="day @(Day.Date == Today ? "today" : "")" id="@Day.Id">
     <h2><span class="day-name">@Day.DayName</span> <span class="day-date">@Day.ShortDate</span></h2>
+    @if (Error is not null) { <p class="form-error" role="alert">@Error</p> }
 
     <div class="slot slot-dinner">
         <h3>Dinner</h3>
@@ -22,6 +23,7 @@
 @code {
     [Parameter, EditorRequired] public DayModel Day { get; set; } = null!;
     [Parameter] public DateOnly? Today { get; set; }
+    [Parameter] public string? Error { get; set; }
 
     private RenderFragment SlotBody(MealSlot slot) => __builder =>
     {
@@ -38,8 +40,11 @@
                 <li class="entry @(isCandidate ? "candidate" : "planned")">
                     <div class="entry-main">
                         @if (isCandidate) { <span class="badge">Option</span> }
-                        <a href="/recipes/@e.RecipeId">@e.RecipeTitle</a>
+                        @if (e.FreezerBatchId.Length > 0) { <span class="badge freezer" title="Pre-made, from the freezer">Freezer</span> }
+                        @if (e.RecipeId.Length > 0) { <a href="/recipes/@e.RecipeId">@e.RecipeTitle</a> } else { <span class="entry-title">@e.RecipeTitle</span> }
                         <span class="muted small">serves @e.Servings</span>
+                        @if (e.ExtraToFreeze > 0) { <span class="badge freezer">+@e.ExtraToFreeze to freeze</span> }
+                        @if (e.Cooked) { <span class="badge done">Cooked</span> }
                     </div>
                     @if (isCandidate)
                     {
@@ -54,6 +59,10 @@
                             @ActionForm($"/plan/entries/{e.Id}/vote", e.VotedByMe ? "Unvote" : "Vote", e.VotedByMe ? "button small" : "button small primary")
                             @if (Day.IsParent) { @ActionForm($"/plan/entries/{e.Id}/choose", "Pick", "button small") }
                         }
+                        @if (Day.IsParent && !isCandidate && !e.Cooked && e.FreezerBatchId.Length == 0)
+                        {
+                            @ActionForm($"/plan/entries/{e.Id}/cook", e.ExtraToFreeze > 0 ? "Cooked & froze" : "Cooked", "button small")
+                        }
                         @if (Day.IsParent) { @ActionForm($"/plan/entries/{e.Id}/delete", "Remove", "button small subtle") }
                     </div>
                 </li>
@@ -67,12 +76,26 @@
                 <input type="hidden" name="date" value="@Day.DateText" />
                 <input type="hidden" name="slot" value="@((int)slot)" />
                 <label class="visually-hidden" for="@($"r-{Day.Id}-{(int)slot}")">Recipe for @PlanView.SlotName(slot) on @Day.DayName</label>
-                <select id="@($"r-{Day.Id}-{(int)slot}")" name="recipeId" required>
-                    <option value="">Add a recipe…</option>
-                    @foreach (var r in Day.Recipes) { <option value="@r.Id">@r.Title</option> }
+                <select id="@($"r-{Day.Id}-{(int)slot}")" name="meal" required>
+                    <option value="">Add a meal…</option>
+                    @if (Day.Choices.Freezer.Count > 0)
+                    {
+                        <optgroup label="From the freezer">
+                            @foreach (var b in Day.Choices.Freezer)
+                            {
+                                <option value="f:@b.Id">@b.Name (@PlanView.Portions(b.Portions) left)</option>
+                            }
+                        </optgroup>
+                    }
+                    <optgroup label="Recipes">
+                        @foreach (var r in Day.Choices.Recipes) { <option value="r:@r.Id">@r.Title</option> }
+                    </optgroup>
                 </select>
                 <label class="visually-hidden" for="@($"s-{Day.Id}-{(int)slot}")">Servings</label>
                 <input id="@($"s-{Day.Id}-{(int)slot}")" name="servings" type="number" min="1" max="100" placeholder="serves" class="servings" />
+                <label class="visually-hidden" for="@($"x-{Day.Id}-{(int)slot}")">Extra portions to cook and freeze</label>
+                <input id="@($"x-{Day.Id}-{(int)slot}")" name="extraToFreeze" type="number" min="0" max="100" placeholder="+ freeze" class="servings"
+                       title="Cook extra portions to put in the freezer (recipes only)" />
                 <button type="submit" name="mode" value="plan" class="button small primary">Plan</button>
                 <button type="submit" name="mode" value="vote" class="button small" title="Add as an option for the family to vote on">Add option</button>
                 @if (candidates > 0) { <span class="muted small">@candidates up for a vote</span> }

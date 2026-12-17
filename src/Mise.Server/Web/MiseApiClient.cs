@@ -102,6 +102,30 @@ public sealed class MiseApiClient(HttpClient http)
     public Task<MealEntry> ChooseMealEntryAsync(string id, CancellationToken ct = default) =>
         SendAsync<MealEntry>(HttpMethod.Post, $"v1/meal-entries/{Uri.EscapeDataString(id)}:choose", new ChooseMealEntryRequest(), ct);
 
+    public Task<MealEntry> CookMealEntryAsync(string id, CancellationToken ct = default) =>
+        SendAsync<MealEntry>(HttpMethod.Post, $"v1/meal-entries/{Uri.EscapeDataString(id)}:cook", new CookMealEntryRequest(), ct);
+
+    public async Task<IReadOnlyList<FreezerBatch>> ListFreezerBatchesAsync(bool includeEmpty = false, CancellationToken ct = default) =>
+        (await SendAsync<ListFreezerBatchesResponse>(HttpMethod.Get, "v1/freezer-batches" + (includeEmpty ? "?includeEmpty=true" : ""), null, ct)).Batches;
+
+    public Task<FreezerBatch> CreateFreezerBatchAsync(FreezerBatch batch, CancellationToken ct = default) =>
+        SendAsync<FreezerBatch>(HttpMethod.Post, "v1/freezer-batches", batch, ct);
+
+    public Task<FreezerBatch> UpdateFreezerBatchAsync(FreezerBatch batch, CancellationToken ct = default) =>
+        SendAsync<FreezerBatch>(HttpMethod.Put, $"v1/freezer-batches/{Uri.EscapeDataString(batch.Id)}", batch, ct);
+
+    public async Task DeleteFreezerBatchAsync(string id, CancellationToken ct = default)
+    {
+        try
+        {
+            await SendAsync<DeleteFreezerBatchResponse>(HttpMethod.Delete, $"v1/freezer-batches/{Uri.EscapeDataString(id)}", null, ct);
+        }
+        catch (ApiNotFoundException)
+        {
+            // Already gone.
+        }
+    }
+
     public Task<ShoppingList> GetShoppingListAsync(string weekStart, CancellationToken ct = default) =>
         SendAsync<ShoppingList>(HttpMethod.Get, $"v1/weeks/{Uri.EscapeDataString(weekStart)}/shopping-list", null, ct);
 
@@ -161,7 +185,7 @@ public sealed class MiseApiClient(HttpClient http)
         return new ApiValidationException(message, fields);
     }
 
-    private sealed class ApiNotFoundException() : Exception("Not found.");
+    public sealed class ApiNotFoundException() : Exception("Not found.");
 }
 
 /// <summary>Forwards the signed-in browser session's access token to the API as a bearer token.</summary>

@@ -8,6 +8,7 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
     public DbSet<MealEntryEntity> MealEntries => Set<MealEntryEntity>();
     public DbSet<MealVoteEntity> MealVotes => Set<MealVoteEntity>();
     public DbSet<ShoppingCheckEntity> ShoppingChecks => Set<ShoppingCheckEntity>();
+    public DbSet<FreezerBatchEntity> FreezerBatches => Set<FreezerBatchEntity>();
 
     /// <summary>PostgreSQL's array_to_string, so tag search can run in the database.</summary>
     public static string ArrayToString(string[] array, string separator) => throw new NotSupportedException("Database-only function.");
@@ -68,6 +69,10 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             e.Property(m => m.Slot).HasColumnName("slot");
             e.Property(m => m.RecipeId).HasColumnName("recipe_id");
             e.Property(m => m.Servings).HasColumnName("servings");
+            e.Property(m => m.FreezerBatchId).HasColumnName("freezer_batch_id");
+            e.Property(m => m.Title).HasColumnName("title").HasMaxLength(200).IsRequired().HasDefaultValue("");
+            e.Property(m => m.ExtraToFreeze).HasColumnName("extra_to_freeze").HasDefaultValue(0);
+            e.Property(m => m.Cooked).HasColumnName("cooked").HasDefaultValue(false);
             e.Property(m => m.Status).HasColumnName("status");
             e.Property(m => m.CreatedBy).HasColumnName("created_by").HasMaxLength(200).IsRequired();
             e.Property(m => m.CreatedAt).HasColumnName("created_at");
@@ -77,10 +82,13 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
                 t.HasCheckConstraint("ck_meal_entries_servings", "servings BETWEEN 1 AND 100");
                 t.HasCheckConstraint("ck_meal_entries_slot", "slot BETWEEN 1 AND 3");
                 t.HasCheckConstraint("ck_meal_entries_status", "status BETWEEN 1 AND 2");
+                t.HasCheckConstraint("ck_meal_entries_extra_to_freeze", "extra_to_freeze BETWEEN 0 AND 100");
             });
             // Deleting a recipe takes it off the plan.
             e.HasOne(m => m.Recipe).WithMany().HasForeignKey(m => m.RecipeId).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(m => m.Votes).WithOne().HasForeignKey(v => v.EntryId).OnDelete(DeleteBehavior.Cascade);
+            // Removing a freezer batch leaves meals already planned from it on the plan, by title.
+            e.HasOne(m => m.FreezerBatch).WithMany().HasForeignKey(m => m.FreezerBatchId).OnDelete(DeleteBehavior.SetNull);
         });
 
         model.Entity<MealVoteEntity>(e =>
@@ -91,6 +99,26 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             e.Property(v => v.VoterSubject).HasColumnName("voter_subject").HasMaxLength(200);
             e.Property(v => v.VoterName).HasColumnName("voter_name").HasMaxLength(200).IsRequired();
             e.Property(v => v.CreatedAt).HasColumnName("created_at");
+        });
+
+        model.Entity<FreezerBatchEntity>(e =>
+        {
+            e.ToTable("freezer_batches", t =>
+            {
+                t.HasCheckConstraint("ck_freezer_batches_portions", "portions BETWEEN 0 AND 100");
+            });
+            e.HasKey(b => b.Id);
+            e.Property(b => b.Id).HasColumnName("id");
+            e.Property(b => b.Name).HasColumnName("name").HasMaxLength(200);
+            e.Property(b => b.RecipeId).HasColumnName("recipe_id");
+            e.Property(b => b.Portions).HasColumnName("portions");
+            e.Property(b => b.FrozenOn).HasColumnName("frozen_on");
+            e.Property(b => b.Note).HasColumnName("note").HasMaxLength(500).IsRequired();
+            e.Property(b => b.CreatedAt).HasColumnName("created_at");
+            e.Property(b => b.UpdatedAt).HasColumnName("updated_at");
+            e.HasIndex(b => b.FrozenOn);
+            // Deleting the recipe keeps the food in the freezer.
+            e.HasOne<RecipeEntity>().WithMany().HasForeignKey(b => b.RecipeId).OnDelete(DeleteBehavior.SetNull);
         });
 
         model.Entity<ShoppingCheckEntity>(e =>

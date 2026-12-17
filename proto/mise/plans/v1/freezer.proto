@@ -1,0 +1,99 @@
+syntax = "proto3";
+
+package mise.plans.v1;
+
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option csharp_namespace = "Mise.Contracts.Plans.V1";
+
+// Pre-made meals in the freezer. Anyone in the household can see the stock; only
+// parents change it. Planning a freezer meal takes its portions out of stock (see
+// MealPlanService.CreateMealEntry), and cooking a meal with extra_to_freeze adds a batch.
+service FreezerService {
+  // Lists batches oldest first. Empty batches are left out unless include_empty is set.
+  rpc ListFreezerBatches(ListFreezerBatchesRequest) returns (ListFreezerBatchesResponse) {
+    option (google.api.http) = {get: "/v1/freezer-batches"};
+  }
+
+  // Records a batch put in the freezer.
+  rpc CreateFreezerBatch(CreateFreezerBatchRequest) returns (CreateFreezerBatchResponse) {
+    option (google.api.http) = {
+      post: "/v1/freezer-batches"
+      body: "batch"
+      response_body: "batch"
+    };
+  }
+
+  // Replaces a batch's name, recipe link, portions, frozen date and note: use it to
+  // correct the count after taking portions out by hand.
+  rpc UpdateFreezerBatch(UpdateFreezerBatchRequest) returns (UpdateFreezerBatchResponse) {
+    option (google.api.http) = {
+      put: "/v1/freezer-batches/{batch.id}"
+      body: "batch"
+      response_body: "batch"
+    };
+  }
+
+  // Removes a batch. Meals already planned from it stay on the plan.
+  rpc DeleteFreezerBatch(DeleteFreezerBatchRequest) returns (DeleteFreezerBatchResponse) {
+    option (google.api.http) = {delete: "/v1/freezer-batches/{id}"};
+  }
+}
+
+// One lot of a pre-made meal in the freezer.
+message FreezerBatch {
+  // Server-assigned identifier (UUID). Empty on create.
+  string id = 1;
+  // What it is, e.g. "Massaman beef curry". Defaults to the recipe's title when recipe_id is set.
+  string name = 2;
+  // The Mise recipe it was made from, if any.
+  string recipe_id = 3;
+  // Portions left. 0 to 100.
+  int32 portions = 4;
+  // The day it was frozen, as YYYY-MM-DD. Defaults to today.
+  string frozen_on = 5;
+  // Free text, e.g. "blue lid, top shelf".
+  string note = 6;
+  // True when it was frozen more than three months ago: eat it soon. Output only.
+  bool stale = 7;
+  // When the batch was recorded. Output only.
+  google.protobuf.Timestamp create_time = 8;
+}
+
+message ListFreezerBatchesRequest {
+  // Include batches with no portions left.
+  bool include_empty = 1;
+}
+
+message ListFreezerBatchesResponse {
+  // Batches, oldest frozen first.
+  repeated FreezerBatch batches = 1;
+}
+
+message CreateFreezerBatchRequest {
+  // The batch: a name or recipe_id, and portions.
+  FreezerBatch batch = 1;
+}
+
+message CreateFreezerBatchResponse {
+  // The created batch.
+  FreezerBatch batch = 1;
+}
+
+message UpdateFreezerBatchRequest {
+  // The batch, with its id.
+  FreezerBatch batch = 1;
+}
+
+message UpdateFreezerBatchResponse {
+  // The updated batch.
+  FreezerBatch batch = 1;
+}
+
+message DeleteFreezerBatchRequest {
+  // The batch's id.
+  string id = 1;
+}
+
+message DeleteFreezerBatchResponse {}

@@ -49,6 +49,10 @@ One ASP.NET Core host (`src/Mise.Server`) holds both halves; `src/Mise.AppHost` 
   date in a week addresses it. Entries are PLANNED or CANDIDATE: parents add candidates, anyone votes (one vote per
   person per day+slot, re-voting withdraws), a parent's `:choose` plans one and drops the rest. The shopping list is
   built on read by the pure `ShoppingListBuilder` from PLANNED entries only; only pantry ticks are stored.
+- **Freezer** — `FreezerGrpcService` (`freezer.proto`): batches of pre-made meals, optionally linked to a recipe.
+  An entry is a recipe *or* a freezer batch. Planning a freezer meal **deducts** portions at once (a candidate only
+  when chosen) and removing it puts them back; freezer meals never reach the shopping list. A recipe meal's
+  `extra_to_freeze` is bought for, and `:cook` turns it into a new batch. Over 3 months old is flagged stale.
 - **Import** — `RecipeImporter` reads schema.org Recipe JSON-LD. Outbound fetches go through `SafeHttp`, which
   refuses private/loopback addresses at connect time (including redirects): Mise is internet-facing.
 

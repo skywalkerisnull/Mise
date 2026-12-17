@@ -18,6 +18,8 @@
         </nav>
     </div>
 
+    @if (!string.IsNullOrEmpty(Error)) { <p class="form-error" role="alert">@Error</p> }
+
     <div class="week">
         @foreach (var day in days)
         {
@@ -28,6 +30,7 @@
 
 @code {
     [Parameter] public string? Week { get; set; }
+    [SupplyParameterFromQuery] public string? Error { get; set; }
     [CascadingParameter] public HttpContext HttpContext { get; set; } = null!;
 
     private Week? week;
@@ -41,7 +44,7 @@
         var requested = Weeks.TryParse(Week, out var w) ? w : today;
         var isParent = PlanView.IsParent(HttpContext.User);
         var loaded = await Api.GetWeekAsync(Weeks.ToText(Weeks.StartOf(requested)));
-        days = PlanView.Days(loaded, await PlanView.RecipeOptionsAsync(Api, isParent, default), isParent);
+        days = PlanView.Days(loaded, await PlanView.ChoicesAsync(Api, isParent, default), isParent);
         week = loaded;
     }
 }

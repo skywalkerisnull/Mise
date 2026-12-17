@@ -187,4 +187,123 @@ public class MealPlanApiTests(MiseFixture fixture)
         Assert.Equal(HttpStatusCode.BadRequest, unknownRecipe.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await parent.GetAsync("/v1/weeks/not-a-date", Ct)).StatusCode);
     }
+
+    private static async Task<JsonNode> FreezeAsync(HttpClient parent, string name, int portions, string? recipeId = null, string? frozenOn = null) =>
+        await ReadAsync(await parent.PostAsJsonAsync("/v1/freezer-batches", new { name, portions, recipeId = recipeId ?? "", frozenOn = frozenOn ?? "" }, Ct));
+
+    private static async Task<int> PortionsLeftAsync(HttpClient client, string batchId)
+    {
+        var list = await ReadAsync(await client.GetAsync("/v1/freezer-batches?includeEmpty=true", Ct));
+        var batch = list["batches"]!.AsArray().Single(b => b!["id"]!.GetValue<string>() == batchId)!;
+        return batch["portions"]?.GetValue<int>() ?? 0;
+    }
+
+    [Fact]
+    public async Task Planning_a_freezer_meal_takes_its_portions_and_removing_it_puts_them_back()
+    {
+        var parent = await fixture.ApiClientAsync("parent");
+        var (saturday, sunday) = FreshWeek();
+        var batch = (await FreezeAsync(parent, $"Lasagne {Guid.NewGuid():N}", 6))["id"]!.GetValue<string>();
+
+        var entry = await ReadAsync(await parent.PostAsJsonAsync("/v1/meal-entries",
+            new { date = saturday, slot = "MEAL_SLOT_DINNER", freezerBatchId = batch, servings = 4 }, Ct));
+        Assert.Equal(batch, entry["freezerBatchId"]!.GetValue<string>());
+        Assert.StartsWith("Lasagne", entry["recipeTitle"]!.GetValue<string>());
+        Assert.Equal(2, await PortionsLeftAsync(parent, batch));
+
+        // Not enough left for another four: refused, nothing taken.
+        var tooMany = await parent.PostAsJsonAsync("/v1/meal-entries", new { date = sunday, slot = "MEAL_SLOT_DINNER", freezerBatchId = batch, servings = 4 }, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, tooMany.StatusCode);
+        Assert.Contains("Only 2 portions", await tooMany.Content.ReadAsStringAsync(Ct));
+        Assert.Equal(2, await PortionsLeftAsync(parent, batch));
+
+        // Freezer meals never reach the shopping list.
+        var list = await ReadAsync(await parent.GetAsync($"/v1/weeks/{saturday}/shopping-list", Ct));
+        Assert.Empty(list["items"]?.AsArray() ?? []);
+
+        await ReadAsync(await parent.DeleteAsync($"/v1/meal-entries/{entry["id"]!.GetValue<string>()}", Ct));
+        Assert.Equal(6, await PortionsLeftAsync(parent, batch));
+    }
+
+    [Fact]
+    public async Task A_freezer_option_takes_nothing_until_it_is_chosen()
+    {
+        var parent = await fixture.ApiClientAsync("parent");
+        var child = await fixture.ApiClientAsync("child");
+        var (saturday, _) = FreshWeek();
+        var batch = (await FreezeAsync(parent, "Soup", 4))["id"]!.GetValue<string>();
+        var option = (await ReadAsync(await parent.PostAsJsonAsync("/v1/meal-entries",
+            new { date = saturday, slot = "MEAL_SLOT_LUNCH", freezerBatchId = batch, servings = 3, status = "MEAL_ENTRY_STATUS_CANDIDATE" }, Ct)))["id"]!.GetValue<string>();
+        Assert.Equal(4, await PortionsLeftAsync(parent, batch));
+
+        await ReadAsync(await child.PostAsJsonAsync($"/v1/meal-entries/{option}:vote", new { }, Ct));
+        await ReadAsync(await parent.PostAsJsonAsync($"/v1/meal-entries/{option}:choose", new { }, Ct));
+        Assert.Equal(1, await PortionsLeftAsync(parent, batch));
+    }
+
+    [Fact]
+    public async Task Cooking_extra_buys_for_it_and_puts_it_in_the_freezer()
+    {
+        var parent = await fixture.ApiClientAsync("parent");
+        var (saturday, _) = FreshWeek();
+        var title = $"Goulash {Guid.NewGuid():N}";
+        var recipe = await CreateRecipeAsync(parent, title, 4, new { name = $"beef-{title}", quantity = 500.0, unit = "g" });
+        var entry = await ReadAsync(await parent.PostAsJsonAsync("/v1/meal-entries",
+            new { date = saturday, slot = "MEAL_SLOT_DINNER", recipeId = recipe, servings = 4, extraToFreeze = 4 }, Ct));
+        var id = entry["id"]!.GetValue<string>();
+
+        var list = await ReadAsync(await parent.GetAsync($"/v1/weeks/{saturday}/shopping-list", Ct));
+        var beef = list["items"]!.AsArray().Single(i => i!["key"]!.GetValue<string>() == $"beef-{title}".ToLowerInvariant())!;
+        Assert.Equal(1, beef["amounts"]![0]!["quantity"]!.GetValue<double>()); // 500 g × (4 + 4) / 4 = 1 kg
+        Assert.Equal("kg", beef["amounts"]![0]!["unit"]!.GetValue<string>());
+
+        var cooked = await ReadAsync(await parent.PostAsJsonAsync($"/v1/meal-entries/{id}:cook", new { }, Ct));
+        Assert.True(cooked["cooked"]!.GetValue<bool>());
+        var freezer = await ReadAsync(await parent.GetAsync("/v1/freezer-batches", Ct));
+        var batch = freezer["batches"]!.AsArray().Single(b => b!["name"]!.GetValue<string>() == title)!;
+        Assert.Equal(4, batch["portions"]!.GetValue<int>());
+        Assert.Equal(recipe, batch["recipeId"]!.GetValue<string>());
+        Assert.Equal(saturday, batch["frozenOn"]!.GetValue<string>());
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await parent.PostAsJsonAsync($"/v1/meal-entries/{id}:cook", new { }, Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Children_can_see_the_freezer_but_not_change_it()
+    {
+        var parent = await fixture.ApiClientAsync("parent");
+        var child = await fixture.ApiClientAsync("child");
+        var batch = (await FreezeAsync(parent, "Chilli", 2))["id"]!.GetValue<string>();
+
+        Assert.Equal(HttpStatusCode.OK, (await child.GetAsync("/v1/freezer-batches", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await child.PostAsJsonAsync("/v1/freezer-batches", new { name = "x", portions = 1 }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await child.PutAsJsonAsync($"/v1/freezer-batches/{batch}", new { name = "x", portions = 9 }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await child.DeleteAsync($"/v1/freezer-batches/{batch}", Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task The_freezer_lists_oldest_first_flags_old_stock_and_hides_empty_batches()
+    {
+        var parent = await fixture.ApiClientAsync("parent");
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var old = await FreezeAsync(parent, $"Old {tag}", 2, frozenOn: "2020-01-01");
+        var empty = await FreezeAsync(parent, $"Empty {tag}", 1);
+        var emptied = empty.DeepClone();
+        emptied["portions"] = 0;
+        await ReadAsync(await parent.PutAsJsonAsync($"/v1/freezer-batches/{empty["id"]}", emptied, Ct));
+
+        var list = (await ReadAsync(await parent.GetAsync("/v1/freezer-batches", Ct)))["batches"]!.AsArray();
+        Assert.Equal(old["id"]!.GetValue<string>(), list[0]!["id"]!.GetValue<string>());
+        Assert.True(list[0]!["stale"]!.GetValue<bool>());
+        Assert.DoesNotContain(list, b => b!["name"]!.GetValue<string>() == $"Empty {tag}");
+
+        var named = await FreezeAsync(parent, "", 2, recipeId: await CreateRecipeAsync(parent, $"Named {tag}", 4));
+        Assert.Equal($"Named {tag}", named["name"]!.GetValue<string>()); // defaults to the recipe's title
+
+        var bad = await parent.PostAsJsonAsync("/v1/freezer-batches", new { name = "", portions = 0 }, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+        var body = (await bad.Content.ReadAsStringAsync(Ct)).Replace(" ", "");
+        Assert.Contains("\"field\":\"name\"", body);
+        Assert.Contains("\"field\":\"portions\"", body);
+    }
 }

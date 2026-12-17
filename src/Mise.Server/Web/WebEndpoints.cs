@@ -62,35 +62,69 @@ internal static class WebEndpoints
             {
                 Date = form.Date ?? "",
                 Slot = form.Slot is >= 1 and <= 3 ? (MealSlot)form.Slot : MealSlot.Unspecified,
-                RecipeId = form.RecipeId ?? "",
                 Servings = form.Servings ?? 0,
+                ExtraToFreeze = form.ExtraToFreeze ?? 0,
                 Status = form.Mode == "vote" ? MealEntryStatus.Candidate : MealEntryStatus.Planned,
             };
-            if (!string.IsNullOrEmpty(entry.RecipeId))
+            var meal = form.Meal ?? "";
+            if (meal.StartsWith("f:", StringComparison.Ordinal)) entry.FreezerBatchId = meal[2..];
+            else if (meal.StartsWith("r:", StringComparison.Ordinal)) entry.RecipeId = meal[2..];
+            if (entry.FreezerBatchId.Length > 0)
             {
-                await api.CreateMealEntryAsync(entry, ct);
+                entry.ExtraToFreeze = 0; // a freezer meal is already cooked
             }
 
-            return await DayResultAsync(http, api, form.Date, ct);
+            return await DayActionAsync(http, api, form.Date, async () =>
+            {
+                if (entry.RecipeId.Length + entry.FreezerBatchId.Length > 0) await api.CreateMealEntryAsync(entry, ct);
+            }, ct);
         }).RequireAuthorization(MisePolicies.Parent);
 
         app.MapPost("/plan/entries/{id}/delete", async (string id, [FromForm] DayForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
         {
-            await api.DeleteMealEntryAsync(id, ct);
-            return await DayResultAsync(http, api, form.Date, ct);
+            return await DayActionAsync(http, api, form.Date, () => api.DeleteMealEntryAsync(id, ct), ct);
         }).RequireAuthorization(MisePolicies.Parent);
 
         app.MapPost("/plan/entries/{id}/choose", async (string id, [FromForm] DayForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
         {
-            await api.ChooseMealEntryAsync(id, ct);
-            return await DayResultAsync(http, api, form.Date, ct);
+            return await DayActionAsync(http, api, form.Date, () => api.ChooseMealEntryAsync(id, ct), ct);
+        }).RequireAuthorization(MisePolicies.Parent);
+
+        app.MapPost("/plan/entries/{id}/cook", async (string id, [FromForm] DayForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
+        {
+            return await DayActionAsync(http, api, form.Date, () => api.CookMealEntryAsync(id, ct), ct);
         }).RequireAuthorization(MisePolicies.Parent);
 
         app.MapPost("/plan/entries/{id}/vote", async (string id, [FromForm] DayForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
         {
-            await api.VoteForMealEntryAsync(id, ct);
-            return await DayResultAsync(http, api, form.Date, ct);
+            return await DayActionAsync(http, api, form.Date, () => api.VoteForMealEntryAsync(id, ct), ct);
         });
+
+        app.MapPost("/freezer", async ([FromForm] FreezerForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
+            await FreezerActionAsync(http, api, () => api.CreateFreezerBatchAsync(new FreezerBatch
+            {
+                Name = form.Name ?? "",
+                RecipeId = form.RecipeId ?? "",
+                Portions = form.Portions ?? 0,
+                FrozenOn = form.FrozenOn ?? "",
+                Note = form.Note ?? "",
+            }, ct), ct)).RequireAuthorization(MisePolicies.Parent);
+
+        app.MapPost("/freezer/{id}/adjust", async (string id, [FromForm] AdjustForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
+        {
+            return await FreezerActionAsync(http, api, async () =>
+            {
+                var batch = (await api.ListFreezerBatchesAsync(true, ct)).FirstOrDefault(b => b.Id == id);
+                if (batch is null) return;
+                batch.Portions = Math.Clamp(batch.Portions + Math.Clamp(form.Delta, -100, 100), 0, 100);
+                await api.UpdateFreezerBatchAsync(batch, ct);
+            }, ct);
+        }).RequireAuthorization(MisePolicies.Parent);
+
+        app.MapPost("/freezer/{id}/delete", async (string id, HttpContext http, MiseApiClient api, CancellationToken ct) =>
+        {
+            return await FreezerActionAsync(http, api, () => api.DeleteFreezerBatchAsync(id, ct), ct);
+        }).RequireAuthorization(MisePolicies.Parent);
 
         app.MapPost("/shopping/{week}/check", async Task<IResult> (string week, [FromForm] CheckForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
         {
@@ -103,18 +137,50 @@ internal static class WebEndpoints
         });
     }
 
-    private static async Task<IResult> DayResultAsync(HttpContext http, MiseApiClient api, string? dateText, CancellationToken ct)
+    /// <summary>
+    /// Runs a plan change. If the API refuses it (not enough left in the freezer, already chosen, gone), the
+    /// reason is shown on the day card, or on the page via ?error= for a plain form post.
+    /// </summary>
+    private static async Task<IResult> DayActionAsync(HttpContext http, MiseApiClient api, string? dateText, Func<Task> action, CancellationToken ct)
     {
+        var error = await TryAsync(action);
         if (!Weeks.TryParse(dateText, out var date)) return Results.Redirect("/plan");
         var weekStart = Weeks.ToText(Weeks.StartOf(date));
-        if (!IsHtmx(http)) return Results.Redirect($"/plan/{weekStart}#d-{Weeks.ToText(date)}");
+        if (!IsHtmx(http)) return Results.Redirect($"/plan/{weekStart}{ErrorQuery(error)}#d-{Weeks.ToText(date)}");
 
         var isParent = PlanView.IsParent(http.User);
         var week = await api.GetWeekAsync(weekStart, ct);
-        var day = PlanView.Days(week, await PlanView.RecipeOptionsAsync(api, isParent, ct), isParent).Single(d => d.Date == date);
+        var day = PlanView.Days(week, await PlanView.ChoicesAsync(api, isParent, ct), isParent).Single(d => d.Date == date);
         var today = Weeks.Today(http.RequestServices.GetRequiredService<TimeProvider>(), http.RequestServices.GetRequiredService<IConfiguration>());
-        return new RazorComponentResult<DayCard>(new { Day = day, Today = (DateOnly?)today });
+        return new RazorComponentResult<DayCard>(new { Day = day, Today = (DateOnly?)today, Error = error });
     }
+
+    private static async Task<IResult> FreezerActionAsync(HttpContext http, MiseApiClient api, Func<Task> action, CancellationToken ct)
+    {
+        var error = await TryAsync(action);
+        if (!IsHtmx(http)) return Results.Redirect("/freezer" + ErrorQuery(error));
+        var batches = await api.ListFreezerBatchesAsync(false, ct);
+        return new RazorComponentResult<FreezerList>(new { Batches = batches, IsParent = PlanView.IsParent(http.User), Error = error });
+    }
+
+    private static async Task<string?> TryAsync(Func<Task> action)
+    {
+        try
+        {
+            await action();
+            return null;
+        }
+        catch (ApiValidationException e)
+        {
+            return e.Fields.Count > 0 ? string.Join(" ", e.Fields.Values) : e.Message;
+        }
+        catch (MiseApiClient.ApiNotFoundException)
+        {
+            return "That's no longer there: someone else may have changed it.";
+        }
+    }
+
+    private static string ErrorQuery(string? error) => error is null ? "" : "?error=" + Uri.EscapeDataString(error.Length > 300 ? error[..300] : error);
 
     private static bool IsHtmx(HttpContext http) => http.Request.Headers.ContainsKey("HX-Request");
 
@@ -122,9 +188,24 @@ internal static class WebEndpoints
     {
         public string? Date { get; set; }
         public int Slot { get; set; }
-        public string? RecipeId { get; set; }
+        public string? Meal { get; set; }
         public int? Servings { get; set; }
+        public int? ExtraToFreeze { get; set; }
         public string? Mode { get; set; }
+    }
+
+    internal sealed class FreezerForm
+    {
+        public string? Name { get; set; }
+        public string? RecipeId { get; set; }
+        public int? Portions { get; set; }
+        public string? FrozenOn { get; set; }
+        public string? Note { get; set; }
+    }
+
+    internal sealed class AdjustForm
+    {
+        public int Delta { get; set; }
     }
 
     internal sealed class DayForm

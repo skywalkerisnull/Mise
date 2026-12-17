@@ -16,7 +16,7 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261217193400_MealPlans";
+    public override string LastMigrationId => "20261217194807_Freezer";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,12 +27,69 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+        modelBuilder.Entity("Mise.Server.Data.FreezerBatchEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<DateOnly>("FrozenOn")
+                    .HasColumnType("date")
+                    .HasColumnName("frozen_on");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("name");
+
+                b.Property<string>("Note")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("note");
+
+                b.Property<int>("Portions")
+                    .HasColumnType("integer")
+                    .HasColumnName("portions");
+
+                b.Property<Guid?>("RecipeId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("recipe_id");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("Id");
+
+                b.HasIndex("FrozenOn");
+
+                b.HasIndex("RecipeId");
+
+                b.ToTable("freezer_batches", t =>
+                    {
+                        t.HasCheckConstraint("ck_freezer_batches_portions", "portions BETWEEN 0 AND 100");
+                    });
+            });
+
         modelBuilder.Entity("Mise.Server.Data.MealEntryEntity", b =>
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
                     .HasColumnType("uuid")
                     .HasColumnName("id");
+
+                b.Property<bool>("Cooked")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false)
+                    .HasColumnName("cooked");
 
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
@@ -48,7 +105,17 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("date")
                     .HasColumnName("date");
 
-                b.Property<Guid>("RecipeId")
+                b.Property<int>("ExtraToFreeze")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0)
+                    .HasColumnName("extra_to_freeze");
+
+                b.Property<Guid?>("FreezerBatchId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("freezer_batch_id");
+
+                b.Property<Guid?>("RecipeId")
                     .HasColumnType("uuid")
                     .HasColumnName("recipe_id");
 
@@ -64,7 +131,17 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("smallint")
                     .HasColumnName("status");
 
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasDefaultValue("")
+                    .HasColumnName("title");
+
                 b.HasKey("Id");
+
+                b.HasIndex("FreezerBatchId");
 
                 b.HasIndex("RecipeId");
 
@@ -72,6 +149,8 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("meal_entries", t =>
                     {
+                        t.HasCheckConstraint("ck_meal_entries_extra_to_freeze", "extra_to_freeze BETWEEN 0 AND 100");
+
                         t.HasCheckConstraint("ck_meal_entries_servings", "servings BETWEEN 1 AND 100");
 
                         t.HasCheckConstraint("ck_meal_entries_slot", "slot BETWEEN 1 AND 3");
@@ -251,13 +330,27 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("shopping_checks");
             });
 
+        modelBuilder.Entity("Mise.Server.Data.FreezerBatchEntity", b =>
+            {
+                b.HasOne("Mise.Server.Data.RecipeEntity", null)
+                    .WithMany()
+                    .HasForeignKey("RecipeId")
+                    .OnDelete(DeleteBehavior.SetNull);
+            });
+
         modelBuilder.Entity("Mise.Server.Data.MealEntryEntity", b =>
             {
+                b.HasOne("Mise.Server.Data.FreezerBatchEntity", "FreezerBatch")
+                    .WithMany()
+                    .HasForeignKey("FreezerBatchId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
                 b.HasOne("Mise.Server.Data.RecipeEntity", "Recipe")
                     .WithMany()
                     .HasForeignKey("RecipeId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired();
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                b.Navigation("FreezerBatch");
 
                 b.Navigation("Recipe");
             });

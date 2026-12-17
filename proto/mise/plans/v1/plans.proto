@@ -20,7 +20,9 @@ service MealPlanService {
     };
   }
 
-  // Adds a recipe to a day's slot, either as planned or as a candidate to vote on.
+  // Adds a meal to a day's slot, either as planned or as a candidate to vote on. The meal
+  // is a recipe (recipe_id) or a pre-made freezer meal (freezer_batch_id). Planning a
+  // freezer meal takes its servings out of the batch; a candidate takes nothing until chosen.
   rpc CreateMealEntry(CreateMealEntryRequest) returns (CreateMealEntryResponse) {
     option (google.api.http) = {
       post: "/v1/meal-entries"
@@ -29,7 +31,8 @@ service MealPlanService {
     };
   }
 
-  // Removes a planned meal or a candidate, with its votes.
+  // Removes a planned meal or a candidate, with its votes. A planned freezer meal's
+  // portions go back into its batch.
   rpc DeleteMealEntry(DeleteMealEntryRequest) returns (DeleteMealEntryResponse) {
     option (google.api.http) = {delete: "/v1/meal-entries/{id}"};
   }
@@ -46,7 +49,7 @@ service MealPlanService {
   }
 
   // Settles a vote: the chosen candidate becomes planned and the other candidates
-  // for that day and slot are removed.
+  // for that day and slot are removed. A freezer meal's portions are taken from its batch.
   rpc ChooseMealEntry(ChooseMealEntryRequest) returns (ChooseMealEntryResponse) {
     option (google.api.http) = {
       post: "/v1/meal-entries/{id}:choose"
@@ -55,8 +58,19 @@ service MealPlanService {
     };
   }
 
+  // Marks a planned recipe meal as cooked. Its extra_to_freeze portions, if any, are
+  // added to the freezer as a new batch.
+  rpc CookMealEntry(CookMealEntryRequest) returns (CookMealEntryResponse) {
+    option (google.api.http) = {
+      post: "/v1/meal-entries/{id}:cook"
+      body: "*"
+      response_body: "entry"
+    };
+  }
+
   // The week's planned meals as one shopping list: each recipe scaled to its
-  // planned servings, like ingredients combined. Candidates are not included.
+  // planned servings plus any extra to freeze, like ingredients combined.
+  // Candidates and freezer meals are not included.
   rpc GetShoppingList(GetShoppingListRequest) returns (GetShoppingListResponse) {
     option (google.api.http) = {
       get: "/v1/weeks/{week_start}/shopping-list"
@@ -106,11 +120,12 @@ message MealEntry {
   string date = 2;
   // Breakfast, lunch or dinner. Required.
   MealSlot slot = 3;
-  // The recipe's id. Required.
+  // The recipe's id. Set this or freezer_batch_id on create.
   string recipe_id = 4;
-  // The recipe's current title. Output only.
+  // What the meal is called: the recipe's current title, or the freezer batch's name. Output only.
   string recipe_title = 5;
-  // How many people this meal is cooked for; 0 on create means the recipe's own servings.
+  // How many people this meal is for (for a freezer meal, the portions taken). 0 on create
+  // means the recipe's own servings, or for a freezer meal up to 4 of what's left.
   int32 servings = 6;
   // Planned or candidate. Unspecified on create means planned.
   MealEntryStatus status = 7;
@@ -120,6 +135,12 @@ message MealEntry {
   bool voted_by_me = 9;
   // When the entry was added. Output only.
   google.protobuf.Timestamp create_time = 10;
+  // The freezer batch this meal comes from, instead of cooking a recipe.
+  string freezer_batch_id = 11;
+  // Extra portions to cook and freeze, on top of servings. Recipe meals only.
+  int32 extra_to_freeze = 12;
+  // Whether the meal has been marked cooked. Output only.
+  bool cooked = 13;
 }
 
 // One line of the shopping list: an ingredient, combined across the week's meals.
@@ -196,6 +217,16 @@ message ChooseMealEntryRequest {
 
 message ChooseMealEntryResponse {
   // The entry, now planned.
+  MealEntry entry = 1;
+}
+
+message CookMealEntryRequest {
+  // The planned meal's id.
+  string id = 1;
+}
+
+message CookMealEntryResponse {
+  // The meal, now cooked.
   MealEntry entry = 1;
 }
 

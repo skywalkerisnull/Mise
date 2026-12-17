@@ -8,7 +8,7 @@ using Mise.Server.Plans;
 namespace Mise.Server.Web;
 
 /// <summary>What a day card needs: the day, its entries, and (for parents) the recipes to choose from.</summary>
-public sealed record DayModel(DateOnly Date, string WeekStart, IReadOnlyList<MealEntry> Entries, IReadOnlyList<RecipeOption> Recipes, bool IsParent)
+public sealed record DayModel(DateOnly Date, string WeekStart, IReadOnlyList<MealEntry> Entries, PlanChoices Choices, bool IsParent)
 {
     public string Id => "d-" + Weeks.ToText(Date);
     public string DateText => Weeks.ToText(Date);
@@ -20,6 +20,12 @@ public sealed record DayModel(DateOnly Date, string WeekStart, IReadOnlyList<Mea
 
 public sealed record RecipeOption(string Id, string Title, int Servings);
 
+/// <summary>What a parent can put on the plan: what's in the freezer, and the recipes.</summary>
+public sealed record PlanChoices(IReadOnlyList<FreezerBatch> Freezer, IReadOnlyList<RecipeOption> Recipes)
+{
+    public static readonly PlanChoices None = new([], []);
+}
+
 public static class PlanView
 {
     public static readonly (MealSlot Slot, string Name)[] Slots =
@@ -29,17 +35,21 @@ public static class PlanView
 
     public static bool IsParent(ClaimsPrincipal user) => user.HasClaim(MiseRoles.ClaimType, MiseRoles.Parent);
 
-    public static async Task<IReadOnlyList<RecipeOption>> RecipeOptionsAsync(MiseApiClient api, bool isParent, CancellationToken ct) =>
-        isParent
-            ? (await api.ListRecipesAsync(null, ct)).Recipes.OrderBy(r => r.Title, StringComparer.OrdinalIgnoreCase)
-                .Select(r => new RecipeOption(r.Id, r.Title, r.Servings)).ToList()
-            : [];
+    public static async Task<PlanChoices> ChoicesAsync(MiseApiClient api, bool isParent, CancellationToken ct)
+    {
+        if (!isParent) return PlanChoices.None;
+        var recipes = api.ListRecipesAsync(null, ct);
+        var freezer = api.ListFreezerBatchesAsync(false, ct);
+        return new PlanChoices(
+            await freezer,
+            (await recipes).Recipes.OrderBy(r => r.Title, StringComparer.OrdinalIgnoreCase).Select(r => new RecipeOption(r.Id, r.Title, r.Servings)).ToList());
+    }
 
-    public static IReadOnlyList<DayModel> Days(Week week, IReadOnlyList<RecipeOption> recipes, bool isParent)
+    public static IReadOnlyList<DayModel> Days(Week week, PlanChoices choices, bool isParent)
     {
         Weeks.TryParse(week.WeekStart, out var start);
         return Weeks.Days(start)
-            .Select(d => new DayModel(d, week.WeekStart, week.Entries.Where(e => e.Date == Weeks.ToText(d)).ToList(), recipes, isParent))
+            .Select(d => new DayModel(d, week.WeekStart, week.Entries.Where(e => e.Date == Weeks.ToText(d)).ToList(), choices, isParent))
             .ToList();
     }
 
@@ -49,6 +59,8 @@ public static class PlanView
         if (item.HasUnquantified) parts.Add(parts.Count == 0 ? "some" : "a little extra");
         return string.Join(" + ", parts);
     }
+
+    public static string Portions(int n) => n == 1 ? "1 portion" : $"{n} portions";
 
     private static string QuantityFormatter(double q) => Recipes.QuantityFormatter.Format(q);
 }

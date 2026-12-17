@@ -1,0 +1,53 @@
+<div id="freezer-list">
+    @if (Error is not null) { <p class="form-error" role="alert">@Error</p> }
+    @if (Batches.Count == 0)
+    {
+        <section class="empty"><p>The freezer is empty. Cook extra of a planned meal, or add what's already in there.</p></section>
+    }
+    else
+    {
+        <ul class="freezer-items">
+            @foreach (var b in Batches)
+            {
+                <li class="freezer-item @(b.Stale ? "stale" : "")">
+                    <div class="item-text">
+                        <span class="item-name">
+                            @if (b.RecipeId.Length > 0) { <a href="/recipes/@b.RecipeId">@b.Name</a> } else { @b.Name }
+                            @if (b.Stale) { <span class="badge warn" title="Frozen more than @FreezerGrpcService.StaleAfterMonths months ago">Eat soon</span> }
+                        </span>
+                        <span class="item-amount">@PlanView.Portions(b.Portions)</span>
+                        <span class="item-sources muted small">
+                            Frozen @FrozenText(b.FrozenOn)@(b.Note.Length > 0 ? " · " + b.Note : "")
+                        </span>
+                    </div>
+                    @if (IsParent)
+                    {
+                        <div class="entry-actions">
+                            @Action(b, "adjust", "−1", "-1", $"One less {b.Name}", "button small")
+                            @Action(b, "adjust", "+1", "1", $"One more {b.Name}", "button small")
+                            @Action(b, "delete", "Remove", null, $"Remove {b.Name}", "button small subtle")
+                        </div>
+                    }
+                </li>
+            }
+        </ul>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<FreezerBatch> Batches { get; set; } = [];
+    [Parameter] public bool IsParent { get; set; }
+    [Parameter] public string? Error { get; set; }
+
+    private static string FrozenText(string date) =>
+        Weeks.TryParse(date, out var d) ? d.ToString("d MMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-AU")) : date;
+
+    private RenderFragment Action(FreezerBatch b, string verb, string label, string? delta, string aria, string css) => __builder =>
+    {
+        <form method="post" action="/freezer/@b.Id/@verb" class="inline-form" hx-post="/freezer/@b.Id/@verb" hx-target="#freezer-list" hx-swap="outerHTML">
+            <AntiforgeryToken />
+            @if (delta is not null) { <input type="hidden" name="delta" value="@delta" /> }
+            <button type="submit" class="@css" aria-label="@aria">@label</button>
+        </form>
+    };
+}
