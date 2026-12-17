@@ -25,6 +25,12 @@ New .NET projects follow the Forge standard **"Default architecture for new .NET
 
 Several rules were written for multi-tenant or multi-role services (tenant RLS, role-split topologies). Where one doesn't fit a family app, **deviate explicitly**: record an ADR in this repo naming the rule id, the reason and what would make us revisit it, and link it from the PR. Silence is not a deviation.
 
+## Toolchain
+
+- **.NET 11** (STS): plan the move to .NET 12 when it ships.
+- **xUnit v3** for all three tiers. Integration tests use Testcontainers PostgreSQL. End-to-end tests use **Playwright for .NET** in a real browser against the Aspire-composed app, and cover both the htmx path and the plain form-post fallback.
+- Build order: **recipes** is the first vertical slice (proto → handler → Postgres → UI). The meal plan and shopping list build on it.
+
 ## Test verdicts
 
 Per ARCH-063, whether tests passed is answered by Meridian, the system of record, not by a local TRX, console line or exit code. A run that didn't report to Meridian has no verdict. No Meridian reporting wrapper exists for Mise yet. Until one does, say that tiers ran without a verdict rather than claiming a pass.
