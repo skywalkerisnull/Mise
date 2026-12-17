@@ -1,0 +1,148 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
+using Google.Protobuf;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Mise.Contracts.Recipes.V1;
+
+namespace Mise.Server.Web;
+
+/// <summary>The API refused the caller's token: the browser session must sign in again.</summary>
+public sealed class ApiUnauthorizedException() : Exception("The API rejected the session's access token.");
+
+/// <summary>The API forbade the call for the caller's role.</summary>
+public sealed class ApiForbiddenException() : Exception("The API forbade the call.");
+
+/// <summary>INVALID_ARGUMENT from the API, with its per-field messages.</summary>
+public sealed class ApiValidationException(string message, IReadOnlyDictionary<string, string> fields) : Exception(message)
+{
+    public IReadOnlyDictionary<string, string> Fields { get; } = fields;
+}
+
+/// <summary>
+/// The web front end's only way to the data: the API's transcoded REST/JSON routes, the same surface
+/// the Coles extension uses. Messages are the proto-generated types, in proto3 JSON form.
+/// </summary>
+public sealed class MiseApiClient(HttpClient http)
+{
+    private static readonly JsonParser Parser = new(JsonParser.Settings.Default.WithIgnoreUnknownFields(true));
+
+    public async Task<ListRecipesResponse> ListRecipesAsync(string? query, CancellationToken ct = default)
+    {
+        var url = "v1/recipes?pageSize=200" + (string.IsNullOrWhiteSpace(query) ? "" : "&query=" + Uri.EscapeDataString(query.Trim()));
+        return await SendAsync<ListRecipesResponse>(HttpMethod.Get, url, null, ct);
+    }
+
+    public async Task<Recipe?> GetRecipeAsync(string id, CancellationToken ct = default)
+    {
+        try
+        {
+            return await SendAsync<Recipe>(HttpMethod.Get, $"v1/recipes/{Uri.EscapeDataString(id)}", null, ct);
+        }
+        catch (ApiNotFoundException)
+        {
+            return null;
+        }
+    }
+
+    public Task<Recipe> CreateRecipeAsync(Recipe recipe, CancellationToken ct = default) =>
+        SendAsync<Recipe>(HttpMethod.Post, "v1/recipes", recipe, ct);
+
+    public Task<Recipe> UpdateRecipeAsync(Recipe recipe, CancellationToken ct = default) =>
+        SendAsync<Recipe>(HttpMethod.Put, $"v1/recipes/{Uri.EscapeDataString(recipe.Id)}", recipe, ct);
+
+    public async Task<bool> DeleteRecipeAsync(string id, CancellationToken ct = default)
+    {
+        try
+        {
+            await SendAsync<DeleteRecipeResponse>(HttpMethod.Delete, $"v1/recipes/{Uri.EscapeDataString(id)}", null, ct);
+            return true;
+        }
+        catch (ApiNotFoundException)
+        {
+            return false;
+        }
+    }
+
+    public async Task<Recipe> ImportRecipeAsync(string url, CancellationToken ct = default) =>
+        (await SendAsync<ImportRecipeResponse>(HttpMethod.Post, "v1/recipes:import", new ImportRecipeRequest { Url = url }, ct)).Draft;
+
+    public async Task<IReadOnlyList<Ingredient>> ParseIngredientsAsync(IEnumerable<string> lines, CancellationToken ct = default)
+    {
+        var request = new ParseIngredientsRequest();
+        request.Lines.AddRange(lines.Where(l => !string.IsNullOrWhiteSpace(l)).Select(l => l.Trim()));
+        if (request.Lines.Count == 0) return [];
+        return (await SendAsync<ParseIngredientsResponse>(HttpMethod.Post, "v1/ingredients:parse", request, ct)).Ingredients;
+    }
+
+    private async Task<T> SendAsync<T>(HttpMethod method, string url, IMessage? body, CancellationToken ct) where T : IMessage, new()
+    {
+        using var request = new HttpRequestMessage(method, url);
+        if (body is not null)
+        {
+            request.Content = new StringContent(JsonFormatter.Default.Format(body), Encoding.UTF8, "application/json");
+        }
+
+        using var response = await http.SendAsync(request, ct);
+        var text = await response.Content.ReadAsStringAsync(ct);
+        switch (response.StatusCode)
+        {
+            case HttpStatusCode.Unauthorized: throw new ApiUnauthorizedException();
+            case HttpStatusCode.Forbidden: throw new ApiForbiddenException();
+            case HttpStatusCode.NotFound: throw new ApiNotFoundException();
+            case HttpStatusCode.BadRequest: throw ToValidation(text);
+        }
+
+        response.EnsureSuccessStatusCode();
+        return Parser.Parse<T>(text.Length == 0 ? "{}" : text);
+    }
+
+    /// <summary>Reads google.rpc.Status JSON, pulling BadRequest field violations out of its details.</summary>
+    private static ApiValidationException ToValidation(string json)
+    {
+        var fields = new Dictionary<string, string>();
+        var message = "The request was invalid.";
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.TryGetProperty("message", out var m) && m.GetString() is { Length: > 0 } msg) message = msg;
+            if (doc.RootElement.TryGetProperty("details", out var details) && details.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var detail in details.EnumerateArray())
+                {
+                    if (!detail.TryGetProperty("fieldViolations", out var violations)) continue;
+                    foreach (var v in violations.EnumerateArray())
+                    {
+                        var field = v.TryGetProperty("field", out var f) ? f.GetString() ?? "" : "";
+                        var description = v.TryGetProperty("description", out var d) ? d.GetString() ?? "" : "";
+                        fields[field] = description;
+                    }
+                }
+            }
+        }
+        catch (JsonException)
+        {
+        }
+
+        return new ApiValidationException(message, fields);
+    }
+
+    private sealed class ApiNotFoundException() : Exception("Not found.");
+}
+
+/// <summary>Forwards the signed-in browser session's access token to the API as a bearer token.</summary>
+public sealed class AccessTokenHandler(IHttpContextAccessor accessor) : DelegatingHandler
+{
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+    {
+        if (accessor.HttpContext is { } context
+            && await context.GetTokenAsync(CookieAuthenticationDefaults.AuthenticationScheme, "access_token") is { Length: > 0 } token)
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        }
+
+        return await base.SendAsync(request, ct);
+    }
+}

@@ -1,0 +1,82 @@
+@page "/recipes/{Id}"
+@inject MiseApiClient Api
+@inject NavigationManager Nav
+
+@if (recipe is null)
+{
+    <PageTitle>Not found · Mise</PageTitle>
+    <section class="empty">
+        <h1>Recipe not found</h1>
+        <p><a href="/recipes">Back to the recipes</a></p>
+    </section>
+}
+else
+{
+    <PageTitle>@recipe.Title · Mise</PageTitle>
+    <article class="recipe">
+        <div class="page-head">
+            <h1>@recipe.Title</h1>
+            <AuthorizeView Policy="@MisePolicies.Parent">
+                <a class="button" href="/recipes/@recipe.Id/edit">Edit</a>
+            </AuthorizeView>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(recipe.Description))
+        {
+            <p class="lede">@recipe.Description</p>
+        }
+
+        <p class="meta">
+            @if (recipe.PrepMinutes > 0) { <span>Prep @Time.Format(recipe.PrepMinutes)</span> }
+            @if (recipe.CookMinutes > 0) { <span>Cook @Time.Format(recipe.CookMinutes)</span> }
+            @if (!string.IsNullOrWhiteSpace(recipe.SourceUrl))
+            {
+                <span><a href="@recipe.SourceUrl" rel="noopener noreferrer nofollow" target="_blank">Source</a></span>
+            }
+        </p>
+        @if (recipe.Tags.Count > 0)
+        {
+            <p class="tags">@foreach (var t in recipe.Tags) { <a class="tag" href="/recipes?q=@Uri.EscapeDataString(t)">@t</a> }</p>
+        }
+
+        <div class="recipe-body">
+            <section class="ingredients" aria-labelledby="ingredients-heading">
+                <h2 id="ingredients-heading">Ingredients</h2>
+                <form method="get" action="/recipes/@recipe.Id" class="scale"
+                      hx-get="/recipes/@recipe.Id/_ingredients" hx-target="#ingredients" hx-trigger="change, submit">
+                    <label for="servings">Serves</label>
+                    <input id="servings" name="servings" type="number" min="1" max="100" value="@ShownServings" />
+                    <button type="submit" class="button small">Scale</button>
+                </form>
+                <div id="ingredients">
+                    <IngredientList Ingredients="recipe.Ingredients" Factor="Factor" />
+                </div>
+            </section>
+
+            <section class="method" aria-labelledby="method-heading">
+                <h2 id="method-heading">Method</h2>
+                @if (recipe.Steps.Count == 0)
+                {
+                    <p class="muted">No method written down.</p>
+                }
+                else
+                {
+                    <ol class="steps">
+                        @foreach (var step in recipe.Steps) { <li>@step</li> }
+                    </ol>
+                }
+            </section>
+        </div>
+    </article>
+}
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+    [SupplyParameterFromQuery(Name = "servings")] public int? Servings { get; set; }
+    private Recipe? recipe;
+
+    private int ShownServings => Servings is >= 1 and <= 100 ? Servings.Value : recipe?.Servings ?? 1;
+    private double Factor => recipe is null || recipe.Servings < 1 ? 1 : (double)ShownServings / recipe.Servings;
+
+    protected override async Task OnInitializedAsync() => recipe = await Api.GetRecipeAsync(Id);
+}

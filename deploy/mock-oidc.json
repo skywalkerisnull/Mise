@@ -1,0 +1,37 @@
+{
+  "interactiveLogin": true,
+  "httpServer": "NettyWrapper",
+  "tokenCallbacks": [
+    {
+      "issuerId": "mise",
+      "tokenExpiry": 43200,
+      "requestMappings": [
+        {
+          "requestParam": "subject",
+          "match": "(?i)^(child|kid)[-_:. ].+",
+          "claims": { "aud": ["mise-web", "mise-api"], "roles": ["child"], "name": "${subject}", "preferred_username": "${subject}" }
+        },
+        {
+          "requestParam": "subject",
+          "match": ".+",
+          "claims": { "aud": ["mise-web", "mise-api"], "roles": ["parent"], "name": "${subject}", "preferred_username": "${subject}" }
+        },
+        {
+          "requestParam": "scope",
+          "match": "(?i).*\\bchild\\b.*",
+          "claims": { "aud": ["mise-api"], "roles": ["child"], "sub": "test-child", "name": "Test Child" }
+        },
+        {
+          "requestParam": "scope",
+          "match": "(?i).*\\bparent\\b.*",
+          "claims": { "aud": ["mise-api"], "roles": ["parent"], "sub": "test-parent", "name": "Test Parent" }
+        },
+        {
+          "requestParam": "scope",
+          "match": "(?i).*\\bnobody\\b.*",
+          "claims": { "aud": ["mise-api"], "sub": "test-nobody", "name": "Test Nobody" }
+        }
+      ]
+    }
+  ]
+}

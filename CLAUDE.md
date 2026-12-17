@@ -10,7 +10,43 @@ A .NET system for a family's kitchen:
 2. **Meal planning**: plan meals for the week from those recipes.
 3. **Shopping**: turn the week's plan into items added to a Coles shopping cart.
 
-The repository is greenfield: no solution, projects or tooling exist yet. Update this file with real build, test and run commands as they land; do not document commands that do not exist.
+## Commands
+
+```bash
+dotnet build Mise.slnx                       # everything; warnings are errors
+buf lint                                     # proto style gate (STANDARD); buf breaking for compatibility
+scripts/test.sh unit|integration|e2e|all     # THE way to run tests: streams to Meridian, prints the verdict
+dotnet run --project src/Mise.AppHost        # local: Postgres + mock OIDC + server via Aspire
+dotnet ef migrations add <Name> --project src/Mise.Server --output-dir Data/Migrations   # dotnet tool restore first
+docker build -t mise:<sha> .                 # the one all-in-one runtime image
+```
+
+Plain `dotnet test --filter ...` is fine for diagnosing a failure, but it is never the verdict (see Test verdicts).
+Integration and e2e tiers need Docker: they start Postgres 17, `ghcr.io/navikt/mock-oauth2-server`, and (e2e) a
+Playwright browser server in `mcr.microsoft.com/playwright` on the host network — this machine lacks Chromium's
+system libraries, so the browser never runs locally.
+
+## Architecture
+
+One ASP.NET Core host (`src/Mise.Server`) holds both halves; `src/Mise.AppHost` composes it locally.
+
+- **API** — `proto/mise/**` is the IDL. `src/Mise.Contracts` generates types and service bases (Grpc.Tools);
+  `google/api/{annotations,http}.proto` are vendored under `proto/google` for import only. Handlers live in
+  `Recipes/*GrpcService.cs`. Responses wrap their resource (`GetRecipeResponse{recipe}`) to satisfy buf STANDARD,
+  and `response_body` unwraps it on the REST side. Validation failures are INVALID_ARGUMENT carrying
+  `google.rpc.BadRequest` field violations (registered in the transcoding TypeRegistry so they render as JSON).
+- **Web** — `Web/Components` are static-SSR Razor components. They get data **only** through `MiseApiClient`,
+  which calls the transcoded `/v1/...` routes over HTTP (loopback in production via `Api:BaseUrl`), forwarding the
+  session's access token as a bearer. htmx fragments are minimal-API endpoints returning `RazorComponentResult`
+  (`Web/WebEndpoints.cs`). An `async OnInitializedAsync` renders once *before* it completes: guard markup that
+  needs loaded state.
+- **Auth** — a policy scheme picks JWT bearer for `/v1` and gRPC (401, never a redirect) and cookie+OIDC
+  (code + PKCE, `response_mode=query`) for pages. `RoleClaimsTransformation` maps the configured claim
+  (`Auth:RoleClaimType`, `Auth:RoleMap`) to the `mise_role` claim; the fallback policy requires parent or child.
+- **Data** — `MiseDbContext` with snake_case tables; migrations apply at boot. Tag search uses a mapped
+  `array_to_string` because EF can't translate predicates over the `text[]` column.
+- **Import** — `RecipeImporter` reads schema.org Recipe JSON-LD. Outbound fetches go through `SafeHttp`, which
+  refuses private/loopback addresses at connect time (including redirects): Mise is internet-facing.
 
 ## Governing standard
 
@@ -33,7 +69,7 @@ Several rules were written for multi-tenant or multi-role services (tenant RLS, 
 
 ## Test verdicts
 
-Per ARCH-063, whether tests passed is answered by Meridian, the system of record, not by a local TRX, console line or exit code. A run that didn't report to Meridian has no verdict. No Meridian reporting wrapper exists for Mise yet. Until one does, say that tiers ran without a verdict rather than claiming a pass.
+Per ARCH-063, whether tests passed is answered by Meridian, the system of record, not by a local TRX, console line or exit code. `scripts/test.sh` streams the tier via the ReportPortal logger (`scripts/lib/meridian-reporting.sh`) and prints `===== VERDICT (from Meridian) =====`; quote its launch id and `meridian.git.sut-sha`. Credentials come from `~/.config/mise/meridian.env` (falls back to Forge's). A run with no VERDICT block, or `RESULT: NO VERDICT`, is unverified — never substitute the TRX in `.ci-trx/raw/`.
 
 ## API-first: gRPC + PostgreSQL
 
@@ -58,6 +94,7 @@ Decided in `docs/adr/0001-coles-trolley-integration.md`. Mise produces the shopp
 - **Sign-in**: OIDC with Entra ID, following the `platform-identity-oidc` standard (IDN-nnn) with no deviation. Authorization Code + PKCE, using the platform ASP.NET Core OIDC/JWT libraries only. No local passwords.
 - **Coles extension auth**: the extension signs in through the same Entra ID app with PKCE (`chrome.identity.launchWebAuthFlow`) and sends the token in the `Authorization` header (IDN-022). No API keys or personal tokens.
 - **Roles**: two app-owned roles, `parent` and `child`, mapped from claims by configuration, never hard-coded group ids (IDN-030). Parents manage recipes and the meal plan, and push the list to Coles. Children can view and make suggestions. Deny by default; every mutating RPC re-checks the role server-side, whatever the UI shows (IDN-032, IDN-034).
+- **Deployment**: `deploy/docker-compose.yml` runs on .217 (`~/mise`) as `mise` (:5600) + `mise-auth` (:5601, the mock OIDC provider) on the external `shared` network, using the shared pg17 container (`Host=postgres`, database and role `mise`). `deploy/traefik/mise.yml` is installed on .29 at `~/traefik/config/dynamic/mise.yml` for `mise.skywalker.net.au` and `mise-auth.skywalker.net.au`. Both routers carry `home-ipallowlist` until Entra ID replaces the mock. The mock OIDC login gives anyone the `parent` role, except usernames starting `child-`/`kid-`, which get `child`.
 - **Hosting**: a home server/NAS with Docker Compose. One all-in-one container plus PostgreSQL, with Wolverine on the PostgreSQL transport (ARCH-031, ARCH-040, ARCH-082). Aspire for local development (ARCH-045).
 - **Remote access**: a self-hosted reverse proxy (Caddy or Traefik) with Let's Encrypt on our own domain, port-forwarded from the router. Mise is **internet-facing**, so deny-by-default auth (IDN-032) is the real perimeter. Never add an anonymous endpoint without deliberately marking it public. Readiness and health endpoints must not leak internals.
 

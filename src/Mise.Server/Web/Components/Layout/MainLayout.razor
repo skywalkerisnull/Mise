@@ -1,0 +1,20 @@
+@inherits LayoutComponentBase
+
+<header class="site-header">
+    <a class="brand" href="/recipes">Mise</a>
+    <nav aria-label="Main">
+        <a href="/recipes">Recipes</a>
+    </nav>
+    <AuthorizeView>
+        <Authorized>
+            <form method="post" action="/signout" class="signout">
+                <AntiforgeryToken />
+                <span class="who">@context.User.Identity?.Name</span>
+                <button type="submit" class="link">Sign out</button>
+            </form>
+        </Authorized>
+    </AuthorizeView>
+</header>
+<main class="page">
+    @Body
+</main>

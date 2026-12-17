@@ -1,0 +1,59 @@
+/* Design tokens (ARCH-071): the only file where raw colour values may appear. */
+:root {
+  --color-bg: #fbf8f3;
+  --color-surface: #ffffff;
+  --color-surface-sunken: #f3eee6;
+  --color-text: #2b2620;
+  --color-text-muted: #6e655a;
+  --color-border: #e2d9cc;
+  --color-accent: #b4532a;
+  --color-accent-strong: #8f3f1d;
+  --color-accent-contrast: #ffffff;
+  --color-tag-bg: #efe6d8;
+  --color-danger: #a8322d;
+  --color-danger-contrast: #ffffff;
+  --color-success: #2f6b3a;
+  --color-focus: #2f6fb3;
+
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: Georgia, "Iowan Old Style", "Times New Roman", serif;
+  --font-size-sm: 0.875rem;
+  --font-size-md: 1rem;
+  --font-size-lg: 1.25rem;
+  --font-size-xl: 1.75rem;
+  --font-size-2xl: 2.25rem;
+  --line-height: 1.55;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-8: 3rem;
+
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --shadow-card: 0 1px 2px rgb(60 40 20 / 0.06), 0 4px 12px rgb(60 40 20 / 0.06);
+  --content-width: 64rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #1c1916;
+    --color-surface: #26221e;
+    --color-surface-sunken: #201c19;
+    --color-text: #eee7dd;
+    --color-text-muted: #b3a898;
+    --color-border: #3b352e;
+    --color-accent: #e08a5c;
+    --color-accent-strong: #f0a57c;
+    --color-accent-contrast: #1c1916;
+    --color-tag-bg: #352f28;
+    --color-danger: #e0716b;
+    --color-danger-contrast: #1c1916;
+    --color-success: #7cc48a;
+    --color-focus: #7fb2ea;
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
+  }
+}

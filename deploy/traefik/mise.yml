@@ -1,0 +1,41 @@
+# Traefik dynamic config for Mise, installed at ~/traefik/config/dynamic/mise.yml on .29.
+# home-ipallowlist keeps Mise reachable only from home until real sign-in (Entra ID) replaces the mock
+# provider. No `waf` middleware: Coraza allows only GET/HEAD/POST, and the API uses PUT and DELETE.
+http:
+  routers:
+    mise:
+      rule: "Host(`mise.skywalker.net.au`)"
+      service: mise
+      entrypoints:
+        - websecure
+      tls:
+        certResolver: resolver
+      middlewares:
+        - home-ipallowlist
+        - secureHeaders
+        - secureResponse
+
+    mise-auth:
+      rule: "Host(`mise-auth.skywalker.net.au`)"
+      service: mise-auth
+      entrypoints:
+        - websecure
+      tls:
+        certResolver: resolver
+      middlewares:
+        - home-ipallowlist
+        - secureHeaders
+        - secureResponse
+
+  services:
+    mise:
+      loadBalancer:
+        servers:
+          - url: "http://192.168.21.217:5600"
+        passHostHeader: true
+
+    mise-auth:
+      loadBalancer:
+        servers:
+          - url: "http://192.168.21.217:5601"
+        passHostHeader: true

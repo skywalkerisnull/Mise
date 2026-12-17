@@ -1,0 +1,63 @@
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.EntityFrameworkCore;
+using Mise.Server.Auth;
+using Mise.Server.Data;
+using Mise.Server.Infrastructure;
+using Mise.Server.Recipes;
+using Mise.Server.Web;
+using Mise.Server.Web.Components;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.AddMiseTelemetry();
+builder.Services.AddSingleton(_ => Hosting.BuildDataSource(builder.Configuration));
+builder.Services.AddDbContext<MiseDbContext>((sp, o) => o.UseNpgsql(sp.GetRequiredService<Npgsql.NpgsqlDataSource>()));
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddMiseForwardedHeaders(builder.Configuration);
+builder.Services.AddMiseDataProtection(builder.Configuration);
+builder.Services.AddMiseAuth(builder.Configuration);
+
+// The API: proto-defined gRPC services, served as REST/JSON through google.api.http transcoding.
+builder.Services.AddGrpc(o => o.EnableDetailedErrors = !builder.Environment.IsProduction()).AddJsonTranscoding(o =>
+    // Error details (google.rpc.BadRequest) must be resolvable to render as JSON.
+    o.TypeRegistry = Google.Protobuf.Reflection.TypeRegistry.FromMessages(Google.Rpc.BadRequest.Descriptor));
+builder.Services.AddHttpClient<RecipeImporter>(c => c.Timeout = TimeSpan.FromSeconds(15))
+    .ConfigurePrimaryHttpMessageHandler(SafeHttp.CreateHandler);
+
+// The web front end: static SSR + htmx, reaching data only through the API's REST routes.
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddTransient<AccessTokenHandler>();
+builder.Services.AddHttpClient<MiseApiClient>(c => c.BaseAddress = new Uri(builder.Configuration["Api:BaseUrl"] ?? "http://127.0.0.1:8080/"))
+    .AddHttpMessageHandler<AccessTokenHandler>();
+builder.Services.AddRazorComponents();
+builder.Services.AddCascadingAuthenticationState();
+builder.Services.AddAntiforgery(o => o.Cookie.Name = "mise.af");
+
+builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
+
+var app = builder.Build();
+
+await app.MigrateDatabaseAsync();
+
+if (!app.Environment.IsProduction())
+{
+    app.UseDeveloperExceptionPage();
+}
+
+app.UseForwardedHeaders();
+app.UseStaticFiles();
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseAntiforgery();
+app.UseMiddleware<ApiFailureMiddleware>();
+
+app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
+app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = c => c.Tags.Contains("ready") }).AllowAnonymous();
+
+app.MapGrpcService<RecipeGrpcService>();
+app.MapWebEndpoints();
+app.MapRazorComponents<App>();
+
+app.Run();
+
+public partial class Program;

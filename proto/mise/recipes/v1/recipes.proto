@@ -1,0 +1,184 @@
+syntax = "proto3";
+
+package mise.recipes.v1;
+
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option csharp_namespace = "Mise.Contracts.Recipes.V1";
+
+// The family's recipe book. Reading needs any household role; changing it needs
+// the parent role.
+service RecipeService {
+  // Lists recipes, newest first, optionally filtered by a free-text query over
+  // title, description, tags and ingredient names.
+  rpc ListRecipes(ListRecipesRequest) returns (ListRecipesResponse) {
+    option (google.api.http) = {get: "/v1/recipes"};
+  }
+
+  // Returns one recipe with its ingredients and steps.
+  rpc GetRecipe(GetRecipeRequest) returns (GetRecipeResponse) {
+    option (google.api.http) = {
+      get: "/v1/recipes/{id}"
+      response_body: "recipe"
+    };
+  }
+
+  // Creates a recipe. The server assigns id and timestamps; any supplied are ignored.
+  rpc CreateRecipe(CreateRecipeRequest) returns (CreateRecipeResponse) {
+    option (google.api.http) = {
+      post: "/v1/recipes"
+      body: "recipe"
+      response_body: "recipe"
+    };
+  }
+
+  // Replaces a recipe's content in full. Ingredients and steps are replaced as a
+  // whole, in the order given.
+  rpc UpdateRecipe(UpdateRecipeRequest) returns (UpdateRecipeResponse) {
+    option (google.api.http) = {
+      put: "/v1/recipes/{recipe.id}"
+      body: "recipe"
+      response_body: "recipe"
+    };
+  }
+
+  // Deletes a recipe permanently.
+  rpc DeleteRecipe(DeleteRecipeRequest) returns (DeleteRecipeResponse) {
+    option (google.api.http) = {delete: "/v1/recipes/{id}"};
+  }
+
+  // Fetches a public web page and extracts its schema.org Recipe as an unsaved
+  // draft. Nothing is stored: the caller reviews the draft and creates it.
+  rpc ImportRecipe(ImportRecipeRequest) returns (ImportRecipeResponse) {
+    option (google.api.http) = {
+      post: "/v1/recipes:import"
+      body: "*"
+    };
+  }
+
+  // Parses free-text ingredient lines ("2 cups flour, sifted") into structured
+  // ingredients. Stateless.
+  rpc ParseIngredients(ParseIngredientsRequest) returns (ParseIngredientsResponse) {
+    option (google.api.http) = {
+      post: "/v1/ingredients:parse"
+      body: "*"
+    };
+  }
+}
+
+// A recipe in the family book.
+message Recipe {
+  // Server-assigned identifier (UUID). Empty on create.
+  string id = 1;
+  // Display title. Required, at most 200 characters.
+  string title = 2;
+  // Short description or family notes.
+  string description = 3;
+  // How many people the quantities serve. Must be at least 1.
+  int32 servings = 4;
+  // Preparation time in minutes; 0 when unknown.
+  int32 prep_minutes = 5;
+  // Cooking time in minutes; 0 when unknown.
+  int32 cook_minutes = 6;
+  // Where the recipe came from, if anywhere.
+  string source_url = 7;
+  // Ingredients in the order they are listed.
+  repeated Ingredient ingredients = 8;
+  // Method steps in order, one instruction each.
+  repeated string steps = 9;
+  // Free-form tags, lower-cased, e.g. "dinner", "vegetarian".
+  repeated string tags = 10;
+  // When the recipe was created. Server-assigned.
+  google.protobuf.Timestamp create_time = 11;
+  // When the recipe was last changed. Server-assigned.
+  google.protobuf.Timestamp update_time = 12;
+}
+
+// One ingredient line of a recipe.
+message Ingredient {
+  // Amount, when the line has one ("2", "1/2", "1.5"). Absent for "salt, to taste".
+  optional double quantity = 1;
+  // Canonical unit: g, kg, ml, l, tsp, tbsp, cup, or a count word such as
+  // "clove". Empty when the quantity is a plain count ("3 eggs").
+  string unit = 2;
+  // What the ingredient is ("plain flour"). Required.
+  string name = 3;
+  // Preparation or qualifier ("sifted", "to taste").
+  string note = 4;
+  // The line as originally written, kept so nothing is lost by parsing.
+  string original_text = 5;
+}
+
+message ListRecipesRequest {
+  // Free-text filter; empty lists everything.
+  string query = 1;
+  // Maximum recipes to return; 0 means the default of 50, maximum 200.
+  int32 page_size = 2;
+  // Token from a previous response's next_page_token.
+  string page_token = 3;
+}
+
+message ListRecipesResponse {
+  // Matching recipes. Ingredients and steps are omitted; call GetRecipe for them.
+  repeated Recipe recipes = 1;
+  // Pass as page_token to get the next page; empty when there are no more.
+  string next_page_token = 2;
+}
+
+message GetRecipeRequest {
+  // The recipe's id.
+  string id = 1;
+}
+
+message GetRecipeResponse {
+  // The recipe.
+  Recipe recipe = 1;
+}
+
+message CreateRecipeRequest {
+  // The recipe to create.
+  Recipe recipe = 1;
+}
+
+message CreateRecipeResponse {
+  // The created recipe, with its id and timestamps.
+  Recipe recipe = 1;
+}
+
+message UpdateRecipeRequest {
+  // The recipe's new content; recipe.id names the recipe to replace.
+  Recipe recipe = 1;
+}
+
+message UpdateRecipeResponse {
+  // The recipe as stored.
+  Recipe recipe = 1;
+}
+
+message DeleteRecipeRequest {
+  // The recipe's id.
+  string id = 1;
+}
+
+message DeleteRecipeResponse {}
+
+message ImportRecipeRequest {
+  // An http or https URL of a public recipe page.
+  string url = 1;
+}
+
+message ImportRecipeResponse {
+  // The extracted recipe, not yet saved.
+  Recipe draft = 1;
+}
+
+message ParseIngredientsRequest {
+  // Ingredient lines; blank lines are ignored.
+  repeated string lines = 1;
+}
+
+message ParseIngredientsResponse {
+  // One parsed ingredient per non-blank input line, in order.
+  repeated Ingredient ingredients = 1;
+}

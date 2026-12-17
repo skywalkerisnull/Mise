@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Mise.AppHost/Mise.AppHost.csproj" />
+    <Project Path="src/Mise.Contracts/Mise.Contracts.csproj" />
+    <Project Path="src/Mise.Server/Mise.Server.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Mise.EndToEndTests/Mise.EndToEndTests.csproj" />
+    <Project Path="tests/Mise.IntegrationTests/Mise.IntegrationTests.csproj" />
+    <Project Path="tests/Mise.UnitTests/Mise.UnitTests.csproj" />
+  </Folder>
+</Solution>

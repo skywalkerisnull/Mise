@@ -1,0 +1,28 @@
+@page "/recipes"
+@inject MiseApiClient Api
+
+<PageTitle>Recipes · Mise</PageTitle>
+
+<div class="page-head">
+    <h1>Recipes</h1>
+    <AuthorizeView Policy="@MisePolicies.Parent">
+        <a class="button primary" href="/recipes/new">Add recipe</a>
+    </AuthorizeView>
+</div>
+
+<form method="get" action="/recipes" class="search" role="search">
+    <input type="search" name="q" value="@Q" placeholder="Search recipes, ingredients or tags" aria-label="Search recipes"
+           hx-get="/recipes/_results" hx-trigger="input changed delay:300ms, search" hx-target="#results" />
+    <button type="submit" class="button">Search</button>
+</form>
+
+<div id="results" aria-live="polite">
+    <RecipeResults Recipes="recipes" Query="@Q" />
+</div>
+
+@code {
+    [SupplyParameterFromQuery] public string? Q { get; set; }
+    private IReadOnlyList<Recipe> recipes = [];
+
+    protected override async Task OnInitializedAsync() => recipes = (await Api.ListRecipesAsync(Q)).Recipes;
+}

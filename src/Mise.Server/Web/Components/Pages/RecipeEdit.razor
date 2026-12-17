@@ -1,0 +1,188 @@
+@page "/recipes/new"
+@page "/recipes/{Id}/edit"
+@attribute [Authorize(Policy = MisePolicies.Parent)]
+@inject MiseApiClient Api
+@inject NavigationManager Nav
+
+<PageTitle>@(IsNew ? "Add recipe" : "Edit recipe") · Mise</PageTitle>
+
+@if (Form is null || Import is null)
+{
+    @* Still loading: static SSR renders once more when OnInitializedAsync completes. *@
+}
+else if (notFound)
+{
+    <section class="empty">
+        <h1>Recipe not found</h1>
+        <p><a href="/recipes">Back to the recipes</a></p>
+    </section>
+}
+else
+{
+    <div class="page-head">
+        <h1>@(IsNew ? "Add a recipe" : "Edit recipe")</h1>
+    </div>
+
+    @if (IsNew)
+    {
+        <EditForm Model="Import" FormName="import" OnValidSubmit="ImportAsync" class="import panel">
+            <label for="import-url">Import from a website</label>
+            <div class="inline">
+                <InputText id="import-url" type="url" @bind-Value="Import!.Url" placeholder="https://…" />
+                <button type="submit" class="button">Import</button>
+            </div>
+            @if (importError is not null) { <p class="error" role="alert">@importError</p> }
+            @if (imported) { <p class="success" role="status">Imported. Check it over, then save.</p> }
+        </EditForm>
+    }
+
+    <EditForm Model="Form" FormName="recipe" OnValidSubmit="SaveAsync" class="recipe-form" Enhance="false">
+        <DataAnnotationsValidator />
+        @if (saveError is not null) { <p class="error" role="alert">@saveError</p> }
+
+        <div class="field">
+            <label for="title">Title</label>
+            <InputText id="title" @bind-Value="Form!.Title" required maxlength="200" />
+            <ValidationMessage For="() => Form!.Title" />
+            @FieldError("title")
+        </div>
+
+        <div class="field">
+            <label for="description">Description</label>
+            <InputTextArea id="description" @bind-Value="Form!.Description" rows="3" maxlength="4000" />
+            @FieldError("description")
+        </div>
+
+        <div class="field-row">
+            <div class="field">
+                <label for="servings">Serves</label>
+                <InputNumber id="servings" @bind-Value="Form!.Servings" min="1" max="100" />
+                <ValidationMessage For="() => Form!.Servings" />
+                @FieldError("servings")
+            </div>
+            <div class="field">
+                <label for="prep">Prep (min)</label>
+                <InputNumber id="prep" @bind-Value="Form!.PrepMinutes" min="0" />
+                @FieldError("prep_minutes")
+            </div>
+            <div class="field">
+                <label for="cook">Cook (min)</label>
+                <InputNumber id="cook" @bind-Value="Form!.CookMinutes" min="0" />
+                @FieldError("cook_minutes")
+            </div>
+        </div>
+
+        <div class="field">
+            <label for="ingredients">Ingredients <span class="hint">one per line, e.g. “2 cups plain flour, sifted”</span></label>
+            <InputTextArea id="ingredients" @bind-Value="Form!.IngredientsText" rows="10"
+                           hx-post="/recipes/_parse" hx-trigger="input changed delay:600ms" hx-target="#ingredient-preview" hx-include="closest form" />
+            @FieldError("ingredients")
+            <div id="ingredient-preview" aria-live="polite"></div>
+        </div>
+
+        <div class="field">
+            <label for="steps">Method <span class="hint">one step per line</span></label>
+            <InputTextArea id="steps" @bind-Value="Form!.StepsText" rows="10" />
+            @FieldError("steps")
+        </div>
+
+        <div class="field-row">
+            <div class="field grow">
+                <label for="tags">Tags <span class="hint">comma separated</span></label>
+                <InputText id="tags" @bind-Value="Form!.TagsText" />
+                @FieldError("tags")
+            </div>
+            <div class="field grow">
+                <label for="source">Source</label>
+                <InputText id="source" type="url" @bind-Value="Form!.SourceUrl" />
+                @FieldError("source_url")
+            </div>
+        </div>
+
+        <div class="actions">
+            <button type="submit" class="button primary">Save recipe</button>
+            <a class="button" href="@(IsNew ? "/recipes" : $"/recipes/{Id}")">Cancel</a>
+        </div>
+    </EditForm>
+
+    @if (!IsNew)
+    {
+        <form method="post" action="/recipes/@Id/delete" class="danger-zone">
+            <AntiforgeryToken />
+            <input type="hidden" name="confirm" value="yes" />
+            <button type="submit" class="button danger">Delete this recipe</button>
+        </form>
+    }
+}
+
+@code {
+    [Parameter] public string? Id { get; set; }
+    [SupplyParameterFromForm(FormName = "recipe")] public RecipeForm? Form { get; set; }
+    [SupplyParameterFromForm(FormName = "import")] public ImportForm? Import { get; set; }
+
+    private bool IsNew => string.IsNullOrEmpty(Id);
+    private bool notFound;
+    private bool imported;
+    private string? importError;
+    private string? saveError;
+    private IReadOnlyDictionary<string, string> fieldErrors = new Dictionary<string, string>();
+
+    public sealed class ImportForm
+    {
+        public string Url { get; set; } = "";
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Import ??= new();
+        if (Form is null)
+        {
+            if (IsNew)
+            {
+                Form = new RecipeForm();
+            }
+            else if (await Api.GetRecipeAsync(Id!) is { } existing)
+            {
+                Form = RecipeForm.From(existing);
+            }
+            else
+            {
+                notFound = true;
+                Form = new RecipeForm();
+            }
+        }
+    }
+
+    private async Task ImportAsync()
+    {
+        try
+        {
+            Form = RecipeForm.From(await Api.ImportRecipeAsync(Import!.Url));
+            imported = true;
+        }
+        catch (ApiValidationException ex)
+        {
+            importError = ex.Fields.TryGetValue("url", out var m) ? m : ex.Message;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        var form = Form!;
+        try
+        {
+            var ingredients = await Api.ParseIngredientsAsync(RecipeForm.Lines(form.IngredientsText));
+            var recipe = form.ToRecipe(Id ?? "", ingredients);
+            var saved = IsNew ? await Api.CreateRecipeAsync(recipe) : await Api.UpdateRecipeAsync(recipe);
+            Nav.NavigateTo($"/recipes/{saved.Id}");
+        }
+        catch (ApiValidationException ex)
+        {
+            fieldErrors = ex.Fields;
+            saveError = "Some details need fixing.";
+        }
+    }
+
+    private RenderFragment? FieldError(string field) =>
+        fieldErrors.TryGetValue(field, out var message) ? @<p class="error">@message</p> : null;
+}

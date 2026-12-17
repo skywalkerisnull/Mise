@@ -1,0 +1,49 @@
+@if (Recipes.Count == 0)
+{
+    <section class="empty">
+        @if (string.IsNullOrWhiteSpace(Query))
+        {
+            <p>No recipes yet.</p>
+            <AuthorizeView Policy="@MisePolicies.Parent">
+                <p><a href="/recipes/new">Add the first one</a>, or import one from a website.</p>
+            </AuthorizeView>
+        }
+        else
+        {
+            <p>Nothing matches “@Query”.</p>
+        }
+    </section>
+}
+else
+{
+    <ul class="recipe-grid">
+        @foreach (var r in Recipes)
+        {
+            <li class="card">
+                <a href="/recipes/@r.Id" class="card-link">
+                    <h2>@r.Title</h2>
+                    @if (!string.IsNullOrWhiteSpace(r.Description))
+                    {
+                        <p class="muted clamp">@r.Description</p>
+                    }
+                    <p class="meta">
+                        <span>Serves @r.Servings</span>
+                        @if (r.PrepMinutes + r.CookMinutes > 0)
+                        {
+                            <span>@Time.Format(r.PrepMinutes + r.CookMinutes)</span>
+                        }
+                    </p>
+                    @if (r.Tags.Count > 0)
+                    {
+                        <p class="tags">@foreach (var t in r.Tags) { <span class="tag">@t</span> }</p>
+                    }
+                </a>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<Recipe> Recipes { get; set; } = [];
+    [Parameter] public string? Query { get; set; }
+}

@@ -1,0 +1,47 @@
+# Mise on the home server (.217). Postgres is the shared pg17 instance on the external `shared` network.
+# Secrets come from .env beside this file (MISE_DB_PASSWORD), never from the repository.
+name: mise
+
+services:
+  mise:
+    image: mise:${MISE_TAG:?set MISE_TAG}
+    container_name: mise
+    restart: unless-stopped
+    ports:
+      - "5600:8080"
+    environment:
+      ConnectionStrings__mise: "Host=postgres;Port=5432;Database=mise;Username=mise;Password=${MISE_DB_PASSWORD:?set MISE_DB_PASSWORD};Maximum Pool Size=10;Command Timeout=15"
+      Auth__Authority: https://mise-auth.skywalker.net.au/mise
+      Auth__ClientId: mise-web
+      Auth__Audience: mise-api
+      Api__BaseUrl: http://127.0.0.1:8080/
+      ForwardedHeaders__KnownProxies__0: 192.168.21.29
+    extra_hosts:
+      # Reach the OIDC provider through Traefik on the LAN, not via the router's public address.
+      - "mise-auth.skywalker.net.au:192.168.21.29"
+    volumes:
+      - mise-keys:/var/lib/mise/keys
+    networks:
+      - default
+      - shared
+    depends_on:
+      - mise-auth
+
+  # First cut: a mock OIDC provider stands in for Entra ID. Swapping it is configuration (IDN-003).
+  mise-auth:
+    image: ghcr.io/navikt/mock-oauth2-server:8.1.0
+    container_name: mise-auth
+    restart: unless-stopped
+    ports:
+      - "5601:8080"
+    environment:
+      JSON_CONFIG_PATH: /config/mock-oidc.json
+    volumes:
+      - ./mock-oidc.json:/config/mock-oidc.json:ro
+
+networks:
+  shared:
+    external: true
+
+volumes:
+  mise-keys:
