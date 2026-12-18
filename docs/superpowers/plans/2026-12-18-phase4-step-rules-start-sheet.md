@@ -121,9 +121,9 @@ tests/Mise.EndToEndTests/     StepEditorJourneyTests, StartCookingJourneyTests, 
 - `RecipeMapping.Apply(this RecipeEntity e, Recipe r, IReadOnlyList<RecipeStepEntity>? previous = null)`. With `method` set it is used; otherwise `steps` plus carry-over (Call 1). `ToContract` fills `method` and `steps`. Blank step text is dropped (as today).
 - `RecipeValidator` adds the key `method`, one message for the first failing step (1-based n, counted after blanks are dropped): "Keep the method under 200 steps of 4000 characters." (moves from `steps`, applied to whichever field is used), "Step {n}: give the timer 1 to 1440 minutes.", "Step {n}: give the minutes per kg, up to 600.", "Step {n}: keep the extra minutes to 1440 or less.", "Step {n} uses the roast guide: choose a roast guide for the recipe, or change the step's timer."
 
-- [ ] **Step 1: Proto.** Write the additions above with full comments; `buf lint`; `buf breaking` against `git archive main`.
+- [x] **Step 1: Proto.** Write the additions above with full comments; `buf lint`; `buf breaking` against `git archive main`.
 
-- [ ] **Step 2: Write the failing unit tests**
+- [x] **Step 2: Write the failing unit tests**
 
 ```csharp
 // RecipeValidatorTests (method built with a helper Step(text, kind, minutes: , perKg: , plus: , stage: ))
@@ -133,11 +133,11 @@ tests/Mise.EndToEndTests/     StepEditorJourneyTests, StartCookingJourneyTests, 
 [Fact] public void Step_numbers_skip_blank_steps();              // ["", "Simmer" FIXED 0] → message names "Step 1"
 ```
 
-- [ ] **Step 3: Run to fail** (`dotnet test tests/Mise.UnitTests --filter "FullyQualifiedName~RecipeValidator"`), implement, PASS.
+- [x] **Step 3: Run to fail** (`dotnet test tests/Mise.UnitTests --filter "FullyQualifiedName~RecipeValidator"`), implement, PASS.
 
-- [ ] **Step 4: Entity, model config, migration `StepTimingRules`, mapping.** `UpdateRecipe` already loads the steps before `RemoveRange`; capture them first and pass them as `previous`.
+- [x] **Step 4: Entity, model config, migration `StepTimingRules`, mapping.** `UpdateRecipe` already loads the steps before `RemoveRange`; capture them first and pass them as `previous`.
 
-- [ ] **Step 5: Integration tests**
+- [x] **Step 5: Integration tests**
 
 ```csharp
 // RecipeStepRulesApiTests (parent client; seeded profile "Beef: rolled rib eye / scotch fillet roast" from ListRoastProfiles)
@@ -151,7 +151,15 @@ tests/Mise.EndToEndTests/     StepEditorJourneyTests, StartCookingJourneyTests, 
 ```
 Run with the rest of the integration project: PASS (existing `RecipeApiTests` must stay green, since they use `steps`).
 
-- [ ] **Step 6: Build, verdicts, commit.** Clean build, `buf lint`, `buf breaking`; `scripts/test.sh unit`, `scripts/test.sh integration`; record verdicts. `git commit -m "Step timing rules on recipe steps: none, fixed, per kg and roast guide"` (+ trailer).
+- [x] **Step 6: Build, verdicts, commit.** Clean build, `buf lint`, `buf breaking`; `scripts/test.sh unit`, `scripts/test.sh integration`; record verdicts. `git commit -m "Step timing rules on recipe steps: none, fixed, per kg and roast guide"` (+ trailer).
+
+**Notes (Task 1, as built)**
+- Code commit `e80de0e`. `dotnet build Mise.slnx` 0 warnings, 0 errors; `buf lint` clean; `buf breaking` clean against a `git archive main buf.yaml proto` export.
+- Verdicts (`scripts/test.sh`, run on the committed tree): unit launch `282871104621094481`, integration launch `4388039561540618836`, both `meridian.git.sut-sha: e80de0edae4e86a48cd31aa75a117cf22791ec83002ff403df8d25ea8a40a118`, both `RESULT: NO VERDICT` (unattributed: no `mise` Meridian project for the key). **No verdict.** Filtered `dotnet test` runs were used only for red/green (validator tests red then green; the new integration tests red with the old mapping, green with the new).
+- The "Keep the method under 200 steps…" error moved from key `steps` to `method`, so `RecipeEdit.razor`'s Method field now reads `ErrorFor("method")` (its textarea stays until Task 3).
+- Extra validator guards beyond the plan, so nothing reaches the check constraint as a 500: per-kg minutes are checked after rounding to 2 dp (0.004 is refused, as stored it would be 0); an unknown `kind` or `roast_stage` number gets "Step {n}: choose none, fixed, per kg or roast guide for the timer." / "Step {n}: choose bench, oven or rest for the roast guide timer."
+- Added `RecipeValidatorTests.Too_long_a_method_is_refused_whichever_field_carries_it`. `Unspecified_means_none_and_oven` also checks that a steps-only create yields NONE steps with blanks dropped.
+- `TimingKind` defaults to 1 in both the entity initialiser and the column default; the other columns default to 0.
 
 ---
 
