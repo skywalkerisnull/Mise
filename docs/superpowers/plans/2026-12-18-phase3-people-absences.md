@@ -246,7 +246,17 @@ Run with the rest of the integration project: PASS.
 [Fact] A_vote_records_who_voted_as_a_person();         // child votes → voterIds[0] == child's person id; rename the person → voterNames shows the new name
 [Fact] Earlier_votes_link_when_their_sign_in_is_claimed(); // insert a meal_votes row (subject S, person_id null) through Factory.Services' MiseDbContext; claim as S → GetWeek voterIds has the new person
 ```
-- [ ] **Step 5: Build, verdicts, commit.** `scripts/test.sh unit`, `scripts/test.sh integration`. `git commit -m "Absences, and votes linked to the people who cast them"` (+ trailer).
+- [x] **Step 5: Build, verdicts, commit.** `scripts/test.sh unit`, `scripts/test.sh integration`. `git commit -m "Absences, and votes linked to the people who cast them"` (+ trailer).
+
+**Notes (Task 2, as built):**
+- `PeopleRules` also gained `AbsenceKeyErrors(personId, date, slot)` (shared by Set and Clear) and `NotInHousehold`. A malformed `person_id` is the same INVALID_ARGUMENT `person_id` as an unknown one. Unknown dates are "Give the date as YYYY-MM-DD.", a bad range is `end_date` "Give a range of at most 62 days." / "End the range on or after its start." (62 days inclusive is allowed; 63 is refused).
+- Permission comes before existence: a non-parent is checked against their own (claimed) person first, so a child never learns whether someone else's id exists; a parent naming an unknown person gets 400 `person_id`. `ClearAbsence` refuses an unknown person too (otherwise idempotent).
+- `ListAbsences` orders by date, slot, then the household's order (parents first, then by when they were added); the proto says so.
+- `SetAbsence` upserts with raw SQL `ON CONFLICT … DO UPDATE SET note`, so re-marking keeps the original `create_time`. Notes are trimmed. `created_by` is the caller's subject.
+- `VoteForMealEntry` resolves the voter's person **before** loading the entry, because claiming may clear the change tracker on a retry.
+- Existing `MealPlanApiTests` asserted `voterNames == ["Test Child"]`/`["Test Parent"]`; voter names are now the person's name, so they compare with the name `ClaimMyPerson` returns.
+- Web: `PlanLinks.Voters` still marks "(your vote)" by comparing a voter name with the sign-in's display name. Now that names come from people, that only matches while the person's name equals the sign-in name; switching it to `voter_ids` against the caller's person belongs with the web tasks (6–7).
+- Verdicts (commit `663a8d1`): `scripts/test.sh unit` launch `874472176388102562`, `meridian.git.sut-sha` `663a8d140f7f22b9200db703810183d66876583d925a97c97f1f711aa14606a2`, **RESULT: NO VERDICT** (unattributed: no `mise` Meridian project for the key). `scripts/test.sh integration` launch `251944886689929677`, same sut-sha, **RESULT: NO VERDICT** (same reason). Unverified. `dotnet build Mise.slnx` 0 warnings; `buf lint` and `buf breaking` (against `git archive main`) clean.
 
 ---
 
