@@ -14,13 +14,15 @@ namespace Mise.Server.Cooking;
 
 /// <summary>
 /// Hand-written handlers behind the generated <c>CookSessionService</c> base. Any member may start, join and act on
-/// a session; marking the meal cooked and freezing on finish are re-checked as parent-only (Task 4).
+/// a session (acting on one joins you); marking the meal cooked and freezing on finish are re-checked as parent-only (Task 4).
 /// </summary>
 [Authorize(Policy = MisePolicies.Member)]
 public sealed class CookSessionGrpcService(MiseDbContext db, CookSessionStore store, PersonDirectory people, MealServings servings,
     TimeProvider clock) : CookSessionService.CookSessionServiceBase
 {
     private const int MaxCooks = 20;
+    private const int MaxTimerLabel = 40;
+    private const int MaxTimerMinutes = 1440;
     private const string ActiveEntryIndex = "ux_cook_sessions_active_entry";
 
     public override async Task<StartCookSessionResponse> StartCookSession(StartCookSessionRequest request, ServerCallContext context)
@@ -139,6 +141,179 @@ public sealed class CookSessionGrpcService(MiseDbContext db, CookSessionStore st
 
         return new JoinCookSessionResponse { Session = await store.ContractAsync(id, ct) };
     }
+
+    public override async Task<ClaimCookStepResponse> ClaimCookStep(ClaimCookStepRequest request, ServerCallContext context) =>
+        new()
+        {
+            Session = await ChangeAsync(request.SessionId, context, async (id, me, plan, ct) =>
+            {
+                var step = await StepAsync(id, StepNumber(plan, request.Number), ct);
+                // The last claim holds: claiming someone else's step takes it over.
+                step.ClaimedBy = me.Id;
+            }),
+        };
+
+    public override async Task<ReleaseCookStepResponse> ReleaseCookStep(ReleaseCookStepRequest request, ServerCallContext context) =>
+        new()
+        {
+            Session = await ChangeAsync(request.SessionId, context, async (id, me, plan, ct) =>
+            {
+                var step = await StepAsync(id, StepNumber(plan, request.Number), ct);
+                if (step.ClaimedBy is { } holder && holder != me.Id)
+                {
+                    var name = await db.People.Where(p => p.Id == holder).Select(p => p.Name).FirstOrDefaultAsync(ct) ?? "Someone";
+                    throw RpcErrors.FailedPrecondition($"{name} is on this step.");
+                }
+
+                step.ClaimedBy = null;
+            }),
+        };
+
+    public override async Task<CompleteCookStepResponse> CompleteCookStep(CompleteCookStepRequest request, ServerCallContext context) =>
+        new()
+        {
+            Session = await ChangeAsync(request.SessionId, context, async (id, me, plan, ct) =>
+            {
+                var step = await StepAsync(id, StepNumber(plan, request.Number), ct);
+                if (request.Reopen)
+                {
+                    step.DoneBy = null;
+                    step.DoneAt = null;
+                    return;
+                }
+
+                step.DoneBy = me.Id;
+                step.DoneAt = clock.GetUtcNow();
+                step.ClaimedBy = null;
+            }),
+        };
+
+    public override async Task<TickCookIngredientResponse> TickCookIngredient(TickCookIngredientRequest request, ServerCallContext context) =>
+        new()
+        {
+            Session = await ChangeAsync(request.SessionId, context, async (id, me, plan, ct) =>
+            {
+                if (request.Index < 0 || request.Index >= plan.Ingredients.Count)
+                    throw RpcErrors.Invalid("index", $"There is no ingredient {request.Index}.");
+                var index = (short)request.Index;
+                var tick = await db.CookSessionTicks.FirstOrDefaultAsync(t => t.SessionId == id && t.IngredientIndex == index, ct);
+                if (request.Ticked && tick is null)
+                    db.CookSessionTicks.Add(new CookSessionTickEntity { SessionId = id, IngredientIndex = index, PersonId = me.Id, TickedAt = clock.GetUtcNow() });
+                else if (!request.Ticked && tick is not null)
+                    db.CookSessionTicks.Remove(tick);
+            }),
+        };
+
+    public override async Task<StartCookTimerResponse> StartCookTimer(StartCookTimerRequest request, ServerCallContext context) =>
+        new()
+        {
+            Session = await ChangeAsync(request.SessionId, context, async (id, me, plan, ct) =>
+            {
+                var free = request.Label.Length > 0 || request.Minutes != 0;
+                var given = (request.TimerId.Length > 0 ? 1 : 0) + (request.StepNumber != 0 ? 1 : 0) + (free ? 1 : 0);
+                if (given != 1) throw RpcErrors.Invalid("timer_id", "Say which timer to start.");
+
+                var now = clock.GetUtcNow();
+                CookSessionTimerEntity timer;
+                if (request.TimerId.Length > 0)
+                {
+                    timer = await TimerAsync(id, request.TimerId, ct);
+                }
+                else if (request.StepNumber != 0)
+                {
+                    var n = request.StepNumber;
+                    if (n < 1 || n > plan.Steps.Count) throw RpcErrors.Invalid("step_number", $"There is no step {n}.");
+                    var minutes = plan.Steps[n - 1].Minutes;
+                    if (minutes <= 0) throw RpcErrors.Invalid("step_number", $"Step {n} has no timer.");
+                    var number = (short)n;
+                    timer = await db.CookSessionTimers.FirstOrDefaultAsync(t => t.SessionId == id && t.StepNumber == number, ct)
+                        ?? Track(new CookSessionTimerEntity { Id = Guid.CreateVersion7(), SessionId = id, StepNumber = number, CreatedAt = now });
+                    // A step's timer runs for the step's minutes as planned now (the recipe may have changed since).
+                    if (CookTimers.StateAt(timer, now) is CookTimerState.Stopped or CookTimerState.Done)
+                        timer.DurationSeconds = Math.Min(minutes, MaxTimerMinutes) * 60;
+                }
+                else
+                {
+                    var label = request.Label.Trim();
+                    var errors = new Dictionary<string, string>();
+                    if (label.Length is 0 or > MaxTimerLabel) errors["label"] = $"Name the timer (up to {MaxTimerLabel} characters).";
+                    if (request.Minutes is < 1 or > MaxTimerMinutes) errors["minutes"] = $"Give the timer 1 to {MaxTimerMinutes} minutes.";
+                    if (errors.Count > 0) throw RpcErrors.Invalid(errors);
+                    timer = Track(new CookSessionTimerEntity
+                    {
+                        Id = Guid.CreateVersion7(), SessionId = id, Label = label, DurationSeconds = request.Minutes * 60, CreatedAt = now,
+                    });
+                }
+
+                if (CookTimers.StateAt(timer, now) != CookTimerState.Running) timer.StartedBy = me.Id;
+                CookTimers.Start(timer, now);
+            }),
+        };
+
+    public override async Task<PauseCookTimerResponse> PauseCookTimer(PauseCookTimerRequest request, ServerCallContext context) =>
+        new()
+        {
+            Session = await ChangeAsync(request.SessionId, context, async (id, _, _, ct) =>
+                CookTimers.Pause(await TimerAsync(id, request.TimerId, ct), clock.GetUtcNow())),
+        };
+
+    public override async Task<ResetCookTimerResponse> ResetCookTimer(ResetCookTimerRequest request, ServerCallContext context) =>
+        new()
+        {
+            Session = await ChangeAsync(request.SessionId, context, async (id, _, _, ct) =>
+                db.CookSessionTimers.Remove(await TimerAsync(id, request.TimerId, ct))),
+        };
+
+    public override async Task<StopCookTimerResponse> StopCookTimer(StopCookTimerRequest request, ServerCallContext context) =>
+        new()
+        {
+            Session = await ChangeAsync(request.SessionId, context, async (id, _, _, ct) =>
+                CookTimers.Stop(await TimerAsync(id, request.TimerId, ct))),
+        };
+
+    /// <summary>
+    /// One change to a session, in one transaction: bump the version (taking the row lock that serialises cooks and
+    /// refusing a finished session), join the caller (Call 5), make the change against the plan as it stands, save
+    /// and commit. A change that throws rolls all of it back, the bump included. Returns the session afterwards.
+    /// </summary>
+    private async Task<CookSession> ChangeAsync(string sessionId, ServerCallContext context,
+        Func<Guid, PersonEntity, CookPlan, CancellationToken, Task> change)
+    {
+        var ct = context.CancellationToken;
+        var id = CookSessionStore.ParseId(sessionId);
+        var user = context.GetHttpContext().User;
+        // A first sign-in opens its own transaction, so the caller's person is made before this one opens.
+        await people.EnsureCallerAsync(user, ct);
+
+        await using (var tx = await db.Database.BeginTransactionAsync(ct))
+        {
+            await store.BumpAsync(id, ct);
+            var me = await store.JoinAsync(id, user, ct);
+            await change(id, me, await store.PlanAsync(id, ct), ct);
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+        }
+
+        return await store.ContractAsync(id, ct);
+    }
+
+    /// <summary>The step number if the plan has it, otherwise INVALID_ARGUMENT on <c>number</c>.</summary>
+    private static short StepNumber(CookPlan plan, int number) =>
+        number >= 1 && number <= plan.Steps.Count ? (short)number : throw RpcErrors.Invalid("number", $"There is no step {number}.");
+
+    /// <summary>The step's stored state, tracked; a new row when nothing has happened to it yet.</summary>
+    private async Task<CookSessionStepEntity> StepAsync(Guid id, short number, CancellationToken ct) =>
+        await db.CookSessionSteps.FirstOrDefaultAsync(s => s.SessionId == id && s.Number == number, ct)
+        ?? db.CookSessionSteps.Add(new CookSessionStepEntity { SessionId = id, Number = number }).Entity;
+
+    /// <summary>The session's timer, tracked, or NOT_FOUND.</summary>
+    private async Task<CookSessionTimerEntity> TimerAsync(Guid id, string timerId, CancellationToken ct)
+    {
+        if (!Guid.TryParse(timerId, out var t)) throw RpcErrors.NotFound("Timer");
+        return await db.CookSessionTimers.FirstOrDefaultAsync(x => x.SessionId == id && x.Id == t, ct) ?? throw RpcErrors.NotFound("Timer");
+    }
+
+    private CookSessionTimerEntity Track(CookSessionTimerEntity timer) => db.CookSessionTimers.Add(timer).Entity;
 
     /// <summary>The cooks to add, the starter first then the chosen in order; null when one isn't a person here (or too many).</summary>
     private async Task<List<Guid>?> CooksAsync(IReadOnlyCollection<string> requested, Guid starter, CancellationToken ct)

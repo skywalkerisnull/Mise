@@ -60,6 +60,17 @@ public sealed class CookSessionStore(MiseDbContext db, PersonDirectory people, T
         return (await ContractsAsync([session], ct))[0];
     }
 
+    /// <summary>
+    /// The session's plan as it stands now, worked out afresh from the current recipe: what step numbers and
+    /// ingredient indexes a change is checked against. NOT_FOUND for no such session.
+    /// </summary>
+    public async Task<CookPlan> PlanAsync(Guid id, CancellationToken ct)
+    {
+        var session = await db.CookSessions.AsNoTracking().FirstOrDefaultAsync(s => s.Id == id, ct) ?? throw RpcErrors.NotFound("Cook session");
+        var (recipe, profile) = await CookPlanSource.LoadAsync(db, session.RecipeId, ct) ?? throw RpcErrors.NotFound("Recipe");
+        return Plan(session, recipe, profile, clock.GetUtcNow());
+    }
+
     /// <summary>Active sessions started in the last <see cref="ListedFor"/>, newest first.</summary>
     public async Task<IReadOnlyList<CookSession>> ListActiveAsync(CancellationToken ct)
     {
@@ -86,10 +97,13 @@ public sealed class CookSessionStore(MiseDbContext db, PersonDirectory people, T
         return sessions.Select(s => ToContract(s, sources[s.RecipeId].Recipe, sources[s.RecipeId].Profile, now)).ToList();
     }
 
+    private static CookPlan Plan(CookSessionEntity s, Mise.Contracts.Recipes.V1.Recipe recipe, RoastProfile? profile, DateTimeOffset now) =>
+        CookPlanner.Plan(new CookPlanInput(recipe, profile, s.Servings + s.ExtraToFreeze, s.WeightGrams, (Doneness)s.Doneness,
+            s.ServeTime, s.StartTime, now));
+
     private static CookSession ToContract(CookSessionEntity s, Mise.Contracts.Recipes.V1.Recipe recipe, RoastProfile? profile, DateTimeOffset now)
     {
-        var plan = CookPlanner.Plan(new CookPlanInput(recipe, profile, s.Servings + s.ExtraToFreeze, s.WeightGrams, (Doneness)s.Doneness,
-            s.ServeTime, s.StartTime, now));
+        var plan = Plan(s, recipe, profile, now);
 
         foreach (var step in s.Steps.Where(x => x.Number >= 1 && x.Number <= plan.Steps.Count))
         {
@@ -133,8 +147,8 @@ public sealed class CookSessionStore(MiseDbContext db, PersonDirectory people, T
                 StepNumber = t.StepNumber ?? 0,
                 Label = t.Label,
                 DurationSeconds = t.DurationSeconds,
-                // Task 3 derives DONE (running past its end) here through CookTimers.StateAt.
-                State = (CookTimerState)t.State,
+                // DONE is never stored: it is running past its end, worked out here for every reader alike.
+                State = CookTimers.StateAt(t, now),
                 EndTime = t.EndsAt is { } ends ? Timestamp.FromDateTimeOffset(ends) : null,
                 RemainingSeconds = t.State == CookSessionTimerEntity.Paused ? t.RemainingSeconds : 0,
                 StartedByPersonId = t.StartedBy?.ToString() ?? "",

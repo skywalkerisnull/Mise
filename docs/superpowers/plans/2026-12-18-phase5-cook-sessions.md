@@ -289,7 +289,7 @@ tests/Mise.EndToEndTests/     CookStartJourneyTests, CookModeJourneyTests, CookL
     - A free timer needs a `label` of 1–40 characters ("Name the timer (up to 40 characters).") and `minutes` 1–1440 ("Give the timer 1 to 1440 minutes.").
   - Pause, Reset and Stop on an unknown timer → NOT_FOUND "Timer". Reset deletes the row.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `CookTimersTests`: `Running_past_its_end_is_done`; `Pausing_keeps_whats_left` (start at t, pause at t+100 s on a 480 s timer → 380); `Starting_a_paused_timer_resumes_it`; `Starting_a_stopped_timer_restarts_it_full`; `Pausing_a_done_timer_stops_it`.
   - `CookSessionStepsApiTests`:
     - `Claiming_shows_you_on_the_step_and_bumps_the_version`.
@@ -309,9 +309,9 @@ tests/Mise.EndToEndTests/     CookStartJourneyTests, CookModeJourneyTests, CookL
     - `A_step_without_a_timer_cannot_start_one`.
     - `A_free_timer_needs_a_label_and_minutes`.
     - `A_free_timer_runs`.
-- [ ] **Step 2: Run to fail** (unit `--filter FullyQualifiedName~CookTimers`, integration `--filter FullyQualifiedName~CookSessionSteps|FullyQualifiedName~CookSessionTimers`).
-- [ ] **Step 3: Implement** `CookTimers`, the eight handlers, and the timer and step fields in `ContractAsync`.
-- [ ] **Step 4: Run to pass**, the same filters.
+- [x] **Step 2: Run to fail** (unit `--filter FullyQualifiedName~CookTimers`, integration `--filter FullyQualifiedName~CookSessionSteps|FullyQualifiedName~CookSessionTimers`).
+- [x] **Step 3: Implement** `CookTimers`, the eight handlers, and the timer and step fields in `ContractAsync`.
+- [x] **Step 4: Run to pass**, the same filters.
 - [ ] **Step 5: Build, verdicts, commit.** `scripts/test.sh unit`, `scripts/test.sh integration`. `git commit -m "Cook sessions: claim, release and complete steps, tick ingredients, shared timers"` (+ trailer).
 
 **Notes (Task 3, as built)**
