@@ -22,8 +22,8 @@
             }
             else if (first.Kind is MealKind.Recipe or MealKind.Unspecified && first.RecipeId.Length > 0)
             {
-                <Button Href="@($"/recipes/{first.RecipeId}/prep")" Icon="IconName.Flame"
-                        data-panel hx-get="@($"/recipes/{first.RecipeId}/_prep")" hx-target="#panel-host" hx-swap="innerHTML">Start cooking</Button>
+                <Button Href="@StartCookingModel.PrepUrl(first)" Icon="IconName.Flame"
+                        data-panel hx-get="@StartCookingModel.PrepUrl(first, fragment: true)" hx-target="#panel-host" hx-swap="innerHTML">Start cooking</Button>
                 <Button Href="@($"/recipes/{first.RecipeId}")" Variant="ButtonVariant.Secondary" Icon="IconName.Book">Recipe</Button>
             }
             @if (Model.IsParent)

@@ -2,8 +2,10 @@ using System.Globalization;
 using Microsoft.AspNetCore.Mvc;
 using Mise.Contracts.Cooking.V1;
 using Mise.Contracts.Household.V1;
+using Mise.Contracts.Plans.V1;
 using Mise.Contracts.Recipes.V1;
 using Mise.Server.Cooking;
+using Mise.Server.Plans;
 
 namespace Mise.Server.Web;
 
@@ -28,18 +30,59 @@ public sealed class StartCookingQuery
     [FromQuery(Name = "serve")] public string? Serve { get; set; }
     /// <summary>When "now" was pressed (ISO UTC), pinned so a reload keeps the same timeline.</summary>
     [FromQuery(Name = "started")] public string? Started { get; set; }
-    /// <summary>1 = open the timeline (the sheet's "Start cooking").</summary>
+    /// <summary>1 = the sheet's "Start cooking" without JavaScript: the "Ready to start" confirmation.</summary>
     [FromQuery(Name = "start")] public int? Start { get; set; }
+    /// <summary>Who's ticked under "Who's cooking" (person ids).</summary>
+    [FromQuery(Name = "cook")] public string[]? Cook { get; set; }
+    /// <summary>"1" when the sheet showed "Who's cooking", so no <see cref="Cook"/> means just you.</summary>
+    [FromQuery(Name = "cooks_posted")] public string? CooksPosted { get; set; }
+    /// <summary>Extra portions to cook and freeze, as typed (0 to 100).</summary>
+    [FromQuery(Name = "extra")] public string? Extra { get; set; }
+    /// <summary>The planned meal being cooked (its id): it pre-fills who's eating, servings and extra.</summary>
+    [FromQuery(Name = "entry")] public string? Entry { get; set; }
+    /// <summary>The Saturday of the meal's week (yyyy-MM-dd), where the sheet finds <see cref="Entry"/>.</summary>
+    [FromQuery(Name = "week")] public string? Week { get; set; }
+    /// <summary>Why starting failed, shown on the sheet (the no-JS start's way back).</summary>
+    [FromQuery(Name = "error")] public string? Error { get; set; }
+
+    /// <summary>The same fields from a posted form (the start and confirm posts), named as in the address.</summary>
+    public static StartCookingQuery FromForm(IFormCollection form)
+    {
+        static string? One(IFormCollection f, string key) => f.TryGetValue(key, out var v) && v.Count > 0 ? v[0] : null;
+        static string[]? Many(IFormCollection f, string key) => f.TryGetValue(key, out var v) ? v.Where(x => x is not null).Select(x => x!).ToArray() : null;
+        return new StartCookingQuery
+        {
+            Eater = Many(form, "eater"), EatersPosted = One(form, "eaters_posted"), Servings = One(form, "servings"), Kg = One(form, "kg"),
+            Doneness = One(form, "doneness"), When = One(form, "when"), Serve = One(form, "serve"), Started = One(form, "started"),
+            Cook = Many(form, "cook"), CooksPosted = One(form, "cooks_posted"), Extra = One(form, "extra"), Entry = One(form, "entry"),
+            Week = One(form, "week"),
+            // Starting is starting: "Start now" pins its moment as the confirmation would.
+            Start = 1,
+        };
+    }
 }
 
-/// <summary>What to ask <c>GetCookPlan</c> for.</summary>
-public sealed record CookRequest(int Servings, int WeightGrams, Doneness Doneness, DateTimeOffset? ServeTime, DateTimeOffset? StartTime, bool ServeTomorrow);
+/// <summary>What to ask <c>GetCookPlan</c> (for <see cref="Servings"/> + <see cref="Extra"/>) and <c>StartCookSession</c> for.</summary>
+public sealed record CookRequest(int Servings, int WeightGrams, Doneness Doneness, DateTimeOffset? ServeTime, DateTimeOffset? StartTime, bool ServeTomorrow,
+    int Extra = 0);
 
 /// <summary>The sheet's choices read from its address, with what they ask the API for (null while something is missing
 /// or wrong) and the field errors (keyed by the sheet's fields: kg, servings, doneness, serve).</summary>
 public sealed record StartCookingChoices(IReadOnlyList<string> Eating, bool EatersPosted, int AutoServings, int Servings, bool ServingsOverridden,
     string KgText, Doneness Doneness, string When, string Serve, string? Started, bool NeedsWeight, CookRequest? Request,
-    IReadOnlyDictionary<string, string> Errors, string? PinStarted);
+    IReadOnlyDictionary<string, string> Errors, string? PinStarted)
+{
+    /// <summary>Who's cooking (person ids): you by default. The API adds the caller to every session they start.</summary>
+    public IReadOnlyList<string> Cooking { get; init; } = [];
+    /// <summary>The sheet showed "Who's cooking".</summary>
+    public bool CooksPosted { get; init; }
+    /// <summary>Extra portions to cook and freeze (0 to 100).</summary>
+    public int Extra { get; init; }
+    /// <summary>The planned meal being cooked, when the sheet was opened from the plan.</summary>
+    public string? EntryId { get; init; }
+    /// <summary>The Saturday of the meal's week, as given.</summary>
+    public string? Week { get; init; }
+}
 
 /// <summary>
 /// The start sheet (m-start-cooking, m-start-roast, d-start-cooking): who's eating → servings, the weight and doneness
@@ -48,6 +91,38 @@ public sealed record StartCookingChoices(IReadOnlyList<string> Eating, bool Eate
 public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IReadOnlyList<Person> People, StartCookingChoices Choices,
     CookPlan? Plan, IReadOnlyDictionary<string, string> Errors, DateTimeOffset Now, TimeZoneInfo Zone)
 {
+    public const string ExtraError = "Freeze between 0 and 100 extra portions.";
+
+    /// <summary>The active cook session for this meal, when someone has already started it: the sheet offers to join.</summary>
+    public CookSession? Running { get; init; }
+
+    /// <summary>Who started <see cref="Running"/>: "Mum", or "Someone" when they are no longer in the household.</summary>
+    public string RunningName => People.FirstOrDefault(p => p.Id == Running?.StartedByPersonId)?.Name ?? "Someone";
+
+    /// <summary>Whether <see cref="Running"/> was started by the signed-in person.</summary>
+    public bool RunningIsMine => Running is not null && People.Any(p => p.IsMe && p.Id == Running.StartedByPersonId);
+
+    /// <summary>"5 + 4 to freeze", or "5".</summary>
+    public string ServesText => Choices.Extra > 0 ? $"{Choices.Servings} + {Choices.Extra} to freeze" : $"{Choices.Servings}";
+
+    /// <summary>The names of who's cooking, in the household's order: "Mum, Dad".</summary>
+    public string CookingNames => string.Join(", ", People.Where(p => Choices.Cooking.Contains(p.Id)).Select(p => p.Name));
+
+    /// <summary>What <c>StartCookSession</c> is asked for; null while the choices are incomplete or wrong.</summary>
+    public StartCookSessionRequest? StartRequest()
+    {
+        if (Choices.Request is not { } r || Errors.Count > 0) return null;
+        var request = new StartCookSessionRequest
+        {
+            RecipeId = Recipe.Id, MealEntryId = Choices.EntryId ?? "", Servings = r.Servings, ExtraToFreeze = r.Extra, WeightGrams = r.WeightGrams,
+            Doneness = r.Doneness,
+        };
+        if (r.ServeTime is { } serve) request.ServeTime = Google.Protobuf.WellKnownTypes.Timestamp.FromDateTimeOffset(serve);
+        if (r.StartTime is { } start) request.StartTime = Google.Protobuf.WellKnownTypes.Timestamp.FromDateTimeOffset(start);
+        request.CookPersonIds.AddRange(Choices.Cooking);
+        return request;
+    }
+
     /// <summary>The serve time the sheet offers until it has passed.</summary>
     public const string DefaultServe = "18:30";
 
@@ -80,9 +155,17 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
     /// </summary>
     public string Url(bool start, string path = "prep", string? when = null, bool resetServings = false)
     {
+        var query = Fields(when, resetServings).Select(f => $"{f.Key}={Uri.EscapeDataString(f.Value)}").ToList();
+        if (start) query.Add("start=1");
+        return $"/recipes/{Uri.EscapeDataString(Recipe.Id)}/{path}?{string.Join("&", query)}";
+    }
+
+    /// <summary>The choices as the address's fields, in its order (no "start"): "Ready to start" posts them as hidden inputs.</summary>
+    public IReadOnlyList<KeyValuePair<string, string>> Fields(string? when = null, bool resetServings = false)
+    {
         var c = Choices;
-        var query = new List<string>();
-        void Add(string key, string value) => query.Add($"{key}={Uri.EscapeDataString(value)}");
+        var query = new List<KeyValuePair<string, string>>();
+        void Add(string key, string value) => query.Add(new(key, value));
 
         var everyone = People.Count == c.Eating.Count;
         if (c.EatersPosted && !everyone)
@@ -94,12 +177,32 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
         if (c.ServingsOverridden && !resetServings) Add("servings", c.Servings.ToString(CultureInfo.InvariantCulture));
         if (c.NeedsWeight && c.KgText.Trim().Length > 0) Add("kg", c.KgText.Trim());
         if (Profile is not null && c.Doneness != Doneness.Unspecified) Add("doneness", c.Doneness.ToString());
+        if (c.CooksPosted)
+        {
+            Add("cooks_posted", "1");
+            foreach (var id in c.Cooking) Add("cook", id);
+        }
+
+        if (c.Extra > 0 || c.EntryId is not null) Add("extra", c.Extra.ToString(CultureInfo.InvariantCulture));
+        if (c.EntryId is { } entry)
+        {
+            Add("entry", entry);
+            if (c.Week is { Length: > 0 } week) Add("week", week);
+        }
+
         var w = when ?? c.When;
         Add("when", w);
         if (w == "at") Add("serve", c.Serve);
         else if (when is null && (c.PinStarted ?? c.Started) is { } started) Add("started", started);
-        if (start) Add("start", "1");
-        return $"/recipes/{Uri.EscapeDataString(Recipe.Id)}/{path}?{string.Join("&", query)}";
+        return query;
+    }
+
+    /// <summary>The start sheet for a planned recipe meal, pre-filled from it: the page (no JS) or, with
+    /// <paramref name="fragment"/>, the panel htmx opens over the page.</summary>
+    public static string PrepUrl(MealEntry entry, bool fragment = false)
+    {
+        var week = Weeks.TryParse(entry.Date, out var date) ? $"&week={Weeks.ToText(Weeks.StartOf(date))}" : "";
+        return $"/recipes/{Uri.EscapeDataString(entry.RecipeId)}/{(fragment ? "_prep" : "prep")}?entry={Uri.EscapeDataString(entry.Id)}{week}";
     }
 
     /// <summary>Medium rare, else medium, else the guide's first timing.</summary>
@@ -113,16 +216,35 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
     /// <summary>Reads the sheet's choices (pure). Nobody ticked is nobody; a serve time already gone is tomorrow;
     /// "now" without a pinned start pins one only when starting.</summary>
     public static StartCookingChoices Resolve(StartCookingQuery q, Recipe recipe, RoastProfile? profile, IReadOnlyList<Person> people,
-        DateTimeOffset now, TimeZoneInfo zone)
+        DateTimeOffset now, TimeZoneInfo zone, MealEntry? entry = null)
     {
         var errors = new Dictionary<string, string>();
+        // Only a planned recipe meal can be cooked; anything else is cooked from the recipe alone.
+        if (entry is not null && (entry.Id != q.Entry || entry.RecipeId != recipe.Id)) entry = null;
 
         var posted = q.EatersPosted is "1" or "true";
         var ticked = (q.Eater ?? []).ToHashSet(StringComparer.Ordinal);
-        IReadOnlyList<string> eating = posted ? people.Where(p => ticked.Contains(p.Id)).Select(p => p.Id).ToList() : people.Select(p => p.Id).ToList();
+        var entryEating = entry is null ? null : people.Where(p => entry.EatingIds.Contains(p.Id)).Select(p => p.Id).ToList();
+        IReadOnlyList<string> eating = posted ? people.Where(p => ticked.Contains(p.Id)).Select(p => p.Id).ToList()
+            : entryEating ?? people.Select(p => p.Id).ToList();
         var auto = people.Count > 0 ? RecipeEatersQuery.Serves(people, eating, recipe.Servings) : Math.Max(recipe.Servings, 1);
+        // The meal's own servings (typed by a parent, or worked out on the plan) hold while its eaters are the ones ticked.
+        if (entry is { Servings: >= 1 and <= 100 } && entryEating is not null && eating.ToHashSet().SetEquals(entryEating)) auto = entry.Servings;
         var typed = int.TryParse(q.Servings?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) && n is >= 1 and <= 100 ? n : (int?)null;
         var servings = typed ?? auto;
+
+        var me = people.FirstOrDefault(p => p.IsMe)?.Id;
+        var cooksPosted = q.CooksPosted is "1" or "true";
+        var cooksTicked = (q.Cook ?? []).ToHashSet(StringComparer.Ordinal);
+        IReadOnlyList<string> cooking = cooksPosted ? people.Where(p => cooksTicked.Contains(p.Id)).Select(p => p.Id).ToList() : [];
+        if (cooking.Count == 0 && me is not null) cooking = [me];
+
+        var extra = entry?.ExtraToFreeze ?? 0;
+        if (!string.IsNullOrWhiteSpace(q.Extra))
+        {
+            if (int.TryParse(q.Extra.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var x) && x is >= 0 and <= 100) extra = x;
+            else errors["extra"] = ExtraError;
+        }
 
         var needsWeight = NeedsWeight(recipe);
         var kgText = q.Kg ?? "";
@@ -180,9 +302,12 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
             if (q.Start == 1) pin = now.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
         }
 
-        var request = errors.Count == 0 && !weightMissing ? new CookRequest(servings, grams, doneness, serveTime, startTime, tomorrow) : null;
+        var request = errors.Count == 0 && !weightMissing ? new CookRequest(servings, grams, doneness, serveTime, startTime, tomorrow, extra) : null;
         return new StartCookingChoices(eating, posted, auto, servings, typed is not null, kgText, doneness, when, serveText, started, needsWeight,
-            request, errors, pin);
+            request, errors, pin)
+        {
+            Cooking = cooking, CooksPosted = cooksPosted, Extra = extra, EntryId = entry?.Id, Week = entry is null ? null : q.Week,
+        };
     }
 
     /// <summary>
@@ -196,14 +321,23 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
         if (recipe is null) return null;
         var profile = recipe.RoastProfileId.Length > 0 ? await api.GetRoastProfileAsync(recipe.RoastProfileId, ct) : null;
         var people = await api.ListPeopleAsync(ct);
-        var choices = Resolve(q, recipe, profile, people, now, zone);
+        var entry = await FindEntryAsync(api, q, recipe.Id, now, zone, ct);
+        var choices = Resolve(q, recipe, profile, people, now, zone, entry);
         var errors = new Dictionary<string, string>(choices.Errors);
+        if (q.Error is { Length: > 0 } error) errors[""] = error.Length > 300 ? error[..300] : error;
+        CookSession? running = null;
+        if (choices.EntryId is { } entryId)
+        {
+            running = (await api.ListCookSessionsAsync(ct)).FirstOrDefault(s => s.MealEntryId == entryId && s.State == CookSessionState.Active);
+        }
+
         CookPlan? plan = null;
         if (choices.Request is { } r)
         {
             try
             {
-                plan = await api.GetCookPlanAsync(recipe.Id, r.Servings, r.WeightGrams, r.Doneness, r.ServeTime, r.StartTime, ct);
+                // Extra to freeze scales the whole recipe (the plan is for servings + extra).
+                plan = await api.GetCookPlanAsync(recipe.Id, r.Servings + r.Extra, r.WeightGrams, r.Doneness, r.ServeTime, r.StartTime, ct);
             }
             catch (ApiValidationException e)
             {
@@ -216,7 +350,21 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
             }
         }
 
-        return new StartCookingModel(recipe, profile, people, choices, plan, errors, now, zone);
+        return new StartCookingModel(recipe, profile, people, choices, plan, errors, now, zone) { Running = running };
+    }
+
+    /// <summary>The planned recipe meal <see cref="StartCookingQuery.Entry"/> names, if it is still there to cook: searched in
+    /// the week given (else this week) and the week before.</summary>
+    private static async Task<MealEntry?> FindEntryAsync(MiseApiClient api, StartCookingQuery q, string recipeId, DateTimeOffset now, TimeZoneInfo zone,
+        CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(q.Entry)) return null;
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
+        var week = Weeks.StartOf(Weeks.TryParse(q.Week, out var w) ? w : today);
+        var entry = await new WeekCache(api, today, ct).FindAsync(q.Entry, week);
+        return entry is { Status: MealEntryStatus.Planned, Kind: MealKind.Recipe or MealKind.Unspecified, Cooked: false } && entry.RecipeId == recipeId
+            ? entry
+            : null;
     }
 
     private static DateTimeOffset AtLocal(DateOnly day, TimeOnly at, TimeZoneInfo zone)

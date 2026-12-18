@@ -1,0 +1,43 @@
+@* "Ready to start": the start sheet's "Start cooking" without JavaScript (/recipes/{id}/prep?...&start=1). The sheet is
+   a GET form, and an antiforgery token must never ride in a GET address, so its button lands here: a summary of the
+   choices and a POST form of hidden fields mirroring them, whose "Start cooking" starts the session. "Change" goes back
+   to the sheet with every choice kept. A roast shows its timeline too, so the times can be checked before starting. *@
+@{
+    var plan = Model.Plan!;
+    var roast = plan.Roast is not null && Model.Profile is not null;
+}
+<Card Variant="CardVariant.Plain" class="start-confirm" aria-labelledby="start-confirm-title">
+    <h2 class="t-h2" id="start-confirm-title">Ready to start</h2>
+    <ul class="start-confirm__lines">
+        <li>Serves @Model.ServesText</li>
+        <li>@CookPlanText.Summary(plan, Model.Zone, Model.Today)</li>
+        @if (roast)
+        {
+            <li>@Kg(plan.WeightGrams) kg · @RoastCalculator.DonenessName(plan.Doneness).ToLowerInvariant() · probe @plan.Roast!.TargetCoreC °C</li>
+        }
+        @if (Model.CookingNames.Length > 0)
+        {
+            <li>Who's cooking: @Model.CookingNames</li>
+        }
+    </ul>
+    @if (roast)
+    {
+        <CookTimeline Rows="CookPlanText.Rows(plan, Model.Profile, Model.Zone)" />
+    }
+    <form method="post" action="/cook/sessions" class="start-confirm__actions">
+        <AntiforgeryToken />
+        <input type="hidden" name="recipe" value="@Model.Recipe.Id" />
+        @foreach (var field in Model.Fields())
+        {
+            <input type="hidden" name="@field.Key" value="@field.Value" />
+        }
+        <Button Size="UiSize.Lg" Icon="IconName.Flame">Start cooking</Button>
+        <Button Href="@Model.Url(start: false)" Variant="ButtonVariant.Secondary" Size="UiSize.Lg">Change</Button>
+    </form>
+</Card>
+
+@code {
+    [Parameter, EditorRequired] public StartCookingModel Model { get; set; } = null!;
+
+    private static string Kg(int grams) => (grams / 1000.0).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+}

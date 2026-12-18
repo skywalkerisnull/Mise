@@ -471,7 +471,7 @@ tests/Mise.EndToEndTests/     CookStartJourneyTests, CookModeJourneyTests, CookL
   - **Cook something else**: the recipe search (`/recipes/_results`, as the Recipes page uses it; placeholder "Search {n} recipes"), and a `.row` link "What can we make?".
 - `AppNav`: the sidebar gets `WhatCanWeMake = ("What can we make", "/what-can-we-make", Search, ["/what-can-we-make"])` and `Cook = ("Cook", "/cook", Flame, ["/cook"])`, in the order Plan, Recipes, What can we make, Cook, Shopping, … (as `flow-sitemap`). The tabs' Recipes covers `["/recipes", "/what-can-we-make"]`.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `StartCookingQueryTests`: `Cooking_defaults_to_me`; `Nobody_cooking_posted_means_just_me` (the API adds the caller); `A_meal_entry_prefills_eaters_servings_and_extra`; `Extra_is_0_to_100`.
   - `CookingComponentTests`:
     - `The_sheet_asks_whos_cooking_and_extra_to_freeze` (`input[name=cook]` per person, `#extra`).
@@ -486,12 +486,47 @@ tests/Mise.EndToEndTests/     CookStartJourneyTests, CookModeJourneyTests, CookL
     - `A_second_person_joins_from_cooking_now` (B sees "Join Ashley" → joins → session; also no-JS).
     - `The_old_cook_address_finds_what_can_we_make` (`/cook?with=eggs` → `/what-can-we-make?with=eggs`).
   - Update `StartCookingJourneyTests`' start=1 expectations to "Ready to start".
-- [ ] **Step 2: Run to fail** (unit `--filter FullyQualifiedName~StartCookingQuery|FullyQualifiedName~CookingComponent|FullyQualifiedName~AppNav`; e2e `--filter FullyQualifiedName~CookStart`).
-- [ ] **Step 3: Implement** the client calls, the query and model changes, the sheet, `StartConfirm`, the endpoints, the Cook tab, the move, the nav, and the plan links. The session page itself is Task 7. Until then `/cook/sessions/{id}` is a minimal `CookSession.razor` with the title h1 and "Leave cook mode", which Task 7 replaces.
-- [ ] **Step 4: Run to pass**, the same filters, plus `--filter FullyQualifiedName~StartCooking|FullyQualifiedName~Kitchen|FullyQualifiedName~LayoutSweep` (e2e).
-- [ ] **Step 5: Build, verdicts, commit.** `scripts/test.sh unit`, `scripts/test.sh e2e`. `git commit -m "Start a cook session from the sheet or the Cook tab; What can we make moves under Recipes"` (+ trailer).
+- [x] **Step 2: Run to fail** (unit `--filter FullyQualifiedName~StartCookingQuery|FullyQualifiedName~CookingComponent|FullyQualifiedName~AppNav`; e2e `--filter FullyQualifiedName~CookStart`).
+- [x] **Step 3: Implement** the client calls, the query and model changes, the sheet, `StartConfirm`, the endpoints, the Cook tab, the move, the nav, and the plan links. The session page itself is Task 7. Until then `/cook/sessions/{id}` is a minimal `CookSession.razor` with the title h1 and "Leave cook mode", which Task 7 replaces.
+- [x] **Step 4: Run to pass**, the same filters, plus `--filter FullyQualifiedName~StartCooking|FullyQualifiedName~Kitchen|FullyQualifiedName~LayoutSweep` (e2e).
+- [x] **Step 5: Build, verdicts, commit.** `scripts/test.sh unit`, `scripts/test.sh e2e`. `git commit -m "Start a cook session from the sheet or the Cook tab; What can we make moves under Recipes"` (+ trailer).
 
 **Notes (Task 6, as built)**
+
+- Red: the unit tests failed to compile (no `Cooking`, `Extra`, `EntryId`, `StartConfirm`, `Running`), and the
+  `AppNav` tests failed on the old order. Green with the same filters, then `CookStart`, `StartCooking`, `Kitchen`,
+  `LayoutSweep` and `Shell` (e2e). All diagnostic `dotnet test`, not a verdict.
+- The session page is `Pages/CookSessionPage.razor`, not `Pages/CookSession.razor`: a component named `CookSession`
+  in `Components.Pages` hides the contract's `CookSession` from every page (Cook.razor would not compile). Task 7
+  modifies `CookSessionPage.razor`.
+- `CookText.cs` (`JoinLabel`, `Names`, `Live`, `Started`, `CurrentStep`, `StepOf`, `Cooks`, `StarterName`), its
+  `CookTextTests`, and `Session/LiveChip.razor` and `Session/StepProgress.razor` were created here, because the Cook
+  tab's "Cooking now" needs them. Task 7 extends them rather than creating them.
+- `entry=` links also carry `week=` (the Saturday of the meal's week): there is no GetMealEntry, so the sheet finds the
+  entry in that week (or the week before) with the existing `WeekCache`, as the move panels do.
+  `StartCookingModel.PrepUrl(entry, fragment)` builds both links; `TonightCard`, `DayPanel` and `BoardCard` use it.
+- With an entry, the meal's servings hold while the ticked eaters are the meal's own (the form always posts its
+  eaters back); a different set works servings out from the eaters as before. Extra comes from the entry unless
+  `extra=` is given; `extra` outside 0–100 is a field error ("Freeze between 0 and 100 extra portions.").
+- Nobody ticked under "Who's cooking" resolves to you (the API adds the caller anyway). The sub-line under each cook is
+  `PeopleText.RoleText` ("Parent", "Child, 9").
+- `#start-af` (in `StartCookingPanel`, outside the GET form) is a hidden POST form with the token. The htmx Start
+  includes it, and the sheet's "Join {Name}" button submits it without JavaScript (`form="start-af"` +
+  `formaction`), so no form is nested in the GET form. Starting yourself twice shows "You're already cooking this."
+  and "Back to it".
+- `POST /cook/sessions` reads the posted form (`StartCookingQuery.FromForm`), re-loads the sheet's model and starts
+  from `StartCookingModel.StartRequest()`. Both posts carry `RequireAntiforgeryTokenAttribute` explicitly (they bind
+  `IFormCollection`). A refused start under htmx re-renders the sheet (`HX-Retarget: #start-panel form.start-sheet`).
+- "Ready to start" also shows a roast's timeline (`CookTimeline`, not live) and a "3 kg · rare · probe 60 °C" line,
+  so `KitchenJourneyTests.Starting_a_3kg_rib_eye_lays_out_the_whole_timeline` still checks the roast times there
+  (now without JavaScript, since with JavaScript Start goes straight into a session).
+  `StartCookingJourneyTests.The_countdown_runs_with_javascript` was removed: the start=1 timeline it watched is gone,
+  and the roast countdown returns with the session timeline in Task 9 (`/cook/sessions/{id}/timeline`), whose tests
+  should cover it. `CookTimelineView` is kept, unused, for Task 9.
+- Cook tab: several planned dinners tonight each get their own Start/Join; a cooked recipe meal counts as nothing to
+  cook. Extra e2e test beyond the plan: `A_meal_someone_is_cooking_offers_to_join_them` (Call 7 on the Cook tab and
+  the sheet). The Shell sidebar check now includes "Cook".
+- `dotnet build Mise.slnx`: 0 warnings, 0 errors. No proto changed, so `buf` was not re-run.
 
 ---
 

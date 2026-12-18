@@ -14,7 +14,7 @@
         }
         else
         {
-            <Alert><b>@CookPlanText.Scale(plan)</b><br />@CookPlanText.Summary(plan, Model.Zone, Model.Today)</Alert>
+            <Alert><b>@CookPlanText.Scale(plan)</b>@(Model.Choices.Extra > 0 ? $" ({Model.ServesText})" : "")<br />@CookPlanText.Summary(plan, Model.Zone, Model.Today)</Alert>
         }
 
         @if (plan.Roast is not null && Model.Profile is { } profile)

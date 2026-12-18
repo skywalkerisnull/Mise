@@ -18,7 +18,7 @@ public partial class ShellJourneyTests(E2eFixture fixture)
 
         var nav = MainNavigation(page);
         await Expect(nav).ToBeVisibleAsync();
-        string[] links = ["Plan", "Recipes", "What can we make", "Shopping", "Pantry", "Freezer", "Roast guides"];
+        string[] links = ["Plan", "Recipes", "What can we make", "Cook", "Shopping", "Pantry", "Freezer", "Roast guides"];
         foreach (var link in links)
         {
             await Expect(nav.GetByRole(AriaRole.Link, new() { Name = link })).ToBeVisibleAsync();

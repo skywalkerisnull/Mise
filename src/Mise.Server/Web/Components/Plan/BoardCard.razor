@@ -37,8 +37,8 @@
     {
         @if (StartCooking)
         {
-            <Button Href="@($"/recipes/{Entry.RecipeId}/prep")" Size="UiSize.Sm" Variant="ButtonVariant.Secondary"
-                    data-panel hx-get="@($"/recipes/{Entry.RecipeId}/_prep")" hx-target="#panel-host" hx-swap="innerHTML">Start cooking</Button>
+            <Button Href="@StartCookingModel.PrepUrl(Entry)" Size="UiSize.Sm" Variant="ButtonVariant.Secondary"
+                    data-panel hx-get="@StartCookingModel.PrepUrl(Entry, fragment: true)" hx-target="#panel-host" hx-swap="innerHTML">Start cooking</Button>
         }
         else
         {

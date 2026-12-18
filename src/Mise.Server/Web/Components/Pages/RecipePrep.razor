@@ -5,8 +5,9 @@
 @inject NavigationManager Nav
 
 @* The start sheet's no-JS page: the recipe's header with the sheet rendered open in #panel-host (panel.js makes it
-   modal). start=1 ("Start cooking") opens the timeline (CookTimelineView); "Start now" pins its start in the address
-   first. With anything missing or wrong, start=1 falls back to the sheet showing why. *@
+   modal). start=1 ("Start cooking") shows "Ready to start" (StartConfirm), whose POST starts the session; "Start now"
+   pins its start in the address first. With anything missing or wrong, or the meal already being cooked, start=1
+   falls back to the sheet showing why. entry= (from the plan and the Cook tab) pre-fills it from the planned meal. *@
 @if (loaded)
 {
     @if (model is null)
@@ -16,10 +17,11 @@
             <Actions><Button Href="/recipes" Variant="ButtonVariant.Secondary">All recipes</Button></Actions>
         </EmptyState>
     }
-    else if (Start == 1 && model.Plan is not null && model.Errors.Count == 0)
+    else if (Start == 1 && model.Plan is not null && model.Errors.Count == 0 && model.Running is null)
     {
-        <PageTitle>Cooking @model.Recipe.Title · Mise</PageTitle>
-        <CookTimelineView Model="model" Now="model.Now" Zone="model.Zone" />
+        <PageTitle>Ready to start @model.Recipe.Title · Mise</PageTitle>
+        <PageHeader Title="@model.Recipe.Title" BackHref="@model.Url(start: false)" BackLabel="Back to the start sheet" />
+        <StartConfirm Model="model" />
     }
     else
     {
@@ -44,6 +46,12 @@
     [SupplyParameterFromQuery(Name = "serve")] public string? Serve { get; set; }
     [SupplyParameterFromQuery(Name = "started")] public string? Started { get; set; }
     [SupplyParameterFromQuery(Name = "start")] public string? StartText { get; set; }
+    [SupplyParameterFromQuery(Name = "cook")] public string[]? Cook { get; set; }
+    [SupplyParameterFromQuery(Name = "cooks_posted")] public string? CooksPosted { get; set; }
+    [SupplyParameterFromQuery(Name = "extra")] public string? Extra { get; set; }
+    [SupplyParameterFromQuery(Name = "entry")] public string? Entry { get; set; }
+    [SupplyParameterFromQuery(Name = "week")] public string? Week { get; set; }
+    [SupplyParameterFromQuery(Name = "error")] public string? Error { get; set; }
 
     private int? Start => StartText == "1" ? 1 : null;
     private bool loaded;
@@ -54,7 +62,7 @@
         var query = new StartCookingQuery
         {
             Eater = Eater, EatersPosted = EatersPosted, Servings = Servings, Kg = Kg, Doneness = Doneness, When = When, Serve = Serve,
-            Started = Started, Start = Start,
+            Started = Started, Start = Start, Cook = Cook, CooksPosted = CooksPosted, Extra = Extra, Entry = Entry, Week = Week, Error = Error,
         };
         model = await StartCookingModel.LoadAsync(Api, Id, query, Clock.GetUtcNow(), Weeks.Zone(Configuration), CancellationToken.None);
 

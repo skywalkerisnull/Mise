@@ -158,6 +158,100 @@ public class StartCookingQueryTests
         Assert.Equal(At(13, 30), pinned.Request!.StartTime);
     }
 
+    // Dad is signed in.
+    private static IReadOnlyList<Mise.Contracts.Household.V1.Person> WithMe()
+    {
+        var people = People();
+        people.Single(p => p.Id == "dad").IsMe = true;
+        return people;
+    }
+
+    private static StartCookingChoices ResolveAsDad(StartCookingQuery q, Mise.Contracts.Plans.V1.MealEntry? entry = null) =>
+        StartCookingModel.Resolve(q, Bolognese(), null, WithMe(), At(14, 0), Zone, entry);
+
+    private static Mise.Contracts.Plans.V1.MealEntry Entry()
+    {
+        var e = new Mise.Contracts.Plans.V1.MealEntry
+        {
+            Id = "e1", RecipeId = "r1", Date = "2026-12-20", Slot = Mise.Contracts.Plans.V1.MealSlot.Dinner, Servings = 5, ServingsFixed = true,
+            ExtraToFreeze = 4, Kind = Mise.Contracts.Plans.V1.MealKind.Recipe, Status = Mise.Contracts.Plans.V1.MealEntryStatus.Planned,
+        };
+        e.EatingIds.AddRange(["mum", "dad", "ella"]);
+        return e;
+    }
+
+    [Fact]
+    public void Cooking_defaults_to_me()
+    {
+        var c = ResolveAsDad(new StartCookingQuery());
+
+        Assert.Equal(["dad"], c.Cooking);
+        Assert.False(c.CooksPosted);
+        Assert.Equal(0, c.Extra);
+        Assert.Null(c.EntryId);
+
+        Assert.Equal(["mum", "ella"], ResolveAsDad(new StartCookingQuery { CooksPosted = "1", Cook = ["mum", "ella", "nobody-here"] }).Cooking);
+    }
+
+    [Fact]
+    public void Nobody_cooking_posted_means_just_me()
+    {
+        // The API adds the caller to every session they start, so nobody ticked is just you.
+        var c = ResolveAsDad(new StartCookingQuery { CooksPosted = "1", Cook = [] });
+
+        Assert.Equal(["dad"], c.Cooking);
+    }
+
+    [Fact]
+    public void A_meal_entry_prefills_eaters_servings_and_extra()
+    {
+        var c = ResolveAsDad(new StartCookingQuery { Entry = "e1" }, Entry());
+
+        Assert.Equal("e1", c.EntryId);
+        Assert.Equal(["mum", "dad", "ella"], c.Eating);
+        Assert.Equal(5, c.Servings);
+        Assert.False(c.ServingsOverridden);
+        Assert.Equal(4, c.Extra);
+        Assert.Equal(5, c.Request!.Servings);
+        Assert.Equal(4, c.Request.Extra);
+
+        // The sheet posts its eaters back: the same people keep the meal's servings; others work them out.
+        var same = ResolveAsDad(new StartCookingQuery { Entry = "e1", EatersPosted = "1", Eater = ["mum", "dad", "ella"], Extra = "4" }, Entry());
+        Assert.Equal(5, same.Servings);
+        var fewer = ResolveAsDad(new StartCookingQuery { Entry = "e1", EatersPosted = "1", Eater = ["mum"], Extra = "2" }, Entry());
+        Assert.Equal(1, fewer.Servings);
+        Assert.Equal(2, fewer.Extra);
+        Assert.Equal(3, ResolveAsDad(new StartCookingQuery { Entry = "e1", Servings = "3" }, Entry()).Servings);
+    }
+
+    [Theory]
+    [InlineData("0", 0)]
+    [InlineData("100", 100)]
+    [InlineData("", 0)]
+    public void Extra_is_0_to_100(string extra, int expected)
+    {
+        var c = ResolveAsDad(new StartCookingQuery { Extra = extra });
+        Assert.Equal(expected, c.Extra);
+        Assert.Empty(c.Errors);
+
+        foreach (var wild in new[] { "-1", "101", "lots" })
+        {
+            var bad = ResolveAsDad(new StartCookingQuery { Extra = wild });
+            Assert.Equal("Freeze between 0 and 100 extra portions.", bad.Errors["extra"]);
+            Assert.Null(bad.Request);
+        }
+    }
+
+    [Fact]
+    public void The_address_keeps_the_cooks_the_extra_and_the_meal()
+    {
+        var q = new StartCookingQuery { CooksPosted = "1", Cook = ["dad", "ella"], Extra = "4", Entry = "e1", Week = "2026-12-19", When = "at", Serve = "18:30" };
+        var model = new StartCookingModel(Bolognese(), null, WithMe(), ResolveAsDad(q, Entry()), null, new Dictionary<string, string>(), At(14, 0), Zone);
+
+        Assert.Equal("/recipes/r1/prep?cooks_posted=1&cook=dad&cook=ella&extra=4&entry=e1&week=2026-12-19&when=at&serve=18%3A30",
+            model.Url(start: false));
+    }
+
     [Fact]
     public void The_address_keeps_every_choice()
     {

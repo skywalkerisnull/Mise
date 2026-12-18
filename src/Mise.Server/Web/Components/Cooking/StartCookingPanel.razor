@@ -1,8 +1,10 @@
 @* "Start cooking" (m-start-cooking, m-start-roast, d-start-cooking): a Panel, a sheet on phone and a wide two-column
    drawer on desktop, holding StartCookingSheet (the GET form). Rendered Open by the /recipes/{id}/prep page; closed
-   as the _prep fragment. *@
+   as the _prep fragment. #start-af sits outside the sheet's GET form: it holds the antiforgery token the sheet's
+   htmx "Start cooking" includes, and it is the POST form the "Join {Name}" button submits without JavaScript. *@
 <Overlay Kind="OverlayKind.Panel" Id="start-panel" Title="Start cooking" Subtitle="@Subtitle" Open="Open" class="panel--wide">
     <StartCookingSheet Model="Model" />
+    <form id="start-af" method="post" hidden><AntiforgeryToken /></form>
 </Overlay>
 
 @code {

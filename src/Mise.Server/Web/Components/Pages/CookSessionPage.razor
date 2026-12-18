@@ -1,0 +1,37 @@
+@page "/cook/sessions/{Id}"
+@inject MiseApiClient Api
+
+@* A cook session's page. For now its title and the way back; Task 7 makes it cook mode (CookLayout, one step at a
+   time, all steps, ingredients, timers and claims). *@
+@if (loaded)
+{
+    @if (session is null)
+    {
+        <PageTitle>Not found · Mise</PageTitle>
+        <EmptyState Title="Cook session not found" Icon="IconName.Flame" IsPageTitle="true">
+            <Actions><Button Href="/cook" Variant="ButtonVariant.Secondary">Back to Cook</Button></Actions>
+        </EmptyState>
+    }
+    else
+    {
+        <PageTitle>Cooking @session.Title · Mise</PageTitle>
+        <PageHeader Title="@session.Title" Sub="@CookText.StepOf(session)">
+            <Actions>
+                <Button Href="/cook" Variant="ButtonVariant.Secondary">Leave cook mode</Button>
+            </Actions>
+        </PageHeader>
+    }
+}
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+
+    private bool loaded;
+    private CookSession? session;
+
+    protected override async Task OnInitializedAsync()
+    {
+        session = await Api.GetCookSessionAsync(Id);
+        loaded = true;
+    }
+}

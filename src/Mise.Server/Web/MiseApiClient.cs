@@ -241,6 +241,69 @@ public sealed class MiseApiClient(HttpClient http)
         return SendAsync<CookPlan>(HttpMethod.Get, url, null, ct);
     }
 
+    public Task<CookSession> StartCookSessionAsync(StartCookSessionRequest request, CancellationToken ct = default) =>
+        SendAsync<CookSession>(HttpMethod.Post, "v1/cook-sessions", request, ct);
+
+    /// <summary>The session, or null when there is no such session.</summary>
+    public async Task<CookSession?> GetCookSessionAsync(string id, CancellationToken ct = default)
+    {
+        try
+        {
+            return await SendAsync<CookSession>(HttpMethod.Get, $"v1/cook-sessions/{Uri.EscapeDataString(id)}", null, ct);
+        }
+        catch (ApiNotFoundException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The active sessions started in the last 24 hours, newest first.</summary>
+    public async Task<IReadOnlyList<CookSession>> ListCookSessionsAsync(CancellationToken ct = default) =>
+        (await SendAsync<ListCookSessionsResponse>(HttpMethod.Get, "v1/cook-sessions", null, ct)).Sessions;
+
+    public Task<CookSession> JoinCookSessionAsync(string id, CancellationToken ct = default) =>
+        SendAsync<CookSession>(HttpMethod.Post, $"v1/cook-sessions/{Uri.EscapeDataString(id)}:join", new JoinCookSessionRequest { Id = id }, ct);
+
+    public Task<CookSession> ClaimCookStepAsync(string id, int number, CancellationToken ct = default) =>
+        SendAsync<CookSession>(HttpMethod.Post, $"{Session(id)}/steps/{number}:claim", new ClaimCookStepRequest { SessionId = id, Number = number }, ct);
+
+    public Task<CookSession> ReleaseCookStepAsync(string id, int number, CancellationToken ct = default) =>
+        SendAsync<CookSession>(HttpMethod.Post, $"{Session(id)}/steps/{number}:release", new ReleaseCookStepRequest { SessionId = id, Number = number }, ct);
+
+    public Task<CookSession> CompleteCookStepAsync(string id, int number, bool reopen, CancellationToken ct = default) =>
+        SendAsync<CookSession>(HttpMethod.Post, $"{Session(id)}/steps/{number}:complete",
+            new CompleteCookStepRequest { SessionId = id, Number = number, Reopen = reopen }, ct);
+
+    public Task<CookSession> TickCookIngredientAsync(string id, int index, bool ticked, CancellationToken ct = default) =>
+        SendAsync<CookSession>(HttpMethod.Post, $"{Session(id)}/ingredients/{index}:tick",
+            new TickCookIngredientRequest { SessionId = id, Index = index, Ticked = ticked }, ct);
+
+    /// <summary>Starts (or resumes, or restarts) a timer: give <paramref name="timerId"/>, or <paramref name="step"/>, or a
+    /// <paramref name="label"/> and <paramref name="minutes"/> for a free timer.</summary>
+    public Task<CookSession> StartCookTimerAsync(string id, string? timerId, int? step, string? label, int? minutes, CancellationToken ct = default)
+    {
+        var request = new StartCookTimerRequest { SessionId = id, TimerId = timerId ?? "", StepNumber = step ?? 0, Label = label ?? "", Minutes = minutes ?? 0 };
+        return SendAsync<CookSession>(HttpMethod.Post, $"{Session(id)}/timers:start", request, ct);
+    }
+
+    public Task<CookSession> PauseCookTimerAsync(string id, string timerId, CancellationToken ct = default) =>
+        SendAsync<CookSession>(HttpMethod.Post, $"{Session(id)}/timers/{Uri.EscapeDataString(timerId)}:pause",
+            new PauseCookTimerRequest { SessionId = id, TimerId = timerId }, ct);
+
+    public Task<CookSession> ResetCookTimerAsync(string id, string timerId, CancellationToken ct = default) =>
+        SendAsync<CookSession>(HttpMethod.Post, $"{Session(id)}/timers/{Uri.EscapeDataString(timerId)}:reset",
+            new ResetCookTimerRequest { SessionId = id, TimerId = timerId }, ct);
+
+    public Task<CookSession> StopCookTimerAsync(string id, string timerId, CancellationToken ct = default) =>
+        SendAsync<CookSession>(HttpMethod.Post, $"{Session(id)}/timers/{Uri.EscapeDataString(timerId)}:stop",
+            new StopCookTimerRequest { SessionId = id, TimerId = timerId }, ct);
+
+    public Task<CookSession> FinishCookSessionAsync(string id, bool markCooked, int freeze, string note, CancellationToken ct = default) =>
+        SendAsync<CookSession>(HttpMethod.Post, $"v1/cook-sessions/{Uri.EscapeDataString(id)}:finish",
+            new FinishCookSessionRequest { Id = id, MarkCooked = markCooked, FreezePortions = freeze, Note = note }, ct);
+
+    private static string Session(string id) => $"v1/cook-sessions/{Uri.EscapeDataString(id)}";
+
     public Task<ShoppingList> GetShoppingListAsync(string weekStart, CancellationToken ct = default) =>
         SendAsync<ShoppingList>(HttpMethod.Get, $"v1/weeks/{Uri.EscapeDataString(weekStart)}/shopping-list", null, ct);
 

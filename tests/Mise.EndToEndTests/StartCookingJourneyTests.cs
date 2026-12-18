@@ -141,8 +141,11 @@ public class StartCookingJourneyTests(E2eFixture fixture)
         await Expect(Sheet(page).Locator("#prep-preview")).ToContainTextAsync("Your timeline");
         await Expect(Sheet(page).Locator("#prep-preview .cook-timeline li").Last).ToContainTextAsync("6:30 pm");
 
+        // Without JavaScript "Start cooking" confirms first ("Ready to start" posts the session).
         await Sheet(page).Locator("button[name=start][value='1']").ClickAsync();
         await page.WaitForURLAsync(u => new Uri(u).Query.Contains("start=1"));
+        await Expect(page.Locator(".start-confirm h2")).ToHaveTextAsync("Ready to start");
+        await Expect(page.Locator(".start-confirm")).ToContainTextAsync("eat 6:30 pm");
     }
 
     [Fact]
@@ -155,7 +158,7 @@ public class StartCookingJourneyTests(E2eFixture fixture)
         await page.GotoAsync($"{fixture.BaseUrl}/recipes/{id}/prep?when=now");
         var sheet = Sheet(page);
         var keep = page.Locator("span:not(.avatar)", new() { HasTextRegex = new Regex($"^{Regex.Escape(name)}$") });
-        var others = sheet.Locator("label.person-check:has(input:checked)").Filter(new() { HasNot = keep });
+        var others = sheet.Locator("label.person-check:has(input[name=eater]:checked)").Filter(new() { HasNot = keep });
         for (var left = await others.CountAsync(); left > 0; left--) await others.First.ClickAsync();
         await sheet.GetByRole(AriaRole.Button, new() { Name = "Update the times" }).ClickAsync();
         await Expect(Sheet(page).Locator("#prep-preview .alert b")).ToHaveTextAsync("Ingredients scaled ×0.25");
@@ -229,28 +232,15 @@ public class StartCookingJourneyTests(E2eFixture fixture)
 
         await page.WaitForURLAsync(u => new Uri(u).Query.Contains("started="));
         await Expect(page.Locator("h1")).ToHaveTextAsync(title);
-        await Expect(page.Locator("section.timer[data-cook-timeline]")).ToContainTextAsync("Next, at");
-        var first = await page.Locator(".cook-view ol.cook-timeline > li .cook-timeline__time").First.TextContentAsync();
+        var confirm = page.Locator(".start-confirm");
+        await Expect(confirm.Locator("h2")).ToHaveTextAsync("Ready to start");
+        var first = await confirm.Locator("ol.cook-timeline > li .cook-timeline__time").First.TextContentAsync();
         var pinned = page.Url;
+        Assert.Equal(1, await confirm.Locator("input[type=hidden][name=started]").CountAsync());
 
         await page.ReloadAsync();
         Assert.Equal(pinned, page.Url);
-        await Expect(page.Locator(".cook-view ol.cook-timeline > li .cook-timeline__time").First).ToHaveTextAsync(first!.Trim());
-    }
-
-    [Fact]
-    public async Task The_countdown_runs_with_javascript()
-    {
-        var (id, _) = await CreateRoastAsync();
-        var page = await fixture.SignInAsync("ashley-start-countdown");
-        await page.GotoAsync($"{fixture.BaseUrl}/recipes/{id}/prep?kg=3&when=now&start=1");
-        await page.WaitForURLAsync(u => new Uri(u).Query.Contains("started="));
-
-        var left = page.Locator("section.timer.timer--running[data-cook-timeline] .timer__time");
-        await Expect(left).ToHaveTextAsync(new Regex(@"^\d{1,2}:\d{2}(:\d{2})?$"));
-        var before = (await left.TextContentAsync())!;
-        await Expect(left).Not.ToHaveTextAsync(before, new() { Timeout = 2500 });
-        await Expect(left).ToHaveTextAsync(new Regex(@"^\d{1,2}:\d{2}(:\d{2})?$"));
+        await Expect(page.Locator(".start-confirm ol.cook-timeline > li .cook-timeline__time").First).ToHaveTextAsync(first!.Trim());
     }
 
     [Fact]
@@ -285,7 +275,7 @@ public class StartCookingJourneyTests(E2eFixture fixture)
         await ArrowThroughAsync("doneness");
         await ArrowThroughAsync("when");
 
-        var personId = await Sheet(page).Locator("label.person-check", new() { Has = page.Locator("span:not(.avatar)", new() { HasTextRegex = new Regex($"^{Regex.Escape(name)}$") }) })
+        var personId = await Sheet(page).Locator("label.person-check:has(input[name=eater])", new() { Has = page.Locator("span:not(.avatar)", new() { HasTextRegex = new Regex($"^{Regex.Escape(name)}$") }) })
             .Locator("input[type=checkbox]").GetAttributeAsync("value");
         var box = Sheet(page).Locator($"input[name=eater][value='{personId}']");
         var wasChecked = await box.IsCheckedAsync();

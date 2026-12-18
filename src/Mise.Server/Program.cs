@@ -72,6 +72,7 @@ app.MapGrpcService<Mise.Server.Cooking.CookSessionGrpcService>();
 app.MapGrpcService<Mise.Server.Household.PeopleGrpcService>();
 app.MapHub<Mise.Server.Cooking.CookHub>("/hubs/cook").RequireAuthorization(MisePolicies.Member);
 app.MapWebEndpoints();
+app.MapCookEndpoints();
 app.MapRazorComponents<App>();
 
 app.Run();

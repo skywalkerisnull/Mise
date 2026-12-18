@@ -1,0 +1,17 @@
+@* One bar per step: done, the current one, and claimed by someone (m-cook, m-cook-step). Its label says "Step 4 of 9". *@
+<div class="progress" role="img" aria-label="@CookText.StepOf(Session)">
+    @foreach (var step in Session.Plan.Steps.OrderBy(s => s.Number))
+    {
+        <span class="@Class(step)"></span>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Mise.Contracts.Cooking.V1.CookSession Session { get; set; } = null!;
+
+    private string? Class(Mise.Contracts.Cooking.V1.CookStep step) =>
+        step.DoneByPersonId.Length > 0 ? "is-done"
+        : step.Number == CookText.CurrentStep(Session) ? "is-current"
+        : step.ClaimedByPersonId.Length > 0 ? "is-claimed"
+        : null;
+}

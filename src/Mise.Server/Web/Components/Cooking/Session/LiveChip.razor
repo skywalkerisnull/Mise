@@ -1,0 +1,6 @@
+@* "Live · 2 cooking" with the cooks' avatars (m-cook "Cooking now", the cook mode header). The names are in its label. *@
+<span class="claim live" role="status" aria-label="@($"{CookText.Live(Cooks.Count)}: {CookText.Names(Cooks.Select(c => c.Name).ToList())} cooking")"><span class="live__dot" aria-hidden="true"></span>@CookText.Live(Cooks.Count)<span class="avatar-stack">@foreach (var cook in Cooks){<Avatar Name="@cook.Name" Colour="cook.AvatarColour" />}</span></span>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<Mise.Contracts.Household.V1.Person> Cooks { get; set; } = [];
+}

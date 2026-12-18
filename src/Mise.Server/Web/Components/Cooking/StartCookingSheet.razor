@@ -1,5 +1,8 @@
 @* The start sheet's form, inside StartCookingPanel. A GET form to /recipes/{id}/prep, so it works without JavaScript
-   and a reload keeps every choice: "Update the times" reloads the sheet, "Start cooking" (start=1) opens the timeline.
+   and a reload keeps every choice: "Update the times" reloads the sheet, "Start cooking" (start=1) opens "Ready to
+   start", whose POST starts the session. With htmx, "Start cooking" posts the form to /cook/sessions itself, with the
+   antiforgery token from StartCookingPanel's separate #start-af form (a token must never ride in a GET address), and
+   follows HX-Redirect into the session. A meal someone is already cooking offers "Join {Name}" instead.
    Under htmx each change re-renders this whole form (/recipes/{id}/_prep-sheet): the field errors, the servings
    placeholder and hints, "Reset to n" and the doneness hint all depend on the choices, as the preview does. panel.js
    keeps anything typed into the focused field while the request was out (data-keep-typing). htmx puts focus back only
@@ -7,6 +10,12 @@
 <form method="get" action="/recipes/@Model.Recipe.Id/prep" class="start-sheet"
       hx-get="/recipes/@Model.Recipe.Id/_prep-sheet" hx-trigger="change, input[target.id=='kg'] delay:500ms"
       hx-target="this" hx-swap="outerHTML" hx-sync="this:replace" data-keep-typing>
+    <input type="hidden" name="recipe" value="@Model.Recipe.Id" />
+    @if (Model.Choices.EntryId is { } entry)
+    {
+        <input type="hidden" name="entry" value="@entry" />
+        @if (Model.Choices.Week is { Length: > 0 } week) { <input type="hidden" name="week" value="@week" /> }
+    }
     <div class="start-sheet__fields">
         @if (Model.People.Count > 0)
         {
@@ -32,6 +41,9 @@
                 <Button Href="@Model.Url(start: false, resetServings: true)" Variant="ButtonVariant.Ghost" Size="UiSize.Sm">Reset to @Model.Choices.AutoServings</Button>
             }
             @if (Model.Errors.TryGetValue("servings", out var servingsError)) { <p class="field__error" role="alert">@servingsError</p> }
+            <InputStepper Id="extra" Name="extra" Label="Extra to freeze" Value="@Model.Choices.Extra" Min="0" Max="100" Hint="@ExtraHint"
+                          DecreaseLabel="One fewer to freeze" IncreaseLabel="One more to freeze" />
+            @if (Model.Errors.TryGetValue("extra", out var extraError)) { <p class="field__error" role="alert">@extraError</p> }
         </div>
 
         @if (Model.Choices.NeedsWeight)
@@ -68,6 +80,21 @@
             </div>
             @if (Model.Errors.TryGetValue("serve", out var serveError)) { <p class="field__error" role="alert">@serveError</p> }
         </div>
+
+        @if (Model.People.Count > 0)
+        {
+            <div class="field eaters" role="group" aria-labelledby="start-cooking">
+                <span id="start-cooking" class="field__label">Who's cooking</span>
+                <input type="hidden" name="cooks_posted" value="1" />
+                <div class="eaters__people">
+                    @foreach (var person in Model.People)
+                    {
+                        <PersonCheck Name="@person.Name" FieldName="cook" InputId="@($"cook-{person.Id}")" Value="@person.Id" Colour="person.AvatarColour"
+                                     Checked="@Model.Choices.Cooking.Contains(person.Id)" Sub="@PeopleText.RoleText(person)" />
+                    }
+                </div>
+            </div>
+        }
     </div>
 
     <StartCookingPreview Model="Model" />
@@ -75,10 +102,32 @@
     <div class="start-sheet__actions">
         <Button Variant="ButtonVariant.Ghost">Update the times</Button>
         <Button Variant="ButtonVariant.Secondary" formmethod="dialog" formnovalidate>Cancel</Button>
-        <Button Size="UiSize.Lg" Icon="IconName.Play" name="start" value="1">Start cooking</Button>
+        @if (Model.Running is { } running)
+        {
+            @if (Model.RunningIsMine)
+            {
+                <Alert Icon="IconName.Flame">You're already cooking this.</Alert>
+                <Button Href="@($"/cook/sessions/{Uri.EscapeDataString(running.Id)}")" Size="UiSize.Lg" Icon="IconName.Flame">Back to it</Button>
+            }
+            else
+            {
+                <Alert Icon="IconName.Flame">@Model.RunningName is already cooking this.</Alert>
+                <Button Size="UiSize.Lg" Icon="IconName.Flame" form="start-af" formaction="@JoinUrl(running)" formmethod="post" formnovalidate
+                        hx-post="@JoinUrl(running)" hx-include="#start-af input" hx-swap="none">Join @Model.RunningName</Button>
+            }
+        }
+        else
+        {
+            <Button Size="UiSize.Lg" Icon="IconName.Flame" name="start" value="1"
+                    hx-post="/cook/sessions" hx-include="closest form, #start-af input" hx-swap="none">Start cooking</Button>
+        }
     </div>
 </form>
 
 @code {
     [Parameter, EditorRequired] public StartCookingModel Model { get; set; } = null!;
+
+    private string ExtraHint => Model.Choices.Extra > 0 ? $"Plus {Model.Choices.Extra} extra to freeze" : "Cook extra portions for the freezer.";
+
+    private static string JoinUrl(Mise.Contracts.Cooking.V1.CookSession s) => $"/cook/sessions/{Uri.EscapeDataString(s.Id)}/join";
 }

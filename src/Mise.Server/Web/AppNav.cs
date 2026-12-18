@@ -15,6 +15,8 @@ public static class AppNav
 {
     private static readonly NavItem Plan = new("Plan", "/plan", IconName.Calendar, ["/plan"]);
     private static readonly NavItem Recipes = new("Recipes", "/recipes", IconName.Book, ["/recipes"]);
+    private static readonly NavItem WhatCanWeMake = new("What can we make", "/what-can-we-make", IconName.Search, ["/what-can-we-make"]);
+    private static readonly NavItem Cook = new("Cook", "/cook", IconName.Flame, ["/cook"]);
     private static readonly NavItem Shopping = new("Shopping", "/shopping", IconName.Cart, ["/shopping"]);
     private static readonly NavItem Pantry = new("Pantry", "/pantry", IconName.Pantry, ["/pantry"]);
     private static readonly NavItem Freezer = new("Freezer", "/freezer", IconName.Freezer, ["/freezer"]);
@@ -24,7 +26,7 @@ public static class AppNav
 
     private static readonly NavItem[] ParentSidebar =
     [
-        Plan, Recipes, new("What can we make", "/cook", IconName.Search, ["/cook"]), Shopping, Pantry, Freezer, Takeaway, People, RoastGuides,
+        Plan, Recipes, WhatCanWeMake, Cook, Shopping, Pantry, Freezer, Takeaway, People, RoastGuides,
     ];
 
     private static readonly NavItem[] ChildSidebar = [.. ParentSidebar.Where(i => i != RoastGuides)];
@@ -32,8 +34,9 @@ public static class AppNav
     private static readonly NavItem[] TabItems =
     [
         Plan,
-        Recipes,
-        new("Cook", "/cook", IconName.Flame, ["/cook"]),
+        // On phone "What can we make?" sits under Recipes (flow-sitemap); on desktop it has its own sidebar item.
+        Recipes with { Covers = ["/recipes", "/what-can-we-make"] },
+        Cook,
         Shopping,
         new("More", "/more", IconName.Menu, ["/more", "/settings", "/pantry", "/freezer", "/takeaway", "/people", "/roasts"]),
     ];

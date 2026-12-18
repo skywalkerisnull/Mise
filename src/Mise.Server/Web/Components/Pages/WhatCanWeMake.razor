@@ -1,0 +1,123 @@
+@page "/what-can-we-make"
+@inject MiseApiClient Api
+@inject TimeProvider Clock
+@inject IConfiguration Configuration
+
+<PageTitle>What can we make · Mise</PageTitle>
+
+@* "What can we make?" (m-whatcanwemake, d-whatcanwemake): recipes that use what's in the pantry and garden. Under
+   Recipes on phone ("Back to recipes"), its own sidebar item on desktop (flow-sitemap). The old /cook?with= address
+   redirects here (Cook.razor). *@
+<PageHeader Title="What can we make?" BackHref="/recipes" BackLabel="Back to recipes">
+    <Actions>
+        <Button Href="/pantry" Variant="ButtonVariant.Secondary" Icon="IconName.Pantry">Update the pantry</Button>
+    </Actions>
+</PageHeader>
+
+@if (pantry is not null)
+{
+    <Card>
+        <form method="get" action="/what-can-we-make" class="match-form form-stack">
+            <fieldset class="fieldset">
+                <legend class="field__label">Use up</legend>
+                @if (pantry.Count == 0)
+                {
+                    <p class="t-small muted">Nothing in the pantry yet: type an ingredient below.</p>
+                }
+                <div class="tags">
+                    @foreach (var item in pantry)
+                    {
+                        <Chip Element="ChipElement.Label" class="check-label">
+                            <input type="checkbox" name="with" value="@item.Name" class="sr-only" checked="@chosen.Contains(item.Name, StringComparer.OrdinalIgnoreCase)" />
+                            <span class="check" aria-hidden="true"><Icon Name="IconName.Check" Size="16" /></span>
+                            @item.Name
+                            @if (item.Location == PantryLocation.Garden) { <span class="t-small muted">garden</span> }
+                        </Chip>
+                    }
+                </div>
+            </fieldset>
+            <TextField Id="also" Label="Something else" Name="with" Value="@extra" placeholder="Like zucchini" />
+            <input type="hidden" name="go" value="1" />
+            <div class="form-actions">
+                <Button Icon="IconName.Search">Find recipes</Button>
+            </div>
+        </form>
+    </Card>
+
+    @if (chosen.Count > 0)
+    {
+        <h2 class="t-h2">Using @string.Join(", ", chosen)</h2>
+        @if (matches.Count == 0)
+        {
+            <EmptyState Title="No matches" Icon="IconName.Search">No recipes use @(chosen.Count == 1 ? "that" : "any of those") yet.</EmptyState>
+        }
+        <ul class="card-list">
+            @foreach (var m in matches)
+            {
+                <Card Tag="li" Variant="CardVariant.Plain" class="match">
+                    <div class="card__head">
+                        <div class="card__head-text">
+                            <h3 class="t-h3"><a href="/recipes/@m.RecipeId">@m.Title</a></h3>
+                            <p class="t-small"><strong>Uses:</strong> @string.Join(", ", m.Used)</p>
+                        </div>
+                        @if (isParent)
+                        {
+                            <form method="post" action="/plan/@Weeks.ToText(Weeks.StartOf(today))/entries" class="inline-form">
+                                <AntiforgeryToken />
+                                <input type="hidden" name="date" value="@Weeks.ToText(today)" />
+                                <input type="hidden" name="slot" value="3" />
+                                <input type="hidden" name="meal" value="r:@m.RecipeId" />
+                                <input type="hidden" name="mode" value="plan" />
+                                <Button Variant="ButtonVariant.Secondary" Size="UiSize.Sm" Icon="IconName.Calendar">Plan for tonight</Button>
+                            </form>
+                        }
+                    </div>
+                    @if (m.Missing.Count == 0)
+                    {
+                        <Chip Variant="ChipVariant.Success" Icon="IconName.Check">We have everything else</Chip>
+                    }
+                    else
+                    {
+                        <div class="tags">
+                            <span class="t-small muted">Also needs</span>
+                            @foreach (var missing in m.Missing) { <Chip Variant="ChipVariant.Outline">@missing</Chip> }
+                        </div>
+                    }
+                </Card>
+            }
+        </ul>
+    }
+}
+
+@code {
+    [CascadingParameter] public HttpContext HttpContext { get; set; } = null!;
+    [SupplyParameterFromQuery(Name = "with")] public string[]? With { get; set; }
+    [SupplyParameterFromQuery(Name = "go")] public string? Go { get; set; }
+
+    private IReadOnlyList<PantryItem>? pantry;
+    private List<string> chosen = [];
+    private string extra = "";
+    private IReadOnlyList<RecipeMatch> matches = [];
+    private bool isParent;
+    private DateOnly today;
+
+    protected override async Task OnInitializedAsync()
+    {
+        today = Weeks.Today(Clock, Configuration);
+        isParent = PlanView.IsParent(HttpContext.User);
+        var items = (await Api.ListPantryItemsAsync())
+            .Where(i => i.Location != PantryLocation.Garden || i.InSeason)
+            .OrderBy(i => i.Location == PantryLocation.Garden ? 0 : 1).ThenBy(i => i.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        chosen = (With ?? []).Select(w => w.Trim()).Where(w => w.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Take(20).ToList();
+        if (Go is null && chosen.Count == 0)
+        {
+            // First visit: start from what's ready in the garden.
+            chosen = items.Where(i => i.Location == PantryLocation.Garden).Select(i => i.Name).ToList();
+        }
+
+        extra = chosen.FirstOrDefault(c => !items.Any(i => i.Name.Equals(c, StringComparison.OrdinalIgnoreCase))) ?? "";
+        if (chosen.Count > 0) matches = await Api.MatchRecipesAsync(chosen);
+        pantry = items;
+    }
+}

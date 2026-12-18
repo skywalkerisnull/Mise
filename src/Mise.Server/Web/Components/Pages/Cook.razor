@@ -2,119 +2,189 @@
 @inject MiseApiClient Api
 @inject TimeProvider Clock
 @inject IConfiguration Configuration
+@inject NavigationManager Nav
 
-<PageTitle>What can we make · Mise</PageTitle>
+@* The Cook tab (m-cook): tonight's dinner to start (or, with nothing to cook, the next recipe this week), the cook
+   sessions in progress to join, and a search to cook something else. Rendered when the page loads: only cook mode is
+   live. "Start cooking" opens the start sheet over the page with htmx (#panel-host), else its /recipes/{id}/prep page;
+   "Join" is a plain form post. The old /cook?with= address of "What can we make?" redirects to its new home. *@
+<PageTitle>Cook · Mise</PageTitle>
 
-<PageHeader Title="What can we make?">
-    <Actions>
-        <Button Href="/pantry" Variant="ButtonVariant.Secondary" Icon="IconName.Pantry">Update the pantry</Button>
-    </Actions>
-</PageHeader>
-
-@if (pantry is not null)
+@if (loaded)
 {
-    <Card>
-        <form method="get" action="/cook" class="match-form form-stack">
-            <fieldset class="fieldset">
-                <legend class="field__label">Use up</legend>
-                @if (pantry.Count == 0)
-                {
-                    <p class="t-small muted">Nothing in the pantry yet: type an ingredient below.</p>
-                }
-                <div class="tags">
-                    @foreach (var item in pantry)
-                    {
-                        <Chip Element="ChipElement.Label" class="check-label">
-                            <input type="checkbox" name="with" value="@item.Name" class="sr-only" checked="@chosen.Contains(item.Name, StringComparer.OrdinalIgnoreCase)" />
-                            <span class="check" aria-hidden="true"><Icon Name="IconName.Check" Size="16" /></span>
-                            @item.Name
-                            @if (item.Location == PantryLocation.Garden) { <span class="t-small muted">garden</span> }
-                        </Chip>
-                    }
-                </div>
-            </fieldset>
-            <TextField Id="also" Label="Something else" Name="with" Value="@extra" placeholder="Like zucchini" />
-            <input type="hidden" name="go" value="1" />
-            <div class="form-actions">
-                <Button Icon="IconName.Search">Find recipes</Button>
-            </div>
-        </form>
-    </Card>
+    <PageHeader Title="Cook" />
 
-    @if (chosen.Count > 0)
-    {
-        <h2 class="t-h2">Using @string.Join(", ", chosen)</h2>
-        @if (matches.Count == 0)
+    <section class="tonight" aria-labelledby="tonight-h">
+        <span class="tonight__label">Tonight · @MealText.DayAndDate(today)</span>
+        @if (cookable.Count > 0)
         {
-            <EmptyState Title="No matches" Icon="IconName.Search">No recipes use @(chosen.Count == 1 ? "that" : "any of those") yet.</EmptyState>
-        }
-        <ul class="card-list">
-            @foreach (var m in matches)
+            @for (var i = 0; i < cookable.Count; i++)
             {
-                <Card Tag="li" Variant="CardVariant.Plain" class="match">
-                    <div class="card__head">
-                        <div class="card__head-text">
-                            <h3 class="t-h3"><a href="/recipes/@m.RecipeId">@m.Title</a></h3>
-                            <p class="t-small"><strong>Uses:</strong> @string.Join(", ", m.Used)</p>
-                        </div>
-                        @if (isParent)
-                        {
-                            <form method="post" action="/plan/@Weeks.ToText(Weeks.StartOf(today))/entries" class="inline-form">
-                                <AntiforgeryToken />
-                                <input type="hidden" name="date" value="@Weeks.ToText(today)" />
-                                <input type="hidden" name="slot" value="3" />
-                                <input type="hidden" name="meal" value="r:@m.RecipeId" />
-                                <input type="hidden" name="mode" value="plan" />
-                                <Button Variant="ButtonVariant.Secondary" Size="UiSize.Sm" Icon="IconName.Calendar">Plan for tonight</Button>
-                            </form>
-                        }
-                    </div>
-                    @if (m.Missing.Count == 0)
+                var dinner = cookable[i];
+                var running = Running(dinner);
+                @if (i == 0)
+                {
+                    <h2 class="t-h2" id="tonight-h">@dinner.RecipeTitle</h2>
+                }
+                else
+                {
+                    <p class="t-h3">@dinner.RecipeTitle</p>
+                }
+                <div class="tonight__actions">
+                    @if (running is null)
                     {
-                        <Chip Variant="ChipVariant.Success" Icon="IconName.Check">We have everything else</Chip>
+                        <Button Href="@StartCookingModel.PrepUrl(dinner)" Icon="IconName.Flame" Size="UiSize.Lg" Block="true"
+                                data-panel hx-get="@StartCookingModel.PrepUrl(dinner, fragment: true)" hx-target="#panel-host" hx-swap="innerHTML">Start cooking</Button>
+                    }
+                    else if (IsCook(running))
+                    {
+                        <Button Href="@SessionUrl(running)" Icon="IconName.Flame" Size="UiSize.Lg" Block="true">Back to it</Button>
                     }
                     else
                     {
-                        <div class="tags">
-                            <span class="t-small muted">Also needs</span>
-                            @foreach (var missing in m.Missing) { <Chip Variant="ChipVariant.Outline">@missing</Chip> }
-                        </div>
+                        <form method="post" action="@JoinUrl(running)" class="cook-join">
+                            <AntiforgeryToken />
+                            <Button Icon="IconName.Flame" Size="UiSize.Lg" Block="true">@JoinLabel(running)</Button>
+                        </form>
                     }
-                </Card>
+                </div>
             }
-        </ul>
+        }
+        else
+        {
+            <h2 class="t-h2" id="tonight-h">Nothing to cook tonight</h2>
+            @if (tonight is not null)
+            {
+                <Chip Kind="MealText.Tone(tonight.Kind)" Icon="MealText.Icon(tonight.Kind)">@MealText.Word(tonight.Kind) · @tonight.RecipeTitle</Chip>
+            }
+            @if (next is not null && Weeks.TryParse(next.Date, out var nextDate))
+            {
+                <ListRow Sub="@MealText.DayAndDate(nextDate)" Title="@next.RecipeTitle" class="tonight__next">
+                    <Lead><Magnet Icon="IconName.Recipe" Kind="KindTone.Recipe" /></Lead>
+                </ListRow>
+                @if (nextRoast)
+                {
+                    <Button Href="@StartCookingModel.PrepUrl(next)" Variant="ButtonVariant.Secondary" Icon="IconName.Timer" Block="true"
+                            data-panel hx-get="@StartCookingModel.PrepUrl(next, fragment: true)" hx-target="#panel-host" hx-swap="innerHTML">Set up @MealText.DayName(nextDate)'s roast</Button>
+                }
+            }
+        }
+    </section>
+
+    @foreach (var session in sessions)
+    {
+        var cooks = CookText.Cooks(session, people);
+        <Card Variant="CardVariant.Plain" class="cook-now" aria-labelledby="@($"now-{session.Id}")">
+            <div class="cook-now__head">
+                <h2 class="t-label" id="@($"now-{session.Id}")">Cooking now</h2>
+                <LiveChip Cooks="cooks" />
+            </div>
+            <div class="cook-now__what">
+                <Magnet Icon="IconName.Recipe" Kind="KindTone.Recipe" Size="UiSize.Lg" />
+                <span class="cook-now__title">
+                    <span class="t-h3">@session.Title</span>
+                    <span class="t-small muted">@CookText.Started(CookText.StarterName(session, people), session.Servings, session.ExtraToFreeze)</span>
+                </span>
+            </div>
+            <div class="cook-now__progress">
+                <span class="t-small">@CookText.StepOf(session)</span>
+                <StepProgress Session="session" />
+            </div>
+            @if (IsCook(session))
+            {
+                <Button Href="@SessionUrl(session)" Size="UiSize.Lg" Block="true">Back to it</Button>
+            }
+            else
+            {
+                <form method="post" action="@JoinUrl(session)" class="cook-join">
+                    <AntiforgeryToken />
+                    <Button Size="UiSize.Lg" Block="true">@JoinLabel(session)</Button>
+                </form>
+            }
+        </Card>
     }
+
+    <section class="cook-else" aria-labelledby="else-h">
+        <h2 class="t-h2" id="else-h">Cook something else</h2>
+        <form method="get" action="/recipes" class="search-form" role="search">
+            <div class="search">
+                <Icon Name="IconName.Search" Size="18" />
+                <TextField Id="cook-q" Name="q" Label="Search recipes" HideLabel="true" Type="search" placeholder="@($"Search {recipeCount} recipes")"
+                           hx-get="/recipes/_results" hx-trigger="input changed delay:300ms, search" hx-target="#cook-results" />
+            </div>
+            <Button Variant="ButtonVariant.Secondary">Search</Button>
+        </form>
+        <div id="cook-results" aria-live="polite"></div>
+        <div class="list">
+            <ListRow Href="/what-can-we-make" Chevron="true" Title="What can we make?" Sub="Recipes that use what we have">
+                <Lead><Magnet Icon="IconName.Search" Kind="KindTone.Recipe" Size="UiSize.Sm" /></Lead>
+            </ListRow>
+        </div>
+    </section>
+
+    <div id="panel-host"></div>
 }
 
 @code {
-    [CascadingParameter] public HttpContext HttpContext { get; set; } = null!;
     [SupplyParameterFromQuery(Name = "with")] public string[]? With { get; set; }
     [SupplyParameterFromQuery(Name = "go")] public string? Go { get; set; }
 
-    private IReadOnlyList<PantryItem>? pantry;
-    private List<string> chosen = [];
-    private string extra = "";
-    private IReadOnlyList<RecipeMatch> matches = [];
-    private bool isParent;
+    private bool loaded;
     private DateOnly today;
+    private IReadOnlyList<Person> people = [];
+    private IReadOnlyList<CookSession> sessions = [];
+    private IReadOnlyList<MealEntry> cookable = [];
+    private MealEntry? tonight;
+    private MealEntry? next;
+    private bool nextRoast;
+    private int recipeCount;
 
     protected override async Task OnInitializedAsync()
     {
-        today = Weeks.Today(Clock, Configuration);
-        isParent = PlanView.IsParent(HttpContext.User);
-        var items = (await Api.ListPantryItemsAsync())
-            .Where(i => i.Location != PantryLocation.Garden || i.InSeason)
-            .OrderBy(i => i.Location == PantryLocation.Garden ? 0 : 1).ThenBy(i => i.Name, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-        chosen = (With ?? []).Select(w => w.Trim()).Where(w => w.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Take(20).ToList();
-        if (Go is null && chosen.Count == 0)
+        // "What can we make?" moved under Recipes: its old address keeps working.
+        if (With is { Length: > 0 } || !string.IsNullOrEmpty(Go))
         {
-            // First visit: start from what's ready in the garden.
-            chosen = items.Where(i => i.Location == PantryLocation.Garden).Select(i => i.Name).ToList();
+            Nav.NavigateTo("/what-can-we-make" + new Uri(Nav.Uri).Query);
+            return;
         }
 
-        extra = chosen.FirstOrDefault(c => !items.Any(i => i.Name.Equals(c, StringComparison.OrdinalIgnoreCase))) ?? "";
-        if (chosen.Count > 0) matches = await Api.MatchRecipesAsync(chosen);
-        pantry = items;
+        today = Weeks.Today(Clock, Configuration);
+        var weekTask = Api.GetWeekAsync(Weeks.ToText(Weeks.StartOf(today)));
+        var peopleTask = Api.ListPeopleAsync();
+        var sessionsTask = Api.ListCookSessionsAsync();
+        var recipesTask = Api.ListRecipesAsync(null);
+        var week = await weekTask;
+        people = await peopleTask;
+        sessions = await sessionsTask;
+        recipeCount = (await recipesTask).Recipes.Count;
+
+        var planned = week.Entries.Where(e => e.Status == MealEntryStatus.Planned && Weeks.TryParse(e.Date, out _)).ToList();
+        var dinners = planned.Where(e => e.Date == Weeks.ToText(today) && e.Slot == MealSlot.Dinner).ToList();
+        cookable = dinners.Where(IsCookable).ToList();
+        tonight = dinners.FirstOrDefault();
+        if (cookable.Count == 0)
+        {
+            next = planned.Where(e => IsCookable(e) && Weeks.TryParse(e.Date, out var d) && d > today)
+                .OrderBy(e => e.Date, StringComparer.Ordinal).ThenBy(e => e.Slot).FirstOrDefault();
+            if (next is not null) nextRoast = (await Api.GetRecipeAsync(next.RecipeId))?.RoastProfileId.Length > 0;
+        }
+
+        loaded = true;
     }
+
+    private static bool IsCookable(MealEntry e) => e.Kind is MealKind.Recipe or MealKind.Unspecified && e.RecipeId.Length > 0 && !e.Cooked;
+
+    private CookSession? Running(MealEntry entry) => sessions.FirstOrDefault(s => s.MealEntryId == entry.Id);
+
+    private string? MyId => people.FirstOrDefault(p => p.IsMe)?.Id;
+
+    private bool IsCook(CookSession session) => MyId is { } me && session.Cooks.Any(c => c.PersonId == me);
+
+    /// <summary>"Join Dad and Ella": the session's cooks other than you.</summary>
+    private string JoinLabel(CookSession session) =>
+        CookText.JoinLabel(CookText.Cooks(session, people).Where(p => p.Id != MyId).Select(p => p.Name).ToList());
+
+    private static string SessionUrl(CookSession s) => $"/cook/sessions/{Uri.EscapeDataString(s.Id)}";
+
+    private static string JoinUrl(CookSession s) => $"/cook/sessions/{Uri.EscapeDataString(s.Id)}/join";
 }

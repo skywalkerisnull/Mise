@@ -128,6 +128,110 @@ public class CookingComponentTests
         Assert.Equal(["when-at", "when-now"], sheet.QuerySelectorAll("input[type=radio][name=when]").Select(r => r.Id!).ToArray());
     }
 
+    // Dad is signed in.
+    private static StartCookingModel DadModel(StartCookingQuery q)
+    {
+        var people = People();
+        people.Single(p => p.Id == "dad").IsMe = true;
+        foreach (var p in people.Take(2)) p.Role = Mise.Contracts.Household.V1.HouseholdRole.Parent;
+        var choices = StartCookingModel.Resolve(q, Bolognese(), null, people, At(14, 0), Zone);
+        var plan = choices.Request is null ? null : BolognesePlan(choices.Request.Servings + choices.Request.Extra);
+        return new StartCookingModel(Bolognese(), null, people, choices, plan, choices.Errors, At(14, 0), Zone);
+    }
+
+    [Fact]
+    public async Task The_sheet_asks_whos_cooking_and_extra_to_freeze()
+    {
+        var root = await Panel(DadModel(new StartCookingQuery { Extra = "4", Servings = "5" }));
+        var form = root.QuerySelector("form.start-sheet")!;
+
+        var cooks = form.QuerySelectorAll("input[type=checkbox][name=cook]");
+        Assert.Equal(4, cooks.Length);
+        Assert.All(cooks, b => Assert.Equal($"cook-{b.GetAttribute("value")}", b.Id));
+        Assert.Equal(["dad"], form.QuerySelectorAll("input[name=cook][checked]").Select(b => b.GetAttribute("value")!).ToArray());
+        Assert.Equal("1", form.QuerySelector("input[type=hidden][name=cooks_posted]")!.GetAttribute("value"));
+        Assert.Contains("Who's cooking", form.TextContent);
+        Assert.Contains("Parent", form.QuerySelector("label.person-check:has(#cook-mum)")!.TextContent);
+
+        var extra = form.QuerySelector("input#extra[name=extra]")!;
+        Assert.Equal("4", extra.GetAttribute("value"));
+        Assert.Contains("Extra to freeze", form.TextContent);
+        Assert.Contains("Plus 4 extra to freeze", form.TextContent);
+        Assert.NotNull(form.QuerySelector("button#extra-less[type=button]"));
+        Assert.Equal("r1", form.QuerySelector("input[type=hidden][name=recipe]")!.GetAttribute("value"));
+
+        // The plan is for 5 + 4.
+        var preview = form.QuerySelector("#prep-preview .alert")!;
+        Assert.Equal("Ingredients scaled ×2.25", preview.QuerySelector("b")!.TextContent);
+        Assert.Contains("(5 + 4 to freeze)", preview.TextContent);
+    }
+
+    [Fact]
+    public async Task Start_posts_with_htmx_and_falls_back_to_get()
+    {
+        var root = await Panel(DadModel(new StartCookingQuery()));
+
+        var form = root.QuerySelector("form.start-sheet[method=get]")!;
+        var start = form.QuerySelector("button[name=start][value='1']")!;
+        Assert.Equal("/cook/sessions", start.GetAttribute("hx-post"));
+        Assert.Equal("closest form, #start-af input", start.GetAttribute("hx-include"));
+        Assert.Equal("none", start.GetAttribute("hx-swap"));
+        // The token never rides in the GET form's address: it sits in a separate form.
+        Assert.Null(form.QuerySelector("input[name=__RequestVerificationToken]"));
+        var af = root.QuerySelector("form#start-af[method=post][hidden]")!;
+        Assert.NotNull(af.QuerySelector("input[name=__RequestVerificationToken]"));
+        Assert.Null(af.Closest("form.start-sheet"));
+    }
+
+    [Fact]
+    public async Task A_running_session_offers_join_instead()
+    {
+        var model = DadModel(new StartCookingQuery()) with
+        {
+            Running = new Mise.Contracts.Cooking.V1.CookSession { Id = "s1", StartedByPersonId = "mum", Title = "Spaghetti bolognese" },
+        };
+        var root = await Panel(model);
+
+        var form = root.QuerySelector("form.start-sheet")!;
+        Assert.Null(form.QuerySelector("button[name=start]"));
+        Assert.Contains("Mum is already cooking this.", form.QuerySelector(".start-sheet__actions .alert")!.TextContent);
+        var join = form.QuerySelector("button[form=start-af]")!;
+        Assert.Equal("Join Mum", join.TextContent.Trim());
+        Assert.Equal("/cook/sessions/s1/join", join.GetAttribute("formaction"));
+        Assert.Equal("post", join.GetAttribute("formmethod"));
+        Assert.Equal("/cook/sessions/s1/join", join.GetAttribute("hx-post"));
+    }
+
+    [Fact]
+    public async Task Ready_to_start_mirrors_the_choices_in_a_post_form()
+    {
+        var model = DadModel(new StartCookingQuery { Servings = "5", Extra = "4", CooksPosted = "1", Cook = ["mum", "dad"], When = "at", Serve = "18:30", Start = 1 });
+        var root = await UiRenderer.RenderAsync<StartConfirm>(new Dictionary<string, object?> { ["Model"] = model });
+
+        var card = root.QuerySelector(".start-confirm")!;
+        Assert.Equal("Ready to start", card.QuerySelector("h2")!.TextContent.Trim());
+        Assert.Contains("Serves 5 + 4 to freeze", card.TextContent);
+        Assert.Contains("Start 5:10 pm · eat 6:30 pm", card.TextContent);
+        Assert.Contains("Who's cooking: Mum, Dad", card.TextContent);
+
+        var form = card.QuerySelector("form[method=post][action='/cook/sessions']")!;
+        string[] Values(string name) => form.QuerySelectorAll($"input[type=hidden][name={name}]").Select(i => i.GetAttribute("value")!).ToArray();
+        Assert.Equal(["r1"], Values("recipe"));
+        Assert.Equal(["5"], Values("servings"));
+        Assert.Equal(["4"], Values("extra"));
+        Assert.Equal(["mum", "dad"], Values("cook"));
+        Assert.Equal(["1"], Values("cooks_posted"));
+        Assert.Equal(["at"], Values("when"));
+        Assert.Equal(["18:30"], Values("serve"));
+        Assert.Empty(Values("start"));
+        Assert.NotNull(form.QuerySelector("input[name=__RequestVerificationToken]"));
+        Assert.Equal("Start cooking", form.QuerySelector("button.btn--primary.btn--lg[type=submit]")!.TextContent.Trim());
+        var change = card.QuerySelector("a.btn")!;
+        Assert.Equal("Change", card.QuerySelectorAll("a.btn").Single().TextContent.Trim());
+        Assert.DoesNotContain("start=1", change.GetAttribute("href"));
+        Assert.StartsWith("/recipes/r1/prep?", change.GetAttribute("href"));
+    }
+
     [Fact]
     public async Task A_bad_weight_is_shown_on_the_field()
     {

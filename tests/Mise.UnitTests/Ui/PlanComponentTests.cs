@@ -51,21 +51,21 @@ public class PlanComponentTests
         var root = await RenderAsync(Model(week, today: new DateOnly(2026, 12, 22)));
         Assert.Equal("Spaghetti bolognese", root.QuerySelector(".tonight h1")!.TextContent.Trim());
         // Every recipe dinner, roast or not, starts cooking from the plan; the recipe is the secondary action.
-        var start = root.QuerySelector(".tonight a.btn.btn--primary[href='/recipes/r-bolognese/prep']")!;
+        var start = root.QuerySelector(".tonight a.btn.btn--primary[href^='/recipes/r-bolognese/prep?entry=']")!;
         Assert.Equal("Start cooking", start.TextContent.Trim());
-        Assert.Equal("/recipes/r-bolognese/_prep", start.GetAttribute("hx-get"));
+        Assert.StartsWith("/recipes/r-bolognese/_prep?entry=", start.GetAttribute("hx-get"));
         Assert.Equal("#panel-host", start.GetAttribute("hx-target"));
         Assert.True(start.HasAttribute("data-panel"));
         Assert.Equal("Recipe", root.QuerySelector(".tonight a.btn.btn--secondary[href='/recipes/r-bolognese']")!.TextContent.Trim());
 
         var roast = await RenderAsync(Model(week, today: new DateOnly(2026, 12, 20)));
-        Assert.Equal("Start cooking", roast.QuerySelector(".tonight a[href='/recipes/r-roast/prep']")!.TextContent.Trim());
+        Assert.Equal("Start cooking", roast.QuerySelector(".tonight a[href^='/recipes/r-roast/prep?entry=']")!.TextContent.Trim());
 
         // The board's card for tonight's dinner offers it too; other days link the recipe.
         var tonightCard = root.QuerySelector(".board__cell--tonight .board__card")!;
-        Assert.Equal("Start cooking", tonightCard.QuerySelector("a[href='/recipes/r-bolognese/prep']")!.TextContent.Trim());
-        Assert.Equal("/recipes/r-bolognese/_prep", tonightCard.QuerySelector("a[href='/recipes/r-bolognese/prep']")!.GetAttribute("hx-get"));
-        Assert.Null(root.QuerySelector(".board a[href='/recipes/r-roast/prep']"));
+        Assert.Equal("Start cooking", tonightCard.QuerySelector("a[href^='/recipes/r-bolognese/prep?entry=']")!.TextContent.Trim());
+        Assert.StartsWith("/recipes/r-bolognese/_prep?entry=", tonightCard.QuerySelector("a[href^='/recipes/r-bolognese/prep?entry=']")!.GetAttribute("hx-get"));
+        Assert.Null(root.QuerySelector(".board a[href^='/recipes/r-roast/prep?entry=']"));
     }
 
     [Fact]
@@ -243,9 +243,9 @@ public class PlanComponentTests
 
         var entry = root.QuerySelector(".card.card--plain.entry.planned")!;
         Assert.DoesNotContain("Roast guide", entry.QuerySelector(".meta")!.TextContent);
-        var start = entry.QuerySelector("a.btn[href='/recipes/r-bolognese/prep']")!;
+        var start = entry.QuerySelector("a.btn[href^='/recipes/r-bolognese/prep?entry=']")!;
         Assert.Equal("Start cooking", start.TextContent.Trim());
-        Assert.Equal("/recipes/r-bolognese/_prep", start.GetAttribute("hx-get"));
+        Assert.StartsWith("/recipes/r-bolognese/_prep?entry=", start.GetAttribute("hx-get"));
     }
 
     [Fact]
@@ -266,9 +266,9 @@ public class PlanComponentTests
         Assert.Equal("Recipe", roast.QuerySelector(".chip.k-recipe")!.TextContent.Trim());
         Assert.Contains("Recipe · serves 6 + 4 for Monday", roast.QuerySelector(".meta")!.TextContent);
         Assert.Contains("Roast guide: Beef, rolled rib eye", roast.QuerySelector(".meta")!.TextContent);
-        var cookIt = roast.QuerySelector("a[href='/recipes/r-roast/prep']")!;
+        var cookIt = roast.QuerySelector("a[href^='/recipes/r-roast/prep?entry=']")!;
         Assert.Equal("Start cooking", cookIt.TextContent.Trim());
-        Assert.Equal("/recipes/r-roast/_prep", cookIt.GetAttribute("hx-get"));
+        Assert.StartsWith("/recipes/r-roast/_prep?entry=", cookIt.GetAttribute("hx-get"));
         var cook = roast.QuerySelector("form[action='/plan/entries/roast/cook']")!;
         Assert.Equal("Cooked", cook.QuerySelector("button")!.TextContent.Trim());
         Assert.Equal("2026-12-20", cook.QuerySelector("input[name=date]")!.GetAttribute("value"));
