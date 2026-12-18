@@ -280,7 +280,7 @@ PASS.
 - `RecipeEdit.razor` switches the `EditForm` to `OnSubmit`. When `Form.ApplyCommand()` returns true, it re-renders without saving or validating. Otherwise it runs `editContext.Validate()` and then the existing save path. A server `method` error renders as an `Alert` at the top of `#steps-editor`. The section header is "Steps" with the hint "Tap a timer to change it" (phone) / "Use the arrows to reorder" (desktop).
 - CSS: `.rule-picker` (summary reset; `[open]` body is a fixed bottom sheet below 64rem and an absolutely positioned card under the pill at 64rem and up), with fields shown via `.rule-picker:has(input[value=Fixed]:checked) .rule-picker__fixed` etc. Also `.steps-editor__row` and `.rule--muted`. `panel.js`: a click on `[data-close-details]` removes `open` from the closest `details`.
 
-- [ ] **Step 1: Write the failing unit tests**
+- [x] **Step 1: Write the failing unit tests**
 
 ```csharp
 // StepTimingTextTests
@@ -300,11 +300,11 @@ PASS.
 [Fact] public void The_rule_radios_mark_the_current_rule();    // row FIXED 8 → input[type=radio][value=Fixed][checked]; summary .rule "8 min"
 ```
 
-- [ ] **Step 2: Run to fail** (`--filter "FullyQualifiedName~StepTimingText|FullyQualifiedName~RecipeForm|FullyQualifiedName~RecipeComponent"`), implement `StepTimingText`, `RecipeForm` changes, `StepsEditor`, `RulePicker`, CSS, icons and `panel.js`. PASS. If Blazor's `InputRadioGroup` cannot bind an enum inside the `for` loop, use plain `<input type="radio" name="Form.Steps[i].Rule">` with values from the enum names, and say so in the notes.
+- [x] **Step 2: Run to fail** (`--filter "FullyQualifiedName~StepTimingText|FullyQualifiedName~RecipeForm|FullyQualifiedName~RecipeComponent"`), implement `StepTimingText`, `RecipeForm` changes, `StepsEditor`, `RulePicker`, CSS, icons and `panel.js`. PASS. If Blazor's `InputRadioGroup` cannot bind an enum inside the `for` loop, use plain `<input type="radio" name="Form.Steps[i].Rule">` with values from the enum names, and say so in the notes.
 
-- [ ] **Step 3: Wire `RecipeEdit.razor`** (OnSubmit, commands, error alert). Check by hand that an imported draft still fills the rows.
+- [x] **Step 3: Wire `RecipeEdit.razor`** (OnSubmit, commands, error alert). Check by hand that an imported draft still fills the rows.
 
-- [ ] **Step 4: E2E tests**
+- [x] **Step 4: E2E tests**
 
 ```csharp
 // StepEditorJourneyTests (parent)
@@ -316,7 +316,20 @@ PASS.
 [Fact] A_child_cannot_open_the_editor();               // child → /recipes/{id}/edit → Denied (existing policy, pinned)
 ```
 
-- [ ] **Step 5: Build, verdicts, commit.** `scripts/test.sh unit`, `scripts/test.sh e2e`. `git commit -m "Recipe editor: steps as rows with a timer rule each"` (+ trailer).
+- [x] **Step 5: Build, verdicts, commit.** `scripts/test.sh unit`, `scripts/test.sh e2e`. `git commit -m "Recipe editor: steps as rows with a timer rule each"` (+ trailer).
+
+**Notes (Task 3, as built)**
+- Code commit `31bfe60`. `dotnet build Mise.slnx` 0 warnings, 0 errors. No proto change, so `buf` was not re-run.
+- Verdicts (`scripts/test.sh`, run on the committed tree): unit launch `587952767027512883`, e2e launch `4275800674217117319`, both `meridian.git.sut-sha: 31bfe60999b6e93e1cc07ac72cb923227ea1d42c14bbfaf17dcd0c66463a6ca8`, both `RESULT: NO VERDICT` (unattributed: no `mise` Meridian project for the key). **No verdict.** Filtered `dotnet test` runs were used only for red/green: the unit tests were red (no `StepRow`, no `Recipes` components) then green. The e2e tests were written after the editor, so they were only seen green.
+- **Correction to the plan:** `Timers_are_set_and_saved_without_javascript` checks the saved timer by reopening the editor (`.rule` "8 min" on step 1), not on the recipe page: the recipe page's pills are Task 4's `MethodList`. Task 4's `The_recipe_page_shows_timers_and_start_cooking` covers the page.
+- Every field is a plain input (`name="Form.Steps[i].Text"`, `.Rule`, `.Minutes`, `.MinutesPerKg`, `.PlusMinutes`, `.Stage`), not `InputText`/`InputRadioGroup`. That keeps `StepsEditor` renderable without an `EditContext` (component tests) and sidesteps enum binding in the loop. Rule radio values are the C# enum names (`None`, `Fixed`, `PerKg`, `RoastGuide`), which the CSS `:has()` selectors use.
+- `RecipeForm.New()` gives a new recipe its one blank row; the `Steps` initialiser is empty so form binding never doubles it. `ToRecipe` sends only `method`; the API fills the `steps` mirror.
+- Command buttons carry `formnovalidate`, so "Add a step" works before the title is typed. The page's `SubmitAsync` runs `EditContext.ValidateAsync()` (`Validate()` is obsolete in .NET 11, and warnings are errors).
+- Hint copy picks "An" for 8, 11 and 18 ("An 8 min timer starts when the cook reaches this step."); a blank minutes field reads "The timer starts when the cook reaches this step." The Per kg fields carry "Worked out from the weight entered at Start cooking." The stage select's hint says to choose a roast guide when the recipe has none.
+- On phone the open timer sheet gets a scrim from `summary::before`. Tapping it toggles the details shut, with or without JS. `panel.js` also closes any other open timer when one opens.
+- `RecipeJourneyTests` and the `LayoutSweepTests` fixture fill steps through a new `StepsUi.FillAsync` helper (the `#steps` textarea is gone).
+- An imported draft filling the rows is pinned by `RecipeFormTests.From_a_recipe_without_method_reads_its_steps`. It was not checked by hand: the import fetch refuses loopback addresses (`SafeHttp`), so there is no local page to import from.
+- **Already failing:** `RecipeJourneyTests.A_parent_adds_a_recipe_and_scales_it` fails at HEAD `74870e9` too, when run alone with filtered `dotnet test` (a local diagnostic, not a verdict). The recipe page shows "½ cup", not "2 cup". That looks like phase 3's who's-eating scaling following the household. Not changed here.
 
 ---
 
