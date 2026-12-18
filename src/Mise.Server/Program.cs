@@ -18,6 +18,7 @@ builder.Services.AddMiseForwardedHeaders(builder.Configuration);
 builder.Services.AddMiseDataProtection(builder.Configuration);
 builder.Services.AddMiseAuth(builder.Configuration);
 builder.Services.AddScoped<Mise.Server.Household.PersonDirectory>();
+builder.Services.AddScoped<Mise.Server.Plans.MealServings>();
 
 // The API: proto-defined gRPC services, served as REST/JSON through google.api.http transcoding.
 builder.Services.AddGrpc(o => o.EnableDetailedErrors = !builder.Environment.IsProduction()).AddJsonTranscoding(o =>

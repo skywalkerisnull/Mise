@@ -309,8 +309,8 @@ Run with the rest of the integration project: PASS.
   - `MergePeople`: re-point `meal_entry_eaters` rows (skip duplicates).
 - `MiseApiClient.SetMealEntryEatersAsync(string id, IEnumerable<string> eaterIds, int servings)`.
 
-- [ ] **Step 1: Proto**; `buf lint`, `buf breaking` (removing the comment is fine; no field changes type).
-- [ ] **Step 2: Write the failing unit tests**
+- [x] **Step 1: Proto**; `buf lint`, `buf breaking` (removing the comment is fine; no field changes type).
+- [x] **Step 2: Write the failing unit tests**
 
 ```csharp
 // WhoIsEatingTests (household Mum 1, Dad 1, Ella 0.75, Sam 0.5 — the sample, 3¼ portions)
@@ -323,9 +323,9 @@ Run with the rest of the integration project: PASS.
 [Fact] public void Nobody_home_serves_nobody();                           // all away → PersonIds empty, Needed 0, Servings 0
 [Fact] public void An_empty_household_uses_the_fallback();                // household [] → Needed = FallbackServings (6)
 ```
-- [ ] **Step 3: Run to fail**, implement `WhoIsEating`. PASS.
-- [ ] **Step 4: Entities, migration, `MealServings`, handlers, client.** Then fix the existing tests that relied on default servings (integration and e2e: give them explicit servings or eaters) and run the unit and integration projects.
-- [ ] **Step 5: Integration tests**
+- [x] **Step 3: Run to fail**, implement `WhoIsEating`. PASS.
+- [x] **Step 4: Entities, migration, `MealServings`, handlers, client.** Then fix the existing tests that relied on default servings (integration and e2e: give them explicit servings or eaters) and run the unit and integration projects.
+- [x] **Step 5: Integration tests**
 
 ```csharp
 // WhoIsEatingApiTests (people A 1, B 0.75, C 0.5 created per test; dinners in FreshWeek())

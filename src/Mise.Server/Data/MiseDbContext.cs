@@ -15,6 +15,7 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
     public DbSet<RoastProfileEntity> RoastProfiles => Set<RoastProfileEntity>();
     public DbSet<PersonEntity> People => Set<PersonEntity>();
     public DbSet<AbsenceEntity> Absences => Set<AbsenceEntity>();
+    public DbSet<MealEntryEaterEntity> MealEntryEaters => Set<MealEntryEaterEntity>();
 
     /// <summary>PostgreSQL's array_to_string, so tag search can run in the database.</summary>
     public static string ArrayToString(string[] array, string separator) => throw new NotSupportedException("Database-only function.");
@@ -77,7 +78,8 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             e.Property(m => m.Date).HasColumnName("date");
             e.Property(m => m.Slot).HasColumnName("slot");
             e.Property(m => m.RecipeId).HasColumnName("recipe_id");
-            e.Property(m => m.Servings).HasColumnName("servings");
+            e.Property(m => m.ServingsOverride).HasColumnName("servings_override");
+            e.Property(m => m.PortionsTaken).HasColumnName("portions_taken").HasDefaultValue(0);
             e.Property(m => m.FreezerBatchId).HasColumnName("freezer_batch_id");
             e.Property(m => m.Title).HasColumnName("title").HasMaxLength(200).IsRequired().HasDefaultValue("");
             e.Property(m => m.ExtraToFreeze).HasColumnName("extra_to_freeze").HasDefaultValue(0);
@@ -96,7 +98,8 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             e.HasIndex(m => m.ShoppingWeek);
             e.ToTable(t =>
             {
-                t.HasCheckConstraint("ck_meal_entries_servings", "servings BETWEEN 1 AND 100");
+                t.HasCheckConstraint("ck_meal_entries_servings_override", "servings_override BETWEEN 1 AND 100");
+                t.HasCheckConstraint("ck_meal_entries_portions_taken", "portions_taken BETWEEN 0 AND 100");
                 t.HasCheckConstraint("ck_meal_entries_slot", "slot BETWEEN 1 AND 3");
                 t.HasCheckConstraint("ck_meal_entries_status", "status BETWEEN 1 AND 3");
                 t.HasCheckConstraint("ck_meal_entries_extra_to_freeze", "extra_to_freeze BETWEEN 0 AND 100");
@@ -113,6 +116,7 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             // Deleting a recipe takes it off the plan.
             e.HasOne(m => m.Recipe).WithMany().HasForeignKey(m => m.RecipeId).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(m => m.Votes).WithOne().HasForeignKey(v => v.EntryId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(m => m.Eaters).WithOne().HasForeignKey(x => x.EntryId).OnDelete(DeleteBehavior.Cascade);
             // Removing a freezer batch leaves meals already planned from it on the plan, by title.
             e.HasOne(m => m.FreezerBatch).WithMany().HasForeignKey(m => m.FreezerBatchId).OnDelete(DeleteBehavior.SetNull);
             e.HasOne(m => m.LeftoversOf).WithMany().HasForeignKey(m => m.LeftoversOfEntryId).OnDelete(DeleteBehavior.SetNull);
@@ -264,6 +268,16 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             e.Property(a => a.CreatedAt).HasColumnName("created_at");
             e.HasOne(a => a.Person).WithMany().HasForeignKey(a => a.PersonId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(a => new { a.Date, a.Slot });
+        });
+
+        model.Entity<MealEntryEaterEntity>(e =>
+        {
+            e.ToTable("meal_entry_eaters");
+            e.HasKey(x => new { x.EntryId, x.PersonId });
+            e.Property(x => x.EntryId).HasColumnName("entry_id");
+            e.Property(x => x.PersonId).HasColumnName("person_id");
+            e.HasOne<PersonEntity>().WithMany().HasForeignKey(x => x.PersonId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => x.PersonId);
         });
 
         model.Entity<ShoppedWeekEntity>(e =>

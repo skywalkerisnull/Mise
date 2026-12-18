@@ -16,7 +16,7 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218151600_AbsencesAndVoters";
+    public override string LastMigrationId => "20261218152620_WhoIsEating";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -118,6 +118,23 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("Mise.Server.Data.MealEntryEaterEntity", b =>
+            {
+                b.Property<Guid>("EntryId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("entry_id");
+
+                b.Property<Guid>("PersonId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("person_id");
+
+                b.HasKey("EntryId", "PersonId");
+
+                b.HasIndex("PersonId");
+
+                b.ToTable("meal_entry_eaters");
+            });
+
         modelBuilder.Entity("Mise.Server.Data.MealEntryEntity", b =>
             {
                 b.Property<Guid>("Id")
@@ -175,6 +192,12 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     .HasDefaultValue("")
                     .HasColumnName("note");
 
+                b.Property<int>("PortionsTaken")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0)
+                    .HasColumnName("portions_taken");
+
                 b.Property<string>("Reason")
                     .IsRequired()
                     .ValueGeneratedOnAdd()
@@ -187,9 +210,9 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("recipe_id");
 
-                b.Property<int>("Servings")
+                b.Property<int?>("ServingsOverride")
                     .HasColumnType("integer")
-                    .HasColumnName("servings");
+                    .HasColumnName("servings_override");
 
                 b.Property<DateOnly>("ShoppingWeek")
                     .HasColumnType("date")
@@ -239,7 +262,9 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("ck_meal_entries_kind_link", "(kind = 1 AND freezer_batch_id IS NULL AND leftovers_of_entry_id IS NULL AND takeaway_place_id IS NULL) OR (kind = 2 AND recipe_id IS NULL AND leftovers_of_entry_id IS NULL AND takeaway_place_id IS NULL) OR (kind = 3 AND recipe_id IS NULL AND freezer_batch_id IS NULL AND takeaway_place_id IS NULL) OR (kind = 4 AND recipe_id IS NULL AND freezer_batch_id IS NULL AND leftovers_of_entry_id IS NULL)");
 
-                        t.HasCheckConstraint("ck_meal_entries_servings", "servings BETWEEN 1 AND 100");
+                        t.HasCheckConstraint("ck_meal_entries_portions_taken", "portions_taken BETWEEN 0 AND 100");
+
+                        t.HasCheckConstraint("ck_meal_entries_servings_override", "servings_override BETWEEN 1 AND 100");
 
                         t.HasCheckConstraint("ck_meal_entries_slot", "slot BETWEEN 1 AND 3");
 
@@ -751,6 +776,21 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.SetNull);
             });
 
+        modelBuilder.Entity("Mise.Server.Data.MealEntryEaterEntity", b =>
+            {
+                b.HasOne("Mise.Server.Data.MealEntryEntity", null)
+                    .WithMany("Eaters")
+                    .HasForeignKey("EntryId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Mise.Server.Data.PersonEntity", null)
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("Mise.Server.Data.MealEntryEntity", b =>
             {
                 b.HasOne("Mise.Server.Data.FreezerBatchEntity", "FreezerBatch")
@@ -835,6 +875,8 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Mise.Server.Data.MealEntryEntity", b =>
             {
+                b.Navigation("Eaters");
+
                 b.Navigation("Votes");
             });
 

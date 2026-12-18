@@ -89,16 +89,17 @@ public class LeftoversApiTests(MiseFixture fixture)
     }
 
     [Fact]
-    public async Task Leftovers_default_to_four_servings_and_count_across_the_week_boundary()
+    public async Task Leftovers_count_across_the_week_boundary()
     {
         var parent = await fixture.ApiClientAsync("parent");
         var saturday = FreshSaturday();
         var friday = saturday.AddDays(6);
         var tag = Tag();
         var recipe = await RecipeAsync(parent, $"Curry {tag}", 4, new { name = $"lamb{tag}", quantity = 400.0, unit = "g" });
-        var curry = await ReadAsync(await PlanAsync(parent, new { date = D(friday), slot = "MEAL_SLOT_DINNER", recipeId = recipe }));
+        // Typed servings: who's eating is shared by every test in the household.
+        var curry = await ReadAsync(await PlanAsync(parent, new { date = D(friday), slot = "MEAL_SLOT_DINNER", recipeId = recipe, servings = 4 }));
 
-        var leftovers = await ReadAsync(await LeftoversAsync(parent, friday.AddDays(2), Text(curry, "id")));
+        var leftovers = await ReadAsync(await LeftoversAsync(parent, friday.AddDays(2), Text(curry, "id"), servings: 4));
 
         Assert.Equal(4, leftovers["servings"]!.GetValue<int>());
         Assert.Equal(800, await GramsAsync(parent, saturday, $"lamb{tag}"));
@@ -162,7 +163,7 @@ public class LeftoversApiTests(MiseFixture fixture)
         var sunday = saturday.AddDays(1);
         var tag = Tag();
         var recipe = await RecipeAsync(parent, $"Pork {tag}", 4, new { name = $"pork{tag}", quantity = 1.0, unit = "kg" });
-        var source = Text(await ReadAsync(await PlanAsync(parent, new { date = D(sunday), slot = "MEAL_SLOT_DINNER", recipeId = recipe })), "id");
+        var source = Text(await ReadAsync(await PlanAsync(parent, new { date = D(sunday), slot = "MEAL_SLOT_DINNER", recipeId = recipe, servings = 4 })), "id");
 
         var candidate = await ReadAsync(await LeftoversAsync(parent, sunday.AddDays(2), source, servings: 2, status: "MEAL_ENTRY_STATUS_CANDIDATE"));
         Assert.Equal(1000, await GramsAsync(parent, saturday, $"pork{tag}"));

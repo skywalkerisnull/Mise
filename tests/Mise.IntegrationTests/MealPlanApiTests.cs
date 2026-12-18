@@ -42,7 +42,9 @@ public class MealPlanApiTests(MiseFixture fixture)
         var recipe = await CreateRecipeAsync(parent, "Goulash", 4);
 
         var entry = await AddAsync(parent, sunday, "MEAL_SLOT_DINNER", recipe);
-        Assert.Equal(4, entry["servings"]!.GetValue<int>()); // defaults to the recipe's servings
+        // Worked out from who's eating (the household is shared by every test, so compare with what it needs).
+        Assert.Equal(entry["servingsNeeded"]?.GetValue<int>() ?? 0, entry["servings"]?.GetValue<int>() ?? 0);
+        Assert.False(entry["servingsFixed"]?.GetValue<bool>() ?? false);
         Assert.Equal("Goulash", entry["recipeTitle"]!.GetValue<string>());
 
         var week = await ReadAsync(await parent.GetAsync($"/v1/weeks/{sunday}", Ct));
@@ -132,7 +134,7 @@ public class MealPlanApiTests(MiseFixture fixture)
         var cake = await CreateRecipeAsync(parent, "Cake", 4, new { name = "Butter", quantity = 100.0, unit = "g" });
         var skipped = await CreateRecipeAsync(parent, "Trifle", 4, new { name = "custard", quantity = 1.0, unit = "l" });
         await AddAsync(parent, saturday, "MEAL_SLOT_DINNER", pie, servings: 8);
-        await AddAsync(parent, sunday, "MEAL_SLOT_DINNER", cake);
+        await AddAsync(parent, sunday, "MEAL_SLOT_DINNER", cake, servings: 4);
         await AddAsync(parent, sunday, "MEAL_SLOT_LUNCH", skipped, status: "MEAL_ENTRY_STATUS_CANDIDATE"); // options don't count
 
         var list = await ReadAsync(await parent.GetAsync($"/v1/weeks/{sunday}/shopping-list", Ct));

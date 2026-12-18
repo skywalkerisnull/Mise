@@ -120,6 +120,19 @@ service MealPlanService {
     };
   }
 
+  // Sets who's eating a meal, and optionally its servings. Parents only. An empty eater_ids
+  // means everyone home who isn't on another planned meal in that slot; servings 0 means work
+  // them out from who's eating. A planned freezer meal takes more portions from its batch, or
+  // puts some back, to match (FAILED_PRECONDITION when the freezer is short). Refused
+  // (FAILED_PRECONDITION) for a skipped meal.
+  rpc SetMealEntryEaters(SetMealEntryEatersRequest) returns (SetMealEntryEatersResponse) {
+    option (google.api.http) = {
+      post: "/v1/meal-entries/{id}:eaters"
+      body: "*"
+      response_body: "entry"
+    };
+  }
+
   // Marks a week's shopping as done (shopped true) or not done yet (false). Once a week is
   // shopped, meals moved out of it stay on its list rather than being bought again in their
   // new week. Safe to repeat: marking a shopped week again keeps when it was shopped and
@@ -198,8 +211,10 @@ message MealEntry {
   // What the meal is called: the recipe's current title, the freezer batch's name, or the
   // name the meal had when it was added (a takeaway place's name, "Leftovers: ..."). Output only.
   string recipe_title = 5;
-  // How many people this meal is for (for a freezer meal, the portions taken). 0 on create
-  // means the recipe's own servings, or for a freezer meal up to 4 of what's left.
+  // How many it serves: typed by a parent (kept as given), else worked out from who's eating:
+  // their portions added up and rounded up. 0 on create means work it out. With nobody in the
+  // household yet, the recipe's own servings (4 for leftovers and takeaway). For a planned
+  // freezer meal, the portions taken from the batch.
   int32 servings = 6;
   // Planned or candidate. Unspecified on create means planned.
   MealEntryStatus status = 7;
@@ -227,7 +242,9 @@ message MealEntry {
   string takeaway_place_id = 16;
   // Free text for any kind of meal, at most 200 characters, e.g. "Two large, one garlic bread".
   string note = 17;
-  // 18 is reserved for eater_ids (phase 3); do not use it.
+  // Who's eating, as a parent chose (person ids). Empty means everyone home who isn't named on
+  // another planned meal in the same day and slot. People out for the meal are left out on read.
+  repeated string eater_ids = 18;
   // The Saturday of the week whose shopping list buys for this meal, as YYYY-MM-DD. Its own
   // week, unless it moved out of a week that was already shopped. Output only.
   string shopping_week = 19;
@@ -248,6 +265,14 @@ message MealEntry {
   // The person behind each of voter_names, in the same order; empty for a vote no person is
   // linked to. Output only.
   repeated string voter_ids = 28;
+  // Who is actually eating (person ids, in the household's order), after absences and
+  // defaults. Output only.
+  repeated string eating_ids = 26;
+  // Whether servings were typed by a parent and so don't follow who's eating. Output only.
+  bool servings_fixed = 27;
+  // The servings who's eating works out to: their portions added up and rounded up (for a
+  // freezer meal, the portions it should take). Output only.
+  int32 servings_needed = 30;
 }
 
 // A planned leftovers meal made from a cooked meal.
@@ -414,5 +439,21 @@ message MoveMealEntryRequest {
 
 message MoveMealEntryResponse {
   // The meal, moved.
+  MealEntry entry = 1;
+}
+
+message SetMealEntryEatersRequest {
+  // The meal's id.
+  string id = 1;
+  // Who's eating (person ids, at most 20). Empty means everyone home who isn't on another
+  // planned meal in that slot.
+  repeated string eater_ids = 2;
+  // Servings typed by a parent (1 to 100), which then don't follow who's eating; 0 means work
+  // them out.
+  int32 servings = 3;
+}
+
+message SetMealEntryEatersResponse {
+  // The meal, with its eaters and servings.
   MealEntry entry = 1;
 }

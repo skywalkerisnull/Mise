@@ -115,6 +115,13 @@ public sealed class MiseApiClient(HttpClient http)
         SendAsync<MealEntry>(HttpMethod.Post, $"v1/meal-entries/{Uri.EscapeDataString(id)}:move",
             new MoveMealEntryRequest { Date = date, Slot = slot, Swap = swap, Reason = reason }, ct);
 
+    public Task<MealEntry> SetMealEntryEatersAsync(string id, IEnumerable<string> eaterIds, int servings, CancellationToken ct = default)
+    {
+        var request = new SetMealEntryEatersRequest { Servings = servings };
+        request.EaterIds.AddRange(eaterIds);
+        return SendAsync<MealEntry>(HttpMethod.Post, $"v1/meal-entries/{Uri.EscapeDataString(id)}:eaters", request, ct);
+    }
+
     public async Task<IReadOnlyList<FreezerBatch>> ListFreezerBatchesAsync(bool includeEmpty = false, CancellationToken ct = default) =>
         (await SendAsync<ListFreezerBatchesResponse>(HttpMethod.Get, "v1/freezer-batches" + (includeEmpty ? "?includeEmpty=true" : ""), null, ct)).Batches;
 

@@ -108,7 +108,7 @@ public class AddMealJourneyTests(E2eFixture fixture)
         var week = FreshWeek();
         var sunday = Text(week.AddDays(1));
         var monday = Text(week.AddDays(2));
-        await PlanUi.PlanAsync(page, fixture.BaseUrl, sunday, "recipe", title);
+        await PlanUi.PlanAsync(page, fixture.BaseUrl, sunday, "recipe", title, servings: "6");
         await PlanUi.PlanAsync(page, fixture.BaseUrl, monday, "leftovers", title, servings: "4");
         await Expect(Tile(page, week.AddDays(2)).Locator(".tile__sub")).ToHaveTextAsync("Leftovers from Sunday");
 

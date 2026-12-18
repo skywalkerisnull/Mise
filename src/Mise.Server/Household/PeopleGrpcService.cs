@@ -136,6 +136,13 @@ public sealed class PeopleGrpcService(MiseDbContext db, PersonDirectory director
               AND NOT EXISTS (SELECT 1 FROM absences t WHERE t.person_id = {target.Id} AND t.date = a.date AND t.slot = a.slot)
             """, ct);
         await db.MealVotes.Where(v => v.PersonId == other.Id).ExecuteUpdateAsync(u => u.SetProperty(v => v.PersonId, target.Id), ct);
+        // The meals they were named on are the kept person's now (once each); the rest go with the other.
+        await db.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO meal_entry_eaters (entry_id, person_id)
+            SELECT entry_id, {target.Id} FROM meal_entry_eaters WHERE person_id = {other.Id}
+            ON CONFLICT DO NOTHING
+            """, ct);
         // Remove the other first: its sign-in and name are unique, and may be about to move.
         db.People.Remove(other);
         await db.SaveChangesAsync(ct);

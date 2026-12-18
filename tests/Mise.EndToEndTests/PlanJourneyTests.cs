@@ -43,7 +43,7 @@ public class PlanJourneyTests(E2eFixture fixture)
         await Expect(page.Locator(".week-tiles .tile").First.Locator(".dayblock")).ToContainTextAsync("Sat");
         await Expect(PlanUi.Tile(page, week).Locator(".tile__title")).ToHaveTextAsync(pie);
         await Expect(PlanUi.Tile(page, week).Locator(".tile__sub")).ToHaveTextAsync("Recipe · serves 8");
-        await PlanUi.PlanAsync(page, fixture.BaseUrl, sunday, "recipe", tart);
+        await PlanUi.PlanAsync(page, fixture.BaseUrl, sunday, "recipe", tart, servings: "4");
         await Expect(PlanUi.Tile(page, sunday)).ToContainTextAsync(tart);
 
         await page.GotoAsync($"{fixture.BaseUrl}/shopping/{week}");

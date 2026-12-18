@@ -50,7 +50,8 @@ public class BoardJourneyTests(E2eFixture fixture)
         var roast = await CreateRecipeAsync(page, $"Board roast {Unique()}");
         var week = FreshWeek();
         var sunday = week.AddDays(1);
-        await PlanUi.PlanAsync(page, fixture.BaseUrl, Text(sunday), "recipe", roast);
+        // Typed: who's eating depends on everyone the e2e sign-ins have added to the household.
+        await PlanUi.PlanAsync(page, fixture.BaseUrl, Text(sunday), "recipe", roast, servings: "4");
 
         await Expect(page.Locator(".board")).ToBeVisibleAsync();
         await Expect(page.Locator(".week-tiles")).ToBeHiddenAsync();

@@ -18,7 +18,10 @@ public sealed class MealEntryEntity
     public string Note { get; set; } = "";
     /// <summary>The meal's name when it was added; shown when the recipe or batch is gone.</summary>
     public string Title { get; set; } = "";
-    public int Servings { get; set; }
+    /// <summary>Servings a parent typed, which win over who's eating; null means work them out.</summary>
+    public int? ServingsOverride { get; set; }
+    /// <summary>For a planned freezer meal, the portions taken out of its batch; 0 otherwise.</summary>
+    public int PortionsTaken { get; set; }
     public int ExtraToFreeze { get; set; }
     public bool Cooked { get; set; }
     public short Status { get; set; }
@@ -31,6 +34,8 @@ public sealed class MealEntryEntity
     public string CreatedBy { get; set; } = "";
     public DateTimeOffset CreatedAt { get; set; }
     public List<MealVoteEntity> Votes { get; set; } = [];
+    /// <summary>Who a parent said is eating; none means everyone home who isn't on another planned meal in the slot.</summary>
+    public List<MealEntryEaterEntity> Eaters { get; set; } = [];
 }
 
 public sealed class TakeawayPlaceEntity

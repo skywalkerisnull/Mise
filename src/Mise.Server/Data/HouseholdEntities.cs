@@ -38,3 +38,10 @@ public sealed class AbsenceEntity
     public string CreatedBy { get; set; } = "";
     public DateTimeOffset CreatedAt { get; set; }
 }
+
+/// <summary>Someone a parent named as eating a meal.</summary>
+public sealed class MealEntryEaterEntity
+{
+    public Guid EntryId { get; set; }
+    public Guid PersonId { get; set; }
+}

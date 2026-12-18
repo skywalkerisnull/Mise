@@ -56,7 +56,9 @@ public class MealKindsApiTests(MiseFixture fixture)
         Assert.Equal("MEAL_KIND_RECIPE", Text(cooked, "kind"));
         Assert.Equal("MEAL_KIND_FREEZER", Text(frozen, "kind"));
         Assert.Equal("MEAL_KIND_TAKEAWAY", Text(takeaway, "kind"));
-        Assert.Equal(4, takeaway["servings"]!.GetValue<int>());
+        // Worked out from who's eating, not typed.
+        Assert.Equal(takeaway["servingsNeeded"]?.GetValue<int>() ?? 0, takeaway["servings"]?.GetValue<int>() ?? 0);
+        Assert.False(takeaway["servingsFixed"]?.GetValue<bool>() ?? false);
 
         var week = await ReadAsync(await parent.GetAsync($"/v1/weeks/{saturday}", Ct));
         var read = week["entries"]!.AsArray().Single(e => Text(e!, "id") == Text(takeaway, "id"))!;
@@ -112,6 +114,6 @@ public class MealKindsApiTests(MiseFixture fixture)
         var entry = await ReadAsync(await parent.PostAsJsonAsync("/v1/meal-entries", new { date = FreshSaturday(), slot = "MEAL_SLOT_DINNER", recipeId = recipe }, Ct));
 
         Assert.Equal("MEAL_KIND_RECIPE", Text(entry, "kind"));
-        Assert.Equal(6, entry["servings"]!.GetValue<int>());
+        Assert.Equal(entry["servingsNeeded"]?.GetValue<int>() ?? 0, entry["servings"]?.GetValue<int>() ?? 0);
     }
 }
