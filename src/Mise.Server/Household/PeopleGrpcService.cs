@@ -232,6 +232,38 @@ public sealed class PeopleGrpcService(MiseDbContext db, PersonDirectory director
         return response;
     }
 
+    public override async Task<ListFoodWarningsResponse> ListFoodWarnings(ListFoodWarningsRequest request, ServerCallContext context)
+    {
+        var errors = new Dictionary<string, string>();
+        var recipeIds = Ids(request.RecipeIds);
+        if (request.RecipeIds.Count == 0) errors["recipe_ids"] = "Name at least one recipe.";
+        else if (recipeIds is null) errors["recipe_ids"] = "Give recipes by their ids.";
+        else if (recipeIds.Count > MaxWarningRecipes) errors["recipe_ids"] = $"That's a lot: keep it to {MaxWarningRecipes}.";
+        var personIds = Ids(request.PersonIds);
+        if (personIds is null) errors["person_ids"] = "Give people by their ids.";
+        if (errors.Count > 0) throw RpcErrors.Invalid(errors);
+
+        var warnings = await servings.FoodWarningsAsync(recipeIds!, personIds!.Count == 0 ? null : personIds, context.CancellationToken);
+        var response = new ListFoodWarningsResponse();
+        response.Warnings.AddRange(recipeIds!.SelectMany(id => warnings[id]));
+        return response;
+
+        // De-duplicated in the order given; null when one isn't a UUID.
+        static List<Guid>? Ids(IEnumerable<string> ids)
+        {
+            var parsed = new List<Guid>();
+            foreach (var id in ids)
+            {
+                if (!Guid.TryParse(id, out var guid)) return null;
+                if (!parsed.Contains(guid)) parsed.Add(guid);
+            }
+
+            return parsed;
+        }
+    }
+
+    private const int MaxWarningRecipes = 200;
+
     /// <summary>
     /// A parent may mark anyone out or back in; anyone else only their own person. The person must be in the household.
     /// </summary>

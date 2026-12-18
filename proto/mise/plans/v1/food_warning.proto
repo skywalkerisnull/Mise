@@ -1,0 +1,36 @@
+syntax = "proto3";
+
+package mise.plans.v1;
+
+option csharp_namespace = "Mise.Contracts.Plans.V1";
+
+// FoodWarning lives in mise.plans.v1, not mise.household.v1, because people.proto already imports
+// plans.proto (for MealSlot) and buf forbids package import cycles. PeopleService.ListFoodWarnings
+// returns it, and MealEntry.warnings carries it.
+
+// Why a recipe is flagged for someone.
+enum FoodWarningKind {
+  // Not given. Never returned.
+  FOOD_WARNING_KIND_UNSPECIFIED = 0;
+  // The person is allergic to something in it. Shown as a danger alert; it never blocks.
+  FOOD_WARNING_KIND_ALLERGY = 1;
+  // The person doesn't like something in it. Shown as a muted note.
+  FOOD_WARNING_KIND_DISLIKE = 2;
+}
+
+// One person's allergy or dislike found in a recipe's ingredients, e.g. "Contains peanuts — Ella
+// is allergic". There is one warning per person and food, listing every ingredient it matched.
+message FoodWarning {
+  // The recipe the ingredients belong to.
+  string recipe_id = 1;
+  // The person it is for.
+  string person_id = 2;
+  // The person's current name.
+  string person_name = 3;
+  // Allergy or dislike.
+  FoodWarningKind kind = 4;
+  // The food as the person's list has it, e.g. "peanuts".
+  string food = 5;
+  // The recipe's ingredient names it matched, in the recipe's order, e.g. "peanut butter".
+  repeated string ingredients = 6;
+}

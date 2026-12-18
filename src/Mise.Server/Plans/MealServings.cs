@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Mise.Contracts.Plans.V1;
 using Mise.Server.Data;
+using Mise.Server.Household;
 
 namespace Mise.Server.Plans;
 
@@ -14,6 +15,7 @@ public sealed class MealServings(MiseDbContext db, TimeProvider clock, IConfigur
     private const short Skipped = (short)MealEntryStatus.Skipped;
     private const short FreezerKind = (short)MealKind.Freezer;
     private const short RecipeKind = (short)MealKind.Recipe;
+    private const short TakeawayKind = (short)MealKind.Takeaway;
 
     /// <summary>What leftovers and takeaway serve while the household has nobody in it.</summary>
     public const int DefaultServings = 4;
@@ -148,6 +150,58 @@ public sealed class MealServings(MiseDbContext db, TimeProvider clock, IConfigur
         }
 
         if (moved) await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// The allergies and dislikes of who's eating each entry, found in its recipe: the recipe itself, the recipe its
+    /// freezer batch was made from, or the recipe of the meal its leftovers come from. Takeaway and freezer meals with
+    /// no recipe have none.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<Guid, IReadOnlyList<FoodWarning>>> WarningsAsync(
+        IReadOnlyCollection<MealEntryEntity> entries, IReadOnlyDictionary<Guid, Eating> eating, CancellationToken ct)
+    {
+        var result = entries.ToDictionary(e => e.Id, _ => (IReadOnlyList<FoodWarning>)[]);
+        var ids = entries.Where(e => e.Kind != TakeawayKind).Select(e => e.Id).ToList();
+        if (ids.Count == 0) return result;
+        var recipes = await db.MealEntries.AsNoTracking()
+            .Where(m => ids.Contains(m.Id))
+            .Select(m => new { m.Id, RecipeId = m.RecipeId ?? m.FreezerBatch!.RecipeId ?? m.LeftoversOf!.RecipeId })
+            .Where(m => m.RecipeId != null)
+            .ToDictionaryAsync(m => m.Id, m => m.RecipeId!.Value, ct);
+        if (recipes.Count == 0) return result;
+
+        var warnings = await FoodWarningsAsync(recipes.Values.Distinct().ToList(), null, ct);
+        foreach (var (entryId, recipeId) in recipes)
+        {
+            var eaters = eating.TryGetValue(entryId, out var e) ? e.PersonIds.Select(p => p.ToString()).ToHashSet() : [];
+            result[entryId] = warnings[recipeId].Where(w => eaters.Contains(w.PersonId)).ToList();
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// The allergy and dislike warnings for each recipe (see <see cref="FoodWarnings.Find"/>), for the given people or,
+    /// when <paramref name="personIds"/> is null, everyone in the household. Recipes that don't exist have none.
+    /// </summary>
+    public async Task<ILookup<Guid, FoodWarning>> FoodWarningsAsync(IReadOnlyCollection<Guid> recipeIds, IReadOnlyCollection<Guid>? personIds, CancellationToken ct)
+    {
+        var query = db.People.AsNoTracking();
+        if (personIds is not null) query = query.Where(p => personIds.Contains(p.Id));
+        // EF can't translate predicates over the text[] columns, so people without foods are dropped here.
+        var people = (await query.Select(p => new PersonFoods(p.Id, p.Name, p.Allergies, p.Dislikes)).ToListAsync(ct))
+            .Where(p => p.Allergies.Count > 0 || p.Dislikes.Count > 0)
+            .ToList();
+        if (people.Count == 0 || recipeIds.Count == 0) return Array.Empty<FoodWarning>().ToLookup(_ => Guid.Empty);
+        var ingredients = (await db.Set<RecipeIngredientEntity>().AsNoTracking()
+                .Where(i => recipeIds.Contains(i.RecipeId))
+                .OrderBy(i => i.RecipeId).ThenBy(i => i.Position)
+                .Select(i => new { i.RecipeId, i.Name })
+                .ToListAsync(ct))
+            .ToLookup(i => i.RecipeId, i => i.Name);
+        return recipeIds.Distinct()
+            .SelectMany(id => FoodWarnings.Find(id, ingredients[id].ToList(), people).Select(w => (id, w)))
+            .ToLookup(x => x.id, x => x.w);
     }
 
     /// <summary>The servings an entry shows: what a planned freezer meal took out of its batch, else what who's eating works out to.</summary>

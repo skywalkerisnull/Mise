@@ -4,6 +4,7 @@ package mise.household.v1;
 
 import "google/api/annotations.proto";
 import "google/protobuf/timestamp.proto";
+import "mise/plans/v1/food_warning.proto";
 import "mise/plans/v1/plans.proto";
 
 option csharp_namespace = "Mise.Contracts.Household.V1";
@@ -120,6 +121,13 @@ service PeopleService {
   // date, then slot, then person in the household's order.
   rpc ListAbsences(ListAbsencesRequest) returns (ListAbsencesResponse) {
     option (google.api.http) = {get: "/v1/absences"};
+  }
+
+  // Checks recipes against people's allergies and dislikes: one warning per recipe, person and
+  // food, listing the ingredients it matched. Allergies come first, then by person name, then by
+  // food. Warnings never block anything. Recipes that don't exist have none.
+  rpc ListFoodWarnings(ListFoodWarningsRequest) returns (ListFoodWarningsResponse) {
+    option (google.api.http) = {get: "/v1/food-warnings"};
   }
 }
 
@@ -293,4 +301,17 @@ message ListAbsencesRequest {
 message ListAbsencesResponse {
   // The absences in the range, by date, then slot, then person in the household's order.
   repeated Absence absences = 1;
+}
+
+message ListFoodWarningsRequest {
+  // The recipes to check (ids). At least one, at most 200.
+  repeated string recipe_ids = 1;
+  // The people to check them for (ids). Empty means everyone in the household.
+  repeated string person_ids = 2;
+}
+
+message ListFoodWarningsResponse {
+  // The warnings, recipe by recipe in the order asked; within a recipe, allergies first, then by
+  // person name, then by food.
+  repeated mise.plans.v1.FoodWarning warnings = 1;
 }

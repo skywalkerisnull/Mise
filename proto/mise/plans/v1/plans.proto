@@ -4,6 +4,7 @@ package mise.plans.v1;
 
 import "google/api/annotations.proto";
 import "google/protobuf/timestamp.proto";
+import "mise/plans/v1/food_warning.proto";
 
 option csharp_namespace = "Mise.Contracts.Plans.V1";
 
@@ -273,6 +274,10 @@ message MealEntry {
   // The servings who's eating works out to: their portions added up and rounded up (for a
   // freezer meal, the portions it should take). Output only.
   int32 servings_needed = 30;
+  // Allergies and dislikes of who's eating found in the meal's recipe: the recipe itself, the
+  // recipe a freezer batch was made from, or the recipe of the meal leftovers come from. Empty
+  // for takeaway and for freezer meals with no recipe. Output only.
+  repeated FoodWarning warnings = 29;
 }
 
 // A planned leftovers meal made from a cooked meal.

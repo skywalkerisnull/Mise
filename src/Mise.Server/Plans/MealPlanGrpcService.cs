@@ -43,8 +43,9 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
 
         var leftovers = await LeftoversFromAsync(entries.Where(e => e.Kind == RecipeKind).Select(e => e.Id).ToList(), context.CancellationToken);
         var eating = await servings.ResolveAsync(entries, context.CancellationToken);
+        var warnings = await servings.WarningsAsync(entries, eating, context.CancellationToken);
         var week = new Week { WeekStart = Weeks.ToText(start) };
-        week.Entries.AddRange(entries.Select(e => ToContract(e, me, leftovers, eating[e.Id])));
+        week.Entries.AddRange(entries.Select(e => ToContract(e, me, leftovers, eating[e.Id], warnings[e.Id])));
         var shopped = await db.ShoppedWeeks.AsNoTracking().FirstOrDefaultAsync(w => w.WeekStart == start, context.CancellationToken);
         if (shopped is not null) week.ShoppedTime = Timestamp.FromDateTimeOffset(shopped.ShoppedAt);
         return new GetWeekResponse { Week = week };
@@ -634,10 +635,14 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
         return rows.ToLookup(r => r.LeftoversOfEntryId!.Value, r => new LeftoversUse { EntryId = r.Id.ToString(), Date = Weeks.ToText(r.Date), Servings = eating[r.Id].Servings });
     }
 
-    private async Task<MealEntry> ContractAsync(MealEntryEntity e, string me, CancellationToken ct) =>
-        ToContract(e, me, e.Kind == RecipeKind ? await LeftoversFromAsync([e.Id], ct) : null, (await servings.ResolveAsync([e], ct))[e.Id]);
+    private async Task<MealEntry> ContractAsync(MealEntryEntity e, string me, CancellationToken ct)
+    {
+        var eating = await servings.ResolveAsync([e], ct);
+        var warnings = await servings.WarningsAsync([e], eating, ct);
+        return ToContract(e, me, e.Kind == RecipeKind ? await LeftoversFromAsync([e.Id], ct) : null, eating[e.Id], warnings[e.Id]);
+    }
 
-    private static MealEntry ToContract(MealEntryEntity e, string me, ILookup<Guid, LeftoversUse>? leftovers, Eating eating)
+    private static MealEntry ToContract(MealEntryEntity e, string me, ILookup<Guid, LeftoversUse>? leftovers, Eating eating, IReadOnlyList<FoodWarning> warnings)
     {
         var entry = new MealEntry
         {
@@ -674,6 +679,7 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
         entry.VoterIds.AddRange(votes.Select(v => v.PersonId?.ToString() ?? ""));
         entry.EaterIds.AddRange(e.Eaters.Select(x => x.PersonId.ToString()));
         entry.EatingIds.AddRange(eating.PersonIds.Select(p => p.ToString()));
+        entry.Warnings.AddRange(warnings);
         if (leftovers is not null) entry.Leftovers.AddRange(leftovers[e.Id]);
         return entry;
     }

@@ -297,6 +297,14 @@ public sealed class MiseApiClient(HttpClient http)
         (await SendAsync<ListAbsencesResponse>(HttpMethod.Get,
             $"v1/absences?startDate={Uri.EscapeDataString(start)}&endDate={Uri.EscapeDataString(end)}", null, ct)).Absences;
 
+    /// <summary>Allergy and dislike warnings for the recipes, for the given people or, when none are given, everyone.</summary>
+    public async Task<IReadOnlyList<FoodWarning>> ListFoodWarningsAsync(IEnumerable<string> recipeIds, IEnumerable<string>? personIds, CancellationToken ct = default)
+    {
+        var query = string.Join('&', recipeIds.Select(id => "recipeIds=" + Uri.EscapeDataString(id))
+            .Concat((personIds ?? []).Select(id => "personIds=" + Uri.EscapeDataString(id))));
+        return (await SendAsync<ListFoodWarningsResponse>(HttpMethod.Get, "v1/food-warnings?" + query, null, ct)).Warnings;
+    }
+
     private async Task<T> SendAsync<T>(HttpMethod method, string url, IMessage? body, CancellationToken ct, string? accessToken = null) where T : IMessage, new()
     {
         using var request = new HttpRequestMessage(method, url);
