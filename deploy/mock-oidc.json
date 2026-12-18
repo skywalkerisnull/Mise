@@ -18,6 +18,16 @@
         },
         {
           "requestParam": "scope",
+          "match": "(?i).*\\bkidperson\\b.*",
+          "claims": { "aud": ["mise-api"], "roles": ["child"], "sub": "${clientId}", "name": "${clientId}" }
+        },
+        {
+          "requestParam": "scope",
+          "match": "(?i).*\\bperson\\b.*",
+          "claims": { "aud": ["mise-api"], "roles": ["parent"], "sub": "${clientId}", "name": "${clientId}" }
+        },
+        {
+          "requestParam": "scope",
           "match": "(?i).*\\bchild\\b.*",
           "claims": { "aud": ["mise-api"], "roles": ["child"], "sub": "test-child", "name": "Test Child" }
         },

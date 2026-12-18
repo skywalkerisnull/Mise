@@ -6,6 +6,7 @@ using Google.Protobuf;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Mise.Contracts.Cooking.V1;
+using Mise.Contracts.Household.V1;
 using Mise.Contracts.Pantry.V1;
 using Mise.Contracts.Plans.V1;
 using Mise.Contracts.Recipes.V1;
@@ -233,9 +234,60 @@ public sealed class MiseApiClient(HttpClient http)
         SendAsync<SetShoppingListShoppedResponse>(HttpMethod.Post, $"v1/weeks/{Uri.EscapeDataString(weekStart)}/shopping-list:shopped",
             new SetShoppingListShoppedRequest { WeekStart = weekStart, Shopped = shopped }, ct);
 
-    private async Task<T> SendAsync<T>(HttpMethod method, string url, IMessage? body, CancellationToken ct) where T : IMessage, new()
+    public async Task<IReadOnlyList<Person>> ListPeopleAsync(CancellationToken ct = default) =>
+        (await SendAsync<ListPeopleResponse>(HttpMethod.Get, "v1/people", null, ct)).People;
+
+    public async Task<Person?> GetPersonAsync(string id, CancellationToken ct = default)
+    {
+        try
+        {
+            return await SendAsync<Person>(HttpMethod.Get, $"v1/people/{Uri.EscapeDataString(id)}", null, ct);
+        }
+        catch (ApiNotFoundException)
+        {
+            return null;
+        }
+    }
+
+    public Task<Person> CreatePersonAsync(Person person, CancellationToken ct = default) =>
+        SendAsync<Person>(HttpMethod.Post, "v1/people", person, ct);
+
+    public Task<Person> UpdatePersonAsync(Person person, CancellationToken ct = default) =>
+        SendAsync<Person>(HttpMethod.Put, $"v1/people/{Uri.EscapeDataString(person.Id)}", person, ct);
+
+    public async Task DeletePersonAsync(string id, CancellationToken ct = default)
+    {
+        try
+        {
+            await SendAsync<DeletePersonResponse>(HttpMethod.Delete, $"v1/people/{Uri.EscapeDataString(id)}", null, ct);
+        }
+        catch (ApiNotFoundException)
+        {
+            // Already gone.
+        }
+    }
+
+    /// <summary>The caller's person, linked first if needed. Pass a token when there is no session yet (at sign-in).</summary>
+    public Task<Person> ClaimMyPersonAsync(string? accessToken = null, CancellationToken ct = default) =>
+        SendAsync<Person>(HttpMethod.Post, "v1/people:claim", new ClaimMyPersonRequest(), ct, accessToken);
+
+    public Task<Person> UnlinkPersonAsync(string id, CancellationToken ct = default) =>
+        SendAsync<Person>(HttpMethod.Post, $"v1/people/{Uri.EscapeDataString(id)}:unlink", new UnlinkPersonRequest(), ct);
+
+    public Task<Person> LinkPersonAsync(string id, string fromPersonId, CancellationToken ct = default) =>
+        SendAsync<Person>(HttpMethod.Post, $"v1/people/{Uri.EscapeDataString(id)}:link", new LinkPersonRequest { FromPersonId = fromPersonId }, ct);
+
+    public Task<Person> MergePeopleAsync(string id, string otherId, CancellationToken ct = default) =>
+        SendAsync<Person>(HttpMethod.Post, $"v1/people/{Uri.EscapeDataString(id)}:merge", new MergePeopleRequest { OtherId = otherId }, ct);
+
+    private async Task<T> SendAsync<T>(HttpMethod method, string url, IMessage? body, CancellationToken ct, string? accessToken = null) where T : IMessage, new()
     {
         using var request = new HttpRequestMessage(method, url);
+        if (accessToken is not null)
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        }
+
         if (body is not null)
         {
             request.Content = new StringContent(JsonFormatter.Default.Format(body), Encoding.UTF8, "application/json");
@@ -293,7 +345,9 @@ public sealed class AccessTokenHandler(IHttpContextAccessor accessor) : Delegati
 {
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
-        if (accessor.HttpContext is { } context
+        // A token set by the caller (the sign-in in progress has no session yet) is left alone.
+        if (request.Headers.Authorization is null
+            && accessor.HttpContext is { } context
             && await context.GetTokenAsync(CookieAuthenticationDefaults.AuthenticationScheme, "access_token") is { Length: > 0 } token)
         {
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);

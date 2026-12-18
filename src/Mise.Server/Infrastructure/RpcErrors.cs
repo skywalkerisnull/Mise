@@ -25,4 +25,7 @@ internal static class RpcErrors
     public static RpcException NotFound(string what) => new(new Status(StatusCode.NotFound, $"{what} not found."));
 
     public static RpcException FailedPrecondition(string message) => new(new Status(StatusCode.FailedPrecondition, message));
+
+    /// <summary>PERMISSION_DENIED: the caller may not do this (transcoding renders 403).</summary>
+    public static RpcException PermissionDenied(string message) => new(new Status(StatusCode.PermissionDenied, message));
 }

@@ -1,0 +1,218 @@
+syntax = "proto3";
+
+package mise.household.v1;
+
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option csharp_namespace = "Mise.Contracts.Household.V1";
+
+// The people in the household: who eats here, how much, and what they can't or won't eat.
+// Anyone in the household can read them; only parents add, change, remove, unlink, link or
+// merge people. A sign-in is linked to a person automatically (ClaimMyPerson), by first name
+// or by creating one, so most people never need setting up by hand.
+//
+// What someone may do always comes from their sign-in's claims, never from a person's role.
+service PeopleService {
+  // Lists everyone: parents first, then children, each in the order they were added.
+  rpc ListPeople(ListPeopleRequest) returns (ListPeopleResponse) {
+    option (google.api.http) = {get: "/v1/people"};
+  }
+
+  // Gets one person.
+  rpc GetPerson(GetPersonRequest) returns (GetPersonResponse) {
+    option (google.api.http) = {
+      get: "/v1/people/{id}"
+      response_body: "person"
+    };
+  }
+
+  // Adds a person. Names are unique, ignoring case. A colour of 0 picks the least used one.
+  rpc CreatePerson(CreatePersonRequest) returns (CreatePersonResponse) {
+    option (google.api.http) = {
+      post: "/v1/people"
+      body: "person"
+      response_body: "person"
+    };
+  }
+
+  // Replaces a person's name, role, portion, foods, colour and age. Their sign-in is unchanged.
+  rpc UpdatePerson(UpdatePersonRequest) returns (UpdatePersonResponse) {
+    option (google.api.http) = {
+      put: "/v1/people/{person.id}"
+      body: "person"
+      response_body: "person"
+    };
+  }
+
+  // Removes a person. You can't remove the person linked to your own sign-in.
+  rpc DeletePerson(DeletePersonRequest) returns (DeletePersonResponse) {
+    option (google.api.http) = {delete: "/v1/people/{id}"};
+  }
+
+  // Returns the person linked to the caller's sign-in, linking one first if there is none: the
+  // oldest unlinked person whose first name matches the sign-in's, else a new person made from
+  // the sign-in. Idempotent: the same sign-in always gets the same person. Any member may call it;
+  // the web calls it when someone signs in.
+  rpc ClaimMyPerson(ClaimMyPersonRequest) returns (ClaimMyPersonResponse) {
+    option (google.api.http) = {
+      post: "/v1/people:claim"
+      body: "*"
+      response_body: "person"
+    };
+  }
+
+  // Takes the sign-in off a person. That person is no longer claimed by name, so the same
+  // sign-in gets a new person next time unless a parent links it back.
+  rpc UnlinkPerson(UnlinkPersonRequest) returns (UnlinkPersonResponse) {
+    option (google.api.http) = {
+      post: "/v1/people/{id}:unlink"
+      body: "*"
+      response_body: "person"
+    };
+  }
+
+  // Moves the sign-in from another person onto this one, which must have none. The other person
+  // is left without a sign-in and is not claimed by name.
+  rpc LinkPerson(LinkPersonRequest) returns (LinkPersonResponse) {
+    option (google.api.http) = {
+      post: "/v1/people/{id}:link"
+      body: "*"
+      response_body: "person"
+    };
+  }
+
+  // Folds another person into this one and removes the other: the sign-in moves across if this
+  // person has none, and allergies and dislikes are combined. Refused when both have a sign-in,
+  // or when the other is the caller's own person.
+  rpc MergePeople(MergePeopleRequest) returns (MergePeopleResponse) {
+    option (google.api.http) = {
+      post: "/v1/people/{id}:merge"
+      body: "*"
+      response_body: "person"
+    };
+  }
+}
+
+// Whether a person is a parent or a child in the household.
+enum HouseholdRole {
+  // Not given. Refused on create and update.
+  HOUSEHOLD_ROLE_UNSPECIFIED = 0;
+  // A grown-up: a full portion by default.
+  HOUSEHOLD_ROLE_PARENT = 1;
+  // A child: three quarters of a portion by default.
+  HOUSEHOLD_ROLE_CHILD = 2;
+}
+
+// Someone who eats here.
+message Person {
+  // Server-assigned identifier (UUID). Empty on create.
+  string id = 1;
+  // What the household calls them, e.g. "Ella". Required, at most 40 characters, unique ignoring case.
+  string name = 2;
+  // Parent or child. Describes the person and sets defaults; what someone may do comes from their sign-in.
+  HouseholdRole role = 3;
+  // How much they eat, in adult portions: 0.5, 0.75, 1 or 1.5. Servings are worked out from these.
+  double portion = 4;
+  // Foods they must not eat, e.g. "peanuts". Trimmed and de-duplicated ignoring case; at most 20, each at most 40 characters.
+  repeated string allergies = 5;
+  // Foods they won't eat, e.g. "mushrooms". Same limits as allergies.
+  repeated string dislikes = 6;
+  // Their colour, 1 to 5 (the design's p1 to p5). 0 on create picks the least used; 0 on update keeps the current one.
+  int32 avatar_colour = 7;
+  // Their age in years, 0 to 120, for display only. 0 means not given.
+  int32 age = 8;
+  // Whether a sign-in is linked to this person. Output only.
+  bool signed_in = 9;
+  // The linked sign-in's display name when it was linked; empty when there is none. Output only.
+  string sign_in_name = 10;
+  // Whether this is the caller's own person. Output only.
+  bool is_me = 11;
+  // When the person was added. Output only.
+  google.protobuf.Timestamp create_time = 12;
+}
+
+message ListPeopleRequest {}
+
+message ListPeopleResponse {
+  // Everyone in the household: parents first, then children, each in the order they were added.
+  repeated Person people = 1;
+}
+
+message GetPersonRequest {
+  // The person's id.
+  string id = 1;
+}
+
+message GetPersonResponse {
+  // The person.
+  Person person = 1;
+}
+
+message CreatePersonRequest {
+  // The person to add, without an id.
+  Person person = 1;
+}
+
+message CreatePersonResponse {
+  // The added person.
+  Person person = 1;
+}
+
+message UpdatePersonRequest {
+  // The person, with its id.
+  Person person = 1;
+}
+
+message UpdatePersonResponse {
+  // The updated person.
+  Person person = 1;
+}
+
+message DeletePersonRequest {
+  // The person's id.
+  string id = 1;
+}
+
+message DeletePersonResponse {}
+
+message ClaimMyPersonRequest {}
+
+message ClaimMyPersonResponse {
+  // The caller's person.
+  Person person = 1;
+}
+
+message UnlinkPersonRequest {
+  // The person to take the sign-in off.
+  string id = 1;
+}
+
+message UnlinkPersonResponse {
+  // The person, now without a sign-in.
+  Person person = 1;
+}
+
+message LinkPersonRequest {
+  // The person to link the sign-in to. Must have no sign-in.
+  string id = 1;
+  // The person whose sign-in moves across. Must have one.
+  string from_person_id = 2;
+}
+
+message LinkPersonResponse {
+  // The person, now with the sign-in.
+  Person person = 1;
+}
+
+message MergePeopleRequest {
+  // The person to keep.
+  string id = 1;
+  // The person folded in and removed.
+  string other_id = 2;
+}
+
+message MergePeopleResponse {
+  // The kept person, with the other's sign-in and foods.
+  Person person = 1;
+}

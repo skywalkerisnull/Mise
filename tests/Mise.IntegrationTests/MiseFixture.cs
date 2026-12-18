@@ -56,20 +56,39 @@ public sealed class MiseFixture : IAsyncLifetime
         return client;
     }
 
-    private async Task<string> TokenAsync(string role)
+    /// <summary>
+    /// An API client signed in as a sign-in of its own: the token's <c>sub</c> and <c>name</c> are
+    /// <paramref name="subject"/>, its role "parent" or "child".
+    /// </summary>
+    public async Task<HttpClient> ApiClientAsync(string role, string subject)
     {
-        if (tokens.TryGetValue(role, out var cached)) return cached;
+        var scope = role switch
+        {
+            "parent" => "person",
+            "child" => "kidperson",
+            _ => throw new ArgumentOutOfRangeException(nameof(role), role, "A sign-in is a parent or a child."),
+        };
+        var client = Factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await TokenAsync(scope, subject));
+        return client;
+    }
+
+    // The mock provider maps the scope to roles; for the person scopes, sub and name come from the client id.
+    private async Task<string> TokenAsync(string scope, string clientId = "mise-tests")
+    {
+        var cacheKey = $"{scope}|{clientId}";
+        if (tokens.TryGetValue(cacheKey, out var cached)) return cached;
         using var http = new HttpClient();
         var response = await http.PostAsync($"{Issuer}/token", new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["grant_type"] = "client_credentials",
-            ["client_id"] = "mise-tests",
+            ["client_id"] = clientId,
             ["client_secret"] = "unused",
-            ["scope"] = $"openid {role}",
+            ["scope"] = $"openid {scope}",
         }));
         response.EnsureSuccessStatusCode();
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        return tokens[role] = json.RootElement.GetProperty("access_token").GetString()!;
+        return tokens[cacheKey] = json.RootElement.GetProperty("access_token").GetString()!;
     }
 }
 

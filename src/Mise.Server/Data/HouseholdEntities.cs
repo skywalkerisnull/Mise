@@ -1,0 +1,25 @@
+namespace Mise.Server.Data;
+
+/// <summary>Someone who eats here, optionally linked to the OIDC subject they sign in with.</summary>
+public sealed class PersonEntity
+{
+    public Guid Id { get; set; }
+    public required string Name { get; set; }
+    /// <summary>The name trimmed, lower-cased and single-spaced: unique.</summary>
+    public required string NameKey { get; set; }
+    /// <summary>HouseholdRole: 1 parent, 2 child. Descriptive only; permissions come from the sign-in.</summary>
+    public short Role { get; set; }
+    public decimal Portion { get; set; }
+    public string[] Allergies { get; set; } = [];
+    public string[] Dislikes { get; set; } = [];
+    public short AvatarColour { get; set; }
+    public short? Age { get; set; }
+    /// <summary>The linked sign-in's OIDC <c>sub</c>; null when nobody signs in as this person.</summary>
+    public string? Subject { get; set; }
+    /// <summary>The linked sign-in's display name when it was linked.</summary>
+    public string SubjectName { get; set; } = "";
+    /// <summary>False once a parent unlinks the person, so the same sign-in doesn't claim them again by name.</summary>
+    public bool ClaimableByName { get; set; } = true;
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}

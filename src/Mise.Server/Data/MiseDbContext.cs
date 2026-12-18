@@ -13,6 +13,7 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
     public DbSet<TakeawayPlaceEntity> TakeawayPlaces => Set<TakeawayPlaceEntity>();
     public DbSet<PantryItemEntity> PantryItems => Set<PantryItemEntity>();
     public DbSet<RoastProfileEntity> RoastProfiles => Set<RoastProfileEntity>();
+    public DbSet<PersonEntity> People => Set<PersonEntity>();
 
     /// <summary>PostgreSQL's array_to_string, so tag search can run in the database.</summary>
     public static string ArrayToString(string[] array, string separator) => throw new NotSupportedException("Database-only function.");
@@ -218,6 +219,34 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             e.Property(c => c.ItemKey).HasColumnName("item_key").HasMaxLength(200);
             e.Property(c => c.Checked).HasColumnName("checked").HasDefaultValue(true);
             e.Property(c => c.CheckedAt).HasColumnName("checked_at");
+        });
+
+        model.Entity<PersonEntity>(e =>
+        {
+            e.ToTable("people", t =>
+            {
+                t.HasCheckConstraint("ck_people_role", "role BETWEEN 1 AND 2");
+                t.HasCheckConstraint("ck_people_portion", "portion IN (0.5, 0.75, 1, 1.5)");
+                t.HasCheckConstraint("ck_people_avatar_colour", "avatar_colour BETWEEN 1 AND 5");
+                t.HasCheckConstraint("ck_people_age", "age IS NULL OR age BETWEEN 0 AND 120");
+            });
+            e.HasKey(p => p.Id);
+            e.Property(p => p.Id).HasColumnName("id");
+            e.Property(p => p.Name).HasColumnName("name").HasMaxLength(40);
+            e.Property(p => p.NameKey).HasColumnName("name_key").HasMaxLength(40);
+            e.Property(p => p.Role).HasColumnName("role");
+            e.Property(p => p.Portion).HasColumnName("portion").HasColumnType("numeric(3,2)");
+            e.Property(p => p.Allergies).HasColumnName("allergies").HasColumnType("text[]").IsRequired();
+            e.Property(p => p.Dislikes).HasColumnName("dislikes").HasColumnType("text[]").IsRequired();
+            e.Property(p => p.AvatarColour).HasColumnName("avatar_colour");
+            e.Property(p => p.Age).HasColumnName("age");
+            e.Property(p => p.Subject).HasColumnName("subject").HasMaxLength(200);
+            e.Property(p => p.SubjectName).HasColumnName("subject_name").HasMaxLength(200).IsRequired();
+            e.Property(p => p.ClaimableByName).HasColumnName("claimable_by_name");
+            e.Property(p => p.CreatedAt).HasColumnName("created_at");
+            e.Property(p => p.UpdatedAt).HasColumnName("updated_at");
+            e.HasIndex(p => p.NameKey).IsUnique();
+            e.HasIndex(p => p.Subject).IsUnique().HasFilter("subject IS NOT NULL");
         });
 
         model.Entity<ShoppedWeekEntity>(e =>

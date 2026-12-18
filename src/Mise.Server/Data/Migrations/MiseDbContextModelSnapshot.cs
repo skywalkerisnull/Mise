@@ -16,7 +16,7 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218124323_ShoppingWeeksAndSkip";
+    public override string LastMigrationId => "20261218150514_People";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -278,6 +278,95 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("pantry_items", t =>
                     {
                         t.HasCheckConstraint("ck_pantry_items_location", "location BETWEEN 1 AND 3");
+                    });
+            });
+
+        modelBuilder.Entity("Mise.Server.Data.PersonEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<short?>("Age")
+                    .HasColumnType("smallint")
+                    .HasColumnName("age");
+
+                b.Property<string[]>("Allergies")
+                    .IsRequired()
+                    .HasColumnType("text[]")
+                    .HasColumnName("allergies");
+
+                b.Property<short>("AvatarColour")
+                    .HasColumnType("smallint")
+                    .HasColumnName("avatar_colour");
+
+                b.Property<bool>("ClaimableByName")
+                    .HasColumnType("boolean")
+                    .HasColumnName("claimable_by_name");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string[]>("Dislikes")
+                    .IsRequired()
+                    .HasColumnType("text[]")
+                    .HasColumnName("dislikes");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("name");
+
+                b.Property<string>("NameKey")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("name_key");
+
+                b.Property<decimal>("Portion")
+                    .HasColumnType("numeric(3,2)")
+                    .HasColumnName("portion");
+
+                b.Property<short>("Role")
+                    .HasColumnType("smallint")
+                    .HasColumnName("role");
+
+                b.Property<string>("Subject")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("subject");
+
+                b.Property<string>("SubjectName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("subject_name");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("Id");
+
+                b.HasIndex("NameKey")
+                    .IsUnique();
+
+                b.HasIndex("Subject")
+                    .IsUnique()
+                    .HasFilter("subject IS NOT NULL");
+
+                b.ToTable("people", t =>
+                    {
+                        t.HasCheckConstraint("ck_people_age", "age IS NULL OR age BETWEEN 0 AND 120");
+
+                        t.HasCheckConstraint("ck_people_avatar_colour", "avatar_colour BETWEEN 1 AND 5");
+
+                        t.HasCheckConstraint("ck_people_portion", "portion IN (0.5, 0.75, 1, 1.5)");
+
+                        t.HasCheckConstraint("ck_people_role", "role BETWEEN 1 AND 2");
                     });
             });
 

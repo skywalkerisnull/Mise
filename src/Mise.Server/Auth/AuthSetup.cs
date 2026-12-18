@@ -64,6 +64,8 @@ internal static class AuthSetup
                 oidc.TokenValidationParameters.RoleClaimType = MiseRoles.ClaimType;
                 oidc.SignInScheme = CookieAuthenticationDefaults.AuthenticationScheme;
                 oidc.SignedOutRedirectUri = "/";
+                // Link the sign-in to its person in the household as it arrives (by first name, else a new person).
+                oidc.Events.OnTokenValidated = Household.ClaimOnSignIn.HandleAsync;
             })
             .AddJwtBearer(JwtBearerDefaults.AuthenticationScheme, jwt =>
             {
