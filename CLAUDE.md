@@ -66,9 +66,13 @@ One ASP.NET Core host (`src/Mise.Server`) holds both halves; `src/Mise.AppHost` 
   recipe page, the add sheet and the plan (`WarningText`, `FoodAlerts`); warnings never block anything.
 - **Roasting** — `CookingGrpcService` (`mise.cooking.v1`): editable roast profiles (bench, optional first stage,
   minutes/kg and probe °C per doneness, rest) seeded from sourced MLA / Australian Pork / FSIC figures in the
-  `PantryAndRoasting` migration. A recipe links one via `roast_profile_id`; `/recipes/{id}/prep` takes the weight at
-  "Start prepping" and `RoastCalculator` works the timeline back from the serve time (or forward from now).
-  `wwwroot/js/roast-timer.js` only adds countdowns and chimes; bench time is capped at 2 hours (FSANZ).
+  `PantryAndRoasting` migration. A recipe links one via `roast_profile_id`. `/recipes/{id}/prep` is the start sheet
+  (who's eating, servings, weight, doneness, serve time), opened by "Start cooking" on the recipe and the plan;
+  `GetCookPlan` (`CookPlanner`) times each step from its rule and `RoastCalculator`, worked back from the serve time
+  (or forward from now); `start=1` shows the timeline. `wwwroot/js/roast-timer.js` only adds countdowns and chimes;
+  bench time is capped at 2 hours (FSANZ).
+- **Step timing rules** — `Recipe.method` (`RecipeStep` + `StepTiming`) stored as `recipe_steps.timing_*`: none /
+  fixed / per kg / roast guide stage (bench, oven, rest). `steps` stays a read/write text mirror for old clients.
 - **Import** — `RecipeImporter` reads schema.org Recipe JSON-LD. Outbound fetches go through `SafeHttp`, which
   refuses private/loopback addresses at connect time (including redirects): Mise is internet-facing.
 

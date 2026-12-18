@@ -104,9 +104,10 @@
             {
                 <EatersLine Plan="Model.Plan" Entry="e" Date="Model.Day.Date" />
             }
-            @if (guide is not null && e.RecipeId.Length > 0)
+            @if (e.Kind is MealKind.Recipe or MealKind.Unspecified && e.RecipeId.Length > 0 && !e.Cooked)
             {
-                <Button Href="@($"/recipes/{e.RecipeId}/prep")" Icon="IconName.Flame" Block="true">Start prepping</Button>
+                <Button Href="@($"/recipes/{e.RecipeId}/prep")" Icon="IconName.Flame" Size="UiSize.Lg" Block="true"
+                        data-panel hx-get="@($"/recipes/{e.RecipeId}/_prep")" hx-target="#panel-host" hx-swap="innerHTML">Start cooking</Button>
             }
             @if (Model.IsParent)
             {

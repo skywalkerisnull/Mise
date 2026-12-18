@@ -41,9 +41,6 @@ public sealed record PlanModel(
     /// <summary>The signed-in person's name, as votes carry it ("Mum", their person's name): marks their own vote.</summary>
     public string? MyName { get; init; }
 
-    /// <summary>Tonight's first recipe has a roast guide, so the card offers "Start prepping".</summary>
-    public bool TonightHasRoastGuide { get; init; }
-
     /// <summary>The desktop shelf ("Add to the week"): parents only, else null.</summary>
     public ShelfModel? Shelf { get; init; }
 
@@ -227,13 +224,6 @@ public static class PlanLoader
             freezer is null ? [] : await freezer, error) with { People = await people, Absences = await absences };
         // Votes carry the voter's person's name, so "(your vote)" matches on the caller's person when they have one.
         model = model with { MyName = model.People.FirstOrDefault(p => p.IsMe)?.Name ?? myName };
-
-        var tonightRecipe = model.Tonight?.Planned(MealSlot.Dinner).FirstOrDefault();
-        if (tonightRecipe is { Kind: MealKind.Recipe or MealKind.Unspecified, RecipeId.Length: > 0 })
-        {
-            var recipe = await api.GetRecipeAsync(tonightRecipe.RecipeId, ct);
-            model = model with { TonightHasRoastGuide = recipe is { RoastProfileId.Length: > 0 } };
-        }
 
         model = model with { ToBuy = await ToBuyAsync(api, model.WeekStart, ct) };
         return isParent ? model with { Shelf = await LoadShelfAsync(api, today, shelfQuery, freezer is null ? [] : await freezer, ct) } : model;

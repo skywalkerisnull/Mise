@@ -12,7 +12,8 @@ public class LayoutSweepTests(E2eFixture fixture, LayoutSweepTests.SweepRecipe r
 {
     public static TheoryData<string> Pages =>
     [
-        "/plan", "/recipes", "/recipes/new", "/recipes/{id}", "/recipes/{warned}", "/recipes/{id}/edit", "/recipes/{id}/prep", "/cook",
+        "/plan", "/recipes", "/recipes/new", "/recipes/{id}", "/recipes/{warned}", "/recipes/{id}/edit", "/recipes/{id}/prep",
+        "/recipes/{id}/prep?kg=2&start=1", "/recipes/{id}/prep?when=now&kg=2&start=1", "/cook",
         "/pantry", "/freezer", "/takeaway", "/takeaway/new", "/people", "/people/new", "/plan/{week}/add?date={today}&slot=3", "/plan/{week}/day/{today}", "/plan/{week}/out?date={today}&slot=3",
         "/plan/entries/{entry}/didnt-happen?week={week}", "/shopping", "/roasts", "/roasts/new", "/more", "/denied", "/not-found",
     ];

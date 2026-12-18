@@ -1,4 +1,4 @@
-@* Tonight (when the week holds today): the planned dinner(s) (several name who's eating each) with the kind chip and up to two actions, the open vote
+@* Tonight (when the week holds today): the planned dinner(s) (several name who's eating each) with the kind chip and its actions (a recipe: "Start cooking" and "Recipe"; a takeaway: "Open menu"; parents: "Change"), the open vote
    when nothing is planned yet, or "Nothing planned for tonight". Its title is the page's h1. *@
 <section class="tonight" aria-labelledby="tonight-title">
     <span class="tonight__label">Tonight · @MealText.DayAndDate(Day.Date)</span>
@@ -22,14 +22,9 @@
             }
             else if (first.Kind is MealKind.Recipe or MealKind.Unspecified && first.RecipeId.Length > 0)
             {
-                @if (Model.TonightHasRoastGuide)
-                {
-                    <Button Href="@($"/recipes/{first.RecipeId}/prep")" Icon="IconName.Flame">Start prepping</Button>
-                }
-                else
-                {
-                    <Button Href="@($"/recipes/{first.RecipeId}")" Icon="IconName.Book">Recipe</Button>
-                }
+                <Button Href="@($"/recipes/{first.RecipeId}/prep")" Icon="IconName.Flame"
+                        data-panel hx-get="@($"/recipes/{first.RecipeId}/_prep")" hx-target="#panel-host" hx-swap="innerHTML">Start cooking</Button>
+                <Button Href="@($"/recipes/{first.RecipeId}")" Variant="ButtonVariant.Secondary" Icon="IconName.Book">Recipe</Button>
             }
             @if (Model.IsParent)
             {

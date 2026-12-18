@@ -35,9 +35,10 @@
     }
     else if (Entry.Kind is MealKind.Recipe or MealKind.Unspecified && Entry.RecipeId.Length > 0)
     {
-        @if (StartPrepping)
+        @if (StartCooking)
         {
-            <Button Href="@($"/recipes/{Entry.RecipeId}/prep")" Size="UiSize.Sm" Variant="ButtonVariant.Secondary">Start prepping</Button>
+            <Button Href="@($"/recipes/{Entry.RecipeId}/prep")" Size="UiSize.Sm" Variant="ButtonVariant.Secondary"
+                    data-panel hx-get="@($"/recipes/{Entry.RecipeId}/_prep")" hx-target="#panel-host" hx-swap="innerHTML">Start cooking</Button>
         }
         else
         {
@@ -61,8 +62,8 @@
         inSlot = Entry.Status == MealEntryStatus.Planned ? Model.Days.FirstOrDefault(x => x.Date == date)?.Planned(Entry.Slot).Count ?? 1 : 1;
     }
 
-    /// <summary>Only tonight's first recipe is known to have a roast guide (PlanModel.TonightHasRoastGuide).</summary>
-    private bool StartPrepping =>
-        Model.TonightHasRoastGuide && date == Model.Today && Entry.Slot == MealSlot.Dinner
+    /// <summary>Tonight's first dinner, when it is a recipe and not yet had, offers "Start cooking"; other cards link the recipe.</summary>
+    private bool StartCooking =>
+        !Entry.Cooked && date == Model.Today && Entry.Slot == MealSlot.Dinner
         && Model.Tonight?.Planned(MealSlot.Dinner).FirstOrDefault()?.Id == Entry.Id;
 }
