@@ -75,16 +75,7 @@ public sealed class CookingGrpcService(MiseDbContext db, TimeProvider clock) : C
     {
         var ct = context.CancellationToken;
         var recipeId = Guid.TryParse(request.RecipeId, out var g) ? g : throw RpcErrors.NotFound("Recipe");
-        var entity = await db.Recipes.AsNoTracking().Include(r => r.Ingredients).Include(r => r.Steps).AsSplitQuery()
-            .FirstOrDefaultAsync(r => r.Id == recipeId, ct) ?? throw RpcErrors.NotFound("Recipe");
-        var recipe = entity.ToContract();
-
-        RoastProfile? profile = null;
-        if (entity.RoastProfileId is { } profileId)
-        {
-            var p = await db.RoastProfiles.AsNoTracking().Include(x => x.Timings).FirstOrDefaultAsync(x => x.Id == profileId, ct);
-            if (p is not null) profile = ToContract(p);
-        }
+        var (recipe, profile) = await CookPlanSource.LoadAsync(db, recipeId, ct) ?? throw RpcErrors.NotFound("Recipe");
 
         var input = new CookPlanInput(recipe, profile, request.Servings, request.WeightGrams, request.Doneness,
             request.ServeTime?.ToDateTimeOffset(), request.StartTime?.ToDateTimeOffset(), clock.GetUtcNow());
@@ -138,7 +129,7 @@ public sealed class CookingGrpcService(MiseDbContext db, TimeProvider clock) : C
         }).ToList();
     }
 
-    private static RoastProfile ToContract(RoastProfileEntity e)
+    internal static RoastProfile ToContract(RoastProfileEntity e)
     {
         var p = new RoastProfile
         {

@@ -16,6 +16,11 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
     public DbSet<PersonEntity> People => Set<PersonEntity>();
     public DbSet<AbsenceEntity> Absences => Set<AbsenceEntity>();
     public DbSet<MealEntryEaterEntity> MealEntryEaters => Set<MealEntryEaterEntity>();
+    public DbSet<CookSessionEntity> CookSessions => Set<CookSessionEntity>();
+    public DbSet<CookSessionCookEntity> CookSessionCooks => Set<CookSessionCookEntity>();
+    public DbSet<CookSessionStepEntity> CookSessionSteps => Set<CookSessionStepEntity>();
+    public DbSet<CookSessionTickEntity> CookSessionTicks => Set<CookSessionTickEntity>();
+    public DbSet<CookSessionTimerEntity> CookSessionTimers => Set<CookSessionTimerEntity>();
 
     /// <summary>PostgreSQL's array_to_string, so tag search can run in the database.</summary>
     public static string ArrayToString(string[] array, string separator) => throw new NotSupportedException("Database-only function.");
@@ -298,6 +303,98 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             e.Property(w => w.Via).HasColumnName("via");
             e.Property(w => w.ShoppedBy).HasColumnName("shopped_by").HasMaxLength(200).IsRequired();
             e.Property(w => w.ShoppedAt).HasColumnName("shopped_at");
+        });
+
+        model.Entity<CookSessionEntity>(e =>
+        {
+            e.ToTable("cook_sessions", t => t.HasCheckConstraint("ck_cook_sessions_inputs",
+                "servings BETWEEN 1 AND 100 AND extra_to_freeze BETWEEN 0 AND 100 AND state IN (1, 2)"
+                + " AND NOT (serve_time IS NOT NULL AND start_time IS NOT NULL)"));
+            e.HasKey(s => s.Id);
+            e.Property(s => s.Id).HasColumnName("id");
+            e.Property(s => s.RecipeId).HasColumnName("recipe_id");
+            e.Property(s => s.MealEntryId).HasColumnName("meal_entry_id");
+            e.Property(s => s.Servings).HasColumnName("servings");
+            e.Property(s => s.ExtraToFreeze).HasColumnName("extra_to_freeze");
+            e.Property(s => s.WeightGrams).HasColumnName("weight_grams");
+            e.Property(s => s.Doneness).HasColumnName("doneness");
+            e.Property(s => s.ServeTime).HasColumnName("serve_time");
+            e.Property(s => s.StartTime).HasColumnName("start_time");
+            e.Property(s => s.State).HasColumnName("state");
+            e.Property(s => s.Version).HasColumnName("version").HasDefaultValue(1L);
+            e.Property(s => s.StartedBy).HasColumnName("started_by");
+            e.Property(s => s.CreatedAt).HasColumnName("created_at");
+            e.Property(s => s.FinishedAt).HasColumnName("finished_at");
+            e.Property(s => s.MarkedCooked).HasColumnName("marked_cooked");
+            e.Property(s => s.FrozenBatchId).HasColumnName("frozen_batch_id");
+            e.Property(s => s.Note).HasColumnName("note").HasMaxLength(500).IsRequired().HasDefaultValue("");
+            // One active session per planned meal; sessions from a recipe alone have no such limit.
+            e.HasIndex(s => s.MealEntryId).IsUnique().HasFilter("state = 1 AND meal_entry_id IS NOT NULL")
+                .HasDatabaseName("ux_cook_sessions_active_entry");
+            e.HasIndex(s => new { s.State, s.CreatedAt });
+            // Deleting the recipe deletes its sessions; deleting the meal only unlinks it.
+            e.HasOne<RecipeEntity>().WithMany().HasForeignKey(s => s.RecipeId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<MealEntryEntity>().WithMany().HasForeignKey(s => s.MealEntryId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne<PersonEntity>().WithMany().HasForeignKey(s => s.StartedBy).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne<FreezerBatchEntity>().WithMany().HasForeignKey(s => s.FrozenBatchId).OnDelete(DeleteBehavior.SetNull);
+            e.HasMany(s => s.Cooks).WithOne().HasForeignKey(c => c.SessionId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(s => s.Steps).WithOne().HasForeignKey(x => x.SessionId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(s => s.Ticks).WithOne().HasForeignKey(x => x.SessionId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(s => s.Timers).WithOne().HasForeignKey(x => x.SessionId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        model.Entity<CookSessionCookEntity>(e =>
+        {
+            e.ToTable("cook_session_cooks");
+            e.HasKey(c => new { c.SessionId, c.PersonId });
+            e.Property(c => c.SessionId).HasColumnName("session_id");
+            e.Property(c => c.PersonId).HasColumnName("person_id");
+            e.Property(c => c.JoinedAt).HasColumnName("joined_at");
+            e.HasOne<PersonEntity>().WithMany().HasForeignKey(c => c.PersonId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        model.Entity<CookSessionStepEntity>(e =>
+        {
+            e.ToTable("cook_session_steps");
+            e.HasKey(s => new { s.SessionId, s.Number });
+            e.Property(s => s.SessionId).HasColumnName("session_id");
+            e.Property(s => s.Number).HasColumnName("number");
+            e.Property(s => s.ClaimedBy).HasColumnName("claimed_by");
+            e.Property(s => s.DoneBy).HasColumnName("done_by");
+            e.Property(s => s.DoneAt).HasColumnName("done_at");
+            e.HasOne<PersonEntity>().WithMany().HasForeignKey(s => s.ClaimedBy).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne<PersonEntity>().WithMany().HasForeignKey(s => s.DoneBy).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        model.Entity<CookSessionTickEntity>(e =>
+        {
+            e.ToTable("cook_session_ticks");
+            e.HasKey(t => new { t.SessionId, t.IngredientIndex });
+            e.Property(t => t.SessionId).HasColumnName("session_id");
+            e.Property(t => t.IngredientIndex).HasColumnName("ingredient_index");
+            e.Property(t => t.PersonId).HasColumnName("person_id");
+            e.Property(t => t.TickedAt).HasColumnName("ticked_at");
+            e.HasOne<PersonEntity>().WithMany().HasForeignKey(t => t.PersonId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        model.Entity<CookSessionTimerEntity>(e =>
+        {
+            e.ToTable("cook_session_timers", t => t.HasCheckConstraint("ck_cook_session_timers_state",
+                "duration_seconds BETWEEN 60 AND 86400 AND state IN (1, 2, 4) AND (state <> 1 OR ends_at IS NOT NULL)"));
+            e.HasKey(t => t.Id);
+            e.Property(t => t.Id).HasColumnName("id");
+            e.Property(t => t.SessionId).HasColumnName("session_id");
+            e.Property(t => t.StepNumber).HasColumnName("step_number");
+            e.Property(t => t.Label).HasColumnName("label").HasMaxLength(40).IsRequired();
+            e.Property(t => t.DurationSeconds).HasColumnName("duration_seconds");
+            e.Property(t => t.State).HasColumnName("state");
+            e.Property(t => t.EndsAt).HasColumnName("ends_at");
+            e.Property(t => t.RemainingSeconds).HasColumnName("remaining_seconds");
+            e.Property(t => t.StartedBy).HasColumnName("started_by");
+            e.Property(t => t.CreatedAt).HasColumnName("created_at");
+            // A step has at most one timer.
+            e.HasIndex(t => new { t.SessionId, t.StepNumber }).IsUnique().HasFilter("step_number IS NOT NULL");
+            e.HasOne<PersonEntity>().WithMany().HasForeignKey(t => t.StartedBy).OnDelete(DeleteBehavior.SetNull);
         });
     }
 }

@@ -16,7 +16,7 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218173523_StepTimingRules";
+    public override string LastMigrationId => "20261218205603_CookSessions";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -64,6 +64,240 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("absences", t =>
                     {
                         t.HasCheckConstraint("ck_absences_slot", "slot BETWEEN 1 AND 3");
+                    });
+            });
+
+        modelBuilder.Entity("Mise.Server.Data.CookSessionCookEntity", b =>
+            {
+                b.Property<Guid>("SessionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("session_id");
+
+                b.Property<Guid>("PersonId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("person_id");
+
+                b.Property<DateTimeOffset>("JoinedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("joined_at");
+
+                b.HasKey("SessionId", "PersonId");
+
+                b.HasIndex("PersonId");
+
+                b.ToTable("cook_session_cooks");
+            });
+
+        modelBuilder.Entity("Mise.Server.Data.CookSessionEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<short>("Doneness")
+                    .HasColumnType("smallint")
+                    .HasColumnName("doneness");
+
+                b.Property<int>("ExtraToFreeze")
+                    .HasColumnType("integer")
+                    .HasColumnName("extra_to_freeze");
+
+                b.Property<DateTimeOffset?>("FinishedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("finished_at");
+
+                b.Property<Guid?>("FrozenBatchId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("frozen_batch_id");
+
+                b.Property<bool>("MarkedCooked")
+                    .HasColumnType("boolean")
+                    .HasColumnName("marked_cooked");
+
+                b.Property<Guid?>("MealEntryId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("meal_entry_id");
+
+                b.Property<string>("Note")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasDefaultValue("")
+                    .HasColumnName("note");
+
+                b.Property<Guid>("RecipeId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("recipe_id");
+
+                b.Property<DateTimeOffset?>("ServeTime")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("serve_time");
+
+                b.Property<int>("Servings")
+                    .HasColumnType("integer")
+                    .HasColumnName("servings");
+
+                b.Property<DateTimeOffset?>("StartTime")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("start_time");
+
+                b.Property<Guid?>("StartedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("started_by");
+
+                b.Property<short>("State")
+                    .HasColumnType("smallint")
+                    .HasColumnName("state");
+
+                b.Property<long>("Version")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasDefaultValue(1L)
+                    .HasColumnName("version");
+
+                b.Property<int>("WeightGrams")
+                    .HasColumnType("integer")
+                    .HasColumnName("weight_grams");
+
+                b.HasKey("Id");
+
+                b.HasIndex("FrozenBatchId");
+
+                b.HasIndex("MealEntryId")
+                    .IsUnique()
+                    .HasDatabaseName("ux_cook_sessions_active_entry")
+                    .HasFilter("state = 1 AND meal_entry_id IS NOT NULL");
+
+                b.HasIndex("RecipeId");
+
+                b.HasIndex("StartedBy");
+
+                b.HasIndex("State", "CreatedAt");
+
+                b.ToTable("cook_sessions", t =>
+                    {
+                        t.HasCheckConstraint("ck_cook_sessions_inputs", "servings BETWEEN 1 AND 100 AND extra_to_freeze BETWEEN 0 AND 100 AND state IN (1, 2) AND NOT (serve_time IS NOT NULL AND start_time IS NOT NULL)");
+                    });
+            });
+
+        modelBuilder.Entity("Mise.Server.Data.CookSessionStepEntity", b =>
+            {
+                b.Property<Guid>("SessionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("session_id");
+
+                b.Property<short>("Number")
+                    .HasColumnType("smallint")
+                    .HasColumnName("number");
+
+                b.Property<Guid?>("ClaimedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("claimed_by");
+
+                b.Property<DateTimeOffset?>("DoneAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("done_at");
+
+                b.Property<Guid?>("DoneBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("done_by");
+
+                b.HasKey("SessionId", "Number");
+
+                b.HasIndex("ClaimedBy");
+
+                b.HasIndex("DoneBy");
+
+                b.ToTable("cook_session_steps");
+            });
+
+        modelBuilder.Entity("Mise.Server.Data.CookSessionTickEntity", b =>
+            {
+                b.Property<Guid>("SessionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("session_id");
+
+                b.Property<short>("IngredientIndex")
+                    .HasColumnType("smallint")
+                    .HasColumnName("ingredient_index");
+
+                b.Property<Guid?>("PersonId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("person_id");
+
+                b.Property<DateTimeOffset>("TickedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("ticked_at");
+
+                b.HasKey("SessionId", "IngredientIndex");
+
+                b.HasIndex("PersonId");
+
+                b.ToTable("cook_session_ticks");
+            });
+
+        modelBuilder.Entity("Mise.Server.Data.CookSessionTimerEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<int>("DurationSeconds")
+                    .HasColumnType("integer")
+                    .HasColumnName("duration_seconds");
+
+                b.Property<DateTimeOffset?>("EndsAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("ends_at");
+
+                b.Property<string>("Label")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("label");
+
+                b.Property<int>("RemainingSeconds")
+                    .HasColumnType("integer")
+                    .HasColumnName("remaining_seconds");
+
+                b.Property<Guid>("SessionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("session_id");
+
+                b.Property<Guid?>("StartedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("started_by");
+
+                b.Property<short>("State")
+                    .HasColumnType("smallint")
+                    .HasColumnName("state");
+
+                b.Property<short?>("StepNumber")
+                    .HasColumnType("smallint")
+                    .HasColumnName("step_number");
+
+                b.HasKey("Id");
+
+                b.HasIndex("StartedBy");
+
+                b.HasIndex("SessionId", "StepNumber")
+                    .IsUnique()
+                    .HasFilter("step_number IS NOT NULL");
+
+                b.ToTable("cook_session_timers", t =>
+                    {
+                        t.HasCheckConstraint("ck_cook_session_timers_state", "duration_seconds BETWEEN 60 AND 86400 AND state IN (1, 2, 4) AND (state <> 1 OR ends_at IS NOT NULL)");
                     });
             });
 
@@ -802,6 +1036,92 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Person");
             });
 
+        modelBuilder.Entity("Mise.Server.Data.CookSessionCookEntity", b =>
+            {
+                b.HasOne("Mise.Server.Data.PersonEntity", null)
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Mise.Server.Data.CookSessionEntity", null)
+                    .WithMany("Cooks")
+                    .HasForeignKey("SessionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Mise.Server.Data.CookSessionEntity", b =>
+            {
+                b.HasOne("Mise.Server.Data.FreezerBatchEntity", null)
+                    .WithMany()
+                    .HasForeignKey("FrozenBatchId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("Mise.Server.Data.MealEntryEntity", null)
+                    .WithMany()
+                    .HasForeignKey("MealEntryId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("Mise.Server.Data.RecipeEntity", null)
+                    .WithMany()
+                    .HasForeignKey("RecipeId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Mise.Server.Data.PersonEntity", null)
+                    .WithMany()
+                    .HasForeignKey("StartedBy")
+                    .OnDelete(DeleteBehavior.SetNull);
+            });
+
+        modelBuilder.Entity("Mise.Server.Data.CookSessionStepEntity", b =>
+            {
+                b.HasOne("Mise.Server.Data.PersonEntity", null)
+                    .WithMany()
+                    .HasForeignKey("ClaimedBy")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("Mise.Server.Data.PersonEntity", null)
+                    .WithMany()
+                    .HasForeignKey("DoneBy")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("Mise.Server.Data.CookSessionEntity", null)
+                    .WithMany("Steps")
+                    .HasForeignKey("SessionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Mise.Server.Data.CookSessionTickEntity", b =>
+            {
+                b.HasOne("Mise.Server.Data.PersonEntity", null)
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("Mise.Server.Data.CookSessionEntity", null)
+                    .WithMany("Ticks")
+                    .HasForeignKey("SessionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Mise.Server.Data.CookSessionTimerEntity", b =>
+            {
+                b.HasOne("Mise.Server.Data.CookSessionEntity", null)
+                    .WithMany("Timers")
+                    .HasForeignKey("SessionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Mise.Server.Data.PersonEntity", null)
+                    .WithMany()
+                    .HasForeignKey("StartedBy")
+                    .OnDelete(DeleteBehavior.SetNull);
+            });
+
         modelBuilder.Entity("Mise.Server.Data.FreezerBatchEntity", b =>
             {
                 b.HasOne("Mise.Server.Data.RecipeEntity", null)
@@ -905,6 +1225,17 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("ProfileId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("Mise.Server.Data.CookSessionEntity", b =>
+            {
+                b.Navigation("Cooks");
+
+                b.Navigation("Steps");
+
+                b.Navigation("Ticks");
+
+                b.Navigation("Timers");
             });
 
         modelBuilder.Entity("Mise.Server.Data.MealEntryEntity", b =>

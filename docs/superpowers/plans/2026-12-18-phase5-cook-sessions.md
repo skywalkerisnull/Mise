@@ -215,7 +215,7 @@ tests/Mise.EndToEndTests/     CookStartJourneyTests, CookModeJourneyTests, CookL
   - With neither `serve_time` nor `start_time`, store `start_time = now`.
   - A second active session for the entry is FAILED_PRECONDITION "{Name} is already cooking this: join in from the Cook tab." (Name = the starter's name).
 
-- [ ] **Step 1: Write the failing tests** in `CookSessionApiTests` (bearer clients from `MiseFixture`):
+- [x] **Step 1: Write the failing tests** in `CookSessionApiTests` (bearer clients from `MiseFixture`):
   - `Starting_from_a_recipe_returns_its_plan_and_you_as_a_cook`: `version` 1, `state` ACTIVE, `cooks` = [caller], `plan.servings` = servings + extra, `startTime` set.
   - `Starting_from_a_meal_entry_takes_its_servings_and_extra`: the entry serves 5 with `extraToFreeze` 4 → `servings` 5, `extraToFreeze` 4, `plan.servings` 9.
   - `Chosen_cooks_are_added`; `An_unknown_cook_is_a_field_error`.
@@ -225,12 +225,36 @@ tests/Mise.EndToEndTests/     CookStartJourneyTests, CookModeJourneyTests, CookL
   - `Old_active_sessions_leave_the_list`: insert a session row with `created_at` 25 h ago through the fixture's DbContext → not in `GET /v1/cook-sessions`; GET by id still works.
   - `Without_a_token_it_is_401`.
   - `Cooking_a_meal_entry_still_freezes_its_extra` (the `:cook` regression, through `MealCooking`).
-- [ ] **Step 2: Run to fail** (`--filter FullyQualifiedName~CookSessionApi`): 404/UNIMPLEMENTED.
-- [ ] **Step 3: Implement** the entities, `MiseDbContext` mappings (with the checks and indexes above), and the migration (`dotnet tool restore`, then `dotnet ef migrations add CookSessions …`; read the generated SQL for the partial indexes). Then `CookPlanSource`, `MealCooking`, the `CookMealEntry` change, `CookSessionStore`, and the Start / Get / List / Join handlers. The remaining RPCs stay on the base's UNIMPLEMENTED until Tasks 3–4.
-- [ ] **Step 4: Run to pass**: the same filter, plus `--filter FullyQualifiedName~MealPlanApi|FullyQualifiedName~CookPlanApi` for regressions.
+- [x] **Step 2: Run to fail** (`--filter FullyQualifiedName~CookSessionApi`): 404/UNIMPLEMENTED.
+- [x] **Step 3: Implement** the entities, `MiseDbContext` mappings (with the checks and indexes above), and the migration (`dotnet tool restore`, then `dotnet ef migrations add CookSessions …`; read the generated SQL for the partial indexes). Then `CookPlanSource`, `MealCooking`, the `CookMealEntry` change, `CookSessionStore`, and the Start / Get / List / Join handlers. The remaining RPCs stay on the base's UNIMPLEMENTED until Tasks 3–4.
+- [x] **Step 4: Run to pass**: the same filter, plus `--filter FullyQualifiedName~MealPlanApi|FullyQualifiedName~CookPlanApi` for regressions.
 - [ ] **Step 5: Build, verdicts, commit.** `scripts/test.sh integration`, `scripts/test.sh unit`. `git commit -m "Cook sessions: start from a recipe or a planned meal, read, list and join"` (+ trailer).
 
 **Notes (Task 2, as built)**
+
+- Red was a compile failure (`CookSessions` and `CookSessionEntity` did not exist), not 404/UNIMPLEMENTED: the
+  `Old_active_sessions_leave_the_list` test inserts a row through the DbContext.
+- `PersonDirectory.EnsureCallerAsync` opens its own transaction on a first sign-in, so it cannot run inside a
+  session transaction. Every handler resolves the caller **before** opening one; `CookSessionStore.JoinAsync` (which
+  calls it again, now a plain lookup) documents this. Tasks 3–4 follow the same shape: `EnsureCallerAsync`, then
+  begin, `BumpAsync`, `JoinAsync`, change, save, commit.
+- `JoinCookSession` by someone already a cook changes nothing and so does **not** bump the version (it still answers
+  FAILED_PRECONDITION on a finished session). A new joiner bumps it, as Task 5's `Every_change_is_announced` expects.
+- Start validation, beyond the plan: neither `recipe_id` nor `meal_entry_id` is `recipe_id`: "Choose a recipe to
+  cook."; `extra_to_freeze` outside 0–100 is "Freeze between 0 and 100 extra portions."; `servings` itself must be
+  1–100 as well as `servings + extra` (both under `servings`). A malformed or unknown recipe or meal id is NOT_FOUND
+  ("Recipe" / "Meal"). More than 20 cooks uses the same "Choose cooks from the household." message.
+- With a meal entry nobody is eating (`servings` worked out to 0), `servings` 0 falls back to the recipe's servings,
+  so the stored servings always satisfy the 1–100 check.
+- The one-active-session-per-meal rule is checked before the insert (for the starter's name) and again by catching
+  the `ux_cook_sessions_active_entry` unique violation, for two starts racing.
+- The starter's cooks get `joined_at` a microsecond apart (starter first, then the chosen cooks in request order), so
+  `cooks` keeps that order; `cooks` is ordered by `joined_at`, then person id.
+- `weight_grams` is stored only when `CookPlanner.NeedsWeight` (else 0). Timer state in `ContractAsync` is the stored
+  state until Task 3's `CookTimers.StateAt`.
+- `CookSessionApiTests` also pins `A_meal_that_is_not_this_recipe_is_a_field_error` and
+  `Bad_servings_are_a_field_error`. The generated migration was read: both partial unique indexes carry their
+  filters, and the FKs cascade / set null as specified.
 
 ---
 

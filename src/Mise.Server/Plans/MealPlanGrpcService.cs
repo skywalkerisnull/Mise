@@ -14,7 +14,7 @@ namespace Mise.Server.Plans;
 
 /// <summary>Hand-written handlers behind the generated <c>MealPlanService</c> base.</summary>
 [Authorize(Policy = MisePolicies.Member)]
-public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IConfiguration configuration, PersonDirectory people, MealServings servings) : MealPlanService.MealPlanServiceBase
+public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IConfiguration configuration, PersonDirectory people, MealServings servings, MealCooking cooking) : MealPlanService.MealPlanServiceBase
 {
     private const short Planned = (short)MealEntryStatus.Planned;
     private const short Candidate = (short)MealEntryStatus.Candidate;
@@ -271,22 +271,7 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
         if (entry.Cooked) throw RpcErrors.FailedPrecondition("That meal is already marked cooked.");
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        entry.Cooked = true;
-        // Any planned meal can be had; only cooking a recipe with extra makes a freezer batch.
-        if (entry.Kind == RecipeKind && entry.ExtraToFreeze > 0)
-        {
-            var now = clock.GetUtcNow();
-            db.FreezerBatches.Add(new FreezerBatchEntity
-            {
-                Id = Guid.CreateVersion7(),
-                Name = entry.Recipe?.Title ?? entry.Title,
-                RecipeId = entry.RecipeId,
-                Portions = entry.ExtraToFreeze,
-                FrozenOn = entry.Date,
-                CreatedAt = now,
-                UpdatedAt = now,
-            });
-        }
+        await cooking.MarkCookedAsync(entry, entry.ExtraToFreeze, entry.Date, ct);
 
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);

@@ -19,6 +19,8 @@ builder.Services.AddMiseDataProtection(builder.Configuration);
 builder.Services.AddMiseAuth(builder.Configuration);
 builder.Services.AddScoped<Mise.Server.Household.PersonDirectory>();
 builder.Services.AddScoped<Mise.Server.Plans.MealServings>();
+builder.Services.AddScoped<Mise.Server.Plans.MealCooking>();
+builder.Services.AddScoped<Mise.Server.Cooking.CookSessionStore>();
 
 // The API: proto-defined gRPC services, served as REST/JSON through google.api.http transcoding.
 builder.Services.AddGrpc(o => o.EnableDetailedErrors = !builder.Environment.IsProduction()).AddJsonTranscoding(o =>
@@ -63,6 +65,7 @@ app.MapGrpcService<FreezerGrpcService>();
 app.MapGrpcService<TakeawayGrpcService>();
 app.MapGrpcService<Mise.Server.Pantry.PantryGrpcService>();
 app.MapGrpcService<Mise.Server.Cooking.CookingGrpcService>();
+app.MapGrpcService<Mise.Server.Cooking.CookSessionGrpcService>();
 app.MapGrpcService<Mise.Server.Household.PeopleGrpcService>();
 app.MapWebEndpoints();
 app.MapRazorComponents<App>();

@@ -1,0 +1,144 @@
+using System.Security.Claims;
+using Google.Protobuf.WellKnownTypes;
+using Microsoft.EntityFrameworkCore;
+using Mise.Contracts.Cooking.V1;
+using Mise.Server.Data;
+using Mise.Server.Household;
+using Mise.Server.Infrastructure;
+
+namespace Mise.Server.Cooking;
+
+/// <summary>
+/// Reads and guards cook sessions. Every change to a session runs in one transaction that starts with
+/// <see cref="BumpAsync"/>, whose row lock serialises concurrent cooks; reads re-plan through <see cref="CookPlanner"/>.
+/// </summary>
+public sealed class CookSessionStore(MiseDbContext db, PersonDirectory people, TimeProvider clock)
+{
+    public const string FinishedMessage = "This cook session has finished.";
+
+    /// <summary>Sessions started longer ago than this leave the list (they still open by id).</summary>
+    public static readonly TimeSpan ListedFor = TimeSpan.FromHours(24);
+
+    /// <summary>A session id from a request, or NOT_FOUND.</summary>
+    public static Guid ParseId(string id) => Guid.TryParse(id, out var g) ? g : throw RpcErrors.NotFound("Cook session");
+
+    /// <summary>
+    /// Bumps the version of an active session, taking its row lock until the transaction ends, and returns the new
+    /// version. NOT_FOUND for no such session, FAILED_PRECONDITION for a finished one. Call inside a transaction.
+    /// </summary>
+    public async Task<long> BumpAsync(Guid id, CancellationToken ct)
+    {
+        var bumped = await db.Database
+            .SqlQuery<long>($"UPDATE cook_sessions SET version = version + 1 WHERE id = {id} AND state = 1 RETURNING version AS \"Value\"")
+            .ToListAsync(ct);
+        if (bumped.Count == 1) return bumped[0];
+        if (await db.CookSessions.AnyAsync(s => s.Id == id, ct)) throw RpcErrors.FailedPrecondition(FinishedMessage);
+        throw RpcErrors.NotFound("Cook session");
+    }
+
+    /// <summary>
+    /// Adds the caller to the session's cooks unless they are one already (tracked, not saved), and returns their
+    /// person. Inside a transaction the caller's person must already exist: call
+    /// <see cref="PersonDirectory.EnsureCallerAsync"/> before opening it, since a first sign-in opens its own.
+    /// </summary>
+    public async Task<PersonEntity> JoinAsync(Guid id, ClaimsPrincipal user, CancellationToken ct)
+    {
+        var person = await people.EnsureCallerAsync(user, ct);
+        var joined = db.CookSessionCooks.Local.Any(c => c.SessionId == id && c.PersonId == person.Id)
+            || await db.CookSessionCooks.AnyAsync(c => c.SessionId == id && c.PersonId == person.Id, ct);
+        if (!joined) db.CookSessionCooks.Add(new CookSessionCookEntity { SessionId = id, PersonId = person.Id, JoinedAt = clock.GetUtcNow() });
+        return person;
+    }
+
+    /// <summary>The session as the API returns it, its plan worked out afresh. State past the plan's counts is ignored.</summary>
+    public async Task<CookSession> ContractAsync(Guid id, CancellationToken ct)
+    {
+        var session = await db.CookSessions.AsNoTracking()
+            .Include(s => s.Cooks).Include(s => s.Steps).Include(s => s.Ticks).Include(s => s.Timers)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(s => s.Id == id, ct) ?? throw RpcErrors.NotFound("Cook session");
+        return (await ContractsAsync([session], ct))[0];
+    }
+
+    /// <summary>Active sessions started in the last <see cref="ListedFor"/>, newest first.</summary>
+    public async Task<IReadOnlyList<CookSession>> ListActiveAsync(CancellationToken ct)
+    {
+        var since = clock.GetUtcNow() - ListedFor;
+        var sessions = await db.CookSessions.AsNoTracking()
+            .Where(s => s.State == CookSessionEntity.Active && s.CreatedAt >= since)
+            .OrderByDescending(s => s.CreatedAt).ThenByDescending(s => s.Id)
+            .Include(s => s.Cooks).Include(s => s.Steps).Include(s => s.Ticks).Include(s => s.Timers)
+            .AsSplitQuery()
+            .ToListAsync(ct);
+        return await ContractsAsync(sessions, ct);
+    }
+
+    private async Task<IReadOnlyList<CookSession>> ContractsAsync(IReadOnlyList<CookSessionEntity> sessions, CancellationToken ct)
+    {
+        var sources = new Dictionary<Guid, (Mise.Contracts.Recipes.V1.Recipe Recipe, RoastProfile? Profile)>();
+        foreach (var recipeId in sessions.Select(s => s.RecipeId).Distinct())
+        {
+            // The recipe can't be missing: deleting it deletes its sessions.
+            sources[recipeId] = await CookPlanSource.LoadAsync(db, recipeId, ct) ?? throw RpcErrors.NotFound("Recipe");
+        }
+
+        var now = clock.GetUtcNow();
+        return sessions.Select(s => ToContract(s, sources[s.RecipeId].Recipe, sources[s.RecipeId].Profile, now)).ToList();
+    }
+
+    private static CookSession ToContract(CookSessionEntity s, Mise.Contracts.Recipes.V1.Recipe recipe, RoastProfile? profile, DateTimeOffset now)
+    {
+        var plan = CookPlanner.Plan(new CookPlanInput(recipe, profile, s.Servings + s.ExtraToFreeze, s.WeightGrams, (Doneness)s.Doneness,
+            s.ServeTime, s.StartTime, now));
+
+        foreach (var step in s.Steps.Where(x => x.Number >= 1 && x.Number <= plan.Steps.Count))
+        {
+            var target = plan.Steps[step.Number - 1];
+            target.ClaimedByPersonId = step.ClaimedBy?.ToString() ?? "";
+            if (step is { DoneBy: not null } or { DoneAt: not null })
+            {
+                target.DoneByPersonId = step.DoneBy?.ToString() ?? "";
+                if (step.DoneAt is { } doneAt) target.DoneTime = Timestamp.FromDateTimeOffset(doneAt);
+            }
+        }
+
+        var contract = new CookSession
+        {
+            Id = s.Id.ToString(),
+            RecipeId = s.RecipeId.ToString(),
+            MealEntryId = s.MealEntryId?.ToString() ?? "",
+            Title = recipe.Title,
+            State = (CookSessionState)s.State,
+            Plan = plan,
+            Version = s.Version,
+            StartedByPersonId = s.StartedBy?.ToString() ?? "",
+            CreateTime = Timestamp.FromDateTimeOffset(s.CreatedAt),
+            FinishTime = s.FinishedAt is { } finished ? Timestamp.FromDateTimeOffset(finished) : null,
+            Servings = s.Servings,
+            ExtraToFreeze = s.ExtraToFreeze,
+            MarkedCooked = s.MarkedCooked,
+            FrozenBatchId = s.FrozenBatchId?.ToString() ?? "",
+            Note = s.Note,
+        };
+        contract.Cooks.AddRange(s.Cooks.OrderBy(c => c.JoinedAt).ThenBy(c => c.PersonId)
+            .Select(c => new SessionCook { PersonId = c.PersonId.ToString(), JoinTime = Timestamp.FromDateTimeOffset(c.JoinedAt) }));
+        contract.TickedIngredients.AddRange(s.Ticks.Where(t => t.IngredientIndex >= 0 && t.IngredientIndex < plan.Ingredients.Count)
+            .Select(t => (int)t.IngredientIndex).Order());
+        contract.Timers.AddRange(s.Timers
+            .Where(t => t.StepNumber is null || (t.StepNumber >= 1 && t.StepNumber <= plan.Steps.Count))
+            .OrderBy(t => t.StepNumber is null).ThenBy(t => t.StepNumber).ThenBy(t => t.CreatedAt).ThenBy(t => t.Id)
+            .Select(t => new CookTimer
+            {
+                Id = t.Id.ToString(),
+                StepNumber = t.StepNumber ?? 0,
+                Label = t.Label,
+                DurationSeconds = t.DurationSeconds,
+                // Task 3 derives DONE (running past its end) here through CookTimers.StateAt.
+                State = (CookTimerState)t.State,
+                EndTime = t.EndsAt is { } ends ? Timestamp.FromDateTimeOffset(ends) : null,
+                RemainingSeconds = t.State == CookSessionTimerEntity.Paused ? t.RemainingSeconds : 0,
+                StartedByPersonId = t.StartedBy?.ToString() ?? "",
+            }));
+        return contract;
+    }
+}
