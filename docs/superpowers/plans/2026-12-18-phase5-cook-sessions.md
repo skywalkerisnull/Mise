@@ -527,6 +527,11 @@ tests/Mise.EndToEndTests/     CookStartJourneyTests, CookModeJourneyTests, CookL
   cook. Extra e2e test beyond the plan: `A_meal_someone_is_cooking_offers_to_join_them` (Call 7 on the Cook tab and
   the sheet). The Shell sidebar check now includes "Cook".
 - `dotnet build Mise.slnx`: 0 warnings, 0 errors. No proto changed, so `buf` was not re-run.
+- Verdicts, at commit `33e2873` (`meridian.git.sut-sha`
+  33e287350e60000b4e2b43398cd2635ec661e7c2f5b469950c2c6a850cbee1e2): `scripts/test.sh unit`, launch
+  781494505505002671, `RESULT: NO VERDICT`; `scripts/test.sh e2e`, launch 1291726511927747861, `RESULT: NO VERDICT`.
+  The key still has no `mise` Meridian project, so the evidence cannot be read: **no verdict**. No API code changed,
+  so the integration tier was not re-run.
 
 ---
 
