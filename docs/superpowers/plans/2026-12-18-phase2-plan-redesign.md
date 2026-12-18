@@ -643,6 +643,7 @@ Update `ShellJourneyTests`, `KitchenJourneyTests` and `LayoutSweepTests.SweepRec
 - The day sheet's option rows use "Vote" / "Your vote" buttons (`aria-pressed`, labelled "Vote for …" / "Take back your vote for …"); the week list uses the big `vote-btn`s.
 - Plain posts now redirect to `/plan/{week}` without a `#d-…` anchor (tiles carry `data-date`, not ids).
 - Added component tests beyond the plan: the recipe Tonight actions, breakfast/lunch/skipped lines, the empty week with "Use soon", the morning prompt, and the day sheet (actions, options, skipped, "Had it"). `PlanSamples.cs` holds the sample week.
+- `dotnet build Mise.slnx`: 0 warnings, 0 errors; no proto change. `scripts/test.sh unit` (launch 1288735931528374676) and `scripts/test.sh e2e` (launch 1302776762997015781), `meridian.git.sut-sha` 8b29c176…: both `RESULT: NO VERDICT` (no Meridian project `mise` for the key), so there is no verdict for this task.
 
 ---
 
