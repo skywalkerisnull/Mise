@@ -81,6 +81,75 @@ public sealed class MealServings(MiseDbContext db, TimeProvider clock, IConfigur
         return result;
     }
 
+    /// <summary>
+    /// Moves portions between the planned, uncooked freezer meals without typed servings in the given days and slots
+    /// (today or later) and their batches, so each holds what who's eating needs: fewer eaters put portions back, more
+    /// take what's left. Call it inside the caller's transaction, after saving the change that moved who's eating.
+    /// </summary>
+    public async Task ReconcileFreezerAsync(IEnumerable<(DateOnly Date, short Slot)> slots, CancellationToken ct)
+    {
+        var today = Today;
+        var wanted = slots.Where(s => s.Date >= today).ToHashSet();
+        if (wanted.Count == 0) return;
+        var dates = wanted.Select(s => s.Date).Distinct().ToList();
+        var entries = (await AdjustableFreezerMeals().Where(m => dates.Contains(m.Date)).ToListAsync(ct))
+            .Where(m => wanted.Contains((m.Date, m.Slot)))
+            .ToList();
+        await ReconcileAsync(entries, ct);
+    }
+
+    /// <summary>
+    /// <see cref="ReconcileFreezerAsync"/> for every day from today: for changes to the household itself (a portion
+    /// edited, someone removed or merged).
+    /// </summary>
+    public async Task ReconcileFreezerFromTodayAsync(CancellationToken ct)
+    {
+        var today = Today;
+        await ReconcileAsync(await AdjustableFreezerMeals().Where(m => m.Date >= today).ToListAsync(ct), ct);
+    }
+
+    /// <summary>Freezer meals whose portions follow who's eating: planned, not yet had, servings not typed.</summary>
+    private IQueryable<MealEntryEntity> AdjustableFreezerMeals() =>
+        db.MealEntries.Where(m => m.Status == Planned && m.Kind == FreezerKind && !m.Cooked && m.ServingsOverride == null && m.FreezerBatchId != null);
+
+    private async Task ReconcileAsync(List<MealEntryEntity> entries, CancellationToken ct)
+    {
+        if (entries.Count == 0) return;
+        var eating = await ResolveAsync(entries, ct);
+        // Batches locked in one order, so two changes at once can't deadlock or both take the last portion.
+        var batchIds = entries.Select(e => e.FreezerBatchId!.Value).Distinct().Order().ToList();
+        var left = new Dictionary<Guid, int>();
+        foreach (var batchId in batchIds)
+        {
+            var portions = await db.Database
+                .SqlQuery<int>($"SELECT portions AS \"Value\" FROM freezer_batches WHERE id = {batchId} FOR UPDATE")
+                .ToListAsync(ct);
+            // A batch that's gone has nothing left to give, and nowhere to put portions back.
+            if (portions.Count == 1) left[batchId] = portions[0];
+        }
+
+        var moved = false;
+        foreach (var entry in entries.OrderBy(e => e.Date).ThenBy(e => e.Slot).ThenBy(e => e.CreatedAt).ThenBy(e => e.Id))
+        {
+            var batchId = entry.FreezerBatchId!.Value;
+            if (!left.TryGetValue(batchId, out var inBatch)) continue;
+            var taken = FreezerPortions.Adjust(entry.PortionsTaken, eating[entry.Id].Needed, inBatch);
+            var change = taken - entry.PortionsTaken;
+            if (change == 0) continue;
+
+            // Guarded, as taking for a new meal is: never below nothing, never over the batch limit.
+            var updated = await db.FreezerBatches
+                .Where(b => b.Id == batchId && b.Portions >= change)
+                .ExecuteUpdateAsync(u => u.SetProperty(b => b.Portions, b => Math.Min(100, b.Portions - change)).SetProperty(b => b.UpdatedAt, clock.GetUtcNow()), ct);
+            if (updated == 0) continue;
+            left[batchId] = Math.Min(100, inBatch - change);
+            entry.PortionsTaken = taken;
+            moved = true;
+        }
+
+        if (moved) await db.SaveChangesAsync(ct);
+    }
+
     /// <summary>The servings an entry shows: what a planned freezer meal took out of its batch, else what who's eating works out to.</summary>
     public static int ServingsOf(MealEntryEntity entry, Eating eating) =>
         entry is { Kind: FreezerKind, Status: Planned } ? entry.PortionsTaken : eating.Servings;

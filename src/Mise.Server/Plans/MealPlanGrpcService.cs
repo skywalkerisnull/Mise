@@ -155,6 +155,8 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
             await db.SaveChangesAsync(ct);
         }
 
+        // Named eaters leave the other meals in the slot; a freezer meal there gives back what they'd have had.
+        await servings.ReconcileFreezerAsync([(entity.Date, entity.Slot)], ct);
         await tx.CommitAsync(ct);
         return new CreateMealEntryResponse { Entry = await ContractAsync(await LoadAsync(entity.Id, ct), Caller(context).Subject, ct) };
     }
@@ -178,6 +180,8 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
                 .ExecuteUpdateAsync(u => u.SetProperty(b => b.Portions, b => Math.Min(100, b.Portions + entry.PortionsTaken)), ct);
         }
 
+        // Its eaters go back to the others in the slot.
+        await servings.ReconcileFreezerAsync([(entry.Date, entry.Slot)], ct);
         await tx.CommitAsync(ct);
         return new DeleteMealEntryResponse();
     }
@@ -250,6 +254,8 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
             await db.SaveChangesAsync(context.CancellationToken);
         }
 
+        // Planned now, its named eaters leave the other meals in the slot.
+        await servings.ReconcileFreezerAsync([(entry.Date, entry.Slot)], context.CancellationToken);
         await tx.CommitAsync(context.CancellationToken);
         return new ChooseMealEntryResponse { Entry = await ContractAsync(entry, Caller(context).Subject, context.CancellationToken) };
     }
@@ -380,6 +386,8 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
         entry.Status = Skipped;
         entry.Reason = reason;
         await db.SaveChangesAsync(ct);
+        // A skipped meal is nobody's dinner: its eaters go back to the others in the slot.
+        await servings.ReconcileFreezerAsync([(entry.Date, entry.Slot)], ct);
         await tx.CommitAsync(ct);
         return new SkipMealEntryResponse { Entry = await ContractAsync(entry, Caller(context).Subject, ct) };
     }
@@ -423,6 +431,8 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
             var moving = plan.Moves.Select(m => m.Id).ToList();
             var oldWeeks = plan.Moves.Select(m => byId[m.Id].ShoppingWeek).Distinct().ToList();
             var shopped = (await db.ShoppedWeeks.Where(w => oldWeeks.Contains(w.WeekStart)).Select(w => w.WeekStart).ToListAsync(ct)).ToHashSet();
+            // Who's eating changes in every slot a meal leaves or lands in.
+            var touched = plan.Moves.SelectMany(m => new[] { (byId[m.Id].Date, byId[m.Id].Slot), (m.Date, (short)m.Slot) }).ToHashSet();
 
             foreach (var move in plan.Moves)
             {
@@ -451,6 +461,7 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
             var closed = plan.ClosedCandidates.ToList();
             if (closed.Count > 0) await db.MealEntries.Where(m => closed.Contains(m.Id)).ExecuteDeleteAsync(ct);
             await db.SaveChangesAsync(ct);
+            await servings.ReconcileFreezerAsync(touched, ct);
         }
 
         await tx.CommitAsync(ct);
@@ -502,6 +513,8 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
             await db.SaveChangesAsync(ct);
         }
 
+        // The others in the slot gain or lose the people this meal named.
+        await servings.ReconcileFreezerAsync([(entry.Date, entry.Slot)], ct);
         await tx.CommitAsync(ct);
         return new SetMealEntryEatersResponse { Entry = await ContractAsync(entry, Caller(context).Subject, ct) };
     }

@@ -366,7 +366,7 @@ Run with the rest of the integration project: PASS.
 - Call sites: `SetAbsence`/`ClearAbsence` (that slot); Create, Delete, Choose, Skip, `SetMealEntryEaters` (the slot: siblings' "everyone else" changes); Move (every old and new slot moved); `UpdatePerson` when the portion changed, `DeletePerson`, `MergePeople` (`FromToday`).
 - Output: a planned freezer meal's `servings` is `PortionsTaken` and `servings_needed` its target, so the UI can say "3 portions for 4" (Task 8).
 
-- [ ] **Step 1: Unit tests**
+- [x] **Step 1: Unit tests**
 
 ```csharp
 [Fact] public void Fewer_eaters_put_portions_back();       // Adjust(4, 2, 0) == 2
@@ -374,8 +374,8 @@ Run with the rest of the integration project: PASS.
 [Fact] public void Nobody_eating_takes_nothing();           // Adjust(3, 0, 0) == 0
 ```
 Run to fail, implement, PASS.
-- [ ] **Step 2: Reconcile and call sites.**
-- [ ] **Step 3: Integration tests**
+- [x] **Step 2: Reconcile and call sites.**
+- [x] **Step 3: Integration tests**
 
 ```csharp
 // FreezerEatersApiTests (batch "Soup{tag}" 5 portions; people A 1, B 1; dinner today+1)

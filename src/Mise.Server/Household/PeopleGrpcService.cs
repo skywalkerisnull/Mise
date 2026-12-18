@@ -14,7 +14,7 @@ namespace Mise.Server.Household;
 
 /// <summary>Hand-written handlers behind the generated <c>PeopleService</c> base.</summary>
 [Authorize(Policy = MisePolicies.Member)]
-public sealed class PeopleGrpcService(MiseDbContext db, PersonDirectory directory, TimeProvider clock) : PeopleService.PeopleServiceBase
+public sealed class PeopleGrpcService(MiseDbContext db, PersonDirectory directory, MealServings servings, TimeProvider clock) : PeopleService.PeopleServiceBase
 {
     public override async Task<ListPeopleResponse> ListPeople(ListPeopleRequest request, ServerCallContext context)
     {
@@ -54,8 +54,13 @@ public sealed class PeopleGrpcService(MiseDbContext db, PersonDirectory director
         var ct = context.CancellationToken;
         var input = request.Person ?? throw RpcErrors.Invalid("person", "A person is required.");
         var entity = await FindAsync(input.Id, ct, track: true);
+        var portion = entity.Portion;
         await ApplyAsync(entity, input, ct);
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await SaveAsync(entity.Name, ct);
+        // Freezer meals they're eating hold more or fewer portions.
+        if (entity.Portion != portion) await servings.ReconcileFreezerFromTodayAsync(ct);
+        await transaction.CommitAsync(ct);
         return new UpdatePersonResponse { Person = ToContract(entity, Me(context)) };
     }
 
@@ -65,7 +70,11 @@ public sealed class PeopleGrpcService(MiseDbContext db, PersonDirectory director
         var ct = context.CancellationToken;
         var entity = await FindAsync(request.Id, ct);
         RefuseSelf(entity, context);
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await db.People.Where(p => p.Id == entity.Id).ExecuteDeleteAsync(ct);
+        // The freezer meals they were eating give their portions back.
+        await servings.ReconcileFreezerFromTodayAsync(ct);
+        await transaction.CommitAsync(ct);
         return new DeletePersonResponse();
     }
 
@@ -157,6 +166,8 @@ public sealed class PeopleGrpcService(MiseDbContext db, PersonDirectory director
         target.Dislikes = [.. PeopleRules.CleanFoods(target.Dislikes.Concat(other.Dislikes))];
         target.UpdatedAt = clock.GetUtcNow();
         await db.SaveChangesAsync(ct);
+        // One person eating where two were (and with the kept person's portion) needs fewer from the freezer.
+        await servings.ReconcileFreezerFromTodayAsync(ct);
         await transaction.CommitAsync(ct);
         return new MergePeopleResponse { Person = ToContract(target, Me(context)) };
     }
@@ -173,12 +184,16 @@ public sealed class PeopleGrpcService(MiseDbContext db, PersonDirectory director
         var note = input.Note.Trim();
         var by = Me(context) ?? "";
         var now = clock.GetUtcNow();
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
         // Marking someone out again for the same meal replaces the note and keeps when they were first marked out.
         await db.Database.ExecuteSqlAsync(
             $"""
             INSERT INTO absences (person_id, date, slot, note, created_by, created_at) VALUES ({personId}, {date}, {slot}, {note}, {by}, {now})
             ON CONFLICT (person_id, date, slot) DO UPDATE SET note = excluded.note
             """, ct);
+        // Freezer meals that day put back what they'd have had.
+        await servings.ReconcileFreezerAsync([(date, slot)], ct);
+        await transaction.CommitAsync(ct);
         var stored = await db.Absences.AsNoTracking().Include(a => a.Person)
             .FirstAsync(a => a.PersonId == personId && a.Date == date && a.Slot == slot, ct);
         return new SetAbsenceResponse { Absence = ToContract(stored) };
@@ -192,7 +207,11 @@ public sealed class PeopleGrpcService(MiseDbContext db, PersonDirectory director
 
         var (personId, date, slot) = (Guid.Parse(request.PersonId), Day(request.Date), (short)request.Slot);
         await CheckMayMarkAsync(personId, context);
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await db.Absences.Where(a => a.PersonId == personId && a.Date == date && a.Slot == slot).ExecuteDeleteAsync(ct);
+        // Home again: freezer meals that day take their portion, as far as the batch goes.
+        await servings.ReconcileFreezerAsync([(date, slot)], ct);
+        await transaction.CommitAsync(ct);
         return new ClearAbsenceResponse();
     }
 
