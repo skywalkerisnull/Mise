@@ -1,0 +1,41 @@
+@* The start sheet's live preview (m-start-cooking's alert, m-start-roast's "Your timeline"). Under htmx, the sheet's
+   form re-renders only this on every change (/recipes/{id}/_prep-preview); without JS, "Update the times" reloads the
+   page with it. *@
+<section id="prep-preview" class="start-sheet__preview" aria-live="polite" aria-label="Your timeline">
+    @if (Model.Errors.TryGetValue("", out var general))
+    {
+        <Alert Tone="AlertTone.Error">@general</Alert>
+    }
+    @if (Model.Plan is { } plan)
+    {
+        @if (Model.Choices.When == "at" && CookPlanText.LateWarning(plan, Model.Now, Model.Zone) is { } late)
+        {
+            <Alert Tone="AlertTone.Warn">@late <a href="@Model.Url(start: false, when: "now")">Start now instead</a></Alert>
+        }
+        else
+        {
+            <Alert><b>@CookPlanText.Scale(plan)</b><br />@CookPlanText.Summary(plan, Model.Zone, Model.Today)</Alert>
+        }
+
+        @if (plan.Roast is not null && Model.Profile is { } profile)
+        {
+            <Card Variant="CardVariant.Plain" class="start-sheet__timeline" aria-labelledby="prep-timeline-title">
+                <div class="section-head">
+                    <h3 class="t-h3" id="prep-timeline-title">Your timeline</h3>
+                    <span class="rule"><Icon Name="IconName.Timer" Size="14" />@profile.Name</span>
+                </div>
+                <CookTimeline Rows="CookPlanText.Rows(plan, profile, Model.Zone)" />
+                <span class="field__hint only-phone">Change the weight and every time updates.</span>
+                <span class="field__hint only-desktop">@CookPlanText.OvenLine(plan, profile) Change the weight and every time updates.</span>
+            </Card>
+        }
+    }
+    else if (Model.AwaitingWeight && Model.Errors.Count == 0)
+    {
+        <p class="muted">Enter the weight to see the timeline.</p>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public StartCookingModel Model { get; set; } = null!;
+}

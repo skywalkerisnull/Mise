@@ -4,49 +4,44 @@
 @inject IConfiguration Configuration
 @inject NavigationManager Nav
 
+@* The start sheet's no-JS page: the recipe's header with the sheet rendered open in #panel-host (panel.js makes it
+   modal). start=1 ("Start cooking") opens the timeline; "Start now" pins its start in the address first. *@
 @if (loaded)
 {
-    @if (recipe is null || profile is null)
+    @if (model is null)
     {
         <PageTitle>Not found · Mise</PageTitle>
-        <EmptyState Title="No roasting guide for this recipe" Icon="IconName.Timer" IsPageTitle="true">
-            <Actions><Button Href="@($"/recipes/{Id}")" Variant="ButtonVariant.Secondary">Back to the recipe</Button></Actions>
+        <EmptyState Title="Recipe not found" Icon="IconName.Book" IsPageTitle="true">
+            <Actions><Button Href="/recipes" Variant="ButtonVariant.Secondary">All recipes</Button></Actions>
         </EmptyState>
     }
-    else
+    else if (Start == 1 && model.Plan is { } plan)
     {
-        <PageTitle>Prepping @recipe.Title · Mise</PageTitle>
-        <PageHeader Title="@recipe.Title" Sub="@profile.Name" BackHref="@($"/recipes/{recipe.Id}")" BackLabel="Back to the recipe">
+        @* Phase 4 Task 5 keeps the earlier roast timeline here; Task 6 replaces this branch with CookTimelineView. *@
+        <PageTitle>Cooking @model.Recipe.Title · Mise</PageTitle>
+        <PageHeader Title="@model.Recipe.Title" Sub="@model.Profile?.Name" BackHref="@($"/recipes/{model.Recipe.Id}")" BackLabel="Back to the recipe">
             <Actions>
-                <Button Href="@($"/recipes/{recipe.Id}")" Variant="ButtonVariant.Secondary" class="only-desktop">Back to the recipe</Button>
+                <Button Href="@model.Url(start: false)" Variant="ButtonVariant.Secondary" class="only-desktop">Change</Button>
             </Actions>
         </PageHeader>
 
-        @if (error is not null) { <Alert Tone="AlertTone.Error">@error</Alert> }
-
-        @if (plan is null)
-        {
-            <Card Variant="CardVariant.Outline" class="prep-card">
-                <StartPrepping Recipe="recipe" Profile="profile" />
-            </Card>
-        }
-        else
+        @if (plan.Roast is { } roast)
         {
             <Card class="roast-summary">
-                <div class="stat"><span class="stat__value t-num">@KgText(plan.WeightGrams) kg</span><span class="t-small muted">weighed</span></div>
-                <div class="stat"><span class="stat__value">@RoastCalculator.DonenessName(plan.Doneness)</span><span class="t-small muted">doneness</span></div>
-                <div class="stat"><span class="stat__value t-num">@plan.TargetCoreC°C</span><span class="t-small muted">probe target</span></div>
-                <div class="stat"><span class="stat__value t-num">@Time.Format(plan.OvenMinutes)</span><span class="t-small muted">in the oven</span></div>
+                <div class="stat"><span class="stat__value t-num">@KgText(roast.WeightGrams) kg</span><span class="t-small muted">weighed</span></div>
+                <div class="stat"><span class="stat__value">@RoastCalculator.DonenessName(roast.Doneness)</span><span class="t-small muted">doneness</span></div>
+                <div class="stat"><span class="stat__value t-num">@roast.TargetCoreC°C</span><span class="t-small muted">probe target</span></div>
+                <div class="stat"><span class="stat__value t-num">@Time.Format(roast.OvenMinutes)</span><span class="t-small muted">in the oven</span></div>
             </Card>
 
-            <section class="roast-timeline" aria-labelledby="timeline-heading" data-roast-timer data-key="roast-@recipe.Id" data-oven-in="@OvenIn.UtcDateTime.ToString("o")">
+            <section class="roast-timeline" aria-labelledby="timeline-heading" data-roast-timer data-key="roast-@model.Recipe.Id" data-oven-in="@OvenIn(roast).UtcDateTime.ToString("o")">
                 <h2 class="section-title" id="timeline-heading">Timeline</h2>
                 <p class="t-h3" data-status aria-live="polite"></p>
                 <ol class="steplist timeline">
-                    @foreach (var step in plan.Steps)
+                    @foreach (var step in roast.Steps)
                     {
                         <li class="steplist__item" data-offset="@step.OffsetMinutes" data-minutes="@step.Minutes" data-label="@step.Label">
-                            <span class="time steplist__time t-num" data-clock>@Local(step.StartTime)</span>
+                            <span class="time steplist__time t-num" data-clock>@CookPlanText.Clock(step.StartTime.ToDateTimeOffset(), model.Zone)</span>
                             <span class="steplist__text">@step.Label
                                 @if (step.Minutes > 0) { <span class="t-small muted"> · @Time.Format(step.Minutes)</span> }
                             </span>
@@ -54,81 +49,62 @@
                         </li>
                     }
                 </ol>
-                <Alert>Times are a guide: ovens and joints vary. Trust the probe: @plan.TargetCoreC°C in the thickest part, away from the bone.</Alert>
+                <Alert>Times are a guide: ovens and joints vary. Trust the probe: @roast.TargetCoreC°C in the thickest part, away from the bone.</Alert>
             </section>
-
-            @if (profile.Notes.Length > 0)
-            {
-                <details class="card card--plain notes"><summary class="t-h3">About this guide</summary><p class="t-small">@profile.Notes</p></details>
-            }
-
-            <details class="card card--plain">
-                <summary class="t-h3">Start again with a different weight or time</summary>
-                <StartPrepping Recipe="recipe" Profile="profile" />
-            </details>
         }
+        else
+        {
+            <Alert><b>@CookPlanText.Scale(plan)</b><br />@CookPlanText.Summary(plan, model.Zone, model.Today)</Alert>
+            <CookTimeline Rows="CookPlanText.Rows(plan, model.Profile, model.Zone)" Now="model.Now" />
+        }
+    }
+    else
+    {
+        <PageTitle>Start cooking @model.Recipe.Title · Mise</PageTitle>
+        <PageHeader Title="@model.Recipe.Title" BackHref="@($"/recipes/{model.Recipe.Id}")" BackLabel="Back to the recipe">
+            <Actions>
+                <Button Href="@($"/recipes/{model.Recipe.Id}")" Variant="ButtonVariant.Secondary" class="only-desktop">Back to the recipe</Button>
+            </Actions>
+        </PageHeader>
+        <div id="panel-host"><StartCookingPanel Model="model" Open="true" /></div>
     }
 }
 
 @code {
     [Parameter] public string Id { get; set; } = "";
-    [SupplyParameterFromQuery] public double? Kg { get; set; }
-    [SupplyParameterFromQuery] public string? Doneness { get; set; }
-    [SupplyParameterFromQuery] public string? Serve { get; set; }
-    [SupplyParameterFromQuery] public string? Started { get; set; }
+    [SupplyParameterFromQuery(Name = "eater")] public string[]? Eater { get; set; }
+    [SupplyParameterFromQuery(Name = "eaters_posted")] public string? EatersPosted { get; set; }
+    [SupplyParameterFromQuery(Name = "servings")] public string? Servings { get; set; }
+    [SupplyParameterFromQuery(Name = "kg")] public string? Kg { get; set; }
+    [SupplyParameterFromQuery(Name = "doneness")] public string? Doneness { get; set; }
+    [SupplyParameterFromQuery(Name = "when")] public string? When { get; set; }
+    [SupplyParameterFromQuery(Name = "serve")] public string? Serve { get; set; }
+    [SupplyParameterFromQuery(Name = "started")] public string? Started { get; set; }
+    [SupplyParameterFromQuery(Name = "start")] public string? StartText { get; set; }
 
+    private int? Start => StartText == "1" ? 1 : null;
     private bool loaded;
-    private Recipe? recipe;
-    private RoastProfile? profile;
-    private RoastPlan? plan;
-    private string? error;
-    private TimeZoneInfo zone = TimeZoneInfo.Utc;
-    private DateTimeOffset OvenIn => plan!.Steps.First(s => s.OffsetMinutes == 0 && s.Kind is RoastStepKind.Initial or RoastStepKind.Roast).StartTime.ToDateTimeOffset();
+    private StartCookingModel? model;
 
     private static string KgText(int grams) => (grams / 1000.0).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
-    private string Local(Google.Protobuf.WellKnownTypes.Timestamp? t) =>
-        t is null ? "" : TimeZoneInfo.ConvertTime(t.ToDateTimeOffset(), zone).ToString("h:mm tt", System.Globalization.CultureInfo.GetCultureInfo("en-AU")).ToLowerInvariant();
+
+    private static DateTimeOffset OvenIn(RoastPlan roast) =>
+        roast.Steps.First(s => s.OffsetMinutes == 0 && s.Kind is RoastStepKind.Initial or RoastStepKind.Roast).StartTime.ToDateTimeOffset();
 
     protected override async Task OnInitializedAsync()
     {
-        var zoneId = Configuration["Mise:TimeZone"] ?? "Australia/Brisbane";
-        zone = TimeZoneInfo.TryFindSystemTimeZoneById(zoneId, out var z) ? z : TimeZoneInfo.Utc;
-        recipe = await Api.GetRecipeAsync(Id);
-        if (recipe is not null && recipe.RoastProfileId.Length > 0) profile = await Api.GetRoastProfileAsync(recipe.RoastProfileId);
-        if (profile is not null && Kg is { } kg)
+        var query = new StartCookingQuery
         {
-            var doneness = Enum.TryParse<Doneness>(Doneness, out var d) ? d : Contracts.Cooking.V1.Doneness.Unspecified;
-            var grams = (int)Math.Round(kg * 1000);
-            var now = Clock.GetUtcNow();
-            try
-            {
-                DateTimeOffset serve;
-                if (TimeOnly.TryParse(Serve, System.Globalization.CultureInfo.InvariantCulture, out var at))
-                {
-                    var local = TimeZoneInfo.ConvertTime(now, zone);
-                    serve = new DateTimeOffset(DateOnly.FromDateTime(local.DateTime).ToDateTime(at), zone.GetUtcOffset(local.DateTime));
-                    if (serve < now) serve = serve.AddDays(1);
-                }
-                else
-                {
-                    // No serve time: prepping starts now. Pin "now" in the address so a reload keeps the same timeline.
-                    if (!DateTimeOffset.TryParse(Started, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var started))
-                    {
-                        Nav.NavigateTo(Nav.GetUriWithQueryParameter("started", now.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'")));
-                        return;
-                    }
+            Eater = Eater, EatersPosted = EatersPosted, Servings = Servings, Kg = Kg, Doneness = Doneness, When = When, Serve = Serve,
+            Started = Started, Start = Start,
+        };
+        model = await StartCookingModel.LoadAsync(Api, Id, query, Clock.GetUtcNow(), Weeks.Zone(Configuration), CancellationToken.None);
 
-                    var shape = await Api.PlanRoastAsync(profile.Id, grams, doneness, null);
-                    var lead = -shape.Steps.Min(s => s.OffsetMinutes);
-                    serve = started.AddMinutes(lead + shape.OvenMinutes + profile.RestMinutes);
-                }
-
-                plan = await Api.PlanRoastAsync(profile.Id, grams, doneness, serve);
-            }
-            catch (ApiValidationException e)
-            {
-                error = e.Fields.Count > 0 ? string.Join(" ", e.Fields.Values) : e.Message;
-            }
+        // "Start now": pin the moment in the address, so a reload keeps the same timeline.
+        if (model is { Choices.PinStarted: not null } && Start == 1 && model.Errors.Count == 0)
+        {
+            Nav.NavigateTo(model.Url(start: true));
+            return;
         }
 
         loaded = true;

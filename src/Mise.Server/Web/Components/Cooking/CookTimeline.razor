@@ -1,0 +1,36 @@
+@* A cook plan's clock: one row per thing to do, its time first (m-start-roast "Your timeline", m-roast-timeline).
+   With Now, rows already over are done and the first still to start is "Next". Live adds each row's start and
+   length for roast-timer.js. *@
+<ol class="list list--divided cook-timeline">
+    @{ var next = Now is { } now ? Rows.FirstOrDefault(r => r.Start > now) : null; }
+    @foreach (var row in Rows)
+    {
+        var done = Now is { } n && row.End <= n && row != next;
+        var selected = row == next;
+        <li class="@Css.Join("row", done ? "row--done" : null, selected ? "row--selected" : null)"
+            data-start="@(Live ? row.Start.UtcDateTime.ToString("o", System.Globalization.CultureInfo.InvariantCulture) : null)"
+            data-minutes="@(Live ? row.Minutes.ToString(System.Globalization.CultureInfo.InvariantCulture) : null)">
+            <span class="t-num cook-timeline__time">@row.Time</span>
+            <span class="row__body">
+                <span class="row__title">@row.Title</span>
+                @if (row.Sub.Length > 0) { <span class="row__sub">@row.Sub</span> }
+            </span>
+            @if (done)
+            {
+                <span class="check check--on" role="img" aria-label="Done"><Icon Name="IconName.Check" Size="16" /></span>
+            }
+            else if (selected)
+            {
+                <Chip Variant="ChipVariant.Accent">Next</Chip>
+            }
+        </li>
+    }
+</ol>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<TimelineRow> Rows { get; set; } = [];
+    /// <summary>Marks rows done and the next one; null shows a plain list (the start sheet's preview).</summary>
+    [Parameter] public DateTimeOffset? Now { get; set; }
+    /// <summary>Adds data-start (ISO UTC) and data-minutes to each row, for the countdown script.</summary>
+    [Parameter] public bool Live { get; set; }
+}

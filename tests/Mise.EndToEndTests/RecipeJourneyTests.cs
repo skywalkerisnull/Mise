@@ -157,9 +157,10 @@ public class RecipeJourneyTests(E2eFixture fixture)
         await Expect(page.Locator(".actionbar a", new() { HasTextString = "Add to plan" })).ToBeVisibleAsync();
         await Expect(page.Locator("aside.recipe__aside")).ToBeHiddenAsync();
 
-        // Until the start sheet's fragment exists, the link still opens the page it names.
+        // With JavaScript the start sheet opens over the recipe page.
         await start.ClickAsync();
-        await page.WaitForURLAsync(u => new Uri(u).AbsolutePath == $"/recipes/{id}/prep");
+        await Expect(page.Locator("dialog#start-panel[open]")).ToBeVisibleAsync();
+        Assert.Equal($"/recipes/{id}", new Uri(page.Url).AbsolutePath);
     }
 
     [Fact]

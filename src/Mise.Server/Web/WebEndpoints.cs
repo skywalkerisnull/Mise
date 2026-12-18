@@ -11,6 +11,7 @@ using Mise.Contracts.Plans.V1;
 using Mise.Server.Auth;
 using Mise.Server.Household;
 using Mise.Server.Plans;
+using Mise.Server.Web.Components.Cooking;
 using Mise.Server.Web.Components.Household;
 using Mise.Server.Web.Components.Partials;
 using Mise.Server.Web.Components.Plan;
@@ -38,6 +39,21 @@ internal static class WebEndpoints
             var factor = recipe.Servings < 1 ? 1d : (double)shown / recipe.Servings;
             IReadOnlyList<FoodWarning> warnings = people.Count == 0 || eating.Count == 0 ? [] : await api.ListFoodWarningsAsync([recipe.Id], eating, ct);
             return new RazorComponentResult<IngredientList>(new { Ingredients = recipe.Ingredients, Factor = factor, Warnings = warnings });
+        });
+
+        // htmx: the start sheet over the recipe page (the /recipes/{id}/prep page is its no-JS form), and its preview,
+        // re-rendered from the sheet's fields on every change. Any member may cook.
+        app.MapGet("/recipes/{id}/_prep", async Task<IResult> (string id, [AsParameters] StartCookingQuery query, MiseApiClient api, TimeProvider clock,
+            IConfiguration configuration, CancellationToken ct) =>
+        {
+            var model = await StartCookingModel.LoadAsync(api, id, query, clock.GetUtcNow(), Weeks.Zone(configuration), ct);
+            return model is null ? Results.NotFound() : new RazorComponentResult<StartCookingPanel>(new { Model = model, Open = false });
+        });
+        app.MapGet("/recipes/{id}/_prep-preview", async Task<IResult> (string id, [AsParameters] StartCookingQuery query, MiseApiClient api, TimeProvider clock,
+            IConfiguration configuration, CancellationToken ct) =>
+        {
+            var model = await StartCookingModel.LoadAsync(api, id, query, clock.GetUtcNow(), Weeks.Zone(configuration), ct);
+            return model is null ? Results.NotFound() : new RazorComponentResult<StartCookingPreview>(new { Model = model });
         });
 
         // htmx: preview of how the ingredient lines parse. Antiforgery-checked: it carries form data.

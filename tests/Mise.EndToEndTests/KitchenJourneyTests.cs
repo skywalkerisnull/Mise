@@ -60,13 +60,14 @@ public class KitchenJourneyTests(E2eFixture fixture)
         var title = $"Rib eye {Tag()}";
         await CreateRecipeAsync(page, title, "3 kg rolled rib eye", roastGuide: "Beef: rolled rib eye / scotch fillet roast");
 
-        // The recipe page's prep card is gone (Task 4); the start sheet replaces /prep in Task 5, which rewrites this.
+        // The start sheet (no JS needed); Task 6 rewrites the timeline it opens.
         await page.GotoAsync(page.Url.TrimEnd('/') + "/prep");
-        var prep = page.Locator(".prep-card");
-        await prep.Locator("#kg").FillAsync("3");
-        await prep.Locator("#doneness").SelectOptionAsync(new SelectOptionValue { Label = "Rare (60°C)" });
-        await prep.Locator("#serve").FillAsync("18:30");
-        await prep.Locator("button:has-text('Start prepping')").ClickAsync();
+        var sheet = page.Locator("dialog#start-panel[open]");
+        await sheet.Locator("#kg").FillAsync("3");
+        await sheet.Locator(".segmented--radios label", new() { HasTextRegex = new System.Text.RegularExpressions.Regex("^Rare$") }).ClickAsync();
+        await sheet.Locator(".segmented--radios label", new() { HasTextString = "Eat at a set time" }).ClickAsync();
+        await sheet.Locator("#serve").FillAsync("18:30");
+        await sheet.Locator("button[name=start][value='1']").ClickAsync();
 
         await Expect(page.Locator(".roast-summary")).ToContainTextAsync("1 h 30 min"); // 30 min/kg × 3 kg
         await Expect(page.Locator(".roast-summary")).ToContainTextAsync("60°C");

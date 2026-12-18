@@ -501,7 +501,28 @@ html.mise body { background: var(--bg); color: var(--ink); }
 .fieldset legend { padding: 0; }
 .doneness-row { display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: var(--s3); align-items: center; }
 .doneness-row__name { font-weight: 700; }
-.start-prepping { display: flex; flex-direction: column; gap: var(--s3); align-items: flex-start; } .start-prepping .field-row { align-self: stretch; }
+/* The start sheet (m-start-cooking, m-start-roast, d-start-cooking): a Panel; from 64rem a wide drawer, form | timeline */
+.start-sheet { display: flex; flex-direction: column; gap: var(--s4); }
+.start-sheet__fields { display: flex; flex-direction: column; gap: var(--s4); }
+.start-sheet__servings { display: flex; flex-direction: column; gap: var(--s2); }
+.start-sheet__servings > .btn { align-self: flex-end; min-height: 44px; }
+.start-sheet .input-unit { grid-template-columns: 8rem auto; justify-content: start; }
+.start-sheet__kg { font-size: 22px; font-weight: 800; }
+.start-sheet__serve { display: none; flex-direction: column; gap: var(--s1); }
+.start-sheet:has(input[name="when"][value="at"]:checked) .start-sheet__serve { display: flex; }
+.start-sheet__serve .input { width: 10rem; }
+.start-sheet__preview { display: flex; flex-direction: column; gap: var(--s3); }
+.start-sheet__timeline { display: flex; flex-direction: column; gap: var(--s3); padding: var(--s4); }
+.start-sheet__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s3); }
+.start-sheet__actions > .btn--lg { flex: 1 1 100%; }
+.cook-timeline { margin: 0; padding: 0; list-style: none; }
+.cook-timeline__time { width: 68px; flex: none; font-weight: 800; }
+@media (min-width: 64rem) {
+  dialog.panel-dialog.panel--wide, dialog.panel-dialog.panel--wide[open]:not(:modal) { width: min(56rem, 100vw); }
+  .panel--wide .start-sheet { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; align-items: start; }
+  .panel--wide .start-sheet__actions { grid-column: 1 / -1; }
+  .start-sheet__actions > .btn--lg { flex: 0 0 auto; }
+}
 .roast-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: var(--s3); }
 .stat { display: flex; flex-direction: column; gap: 2px; } .stat__value { font-size: 20px; font-weight: 800; }
 .roast-timeline { display: flex; flex-direction: column; gap: var(--s3); }
