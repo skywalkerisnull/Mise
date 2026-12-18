@@ -67,6 +67,32 @@
 
     private static string Short(DateOnly date) => date.ToString("ddd", Au);
 
+    /// <summary>At most this many faces in a cell's stack (the household's, out last).</summary>
+    private const int StackMax = 6;
+
+    /// <summary>When someone's out for the meal: who's home as a small stack (out last, faded), linking to the mark-out sheet.</summary>
+    private RenderFragment WhosHome(DateOnly date, MealSlot slot) => __builder =>
+    {
+        var away = HomeText.Away(Model.People, Model.Absences, date, slot);
+        if (away.Count == 0) return;
+        var home = HomeText.Home(Model.People, Model.Absences, date, slot);
+        var outShown = away.Take(StackMax / 2).ToList();
+        <a class="board__home" href="@Model.OutUrl(date, slot)" aria-label="@HomeText.BoardLabel(Model.People, Model.Absences, date, slot)"
+           data-panel hx-get="@Model.OutFragmentUrl(date, slot)" hx-target="#panel-host" hx-swap="innerHTML">
+            <span class="avatar-stack" aria-hidden="true">
+                @foreach (var person in home.Take(StackMax - outShown.Count))
+                {
+                    <Avatar Name="@person.Name" Colour="person.AvatarColour" class="avatar--sm" />
+                }
+                @foreach (var (person, _) in outShown)
+                {
+                    <Avatar Name="@person.Name" Colour="person.AvatarColour" class="avatar--sm avatar--out" />
+                }
+            </span>
+            <span class="board__sub"><b>@HomeText.Count(home.Count, Model.People.Count)</b>@foreach (var (_, absence) in away){<br />@HomeText.BoardOut(absence)}</span>
+        </a>
+    };
+
     private RenderFragment Cell(DayPlan day, MealSlot slot, string name) => __builder =>
     {
         var planned = day.Planned(slot);
@@ -91,6 +117,7 @@
             {
                 <span class="t-small muted">Skipped: @e.RecipeTitle</span>
             }
+            @WhosHome(day.Date, slot)
             @if (Model.IsParent)
             {
                 @if (empty)

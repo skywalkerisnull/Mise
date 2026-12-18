@@ -1,0 +1,7 @@
+@* A day sheet change under htmx (a who's home toggle): the sheet for #panel-host, and the plan behind it out of band. *@
+<DayPanel Model="Model" Open="false" />
+<PlanBody Model="Model.Plan" Oob="true" />
+
+@code {
+    [Parameter, EditorRequired] public DayPanelModel Model { get; set; } = null!;
+}

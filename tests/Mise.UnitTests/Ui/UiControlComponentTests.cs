@@ -241,6 +241,22 @@ public class UiControlComponentTests
     }
 
     [Fact]
+    public async Task Switch_can_be_a_checkbox_posted_with_its_form()
+    {
+        var root = await RenderAsync<Switch>(P(("On", true), ("Label", "Ella is out"), ("FieldName", "out"), ("Value", "ella")));
+        var input = root.QuerySelector("label.switch-tap > input.switch[type=checkbox][role=switch]")!;
+        Assert.Equal("out", input.GetAttribute("name"));
+        Assert.Equal("ella", input.GetAttribute("value"));
+        Assert.True(input.HasAttribute("checked"));
+        Assert.Equal("Ella is out", input.GetAttribute("aria-label"));
+        Assert.Null(root.QuerySelector("button"));
+
+        var off = await RenderAsync<Switch>(P(("On", false), ("Label", "Ella is out"), ("FieldName", "out"), ("Value", "ella"), ("disabled", true)));
+        Assert.False(off.QuerySelector("input.switch")!.HasAttribute("checked"));
+        Assert.True(off.QuerySelector("input.switch")!.HasAttribute("disabled"));
+    }
+
+    [Fact]
     public async Task Tabs_mark_the_current_page()
     {
         IReadOnlyList<TabItem> items =

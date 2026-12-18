@@ -301,6 +301,33 @@ label.row--disabled { cursor: not-allowed; }
   border-radius: var(--r-lg); background: transparent; color: var(--ink); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
 .person-toggle[aria-pressed="true"] { border-color: var(--outline); background: var(--tint); }
 .person-toggle[aria-pressed="false"] .avatar { opacity: 0.45; }
+.avatar--sm { width: 24px; height: 24px; font-size: 11px; }
+.avatar--out { opacity: 0.35; }
+.person-toggle:disabled { cursor: not-allowed; }
+.person-toggle:focus-visible { outline: 3px solid var(--outline); outline-offset: 2px; }
+
+/* Who's home: the day sheet's toggles, the mark-out sheet and the board's cell link */
+.whos-home__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s2); }
+.whos-home__people { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr)); gap: var(--s2); }
+.whos-home__people form { display: flex; min-width: 0; }
+.person-toggle--home { flex: 1; min-width: 0; min-height: 100px; justify-content: center; gap: 2px; padding: 8px 4px; font-size: 13px; line-height: 1.2;
+  border-radius: var(--r-md); overflow-wrap: anywhere; }
+.person-toggle--home > span:last-child { font-size: 12px; font-weight: 500; color: inherit; }
+.person-toggle--home[aria-pressed="false"] { border-style: dashed; background: var(--surface); color: var(--muted); }
+.person-toggle--home[aria-pressed="false"] > span:nth-child(2) { text-decoration: line-through; }
+.person-toggle--home[aria-pressed="false"] .avatar { opacity: 0.4; }
+.mark-out .row--out { border: 2px solid var(--outline); background: var(--card); }
+.slot-checks { display: flex; flex-wrap: wrap; gap: 6px; }
+.slot-check { flex: 1 1 auto; min-height: 52px; gap: var(--s2); padding: 0 10px; border-radius: var(--r-md); background: var(--surface); font-weight: 700; }
+.check-label input:not(:checked) + .check svg { visibility: hidden; }
+input.switch { appearance: none; -webkit-appearance: none; margin: 6px 0; cursor: pointer; }
+input.switch:checked { background: var(--btn); } input.switch:checked::after { left: 24px; background: var(--btn-ink); }
+input.switch:focus-visible { outline: 3px solid var(--outline); outline-offset: 2px; }
+input.switch:disabled { cursor: not-allowed; opacity: 0.5; }
+.board__home { display: flex; flex-direction: column; gap: 4px; min-height: 44px; text-decoration: none; color: inherit; border-radius: var(--r-sm); }
+.board__home b { color: var(--ink); }
+.tile__sub--home { display: inline-flex; align-items: center; gap: 6px; }
+.dinner-empty { gap: 10px; }
 
 /* Overlays */
 .scrim { position: absolute; inset: 0; background: var(--scrim); }

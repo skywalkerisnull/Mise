@@ -3,11 +3,17 @@
    swaps #plan, which closes the panel. *@
 <Overlay Kind="OverlayKind.Panel" Id="day-panel" Title="@Model.Title" Subtitle="@Model.Subtitle" Open="Open">
     <div class="panel-body day-panel">
+        @if (!string.IsNullOrEmpty(Model.Error)) { <Alert Tone="AlertTone.Error">@Model.Error</Alert> }
+        @if (Model.Plan.People.Count > 0)
+        {
+            <WhosHome Plan="Model.Plan" Date="Model.Day.Date" />
+        }
         @foreach (var (slot, name) in PlanView.Slots)
         {
             var planned = Model.Day.Planned(slot);
             var options = Model.Day.Options(slot);
             var skipped = Model.Day.Skipped(slot);
+            var emptyDinner = slot == MealSlot.Dinner && planned.Count == 0 && options.Count == 0 && skipped.Count == 0 && Model.Plan.People.Count > 0;
             <section class="list" aria-labelledby="@($"day-{(int)slot}")">
                 <h2 id="@($"day-{(int)slot}")" class="section-title">@name</h2>
                 @foreach (var e in planned)
@@ -22,11 +28,15 @@
                 {
                     <p class="t-small muted skipped">Skipped: @e.RecipeTitle@(e.Reason.Length > 0 ? " · " + e.Reason : "")</p>
                 }
-                @if (planned.Count == 0 && options.Count == 0 && skipped.Count == 0 && !Model.IsParent)
+                @if (emptyDinner)
+                {
+                    @EmptyDinner
+                }
+                else if (planned.Count == 0 && options.Count == 0 && skipped.Count == 0 && !Model.IsParent)
                 {
                     <p class="t-small muted">Nothing planned.</p>
                 }
-                @if (Model.IsParent)
+                @if (Model.IsParent && !emptyDinner)
                 {
                     <Button Href="@PlanLinks.Add(Model.WeekStart, Model.Day.Date, slot)" Variant="ButtonVariant.Ghost" Block="true" Icon="IconName.Plus" class="day-panel__add"
                             data-panel hx-get="@PlanLinks.AddFragment(Model.WeekStart, Model.Day.Date, slot)" hx-target="#panel-host" hx-swap="innerHTML">Add @name.ToLowerInvariant()</Button>
@@ -49,6 +59,26 @@
 @code {
     [Parameter, EditorRequired] public DayPanelModel Model { get; set; } = null!;
     [Parameter] public bool Open { get; set; }
+
+    /// <summary>No dinner yet: who it would serve, as the shopping list would count it.</summary>
+    private RenderFragment EmptyDinner => __builder =>
+    {
+        var home = HomeText.Home(Model.Plan.People, Model.Plan.Absences, Model.Day.Date, MealSlot.Dinner);
+        var serves = HomeText.Serves(home);
+        <div class="card card--plain dinner-empty">
+            <span class="row__title">Nothing planned yet</span>
+            <div class="meta">
+                <span><Icon Name="IconName.People" Size="16" />@home.Count home · serves @serves</span>
+                <span><Icon Name="IconName.Cart" Size="16" />Shopping counts @serves</span>
+            </div>
+            <p class="t-small muted">@HomeText.PortionsLine(home)</p>
+            @if (Model.IsParent)
+            {
+                <Button Href="@PlanLinks.Add(Model.WeekStart, Model.Day.Date, MealSlot.Dinner)" Size="UiSize.Lg" Block="true" Icon="IconName.Plus"
+                        data-panel hx-get="@PlanLinks.AddFragment(Model.WeekStart, Model.Day.Date, MealSlot.Dinner)" hx-target="#panel-host" hx-swap="innerHTML">Add dinner</Button>
+            }
+        </div>
+    };
 
     private RenderFragment Planned(MealEntry e) => __builder =>
     {

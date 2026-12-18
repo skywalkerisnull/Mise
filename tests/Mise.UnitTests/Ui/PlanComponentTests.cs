@@ -413,4 +413,148 @@ public class PlanComponentTests
 
         Assert.Equal("/recipes", aside.QuerySelectorAll("a.btn").Single(a => a.TextContent.Trim() == "Browse all recipes").GetAttribute("href"));
     }
+
+    private static PlanModel WhosHomeModel(bool isParent = true, string? me = "mum")
+    {
+        var people = PeopleTextTests.Household();
+        foreach (var p in people) p.IsMe = p.Id == me;
+        return Model(isParent: isParent) with { People = people, Absences = [HomeTextTests.Out("ella", "Ella", note: "At Nan's")] };
+    }
+
+    [Fact]
+    public async Task Day_panel_shows_who_is_home_for_dinner()
+    {
+        var friday = new DateOnly(2026, 12, 25);
+        var root = await RenderDayAsync(DayPanelModel.From(WhosHomeModel(), friday, new Dictionary<string, string>()));
+
+        Assert.Equal("December · nothing planned yet", root.QuerySelector(".overlay__title .t-small")!.TextContent);
+        var home = root.QuerySelector("section.whos-home[role=group]")!;
+        Assert.Equal("Who's home for dinner", home.QuerySelector("h2")!.TextContent);
+        Assert.Equal("3 of 4", home.QuerySelector(".whos-home__count")!.TextContent);
+        var forms = home.QuerySelectorAll("form[action='/plan/absences/toggle']");
+        Assert.Equal(4, forms.Length);
+        Assert.Equal("ella", forms[2].QuerySelector("input[name=person]")!.GetAttribute("value"));
+        Assert.Equal("2026-12-25", forms[2].QuerySelector("input[name=date]")!.GetAttribute("value"));
+        Assert.Equal("3", forms[2].QuerySelector("input[name=slot]")!.GetAttribute("value"));
+        Assert.Equal("2026-12-19", forms[2].QuerySelector("input[name=week]")!.GetAttribute("value"));
+        Assert.Equal("#panel-host", forms[2].GetAttribute("hx-target"));
+        var ella = forms[2].QuerySelector("button.person-toggle.person-toggle--home")!;
+        Assert.Equal("false", ella.GetAttribute("aria-pressed"));
+        Assert.Equal("Ella, out for dinner at Nan's. Mark home", ella.GetAttribute("aria-label"));
+        Assert.Contains("Out, at Nan's", ella.TextContent);
+        var mum = forms[0].QuerySelector("button.person-toggle")!;
+        Assert.Equal("true", mum.GetAttribute("aria-pressed"));
+        Assert.Equal("Mum, home for dinner. Mark out", mum.GetAttribute("aria-label"));
+        Assert.False(mum.HasAttribute("disabled"));
+        Assert.Equal("Breakfast and lunch: everyone's home.", home.QuerySelector(".field__hint")!.TextContent);
+        var markOut = home.QuerySelectorAll("a").Single(a => a.TextContent.Trim() == "Mark someone out");
+        Assert.Equal("/plan/2026-12-19/out?date=2026-12-25&slot=3", markOut.GetAttribute("href"));
+        Assert.Equal("/plan/2026-12-19/_out?date=2026-12-25&slot=3", markOut.GetAttribute("hx-get"));
+
+        var dinner = root.QuerySelector(".card.dinner-empty")!;
+        Assert.Equal("Nothing planned yet", dinner.QuerySelector(".row__title")!.TextContent);
+        Assert.Equal(["3 home · serves 3", "Shopping counts 3"], dinner.QuerySelectorAll(".meta > span").Select(s => s.TextContent.Trim()));
+        Assert.Equal("Mum, Dad and Sam: 2½ portions, rounded up to 3.", dinner.QuerySelector("p.t-small.muted")!.TextContent);
+        Assert.Equal("Add dinner", dinner.QuerySelector("a.btn.btn--primary")!.TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task A_child_can_only_toggle_themselves()
+    {
+        var friday = new DateOnly(2026, 12, 25);
+        var root = await RenderDayAsync(DayPanelModel.From(WhosHomeModel(isParent: false, me: "sam"), friday, new Dictionary<string, string>()));
+
+        Assert.Equal("3 of 4", root.QuerySelector(".whos-home__count")!.TextContent);
+        var toggles = root.QuerySelectorAll("button.person-toggle--home");
+        Assert.Equal([true, true, true, false], toggles.Select(t => t.HasAttribute("disabled")));
+        Assert.Null(root.QuerySelector(".card.dinner-empty a.btn--primary"));
+    }
+
+    [Fact]
+    public async Task Without_people_the_day_panel_has_no_whos_home()
+    {
+        var root = await RenderDayAsync(DayPanelModel.From(Model(), new DateOnly(2026, 12, 25), new Dictionary<string, string>()));
+        Assert.Null(root.QuerySelector(".whos-home"));
+        Assert.Null(root.QuerySelector(".dinner-empty"));
+    }
+
+    [Fact]
+    public async Task Mark_out_panel_ticks_the_opened_slot_and_labels_the_button()
+    {
+        var plan = WhosHomeModel();
+        var model = MarkOutModel.Start(plan.WeekStart, new DateOnly(2026, 12, 25), MealSlot.Dinner, plan.People, plan.Absences, isParent: true);
+        var root = await UiRenderer.RenderAsync<MarkOutPanel>(new Dictionary<string, object?> { ["Model"] = model, ["Open"] = true });
+
+        var dialog = root.QuerySelector("dialog#mark-out-panel.panel-dialog[open]")!;
+        Assert.Equal("Who's out?", dialog.QuerySelector("h2")!.TextContent);
+        Assert.Equal("Friday 25 December", dialog.QuerySelector(".overlay__title .t-small")!.TextContent);
+        var form = dialog.QuerySelector("form[method=post][action='/plan/2026-12-19/out']")!;
+        Assert.Equal("Turn on anyone who won't be home", form.QuerySelector("section.list .section-title")!.TextContent);
+        var switches = form.QuerySelectorAll("input[type=checkbox][name=out].switch");
+        Assert.Equal(["mum", "dad", "ella", "sam"], switches.Select(s => s.GetAttribute("value")));
+        Assert.Equal([false, false, true, false], switches.Select(s => s.HasAttribute("checked")));
+        Assert.Equal("Ella is out", switches[2].GetAttribute("aria-label"));
+        Assert.Equal(["Home · portion 1", "Home · portion 1", "Out · portion ¾", "Home · portion ½"],
+            form.QuerySelectorAll(".row .row__sub").Select(s => s.TextContent));
+        Assert.Equal("At Nan's", form.QuerySelector("input[name=note]")!.GetAttribute("value"));
+        Assert.Equal("Optional. Shows on the plan so everyone knows.", form.QuerySelector("#out-note-hint")!.TextContent);
+        var slots = form.QuerySelectorAll("input[type=checkbox][name=slots]");
+        Assert.Equal(["1", "2", "3"], slots.Select(s => s.GetAttribute("value")));
+        Assert.Equal([false, false, true], slots.Select(s => s.HasAttribute("checked")));
+        Assert.Equal("Friday dinner: 3 home, so it serves 3 and the shopping list buys for 3. If a meal is already planned, its servings change too.",
+            form.QuerySelector(".alert.alert--info")!.TextContent.Trim());
+        Assert.Equal("Mark Ella out for dinner", form.QuerySelector("button[type=submit].btn--primary")!.TextContent.Trim());
+
+        var child = MarkOutModel.Start(plan.WeekStart, new DateOnly(2026, 12, 25), MealSlot.Dinner, WhosHomeModel(false, "sam").People, plan.Absences, isParent: false);
+        var childRoot = await UiRenderer.RenderAsync<MarkOutPanel>(new Dictionary<string, object?> { ["Model"] = child, ["Open"] = false });
+        Assert.Equal([true, true, true, false], childRoot.QuerySelectorAll("input[name=out]").Select(s => s.HasAttribute("disabled")));
+    }
+
+    [Fact]
+    public async Task Tiles_say_who_is_out()
+    {
+        var model = WhosHomeModel();
+        var week = Week();
+        var root = await RenderAsync(model);
+
+        var friday = root.QuerySelector(".tile[data-date='2026-12-25']")!;
+        Assert.Equal("3 of 4 home · Ella at Nan's", friday.QuerySelector(".tile__sub")!.TextContent.Trim());
+        Assert.Equal("/plan/2026-12-19/day/2026-12-25", friday.GetAttribute("href"));
+
+        var soup = Model(week) with { People = model.People, Absences = [HomeTextTests.Out("sam", "Sam", date: "2026-12-23")] };
+        var wednesday = (await RenderAsync(soup)).QuerySelector("a.tile.k-freezer .tile__sub")!;
+        Assert.Equal("Freezer · frozen 3 October · 3 of 4 home", wednesday.TextContent);
+    }
+
+    [Fact]
+    public async Task The_board_shows_who_is_out()
+    {
+        var root = await RenderAsync(WhosHomeModel());
+
+        var cell = root.QuerySelector(".board__cell[data-date='2026-12-25'][data-slot='3']")!;
+        var link = cell.QuerySelector("a.board__home")!;
+        Assert.Equal("Who's home Friday dinner: 3 of 4. Ella is out, at Nan's. Change", link.GetAttribute("aria-label"));
+        Assert.Equal("/plan/2026-12-19/out?date=2026-12-25&slot=3", link.GetAttribute("href"));
+        var avatars = link.QuerySelectorAll(".avatar-stack .avatar.avatar--sm");
+        Assert.Equal(["M", "D", "S", "E"], avatars.Select(a => a.TextContent));
+        Assert.True(avatars[3].ClassList.Contains("avatar--out"));
+        Assert.Equal("3 of 4 home", link.QuerySelector(".board__sub b")!.TextContent);
+        Assert.Contains("Ella out, at Nan's", link.QuerySelector(".board__sub")!.TextContent);
+
+        Assert.Null(root.QuerySelector(".board__cell[data-date='2026-12-25'][data-slot='2'] a.board__home"));
+    }
+
+    [Fact]
+    public async Task An_empty_week_with_someone_out_still_shows_its_days()
+    {
+        var next = new Week { WeekStart = "2026-12-26" };
+        var people = PeopleTextTests.Household();
+        var empty = Model(next) with { People = people };
+        Assert.Empty((await RenderAsync(empty)).QuerySelectorAll(".week-tiles .tile"));
+
+        var away = empty with { Absences = [HomeTextTests.Out("sam", "Sam", date: "2027-01-01")] };
+        var root = await RenderAsync(away);
+        Assert.Equal(7, root.QuerySelectorAll(".week-tiles .tile").Length);
+        Assert.Equal("3 of 4 home · Sam's out", root.QuerySelector(".tile[data-date='2027-01-01'] .tile__sub")!.TextContent.Trim());
+    }
 }

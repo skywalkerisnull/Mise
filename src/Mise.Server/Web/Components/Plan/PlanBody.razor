@@ -1,7 +1,7 @@
 @* The week's plan. On the phone: the morning prompt, Tonight, the week header and one tile per remaining day. From
    64rem: the planning board and (parents) the shelf. One markup, toggled by .only-phone / .only-desktop. Every plan
    action swaps this whole #plan under htmx (and closes any open panel). *@
-<div id="plan" class="plan" data-closes-panel>
+<div id="plan" class="plan" data-closes-panel hx-swap-oob="@(Oob ? "true" : null)">
     @if (!string.IsNullOrEmpty(Model.Error)) { <Alert Tone="AlertTone.Error">@Model.Error</Alert> }
 
     <div class="plan-phone only-phone">
@@ -36,7 +36,7 @@
             </nav>
         </div>
 
-        @if (Model.IsEmpty && !Model.ContainsToday)
+        @if (Model.IsEmpty && !Model.ContainsToday && !Model.AnyoneOut)
         {
             <EmptyState Title="Nothing planned yet" Icon="IconName.Calendar" class="card">
                 <ChildContent>Start with Saturday.</ChildContent>
@@ -75,6 +75,8 @@
 
 @code {
     [Parameter, EditorRequired] public PlanModel Model { get; set; } = null!;
+    /// <summary>Sent alongside another swap (a day sheet change) to refresh the plan behind it out of band.</summary>
+    [Parameter] public bool Oob { get; set; }
 
     private string Age(FreezerBatch batch) =>
         Weeks.TryParse(batch.FrozenOn, out var frozen) ? PlanView.Age(frozen, Model.Today) : "getting old";

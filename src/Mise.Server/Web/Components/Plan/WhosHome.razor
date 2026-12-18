@@ -1,0 +1,42 @@
+@* Who's home for dinner, at the top of the day sheet: one toggle per person (a form each, posting
+   /plan/absences/toggle), who's out for the other meals, and the way to the mark-out sheet. Under htmx a toggle
+   re-renders the day sheet in #panel-host (and the plan behind it, out of band). A child can only toggle themselves. *@
+<section class="field whos-home" role="group" aria-labelledby="whos-home-title">
+    <div class="whos-home__head">
+        <h2 id="whos-home-title" class="t-h3">Who's home for @HomeText.SlotWord(Slot)</h2>
+        <span class="t-small muted whos-home__count">@home of @people.Count</span>
+    </div>
+    <div class="whos-home__people">
+        @foreach (var person in people)
+        {
+            var absence = HomeText.AbsenceOf(Plan.Absences, person.Id, Date, Slot);
+            <form method="post" action="/plan/absences/toggle" hx-post="/plan/absences/toggle" hx-target="#panel-host" hx-swap="innerHTML">
+                <AntiforgeryToken />
+                <input type="hidden" name="person" value="@person.Id" />
+                <input type="hidden" name="date" value="@Weeks.ToText(Date)" />
+                <input type="hidden" name="slot" value="@((int)Slot)" />
+                <input type="hidden" name="week" value="@Plan.WeekStart" />
+                <PersonToggle Name="@person.Name" Pressed="absence is null" Sub="@HomeText.ToggleSub(absence)" Colour="person.AvatarColour"
+                              class="person-toggle--home" aria-label="@HomeText.ToggleLabel(person, absence, Slot)" disabled="@(!Plan.CanMarkOut(person))" />
+            </form>
+        }
+    </div>
+    <span class="field__hint">@HomeText.OtherSlotsHint(people, Plan.Absences, Date, Slot)</span>
+    <Button Href="@Plan.OutUrl(Date, Slot)" Variant="ButtonVariant.Secondary" Block="true" Icon="IconName.People"
+            data-panel hx-get="@Plan.OutFragmentUrl(Date, Slot)" hx-target="#panel-host" hx-swap="innerHTML">Mark someone out</Button>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public PlanModel Plan { get; set; } = null!;
+    [Parameter, EditorRequired] public DateOnly Date { get; set; }
+    [Parameter] public MealSlot Slot { get; set; } = MealSlot.Dinner;
+
+    private IReadOnlyList<Person> people = [];
+    private int home;
+
+    protected override void OnParametersSet()
+    {
+        people = Plan.People;
+        home = HomeText.Home(people, Plan.Absences, Date, Slot).Count;
+    }
+}

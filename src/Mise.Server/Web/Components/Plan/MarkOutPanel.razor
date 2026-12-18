@@ -1,0 +1,62 @@
+@* "Who's out?": switch anyone off who won't be home, say where, and for which meals. A Panel rendered Open by the
+   /plan/{week}/out page (no JS) and closed as the /plan/{week}/_out fragment panel.js opens. Posting /plan/{week}/out
+   marks them out (and everyone else the caller can change back in) for each ticked meal, then shows the plan. Under
+   htmx, flipping a switch or a meal re-renders the body from the form, so the summary and button follow. *@
+<Overlay Kind="OverlayKind.Panel" Id="mark-out-panel" Title="Who's out?" Subtitle="@Model.Subtitle" Open="Open">
+    <div class="panel-body mark-out" id="mark-out-body">
+        @if (!string.IsNullOrEmpty(Model.Error)) { <Alert Tone="AlertTone.Error">@Model.Error</Alert> }
+        @if (Model.People.Count == 0)
+        {
+            <EmptyState Title="Nobody's in the household yet" Icon="IconName.People">
+                <ChildContent>Add who eats here on the People page, then mark them out.</ChildContent>
+                <Actions><Button Href="/people" Variant="ButtonVariant.Secondary">People</Button></Actions>
+            </EmptyState>
+        }
+        else
+        {
+            <form id="mark-out-form" method="post" action="@Model.Action" class="form-stack" hx-post="@Model.Action" hx-target="#plan" hx-swap="outerHTML">
+                <AntiforgeryToken />
+                <input type="hidden" name="date" value="@Weeks.ToText(Model.Date)" />
+                <input type="hidden" name="slot" value="@((int)Model.Slot)" />
+                <input type="hidden" name="posted" value="true" />
+                <div class="form-stack" hx-get="@Model.FragmentUrl" hx-trigger="change[target.type==='checkbox']"
+                     hx-include="#mark-out-form [name=posted], #mark-out-form [name=date], #mark-out-form [name=slot], #mark-out-form [name=out], #mark-out-form [name=slots], #mark-out-form [name=note]"
+                     hx-target="#mark-out-body" hx-select="#mark-out-body" hx-swap="outerHTML">
+                    <section class="list" aria-labelledby="mark-out-who">
+                        <h3 id="mark-out-who" class="section-title">Turn on anyone who won't be home</h3>
+                        @foreach (var person in Model.People)
+                        {
+                            var isOut = Model.Out.Contains(person.Id);
+                            <div class="@(isOut ? "row row--out" : "row")">
+                                <Avatar Name="@person.Name" Colour="person.AvatarColour" />
+                                <span class="row__body"><span class="row__title">@person.Name</span><span class="row__sub">@HomeText.RowSub(person, isOut)</span></span>
+                                <Switch FieldName="out" Value="@person.Id" On="isOut" Label="@($"{person.Name} is out")" id="@($"out-{person.Id}")"
+                                        disabled="@(!Model.CanChange(person))" />
+                            </div>
+                        }
+                    </section>
+                    <TextField Id="out-note" Name="note" Label="Where are they?" Value="@Model.Note" Hint="Optional. Shows on the plan so everyone knows." maxlength="80" />
+                    <fieldset class="fieldset">
+                        <legend class="field__label">Out for</legend>
+                        <div class="slot-checks">
+                            @foreach (var (slot, name) in PlanView.Slots)
+                            {
+                                <label class="check-label slot-check" for="@($"out-slot-{(int)slot}")">
+                                    <input id="@($"out-slot-{(int)slot}")" type="checkbox" class="sr-only" name="slots" value="@((int)slot)" checked="@Model.Slots.Contains(slot)" />
+                                    <span class="check" aria-hidden="true"><Icon Name="IconName.Check" Size="16" /></span>@name
+                                </label>
+                            }
+                        </div>
+                    </fieldset>
+                </div>
+                <Alert Tone="AlertTone.Info">@Model.Summary</Alert>
+                <Button Size="UiSize.Lg" Block="true">@Model.Button</Button>
+            </form>
+        }
+    </div>
+</Overlay>
+
+@code {
+    [Parameter, EditorRequired] public MarkOutModel Model { get; set; } = null!;
+    [Parameter] public bool Open { get; set; }
+}

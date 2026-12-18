@@ -1,9 +1,20 @@
-@* An on/off switch: a submit button announced as a switch. The caller wraps it in the form that flips it. *@
-<span class="switch-tap"><button type="submit" aria-label="@Label" @attributes="RootAttributes" role="switch" aria-checked="@State"></button></span>
+@* An on/off switch. By default a submit button announced as a switch: the caller wraps it in the form that flips it.
+   With FieldName it is a checkbox announced as a switch instead, posted with its form (value when on). *@
+@if (FieldName is null)
+{
+    <span class="switch-tap"><button type="submit" aria-label="@Label" @attributes="RootAttributes" role="switch" aria-checked="@State"></button></span>
+}
+else
+{
+    <label class="switch-tap"><input type="checkbox" role="switch" name="@FieldName" value="@Value" checked="@On" aria-label="@Label" @attributes="RootAttributes" /></label>
+}
 
 @code {
     [Parameter] public bool On { get; set; }
     [Parameter, EditorRequired] public string Label { get; set; } = "";
+    /// <summary>Makes it a checkbox posted under this name (pair with <see cref="Value"/>).</summary>
+    [Parameter] public string? FieldName { get; set; }
+    [Parameter] public string? Value { get; set; }
     [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
 
     private IReadOnlyDictionary<string, object> RootAttributes => Css.Attrs("switch", Attributes);

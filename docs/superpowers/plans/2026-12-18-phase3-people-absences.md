@@ -522,9 +522,9 @@ Add `/people` and `/people/new` to `LayoutSweepTests` (phone and 1280).
 - Board (`d-plan-whos-home`): when someone's out for a cell's slot, the cell shows a link to the mark-out sheet (`aria-label` "Who's home Friday dinner: 3 of 4. Ella is out, at Nan's. Change") with a small `avatar-stack` (out last, `.avatar--out`) and `board__sub` "<b>3 of 4 home</b><br>Ella out, at Nan's".
 - CSS: `.avatar--sm` (24 px), `.avatar--out` (faded), `.person-toggle--home` (tall tile; `[aria-pressed=false]` dashed border, muted, struck-through name).
 
-- [ ] **Step 1: Unit tests** — `HomeTextTests` for each string above (sample household; Ella out at Nan's Friday dinner); `PlanComponentTests`: the day panel renders "3 of 4" and a disabled toggle for others when the viewer is a child (`MyPersonId` from `is_me`); the mark-out panel ticks the opened slot and labels the button; the empty tile shows "3 of 4 home · Ella at Nan's". Run to fail.
-- [ ] **Step 2: Implement** model loading, `HomeText`, components, endpoints, CSS. PASS.
-- [ ] **Step 3: E2E**
+- [x] **Step 1: Unit tests** — `HomeTextTests` for each string above (sample household; Ella out at Nan's Friday dinner); `PlanComponentTests`: the day panel renders "3 of 4" and a disabled toggle for others when the viewer is a child (`MyPersonId` from `is_me`); the mark-out panel ticks the opened slot and labels the button; the empty tile shows "3 of 4 home · Ella at Nan's". Run to fail.
+- [x] **Step 2: Implement** model loading, `HomeText`, components, endpoints, CSS. PASS.
+- [x] **Step 3: E2E**
 
 ```csharp
 // WhosHomeJourneyTests (person "Ivo{tag}" created through the API helper or People page; a FreshWeek-style far-future Friday)
@@ -536,6 +536,16 @@ Add `/people` and `/people/new` to `LayoutSweepTests` (phone and 1280).
 ```
 Add the mark-out page to `LayoutSweepTests`.
 - [ ] **Step 4: Build, verdicts, commit.** `scripts/test.sh unit`, `scripts/test.sh e2e`. `git commit -m "Who's home: mark-out sheet, day sheet toggles, tiles and board"` (+ trailer).
+
+**Notes (Task 7, as built):**
+- **Copy from the render over the plan:** the day sheet's link to the mark-out sheet reads "Mark someone out" (`m-day-whos-home`), not "Who's out…". The e2e tests press that.
+- `MarkOutModel` / `MarkOutPanels` (`Web/MarkOutModel.cs`) hold the sheet's state: `Start` (who's out for the opened meal now, that meal ticked, their note) or `Posted` (what the form holds; people the caller can't change keep their stored state, as their disabled switches show). `Ui/Switch` gained a checkbox mode (`FieldName`, `Value`): `input.switch[role=switch]` inside `label.switch-tap`.
+- Under htmx, a switch or meal tick re-renders the sheet body from the form (`GET /plan/{week}/_out?posted=true&…`, `hx-trigger="change[target.type==='checkbox']"`), so the rows, summary and button follow. A refused post comes back into the sheet (`HX-Retarget #panel-host`) or, without JS, to `/plan/{week}/out?…&error=` with the choices kept. No meal ticked → "Choose at least one meal they'll be out for.".
+- `POST /plan/{week}/out` reads the day's absences first and only calls the API for changes (set when newly out or the note differs, clear when back in), since the e2e household holds every test sign-in. One note applies to everyone marked out. Ids posted for people the caller can't change are sent first, so the API's PERMISSION_DENIED (→ `/denied`) comes before anything is stored.
+- The toggle (`POST /plan/absences/toggle`) returns `DayPanelUpdate` under htmx: the day sheet for `#panel-host` plus `PlanBody` with `hx-swap-oob` (new `PlanBody.Oob`), so the tile behind updates too. Without JS it redirects to the day page; `PlanDay` now reads `?error=` into `DayPanelModel.Error`.
+- An empty week where someone is out shows its seven tiles (not "Nothing planned yet"), so an absence shows on the day before anything is planned (spec). A parent's empty tile opens the day sheet (not the add sheet) when someone's out, as the render links it. The day sheet's subtitle with nothing planned is "December · nothing planned yet".
+- `HomeText` also has `Away`, `Home`, `Count`, `ToggleLabel`, `ToggleSub`, `RowSub`, `ServesAlert` ("Friday lunch: nobody's home, so nothing is bought for it." when everyone's out), `BoardLabel`, `JoinAnd`. The board stacks at most 6 faces (out last, at most 3 of them) and names every absence in `board__sub`.
+- `PlanLoader` sets `MyName` to the caller's person's name when they have one, so "(your vote)" still matches after a rename (the Task 2 note).
 
 ---
 

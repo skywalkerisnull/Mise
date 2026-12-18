@@ -16,6 +16,7 @@
 @code {
     [Parameter] public string? Week { get; set; }
     [Parameter] public string? Date { get; set; }
+    [SupplyParameterFromQuery] public string? Error { get; set; }
     [CascadingParameter] public HttpContext HttpContext { get; set; } = null!;
 
     private DayPanelModel? day;
@@ -30,6 +31,6 @@
 
         var plan = await PlanLoader.LoadAsync(Api, Weeks.ToText(date), Weeks.Today(Clock, Configuration), PlanView.IsParent(HttpContext.User), null,
             default, SignedIn.Name(HttpContext.User));
-        day = await DayPanelModel.LoadAsync(Api, plan, date, default);
+        day = await DayPanelModel.LoadAsync(Api, plan, date, default) with { Error = Error };
     }
 }

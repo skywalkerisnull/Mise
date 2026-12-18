@@ -1,0 +1,38 @@
+@page "/plan/{Week}/out"
+@inject MiseApiClient Api
+@inject NavigationManager Nav
+
+@* The no-JS form of "Who's out?": the plan with the mark-out panel rendered open in #panel-host. A refused post comes
+   back here with what was chosen and the reason. *@
+<PageTitle>Who's out? · Mise</PageTitle>
+
+@if (model is not null)
+{
+    <PlanPage Week="@model.WeekStart" />
+    <div id="panel-host"><MarkOutPanel Model="model" Open="true" /></div>
+}
+
+@code {
+    [Parameter] public string? Week { get; set; }
+    [SupplyParameterFromQuery] public string? Date { get; set; }
+    [SupplyParameterFromQuery] public int? Slot { get; set; }
+    [SupplyParameterFromQuery] public string? Error { get; set; }
+    [SupplyParameterFromQuery(Name = "out")] public string[]? OutIds { get; set; }
+    [SupplyParameterFromQuery] public int[]? Slots { get; set; }
+    [SupplyParameterFromQuery] public string? Note { get; set; }
+    [CascadingParameter] public HttpContext HttpContext { get; set; } = null!;
+
+    private MarkOutModel? model;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Weeks.TryParse(Date, out var date))
+        {
+            Nav.NavigateTo("/plan");
+            return;
+        }
+
+        model = await MarkOutPanels.LoadAsync(Api, date, Slot, PlanView.IsParent(HttpContext.User),
+            Error is null ? null : new MarkOutPanels.Posted(OutIds ?? [], Slots ?? [], Note, Error), default);
+    }
+}

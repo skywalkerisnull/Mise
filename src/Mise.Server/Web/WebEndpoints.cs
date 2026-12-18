@@ -269,6 +269,7 @@ internal static class WebEndpoints
 
         app.MapTakeawayEndpoints();
         app.MapPeopleEndpoints();
+        app.MapWhosHomeEndpoints();
 
         app.MapPost("/pantry", async ([FromForm] PantryForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
             await PantryActionAsync(http, api, () => api.CreatePantryItemAsync(new PantryItem
@@ -506,6 +507,106 @@ internal static class WebEndpoints
     private const string NoLongerThere = "That's no longer there: someone else may have changed it.";
 
     /// <summary>The proto fields the person form shows messages under.</summary>
+    /// <summary>Who's home: the mark-out sheet and the day sheet's toggles. Any member; the API refuses a child changing someone else.</summary>
+    private static void MapWhosHomeEndpoints(this WebApplication app)
+    {
+        // The sheet as a fragment, opened from the day sheet or the board, and re-rendered from the form as switches flip.
+        app.MapGet("/plan/{week}/_out", async Task<IResult> (string week, [AsParameters] MarkOutQuery query, HttpContext http, MiseApiClient api,
+            CancellationToken ct) =>
+        {
+            if (!Weeks.TryParse(query.Date, out var date)) return Results.NotFound();
+            var posted = query.Posted != true ? null : new MarkOutPanels.Posted(query.Out ?? [], query.Slots ?? [], query.Note, null);
+            var model = await MarkOutPanels.LoadAsync(api, date, query.Slot, PlanView.IsParent(http.User), posted, ct);
+            return new RazorComponentResult<MarkOutPanel>(new { Model = model, Open = false });
+        });
+
+        // Marks everyone switched on out for each ticked meal (with the note) and everyone else the caller may change back in.
+        app.MapPost("/plan/{week}/out", async Task<IResult> (string week, [FromForm] MarkOutForm form, HttpContext http, MiseApiClient api,
+            CancellationToken ct) =>
+        {
+            if (!Weeks.TryParse(form.Date, out var date)) return Results.NotFound();
+            var weekStart = Weeks.ToText(Weeks.StartOf(date));
+            var outIds = (form.Out ?? []).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().ToList();
+            var slots = (form.Slots ?? []).Where(s => s is >= 1 and <= 3).Distinct().Order().Select(s => (MealSlot)s).ToList();
+            var note = (form.Note ?? "").Trim();
+            var isParent = PlanView.IsParent(http.User);
+
+            var error = slots.Count == 0 ? "Choose at least one meal they'll be out for." : await TryAsync(async () =>
+            {
+                var people = await api.ListPeopleAsync(ct);
+                var absences = await api.ListAbsencesAsync(Weeks.ToText(date), Weeks.ToText(date), ct);
+                var mine = people.Where(p => isParent || p.IsMe).Select(p => p.Id).ToHashSet();
+                // Anyone posted whom the caller can't change goes first: the API refuses it before anything is stored.
+                var targets = outIds.Where(id => !mine.Contains(id)).Concat(people.Where(p => mine.Contains(p.Id)).Select(p => p.Id));
+                foreach (var personId in targets)
+                {
+                    var wantOut = outIds.Contains(personId);
+                    foreach (var slot in slots)
+                    {
+                        var current = HomeText.AbsenceOf(absences, personId, date, slot);
+                        if (wantOut && (current is null || current.Note != note))
+                        {
+                            await api.SetAbsenceAsync(new Absence { PersonId = personId, Date = Weeks.ToText(date), Slot = slot, Note = note }, ct);
+                        }
+                        else if (!wantOut && current is not null)
+                        {
+                            await api.ClearAbsenceAsync(personId, Weeks.ToText(date), slot, ct);
+                        }
+                    }
+                }
+            });
+
+            if (error is null)
+            {
+                return IsHtmx(http) ? await PlanBodyAsync(http, api, weekStart, null, ct) : Results.Redirect($"/plan/{weekStart}");
+            }
+
+            if (IsHtmx(http))
+            {
+                // Back into the sheet, not the plan.
+                http.Response.Headers["HX-Retarget"] = "#panel-host";
+                http.Response.Headers["HX-Reswap"] = "innerHTML";
+                var model = await MarkOutPanels.LoadAsync(api, date, form.Slot, isParent,
+                    new MarkOutPanels.Posted(outIds, form.Slots ?? [], note, error), ct);
+                return new RazorComponentResult<MarkOutPanel>(new { Model = model, Open = false });
+            }
+
+            var back = new List<string> { $"date={Weeks.ToText(date)}", $"slot={(int)MarkOutPanels.SlotOf(form.Slot)}" };
+            back.AddRange(outIds.Select(id => "out=" + Uri.EscapeDataString(id)));
+            back.AddRange(slots.Select(s => $"slots={(int)s}"));
+            if (note.Length > 0) back.Add("note=" + Uri.EscapeDataString(note));
+            back.Add("error=" + Uri.EscapeDataString(error));
+            return Results.Redirect($"/plan/{weekStart}/out?{string.Join('&', back)}");
+        });
+
+        // The day sheet's toggle: one person in or out for one meal. Back to the day sheet (and, under htmx, the plan behind it).
+        app.MapPost("/plan/absences/toggle", async Task<IResult> ([FromForm] ToggleAbsenceForm form, HttpContext http, MiseApiClient api,
+            CancellationToken ct) =>
+        {
+            if (!Weeks.TryParse(form.Date, out var date)) return Results.NotFound();
+            var slot = MarkOutPanels.SlotOf(form.Slot);
+            var day = Weeks.ToText(date);
+            var weekStart = Weeks.ToText(Weeks.StartOf(date));
+            var error = await TryAsync(async () =>
+            {
+                var absences = await api.ListAbsencesAsync(day, day, ct);
+                if (HomeText.AbsenceOf(absences, form.Person ?? "", date, slot) is null)
+                {
+                    await api.SetAbsenceAsync(new Absence { PersonId = form.Person ?? "", Date = day, Slot = slot }, ct);
+                }
+                else
+                {
+                    await api.ClearAbsenceAsync(form.Person ?? "", day, slot, ct);
+                }
+            });
+
+            if (!IsHtmx(http)) return Results.Redirect($"/plan/{weekStart}/day/{day}{ErrorQuery(error)}");
+            var plan = await PlanLoader.LoadAsync(api, day, Today(http), PlanView.IsParent(http.User), null, ct, SignedIn.Name(http.User));
+            var panel = await DayPanelModel.LoadAsync(api, plan, date, ct) with { Error = error };
+            return new RazorComponentResult<DayPanelUpdate>(new { Model = panel });
+        });
+    }
+
     private static readonly string[] PersonFields = ["name", "role", "portion", "age", "allergies", "dislikes"];
 
     /// <summary>Carries the output-only fields (sign-in, colour) of the stored person onto the typed one.</summary>
@@ -640,6 +741,37 @@ internal static class WebEndpoints
         public int? Servings { get; set; }
         public int? ExtraToFreeze { get; set; }
         public string? Mode { get; set; }
+    }
+
+    internal sealed class MarkOutQuery
+    {
+        [FromQuery] public string? Date { get; set; }
+        [FromQuery] public int? Slot { get; set; }
+        [FromQuery(Name = "out")] public string[]? Out { get; set; }
+        [FromQuery] public int[]? Slots { get; set; }
+        [FromQuery] public string? Note { get; set; }
+        /// <summary>Set by the sheet's own re-render: read who's out from the form, not from what's stored.</summary>
+        [FromQuery] public bool? Posted { get; set; }
+    }
+
+    internal sealed class MarkOutForm
+    {
+        public string? Date { get; set; }
+        /// <summary>The meal the sheet was opened on.</summary>
+        public int? Slot { get; set; }
+        /// <summary>The meals ticked under "Out for" (1–3).</summary>
+        public int[]? Slots { get; set; }
+        /// <summary>The people switched out.</summary>
+        public string[]? Out { get; set; }
+        public string? Note { get; set; }
+    }
+
+    internal sealed class ToggleAbsenceForm
+    {
+        public string? Person { get; set; }
+        public string? Date { get; set; }
+        public int? Slot { get; set; }
+        public string? Week { get; set; }
     }
 
     internal sealed class FreezerForm

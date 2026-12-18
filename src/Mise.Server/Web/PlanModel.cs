@@ -1,4 +1,5 @@
 using System.Globalization;
+using Mise.Contracts.Household.V1;
 using Mise.Contracts.Plans.V1;
 using Mise.Contracts.Recipes.V1;
 using Mise.Server.Plans;
@@ -37,7 +38,7 @@ public sealed record PlanModel(
 {
     private static readonly CultureInfo Au = CultureInfo.GetCultureInfo("en-AU");
 
-    /// <summary>The signed-in person's name, as votes carry it ("Mum"): marks their own vote.</summary>
+    /// <summary>The signed-in person's name, as votes carry it ("Mum", their person's name): marks their own vote.</summary>
     public string? MyName { get; init; }
 
     /// <summary>Tonight's first recipe has a roast guide, so the card offers "Start prepping".</summary>
@@ -48,6 +49,26 @@ public sealed record PlanModel(
 
     /// <summary>Unticked items on this week's shopping list, for the board's "Shopping list" button (null when unknown).</summary>
     public int? ToBuy { get; init; }
+
+    /// <summary>Everyone in the household, in its order (parents first). Empty until people are added.</summary>
+    public IReadOnlyList<Person> People { get; init; } = [];
+
+    /// <summary>Who's out for which meals this week.</summary>
+    public IReadOnlyList<Absence> Absences { get; init; } = [];
+
+    /// <summary>Someone in the household is out for a meal this week, so the week shows its days even with nothing planned.</summary>
+    public bool AnyoneOut => Absences.Any(a => People.Any(p => p.Id == a.PersonId));
+
+    /// <summary>The signed-in person's own person, when they have one.</summary>
+    public string? MyPersonId => People.FirstOrDefault(p => p.IsMe)?.Id;
+
+    /// <summary>Whether the caller may mark <paramref name="person"/> in or out: parents anyone, children themselves (the API re-checks).</summary>
+    public bool CanMarkOut(Person person) => IsParent || person.IsMe;
+
+    /// <summary>The mark-out sheet for a day and meal.</summary>
+    public string OutUrl(DateOnly date, MealSlot slot) => PlanLinks.Out(WeekStart, date, slot);
+
+    public string OutFragmentUrl(DateOnly date, MealSlot slot) => PlanLinks.OutFragment(WeekStart, date, slot);
 
     public DateOnly Start => Days[0].Date;
 
@@ -112,6 +133,10 @@ public static class PlanLinks
         return item.Kind == Components.Ui.KindTone.Leftovers ? url + $"&date={Weeks.ToText(today)}&slot={(int)MealSlot.Dinner}" : url;
     }
 
+    public static string Out(string weekStart, DateOnly date, MealSlot slot) => $"/plan/{weekStart}/out?date={Weeks.ToText(date)}&slot={(int)slot}";
+
+    public static string OutFragment(string weekStart, DateOnly date, MealSlot slot) => $"/plan/{weekStart}/_out?date={Weeks.ToText(date)}&slot={(int)slot}";
+
     public static string DidntHappen(string weekStart, string entryId) => $"/plan/entries/{Uri.EscapeDataString(entryId)}/didnt-happen?week={weekStart}";
 
     public static string DidntHappenFragment(string weekStart, string entryId) => $"/plan/entries/_didnt-happen?id={Uri.EscapeDataString(entryId)}&week={weekStart}";
@@ -147,14 +172,17 @@ public sealed record DayPanelModel(string WeekStart, DayPlan Day, bool IsParent,
 {
     public string Title => MealText.DayAndDate(Day.Date);
 
-    /// <summary>"December · 2 meals planned".</summary>
+    /// <summary>A refusal from the last change made in the sheet (a who's home toggle).</summary>
+    public string? Error { get; init; }
+
+    /// <summary>"December · 2 meals planned", or "December · nothing planned yet".</summary>
     public string Subtitle
     {
         get
         {
             var n = Day.Entries.Count(e => e.Status == MealEntryStatus.Planned);
             var month = Day.Date.ToString("MMMM", CultureInfo.GetCultureInfo("en-AU"));
-            return $"{month} · {(n == 1 ? "1 meal" : $"{n} meals")} planned";
+            return n == 0 ? $"{month} · nothing planned yet" : $"{month} · {(n == 1 ? "1 meal" : $"{n} meals")} planned";
         }
     }
 
@@ -188,9 +216,13 @@ public static class PlanLoader
         // Saturday morning asks about Friday, which is last week.
         var previous = isParent && today == start ? api.GetWeekAsync(Weeks.ToText(start.AddDays(-7)), ct) : null;
         var freezer = isParent ? api.ListFreezerBatchesAsync(false, ct) : null;
+        var people = api.ListPeopleAsync(ct);
+        var absences = api.ListAbsencesAsync(Weeks.ToText(start), Weeks.ToText(start.AddDays(6)), ct);
 
         var model = PlanView.Build(await week, previous is null ? null : await previous, today, isParent,
-            freezer is null ? [] : await freezer, error) with { MyName = myName };
+            freezer is null ? [] : await freezer, error) with { People = await people, Absences = await absences };
+        // Votes carry the voter's person's name, so "(your vote)" matches on the caller's person when they have one.
+        model = model with { MyName = model.People.FirstOrDefault(p => p.IsMe)?.Name ?? myName };
 
         var tonightRecipe = model.Tonight?.Planned(MealSlot.Dinner).FirstOrDefault();
         if (tonightRecipe is { Kind: MealKind.Recipe or MealKind.Unspecified, RecipeId.Length: > 0 })
