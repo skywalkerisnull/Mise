@@ -6,6 +6,7 @@ namespace Mise.EndToEndTests;
 [Collection(E2eCollection.Name)]
 public class RecipeJourneyTests(E2eFixture fixture)
 {
+    private const string RecipeEatersNobody = "none";
     private static string Unique(string title) => $"{title} {Guid.NewGuid().ToString("N")[..6]}";
 
     private async Task<string> CreateRecipeAsync(IPage page, string title)
@@ -27,7 +28,11 @@ public class RecipeJourneyTests(E2eFixture fixture)
         var page = await fixture.SignInAsync("ashley");
         var title = Unique("Shortcrust");
 
-        await CreateRecipeAsync(page, title);
+        var url = await CreateRecipeAsync(page, title);
+
+        // With people in the household the page scales to who's eating; with nobody eating it shows the
+        // recipe's own servings, so this test doesn't depend on which people other tests have added.
+        await page.GotoAsync(url + "?eaters=" + RecipeEatersNobody);
 
         var ingredients = page.Locator("#ingredients li");
         await Expect(ingredients).ToHaveCountAsync(3);

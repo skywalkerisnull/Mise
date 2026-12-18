@@ -87,7 +87,15 @@ public class StartCookingJourneyTests(E2eFixture fixture)
         await page.EvaluateAsync("() => document.querySelector('dialog#start-panel form.start-sheet').dataset.stale = '1'");
         await page.Keyboard.PressAsync(key);
         await Expect(Sheet(page).Locator("form.start-sheet:not([data-stale])")).ToHaveCountAsync(1);
+        await HtmxIdleAsync(page);
     }
+
+    /// <summary>
+    /// Waits until htmx has no request out and has settled its last swap. htmx wires the triggers of swapped-in
+    /// content as a settle task, so a key or click that lands before then changes the field but sends nothing.
+    /// </summary>
+    private static Task HtmxIdleAsync(IPage page) =>
+        page.WaitForFunctionAsync("() => !document.querySelector('.htmx-request, .htmx-swapping, .htmx-settling')");
 
     [Fact]
     public async Task The_sheet_opens_over_the_recipe_and_retimes_with_htmx()
@@ -98,6 +106,7 @@ public class StartCookingJourneyTests(E2eFixture fixture)
 
         await page.Locator("aside.recipe__aside a", new() { HasTextString = "Start cooking" }).ClickAsync();
         await Expect(Sheet(page)).ToBeVisibleAsync();
+        await HtmxIdleAsync(page);
         Assert.Equal($"/recipes/{id}", new Uri(page.Url).AbsolutePath);
         await Expect(Sheet(page).Locator("#prep-preview")).ToContainTextAsync("Enter the weight to see the timeline.");
 
@@ -180,21 +189,25 @@ public class StartCookingJourneyTests(E2eFixture fixture)
         await page.GotoAsync($"{fixture.BaseUrl}/recipes/{id}");
         await page.Locator("aside.recipe__aside a", new() { HasTextString = "Start cooking" }).ClickAsync();
         await Expect(Sheet(page)).ToBeVisibleAsync();
+        await HtmxIdleAsync(page);
 
         // The doneness hint sits outside the preview: it changes with the choice.
         await Expect(Sheet(page).Locator(".field__hint", new() { HasTextString = "for rare" })).ToHaveCountAsync(0);
         await Sheet(page).Locator(".segmented--radios label", new() { HasTextRegex = new Regex("^Rare$") }).ClickAsync();
         await Expect(Sheet(page).Locator(".field__hint", new() { HasTextString = "for rare" })).ToBeVisibleAsync();
+        await HtmxIdleAsync(page);
 
         await Sheet(page).Locator("#kg").FillAsync("40");
         await Expect(Sheet(page).Locator("#kg-error")).ToHaveTextAsync("Weigh it between 0.1 and 15 kg.");
         await Expect(Sheet(page).Locator("#kg")).ToHaveValueAsync("40");
         await Expect(Sheet(page).Locator("#kg")).ToBeFocusedAsync();
         await Expect(Sheet(page)).Not.ToContainTextAsync("Your timeline");
+        await HtmxIdleAsync(page);
 
         await Sheet(page).Locator("#kg").FillAsync("3");
         await Expect(Sheet(page).Locator("#prep-preview")).ToContainTextAsync("Your timeline");
         await Expect(Sheet(page).Locator("#kg-error")).ToHaveCountAsync(0);
+        await HtmxIdleAsync(page);
 
         await Sheet(page).Locator("#servings").FillAsync("9");
         await Sheet(page).Locator("#servings").DispatchEventAsync("change");
@@ -251,6 +264,7 @@ public class StartCookingJourneyTests(E2eFixture fixture)
         await page.GotoAsync($"{fixture.BaseUrl}/recipes/{id}");
         await page.Locator("aside.recipe__aside a", new() { HasTextString = "Start cooking" }).ClickAsync();
         await Expect(Sheet(page)).ToBeVisibleAsync();
+        await HtmxIdleAsync(page);
 
         // Arrow keys move through the group from the checked radio, wrapping round, and check where they land.
         async Task ArrowThroughAsync(string field)
