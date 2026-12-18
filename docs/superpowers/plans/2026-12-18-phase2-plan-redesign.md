@@ -425,7 +425,17 @@ Run with all of `MealPlanApiTests`, `LeftoversApiTests` and `MealKindsApiTests`:
 [Fact] The_reason_is_recorded();                                    // reason "Didn't happen" → entry.reason
 ```
 Run them with all of the plan integration tests: PASS.
-- [ ] **Step 5: Build, verdicts, commit**: `scripts/test.sh unit` and `scripts/test.sh integration`. `git commit -m "Move meals: one :move RPC for drag, swap and didn't happen"` (+ trailer).
+- [x] **Step 5: Build, verdicts, commit**: `scripts/test.sh unit` and `scripts/test.sh integration`. `git commit -m "Move meals: one :move RPC for drag, swap and didn't happen"` (+ trailer).
+
+**Notes (Task 4, as built):**
+- Small correction: the handler loads `items` from (min(from, to, **today**) − 3) to (max(from, to, **today**) + 21), not just from/to, so a swap from a past night always sees the fortnight it searches. The `PlanItem` doc comment says so.
+- The handler locks the moved entry (`FOR UPDATE`) like delete and skip. Skipped entries are not loaded, so a skipped meal is refused by the planner ("Only planned meals and options can be moved."); an unknown or malformed id is NOT_FOUND. A move to the same day and slot changes nothing (no `moved_from`, no reason) and returns the entry.
+- `moved_from` and `reason` are set on the moved entry only; followers and swapped meals change date (and shopping week) but keep their own history.
+- The next-free-night search counts the moved entry and its followers at their new places, but not the swapped meals' own leftovers (they move after the night is chosen). Swapped meals bring their leftovers along by their own offset (`MovePlannerTests.Swapped_meals_bring_their_leftovers_along`).
+- Vote pruning on a moved option runs against the target slot's other options that are not themselves moving; the child's vote on the moved option comes along when they had none there (`Moving_an_option_keeps_one_vote_per_person_per_slot`).
+- Extra tests beyond the plan: same-place no-op, leftovers keep their own slot, options can't swap, refusal message names the meal, swapped meals' leftovers follow, a planned meal moved onto a vote closes it (integration), bad date/slot/reason and unknown id.
+- `buf lint` clean; `buf breaking` against a `git archive main` export clean; `dotnet build Mise.slnx` 0 warnings.
+- `scripts/test.sh unit` (launch 4443549104182930231) and `scripts/test.sh integration` (launch 2986358391845167042), `meridian.git.sut-sha` a1d8475b…: both `RESULT: NO VERDICT` (no Meridian project `mise` for the key), so there is no verdict for this task.
 
 ---
 
