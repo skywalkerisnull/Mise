@@ -1,6 +1,7 @@
 // Cook timeline ([data-cook-timeline]): counts down to the next row of the timeline (roast stages and timed steps),
-// moves the done and "Next" marks along the rows, chimes when a row starts and keeps the screen awake. The page
-// works without this: the server renders the clock times, the next row and "in 13 min" for the moment it was loaded.
+// moves the done and "Next" marks along the rows, chimes when a row starts and keeps the screen awake (both through
+// cook-sound.js). The page works without this: the server renders the clock times, the next row and "in 13 min" for
+// the moment it was loaded.
 (function () {
   "use strict";
 
@@ -14,27 +15,10 @@
     return (h > 0 ? h + ":" : "") + mm + ":" + ss;
   }
 
-  function chime() {
-    try {
-      var ctx = new (window.AudioContext || window.webkitAudioContext)();
-      [0, 0.35, 0.7].forEach(function (t) {
-        var o = ctx.createOscillator(), g = ctx.createGain();
-        o.frequency.value = 880;
-        g.gain.setValueAtTime(0.25, ctx.currentTime + t);
-        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.3);
-        o.connect(g); g.connect(ctx.destination);
-        o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.3);
-      });
-    } catch (e) { /* no audio: the screen still updates */ }
-    if (navigator.vibrate) navigator.vibrate([300, 150, 300]);
-  }
-
-  var wakeLock = null;
-  function keepAwake() {
-    if ("wakeLock" in navigator && !wakeLock) {
-      navigator.wakeLock.request("screen").then(function (l) { wakeLock = l; l.addEventListener("release", function () { wakeLock = null; }); }).catch(function () {});
-    }
-  }
+  // Shared with cook mode (cook-sound.js, loaded first); without it the timeline still counts, silently.
+  var sound = window.miseCook || { chime: function () {}, keepAwake: function () {} };
+  function chime() { sound.chime(); }
+  function keepAwake() { sound.keepAwake(); }
 
   function text(el, value) { if (el && el.textContent !== value) el.textContent = value; }
 
@@ -100,7 +84,7 @@
       lastNext = next;
     }
 
-    document.addEventListener("visibilitychange", function () { if (!document.hidden) { wakeLock = null; tick(); } });
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) tick(); });
     tick();
     setInterval(tick, 1000);
   }

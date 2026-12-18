@@ -171,6 +171,43 @@ public class CookSessionComponentTests
     }
 
     [Fact]
+    public async Task Timers_carry_what_cook_live_counts_down_by()
+    {
+        // The flow session's vegetables timer (t3) runs 2:41 past 5:30 pm; cook-live.js counts every copy of it down
+        // from the server's end time, and reads "{left}" out.
+        var root = await Render(FlowSession());
+        var end = FlowNow.AddSeconds(161).UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", System.Globalization.CultureInfo.InvariantCulture);
+
+        var copies = root.QuerySelectorAll("[data-timer-id='t3']");
+        Assert.NotEmpty(copies);
+        Assert.All(copies, t =>
+        {
+            Assert.Equal("running", t.GetAttribute("data-timer-state"));
+            Assert.Equal(end, t.GetAttribute("data-timer-end"));
+            Assert.Contains("{left} left", t.GetAttribute("data-timer-aria"), StringComparison.Ordinal);
+            Assert.NotNull(t.QuerySelector(".timer__time"));
+        });
+
+        // A step timer nobody has started has nothing to count.
+        var start = await Render(FlowSession(), step: 6);
+        var card = start.QuerySelector(".cook-phone .cook-timer")!;
+        Assert.Equal("none", card.GetAttribute("data-timer-state"));
+        Assert.Null(card.GetAttribute("data-timer-end"));
+    }
+
+    [Fact]
+    public async Task A_done_timer_rings_from_its_end_time()
+    {
+        var root = await Render(AlarmSession());
+
+        var alarm = root.QuerySelector(".cook-phone section.cook-alarm")!;
+        Assert.Equal("t6", alarm.GetAttribute("data-timer-id"));
+        Assert.Equal("done", alarm.GetAttribute("data-timer-state"));
+        Assert.NotNull(alarm.GetAttribute("data-timer-end"));
+        Assert.Null(alarm.GetAttribute("data-timer-aria"));
+    }
+
+    [Fact]
     public async Task All_steps_lists_states_and_claim_buttons()
     {
         var root = await Render(FlowSession(), CookView.Steps);

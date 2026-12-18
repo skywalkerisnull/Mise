@@ -1,0 +1,231 @@
+// Live cook mode (ADR-0004). The page works without this: every action is a plain form post, and a refresh (or the
+// no-JS meta refresh) shows the other cooks' changes. With it:
+// - Connect: on a page with #cook-live[data-state=active], connect to the notify-only hub /hubs/cook, Watch the
+//   session, and Watch again on every reconnect; Watch answers the session's version, and a page behind it
+//   re-fetches. The hub only says "changed(id, version)"; it carries no state.
+// - Refresh: a version newer than #cook-live's data-version re-fetches the region from its data-live-url (the
+//   viewer's view and step) with htmx, swapping #cook-live in place. At most one request is in flight plus one queued,
+//   an answer older than what is on screen is not swapped in, and the address bar is never changed. A page that turns
+//   visible again, or a browser that comes back online, re-fetches once, so a phone that slept catches up. While
+//   someone is typing in a field inside #cook-live (the add-a-timer form) the re-fetch waits until they leave it.
+// - Count down: four times a second (so each new second shows within 250 ms), every
+//   [data-timer-state=running][data-timer-end] gets its .timer__time ("m:ss", or "h:mm:ss" from an hour) and its
+//   aria-label (data-timer-aria with "{left}" read out) from the server's end time, so every screen agrees. At zero it
+//   turns timer--done, chimes and re-fetches, so the server renders "Stop alarm". A done timer chimes again every 10
+//   seconds while the page is visible, for up to 2 minutes after it ended.
+// - Stay awake: a screen wake lock while the session is active, asked for again when the page is visible again.
+// - Finished: once #cook-live says data-state=finished, it stops watching.
+// - Fail quietly: with no htmx nothing happens; with no signalR there are countdowns and chimes but no live updates.
+(function () {
+  "use strict";
+
+  if (!window.htmx) return;
+  var sound = window.miseCook || { chime: function () {}, keepAwake: function () {} };
+
+  var REPEAT_MS = 10000, ALARM_FOR_MS = 120000;
+
+  function root() { return document.getElementById("cook-live"); }
+  function active(r) { return !!r && r.getAttribute("data-state") === "active"; }
+  function versionOf(r) { return r ? Number(r.getAttribute("data-version")) || 0 : 0; }
+
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function countdown(s) {
+    s = Math.max(0, s);
+    var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+    return h > 0 ? h + ":" + pad(m) + ":" + pad(sec) : m + ":" + pad(sec);
+  }
+  function plural(n, word) { return n + " " + word + (n === 1 ? "" : "s"); }
+  // As CookText.Spoken: "2 minutes 41 seconds", "45 minutes", "1 hour 1 minute".
+  function spoken(s) {
+    s = Math.max(0, s);
+    var parts = [];
+    if (s >= 3600) parts.push(plural(Math.floor(s / 3600), "hour"));
+    if (Math.floor(s / 60) % 60 > 0) parts.push(plural(Math.floor(s / 60) % 60, "minute"));
+    if (s % 60 > 0 || parts.length === 0) parts.push(plural(s % 60, "second"));
+    return parts.join(" ");
+  }
+
+  // ---- Refresh ------------------------------------------------------------------------------------------------
+
+  var inFlight = false, queued = false, waitingForBlur = false, latest = 0;
+
+  function typingIn(r) {
+    var el = document.activeElement;
+    return !!el && r.contains(el) && (el.tagName === "TEXTAREA" || el.tagName === "SELECT" ||
+      (el.tagName === "INPUT" && !/^(hidden|checkbox|radio|submit|button)$/i.test(el.type)));
+  }
+
+  // Someone's own action (a claim, a tick, Next) answers with #cook-live too, and its form's target is the region as it
+  // was when they pressed. A re-fetch swapped in first would leave that answer nowhere to land (and lose Next's step),
+  // so no re-fetch starts, or is swapped in, while an action is out; it is tried again once the action has landed.
+  var actions = [], retrying = false;
+  function actionOut() {
+    actions = actions.filter(function (xhr) { return xhr.readyState !== 4; });
+    return actions.length > 0;
+  }
+  function retryLater() {
+    if (retrying) return;
+    retrying = true;
+    setTimeout(function () { retrying = false; refresh(); }, 250);
+  }
+
+  function refresh() {
+    var r = root();
+    if (!r || !r.getAttribute("data-live-url")) return;
+    if (inFlight) { queued = true; return; }
+    if (actionOut()) { retryLater(); return; }
+    if (typingIn(r)) {
+      if (!waitingForBlur) {
+        waitingForBlur = true;
+        document.addEventListener("focusout", function again() {
+          document.removeEventListener("focusout", again);
+          waitingForBlur = false;
+          setTimeout(refresh, 0);
+        });
+      }
+      return;
+    }
+    // An open "Add a timer" stays open through the swap (by its summary's id).
+    var open = Array.prototype.map.call(r.querySelectorAll("details[open] > summary[id]"), function (s) { return s.id; });
+    inFlight = true;
+    function done() {
+      inFlight = false;
+      open.forEach(function (id) {
+        var summary = document.getElementById(id);
+        if (summary && summary.parentElement && summary.parentElement.tagName === "DETAILS") summary.parentElement.open = true;
+      });
+      if (queued) { queued = false; refresh(); }
+    }
+    window.htmx.ajax("GET", r.getAttribute("data-live-url"), { source: r, target: r, swap: "outerHTML" }).then(done, done);
+  }
+
+  document.addEventListener("htmx:beforeRequest", function (event) {
+    var d = event.detail;
+    if (d && d.xhr && d.target && d.target.id === "cook-live" && d.elt && d.elt.id !== "cook-live") actions.push(d.xhr);
+  });
+
+  document.addEventListener("htmx:beforeSwap", function (event) {
+    var d = event.detail;
+    if (!d || !d.target || d.target.id !== "cook-live" || !d.xhr) return;
+    // A re-fetch that came back while an action is out waits for it (see above).
+    if (d.elt && d.elt.id === "cook-live" && actionOut()) { d.shouldSwap = false; retryLater(); return; }
+    // An answer older than what is on screen is not swapped in.
+    var m = /data-version="(\d+)"/.exec(d.xhr.responseText || "");
+    if (m && Number(m[1]) < versionOf(root())) d.shouldSwap = false;
+  });
+
+  document.addEventListener("htmx:afterSwap", function () {
+    var r = root();
+    if (!r) return;
+    if (!active(r)) { stopWatching(); return; }
+    if (versionOf(r) < latest) refresh();
+    tick();
+  });
+
+  // ---- Count down and chime -------------------------------------------------------------------------------------
+
+  // chimedAt by timer id; zeroRefreshes by timer id and end, so a timer started again can run out again.
+  var chimedAt = {}, zeroRefreshes = {};
+
+  function ring(id, end, now) {
+    if (document.hidden || now - end > ALARM_FOR_MS) return;
+    var last = chimedAt[id];
+    if (last && now - last < REPEAT_MS) return;
+    chimedAt[id] = now;
+    sound.chime();
+  }
+
+  function tick() {
+    var now = Date.now(), rang = {};
+    var timers = document.querySelectorAll("[data-timer-state][data-timer-end]");
+    for (var i = 0; i < timers.length; i++) {
+      var el = timers[i], id = el.getAttribute("data-timer-id") || "", end = Date.parse(el.getAttribute("data-timer-end"));
+      if (isNaN(end)) continue;
+      var state = el.getAttribute("data-timer-state");
+      if (state === "running") {
+        var left = Math.ceil((end - now) / 1000), time = el.querySelector(".timer__time");
+        if (time && time.textContent !== countdown(left)) time.textContent = countdown(left);
+        if (left > 0) {
+          var aria = el.getAttribute("data-timer-aria");
+          var label = aria && aria.replace("{left}", spoken(left));
+          if (label && el.getAttribute("aria-label") !== label) el.setAttribute("aria-label", label);
+          continue;
+        }
+        // It ran out here: show it done, chime, and let the server render "Stop alarm" (a few tries, in case the
+        // server's clock is a moment behind this one).
+        el.setAttribute("data-timer-state", "done");
+        el.classList.remove("timer--running");
+        el.classList.add("timer--done");
+        var run = id + "@" + end;
+        if ((zeroRefreshes[run] || 0) < 3) { zeroRefreshes[run] = (zeroRefreshes[run] || 0) + 1; setTimeout(refresh, 0); }
+        state = "done";
+      }
+      if (state === "done" && !rang[id]) { rang[id] = true; ring(id, end, now); }
+    }
+  }
+
+  // ---- Connect --------------------------------------------------------------------------------------------------
+
+  var connection = null, stopped = false;
+
+  function watching(on) {
+    if (on) document.documentElement.setAttribute("data-cook-watching", "true");
+    else document.documentElement.removeAttribute("data-cook-watching");
+  }
+
+  function stopWatching() {
+    stopped = true;
+    watching(false);
+    if (connection) { connection.stop().catch(function () {}); connection = null; }
+  }
+
+  function connect(sessionId) {
+    if (!window.signalR) return;
+    connection = new window.signalR.HubConnectionBuilder()
+      .withUrl("/hubs/cook")
+      .withAutomaticReconnect([0, 2000, 5000, 10000, 30000])
+      .build();
+    connection.on("changed", function (id, version) {
+      if (id !== sessionId) return;
+      version = Number(version) || 0;
+      if (version > latest) latest = version;
+      if (version > versionOf(root())) refresh();
+    });
+    function watch() {
+      if (!connection) return;
+      // Watch answers the version it watches from: a page behind it (a change while loading, or while offline)
+      // re-fetches once.
+      return connection.invoke("Watch", sessionId).then(function (version) {
+        watching(true);
+        version = Number(version) || 0;
+        if (version > latest) latest = version;
+        if (version > versionOf(root())) refresh();
+      }, function () {});
+    }
+    function start() {
+      if (stopped || !connection) return;
+      connection.start().then(watch, function () { setTimeout(start, 5000); });
+    }
+    connection.onreconnecting(function () { watching(false); });
+    connection.onreconnected(watch);
+    // Out of reconnect attempts (a long time offline): keep trying, less often.
+    connection.onclose(function () { watching(false); if (!stopped) setTimeout(start, 30000); });
+    start();
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    var r = root();
+    if (!active(r)) return;
+    latest = versionOf(r);
+    connect(r.getAttribute("data-session"));
+    sound.keepAwake();
+    tick();
+    setInterval(tick, 250);
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden || stopped) return;
+      sound.keepAwake();
+      refresh();
+    });
+    window.addEventListener("online", function () { if (!stopped) refresh(); });
+  });
+})();

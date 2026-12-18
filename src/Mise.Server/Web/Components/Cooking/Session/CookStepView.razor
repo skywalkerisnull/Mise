@@ -21,11 +21,11 @@
                 var css = Css.Join("timer", "timer--mini", CookTimerCard.StateClass(state));
                 @if (t.StepNumber > 0)
                 {
-                    <a href="@Model.StepUrl(t.StepNumber)" class="@Css.Join(css, "cook-mini")" aria-label="@label" id="@($"mini-{t.Id}")"><Icon Name="IconName.Timer" Size="18" /><span class="timer__label">@name</span><span class="timer__time">@CookText.Countdown(left)</span></a>
+                    <a href="@Model.StepUrl(t.StepNumber)" class="@Css.Join(css, "cook-mini")" aria-label="@label" id="@($"mini-{t.Id}")" @attributes="Live(t, name)"><Icon Name="IconName.Timer" Size="18" /><span class="timer__label">@name</span><span class="timer__time">@CookText.Countdown(left)</span></a>
                 }
                 else
                 {
-                    <span class="@Css.Join(css, "cook-mini")" role="img" aria-label="@label"><Icon Name="IconName.Timer" Size="18" /><span class="timer__label">@name</span><span class="timer__time">@CookText.Countdown(left)</span></span>
+                    <span class="@Css.Join(css, "cook-mini")" role="img" aria-label="@label" @attributes="Live(t, name)"><Icon Name="IconName.Timer" Size="18" /><span class="timer__label">@name</span><span class="timer__time">@CookText.Countdown(left)</span></span>
                 }
             }
         </div>
@@ -33,7 +33,7 @@
     @foreach (var alarm in alarms)
     {
         var heading = $"alarm-{alarm.Id}-h";
-        <section class="timer timer--done cook-alarm" role="alert" aria-labelledby="@heading">
+        <section class="timer timer--done cook-alarm" role="alert" aria-labelledby="@heading" data-timer-id="@alarm.Id" data-timer-state="done" data-timer-end="@CookTimerCard.DataEnd(alarm)">
             <div class="cook-alarm__head">
                 <span class="mag mag--lg mag--success"><Icon Name="IconName.Timer" Size="28" /></span>
                 <span class="cook-alarm__title"><h2 class="t-h2 cook-alarm__heading" id="@heading">@CookText.AlarmTitle(alarm, Model.Plan)</h2><span class="timer__label">@CookText.SetBy(alarm, Model.People, Model.MeId)</span></span>
@@ -104,4 +104,13 @@
 
 @code {
     [Parameter, EditorRequired] public CookSessionModel Model { get; set; } = null!;
+
+    // What cook-live.js counts a mini chip down by (only running ones are shown).
+    private Dictionary<string, object> Live(CookTimer t, string name) => new()
+    {
+        ["data-timer-id"] = t.Id,
+        ["data-timer-state"] = CookTimerCard.DataState(Model.StateOf(t)),
+        ["data-timer-end"] = CookTimerCard.DataEnd(t) ?? "",
+        ["data-timer-aria"] = $"{name} timer, {{left}} left{(t.StepNumber > 0 ? $", from step {t.StepNumber}" : "")}",
+    };
 }

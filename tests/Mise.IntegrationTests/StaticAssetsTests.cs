@@ -34,4 +34,30 @@ public class StaticAssetsTests(MiseFixture fixture)
         Assert.DoesNotContain("googleapis", css, StringComparison.Ordinal);
         Assert.DoesNotContain("gstatic", css, StringComparison.Ordinal);
     }
+
+    [Theory]
+    [InlineData("/js/signalr.min.js")]
+    [InlineData("/js/cook-sound.js")]
+    [InlineData("/js/cook-live.js")]
+    public async Task Cook_mode_scripts_are_served_from_our_own_origin(string path)
+    {
+        var client = await fixture.ApiClientAsync(null);
+
+        var response = await client.GetAsync(path, Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("text/javascript", response.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
+    public async Task The_vendored_signalr_client_names_its_version_and_licence()
+    {
+        var client = await fixture.ApiClientAsync(null);
+
+        var script = await client.GetStringAsync("/js/signalr.min.js", Ct);
+
+        var first = script.Split('\n', 2)[0];
+        Assert.Matches(@"^/\*! @microsoft/signalr \d+\.\d+\.\d+ · MIT · vendored for ADR-0004 \*/$", first);
+        Assert.DoesNotContain("sourceMappingURL", script, StringComparison.Ordinal);
+    }
 }

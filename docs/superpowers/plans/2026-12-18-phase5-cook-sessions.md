@@ -686,8 +686,8 @@ tests/Mise.EndToEndTests/     CookStartJourneyTests, CookModeJourneyTests, CookL
   - **Fail quietly.** With no `signalR` or no `htmx`, nothing happens, and the page keeps working as plain posts.
 - `cook-sound.js`: `window.miseCook = { chime: function () {…}, keepAwake: function () {…} }`, both moved verbatim from `roast-timer.js`.
 
-- [ ] **Step 1: Vendor the client.** `npm pack @microsoft/signalr@<version>` into the scratchpad, copy `package/dist/browser/signalr.min.js`, and prepend `/*! @microsoft/signalr <version> · MIT · vendored for ADR-0004 */`. Record the version in the notes, or the Call 14 fallback if npm can't reach the registry.
-- [ ] **Step 2: Write the failing tests** (`CookLiveJourneyTests`, two signed-in contexts on one session, both with JS):
+- [x] **Step 1: Vendor the client.** `npm pack @microsoft/signalr@<version>` into the scratchpad, copy `package/dist/browser/signalr.min.js`, and prepend `/*! @microsoft/signalr <version> · MIT · vendored for ADR-0004 */`. Record the version in the notes, or the Call 14 fallback if npm can't reach the registry.
+- [x] **Step 2: Write the failing tests** (`CookLiveJourneyTests`, two signed-in contexts on one session, both with JS):
   - `A_claim_shows_on_the_other_phone_without_a_reload`: B claims step 5 → A's page shows "{B} is on this" in the steps list within 3 s. Check that A's `page.Url` is unchanged, and that a `window.__marker` set before the claim is still there (no reload).
   - `A_tick_and_a_completed_step_reach_the_desktop`.
   - `A_timer_counts_down_on_both_screens`: start step 2's timer on A → B's `.timer__time` changes between two reads 1.5 s apart.
@@ -696,12 +696,50 @@ tests/Mise.EndToEndTests/     CookStartJourneyTests, CookModeJourneyTests, CookL
   - `The_live_chip_counts_the_cooks`: "Live · 2 cooking".
   - `Wake_lock_is_requested`: stub `navigator.wakeLock.request` with `AddInitScriptAsync` and assert it was called.
   - `Roast_timeline_still_chimes` (the `roast-timer.js` regression: the `miseCook` global exists on `/recipes/{id}/prep`).
-- [ ] **Step 3: Run to fail** (e2e `--filter FullyQualifiedName~CookLive`).
-- [ ] **Step 4: Implement** `cook-sound.js`, `cook-live.js`, the timer data attributes and the script tags.
-- [ ] **Step 5: Run to pass**, plus `--filter FullyQualifiedName~CookMode|FullyQualifiedName~StartCooking` (e2e) and `--filter FullyQualifiedName~StaticAssets` (integration).
-- [ ] **Step 6: Build, verdicts, commit.** `scripts/test.sh integration`, `scripts/test.sh e2e`. `git commit -m "Live cook mode: hub notifications re-fetch the screen, shared countdowns, chimes and wake lock"` (+ trailer).
+- [x] **Step 3: Run to fail** (e2e `--filter FullyQualifiedName~CookLive`).
+- [x] **Step 4: Implement** `cook-sound.js`, `cook-live.js`, the timer data attributes and the script tags.
+- [x] **Step 5: Run to pass**, plus `--filter FullyQualifiedName~CookMode|FullyQualifiedName~StartCooking` (e2e) and `--filter FullyQualifiedName~StaticAssets` (integration).
+- [x] **Step 6: Build, verdicts, commit.** `scripts/test.sh integration`, `scripts/test.sh e2e`. `git commit -m "Live cook mode: hub notifications re-fetch the screen, shared countdowns, chimes and wake lock"` (+ trailer).
 
 **Notes (Task 8, as built)**
+
+- Vendored `@microsoft/signalr` **11.0.0** (`npm pack`, `package/dist/browser/signalr.min.js`, MIT), with the version
+  line prepended and its `sourceMappingURL` line dropped (the map is not vendored, so it would only 404). No Call 14
+  fallback was needed.
+- Red: `StaticAssetsTests` failed for `cook-sound.js` and `cook-live.js` (404); all 8 `CookLiveJourneyTests` failed
+  (nothing live). Green with the same filters, then `CookMode`, `StartCooking`, `CookStart` and `LayoutSweep` (e2e),
+  `CookHub` + `StaticAssets` (integration) and the whole unit project. All diagnostic `dotnet test`, not a verdict.
+  `CookSessionComponentTests.Timers_carry_what_cook_live_counts_down_by` and `A_done_timer_rings_from_its_end_time`
+  were written after the attributes; a mutation (dropping the aside's `data-timer-end`) turns the first red.
+- Built differently from the plan:
+  - **`Watch` answers the session's version** (`Task<long>`; it joins the group first, then reads, so nothing falls
+    between). The plan's "Watch, then `refresh()`" re-fetched on every connect, and that re-fetch could land after a
+    quick first action and wipe its answer (`CookModeJourneyTests.A_bad_step_number_shows_an_alert` caught it: the
+    alert vanished). Now the page re-fetches only when it is behind: a change while it loaded, or while it was
+    offline. ADR-0004 D1 says so; `CookHubTests.Watch_answers_the_version_it_is_watching_from` pins it.
+  - **No re-fetch while an action is out.** A `changed` can reach the page before the answer to the action that
+    caused it. A re-fetch swapped in first left the action's answer nowhere to land (its target was the old
+    `#cook-live`), so Next stayed on the old step (`A_phone_that_was_offline_catches_up_when_it_reconnects` caught it
+    once). `cook-live.js` tracks the htmx requests that target `#cook-live`, holds or drops a re-fetch while one is
+    out, and tries again 250 ms later. An answer older than the version on screen is never swapped in.
+  - The countdown ticks **every 250 ms**, not every second: with a 1 s tick a fresh timer could read "5:00" for
+    nearly 2 s on the other screen (the tick's phase plus the ceiling), which `A_timer_counts_down_on_both_screens`
+    showed. Text and aria-label are written only when they change.
+  - The countdown attributes are `data-timer-id`, `data-timer-state` (`running|paused|done|stopped|none`),
+    `data-timer-end` (UTC ISO) and `data-timer-aria` (the label with `{left}`), on the step's timer card, the desktop
+    timers, the phone's mini chips and the timer done alarm. A timer that reaches zero turns `timer--done`, chimes
+    and re-fetches (up to 3 tries per run, in case the server's clock is a moment behind).
+  - Also re-fetches on the window's `online` event. While someone is typing in a field inside `#cook-live` (Add a
+    timer), the re-fetch waits for them to leave it; an open "Add a timer" stays open through a re-fetch. A page that
+    swaps to `data-state=finished` stops watching (Task 9 relies on it).
+  - `cook-sound.js` keeps `chime` and `keepAwake` verbatim; `roast-timer.js` no longer clears the lock on
+    visibilitychange, as the lock's own `release` event already does.
+  - `app.UseWebSockets()` was not needed: the browser connects over WebSockets through `MapHub` as it is.
+  - `Stop_alarm_silences_every_screen` waits for a real 1-minute timer (about 60 s): free timers are whole minutes.
+- `StartCookingJourneyTests.The_sheet_opens_over_the_recipe_and_retimes_with_htmx` failed once in four diagnostic
+  runs and passed on the other three; that page loads no cook mode script (only `cook-sound.js` via `roast-timer.js`),
+  so it looks like an existing flake. Recorded here for the phase sweep.
+- `dotnet build Mise.slnx`: 0 warnings, 0 errors. No proto changed, so `buf` was not re-run.
 
 ---
 

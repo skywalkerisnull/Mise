@@ -7,7 +7,8 @@
     var name = CookText.Clause(Step.Text);
     var running = state == CookTimerState.Running;
 }
-<div class="@Css.Join("timer", "cook-timer", StateClass(state))" role="timer" aria-label="@($"{name}, {CookText.Spoken(seconds)}{(running ? " left" : state == CookTimerState.Paused ? " left, paused" : state == CookTimerState.Done ? ", finished" : "")}")">
+<div class="@Css.Join("timer", "cook-timer", StateClass(state))" role="timer" aria-label="@($"{name}, {CookText.Spoken(seconds)}{(running ? " left" : state == CookTimerState.Paused ? " left, paused" : state == CookTimerState.Done ? ", finished" : "")}")"
+     data-timer-id="@timer?.Id" data-timer-state="@DataState(state)" data-timer-end="@DataEnd(timer)" data-timer-aria="@(running ? $"{name}, {{left}} left" : null)">
     <span class="timer__body"><span class="timer__label">@name</span><span class="timer__time">@CookText.Countdown(seconds)</span></span>
     <span class="timer__actions">
         @if (timer is null)
@@ -44,6 +45,21 @@
     private string Id => $"{Prefix}timer-{Step.Number}";
 
     private string TimerUrl(CookTimer timer, string action) => $"{Model.Base}/timers/{Uri.EscapeDataString(timer.Id)}/{action}";
+
+    /// <summary>The state cook-live.js counts by (data-timer-state): running, paused, done, stopped, or none before
+    /// anyone has started it.</summary>
+    internal static string DataState(CookTimerState state) => state switch
+    {
+        CookTimerState.Running => "running",
+        CookTimerState.Paused => "paused",
+        CookTimerState.Done => "done",
+        CookTimerState.Stopped => "stopped",
+        _ => "none",
+    };
+
+    /// <summary>When it ends or ended, for data-timer-end (ISO 8601, UTC); null when it has no end.</summary>
+    internal static string? DataEnd(CookTimer? timer) =>
+        timer?.EndTime is { } end ? end.ToDateTimeOffset().ToString("yyyy-MM-ddTHH:mm:ss.fffZ", System.Globalization.CultureInfo.InvariantCulture) : null;
 
     internal static string? StateClass(CookTimerState state) => state switch
     {

@@ -92,6 +92,21 @@ public class CookHubTests(MiseFixture fixture)
     }
 
     [Fact]
+    public async Task Watch_answers_the_version_it_is_watching_from()
+    {
+        // A page re-fetches after Watch only when something changed since it was rendered (cook-live.js).
+        var (parent, session) = await StartAsync();
+        var id = Text(session, "id");
+        var claimed = await ReadAsync(await parent.PostAsJsonAsync($"/v1/cook-sessions/{id}/steps/1:claim", new { }, Ct));
+        var (hub, _) = await ConnectAsync("child");
+        await using var _hub = hub;
+
+        var version = await hub.InvokeAsync<long>("Watch", id, Ct);
+
+        Assert.Equal(Version(claimed), version);
+    }
+
+    [Fact]
     public async Task A_watcher_of_another_session_hears_nothing()
     {
         var (_, watched) = await StartAsync();

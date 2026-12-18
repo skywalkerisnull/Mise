@@ -15,7 +15,8 @@
     var label = CookText.TimerLabel(t, Model.Plan, Model.People, Model.MeId);
     var name = CookText.TimerName(t, Model.Plan);
     var id = $"d-timer-{t.Id}";
-    <div class="@Css.Join("timer", CookTimerCard.StateClass(state))" role="@(state == CookTimerState.Done ? "alert" : "timer")" aria-label="@($"{name}, {(state == CookTimerState.Done ? "finished" : CookText.Spoken(seconds) + " left")}")">
+    <div class="@Css.Join("timer", CookTimerCard.StateClass(state))" role="@(state == CookTimerState.Done ? "alert" : "timer")" aria-label="@($"{name}, {(state == CookTimerState.Done ? "finished" : CookText.Spoken(seconds) + " left")}")"
+         data-timer-id="@t.Id" data-timer-state="@CookTimerCard.DataState(state)" data-timer-end="@CookTimerCard.DataEnd(t)" data-timer-aria="@(state == CookTimerState.Running ? $"{name}, {{left}} left" : null)">
         <span class="timer__body"><span class="@Css.Join("timer__label", state == CookTimerState.Done ? "timer__label--done" : null)">@label@(state == CookTimerState.Done ? " done" : "")</span><span class="timer__time">@CookText.Countdown(state == CookTimerState.Done ? t.DurationSeconds : seconds)</span></span>
         <span class="timer__actions">
             @switch (state)

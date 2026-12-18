@@ -32,7 +32,8 @@ One SignalR hub, `/hubs/cook` (`CookHub`), may notify open pages that a cook ses
   sign-in redirect.
 - Each session has a group, `cook-session:{id}`.
 - The client can call one method, `Watch(sessionId)`, which adds the connection to that session's group after
-  checking the session exists.
+  checking the session exists. It answers the session's current version (the same number `changed` carries), so a
+  page whose session changed while it loaded, or while it was offline, knows it is behind and re-fetches.
 - The server sends one message, `changed(sessionId, version)`, after every committed change to the session.
   `version` goes up by one with every change, so a page that already shows that version does nothing.
 

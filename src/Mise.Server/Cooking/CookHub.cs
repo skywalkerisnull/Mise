@@ -17,15 +17,24 @@ public sealed class CookHub(MiseDbContext db) : Hub
     /// <summary>The group every watcher of a session is in.</summary>
     public static string Group(Guid id) => $"cook-session:{id}";
 
-    /// <summary>Hear about changes to a session, finished or not. An unknown or malformed id is refused.</summary>
-    public async Task Watch(string sessionId)
+    /// <summary>
+    /// Hear about changes to a session, finished or not, and get the version it is at. The connection joins the group
+    /// before the version is read, so a change made after the answer is always heard; a page compares the answer with
+    /// the version it shows and re-fetches only when it is behind. An unknown or malformed id is refused.
+    /// </summary>
+    public async Task<long> Watch(string sessionId)
     {
-        if (!Guid.TryParse(sessionId, out var id)
-            || !await db.CookSessions.AnyAsync(s => s.Id == id, Context.ConnectionAborted))
+        if (!Guid.TryParse(sessionId, out var id)) throw new HubException("No such cook session.");
+
+        await Groups.AddToGroupAsync(Context.ConnectionId, Group(id), Context.ConnectionAborted);
+        var version = await db.CookSessions.Where(s => s.Id == id).Select(s => (long?)s.Version)
+            .SingleOrDefaultAsync(Context.ConnectionAborted);
+        if (version is null)
         {
+            await Groups.RemoveFromGroupAsync(Context.ConnectionId, Group(id), Context.ConnectionAborted);
             throw new HubException("No such cook session.");
         }
 
-        await Groups.AddToGroupAsync(Context.ConnectionId, Group(id), Context.ConnectionAborted);
+        return version.Value;
     }
 }
