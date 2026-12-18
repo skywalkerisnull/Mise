@@ -239,7 +239,16 @@ Run with the rest of the integration project: PASS (existing `RecipeApiTests` mu
 ```
 PASS.
 
-- [ ] **Step 6: Build, verdicts, commit.** `buf lint`, `buf breaking`; `scripts/test.sh unit`, `scripts/test.sh integration`. `git commit -m "Cook plans: scaled ingredients and step times worked back from the serve time"` (+ trailer).
+- [x] **Step 6: Build, verdicts, commit.** `buf lint`, `buf breaking`; `scripts/test.sh unit`, `scripts/test.sh integration`. `git commit -m "Cook plans: scaled ingredients and step times worked back from the serve time"` (+ trailer).
+
+**Notes (Task 2, as built)**
+- Code commit `3d042a9`. `dotnet build Mise.slnx` 0 warnings, 0 errors; `buf lint` clean; `buf breaking` clean against a `git archive main buf.yaml proto` export.
+- Verdicts (`scripts/test.sh`, run on the committed tree): unit launch `1282754091870118156`, integration launch `2114096974249634740`, both `meridian.git.sut-sha: 3d042a959a81b0a8e6aa42abddaa38981ff937408c97e40a95e456f34a47febc`, both `RESULT: NO VERDICT` (unattributed: no `mise` Meridian project for the key). **No verdict.** Filtered `dotnet test` runs were used only for red/green: the `CookPlanner` unit tests were red (no `CookPlanInput`) then green. The integration tests were written after the handler, so they were only seen green.
+- **Correction to the plan:** `NeedsWeight` is "links a roast guide, or has a PER_KG step". A ROAST_GUIDE step counts only through the guide. Without a guide those steps are untimed (Review Focus 1), so asking for a weight there would be pointless.
+- A BENCH stage step on a guide with no bench time lasts 0 minutes and is pinned to the oven going in. A ROAST_GUIDE OVEN step also gets a `timing_note` ("22 min per kg × 2.6 kg + 20 min", the plus being the guide's first stage). The proto comment says so.
+- The "This guide covers …" doneness text moved into `CookPlanner.DonenessError`, which `PlanRoast` now calls too.
+- A serve time already past is not moved to tomorrow here. The API takes the times as given; Task 5's `StartCookingQuery` does the "past means tomorrow" step (Call 4).
+- Tests beyond the plan: `Servings_default_to_the_recipes`, `With_neither_time_it_starts_now`, `Servings_out_of_range_are_refused`, `A_doneness_the_guide_lacks_is_refused`, `Doneness_names_follow_the_renders`; `CookPlanApiTests.Serve_and_start_time_together_are_400`, `…Signed_out_is_401`. `RoastCalculatorTests` never asserted the hyphenated names; `KitchenJourneyTests` now expects "Medium rare" (e2e tier not run in this task).
 
 ---
 
