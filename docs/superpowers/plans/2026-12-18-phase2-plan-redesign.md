@@ -266,6 +266,15 @@ Run them together with `MealPlanApiTests`: PASS.
 
 - [x] **Step 6: Build, verdicts, commit**: clean build, `buf lint`; `scripts/test.sh unit` and `scripts/test.sh integration`; record the verdicts. `git commit -m "Leftovers: linked to a planned recipe, within 3 days, bought for with the source"` (+ trailer).
 
+**Notes (Task 2, as built):**
+- Create, delete and choose read the source (or the meal being removed) with `SELECT … FOR UPDATE` inside their transaction, so leftovers can't be added to a meal that is being removed at the same moment (the FK is `SET NULL`, which would otherwise orphan them silently).
+- Choosing a LEFTOVERS candidate whose source is gone (its recipe was deleted, which cascades the source) is FAILED_PRECONDITION "The meal these leftovers came from isn't on the plan any more."
+- The leftovers title uses the recipe's current title when the source still links one, else the source's snapshot. `LeftoversRules.Title` caps it at 200.
+- `leftovers` (22) is filled on GetWeek and on every single-entry response for RECIPE entries; empty repeated fields render as `[]` in JSON.
+- Extra tests beyond the plan: the CheckSource messages; skipped leftovers add nothing; default 4 servings with leftovers in the next week counted on the source's week only; a missing or malformed source id; leftovers before the source; a child can't plan leftovers (403).
+- `buf lint` clean; `buf breaking` against a `git archive main` export clean.
+- `scripts/test.sh unit` (launch 4545816629968754156) and `scripts/test.sh integration` (launch 2461191230300289551), `meridian.git.sut-sha` 14efe265…: both `RESULT: NO VERDICT` (no Meridian project `mise` for the key), so there is no verdict for this task.
+
 ---
 
 ### Task 3: Skip, shopping week and "Done shopping" (API)
