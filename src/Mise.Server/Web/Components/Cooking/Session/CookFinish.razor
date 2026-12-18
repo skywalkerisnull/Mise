@@ -1,7 +1,8 @@
 @* Finishing (m-cook-finished): how far it got and who did it, then one form (Call 10). A parent may mark the meal cooked
    (a meal entry's session only) and freeze the extra as a new batch; a child is told to ask a parent (the API
    re-checks both). "Done" finishes the session whatever is ticked. Once the session has finished it is a read-only
-   summary, which is what every other cook's screen swaps to. No refresh here, so a half-typed note is never lost. *@
+   summary, which is what every other cook's screen swaps to. Another cook's change still re-fetches it, but cook-live.js
+   keeps this form's ticks and note through the swap, so a declined freeze or a half-typed note is never lost. *@
 @{
     var heading = CookText.ReadyHeading(Model.Slot);
     var extra = Model.Session.ExtraToFreeze;

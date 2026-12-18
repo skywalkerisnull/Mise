@@ -201,4 +201,75 @@ public class CookFinishJourneyTests(E2eFixture fixture)
         await page.WaitForURLAsync(u => new Uri(u).AbsolutePath == session && new Uri(u).Query == "?step=1");
         await Expect(Phone(page).Locator(".step__count")).ToHaveTextAsync("Step 1 of 3");
     }
+
+    private static Task WatchingAsync(IPage page) =>
+        page.WaitForFunctionAsync("() => document.documentElement.dataset.cookWatching === 'true'", null, new() { Timeout = 10_000 });
+
+    private static async Task<int> VersionAsync(IPage page) =>
+        int.Parse((await page.Locator("#cook-live").GetAttributeAsync("data-version"))!, System.Globalization.CultureInfo.InvariantCulture);
+
+    private static Task SwappedPastAsync(IPage page, int version) =>
+        page.WaitForFunctionAsync("v => Number(document.getElementById('cook-live').dataset.version) > v", version, new() { Timeout = 5_000 });
+
+    [Fact]
+    public async Task Another_cooks_change_keeps_the_finish_form_as_it_was_set()
+    {
+        var (id, title) = await CreateRecipeAsync("Finish kept");
+        var session = await PlanAndStartTonightAsync(id, title, servings: 4, extra: 4);
+        var finisher = await OpenAsync(session, "/finish", javaScript: true);
+        await WatchingAsync(finisher);
+        await HtmxIdleAsync(finisher);
+
+        // Declines the freeze and the tick on the plan, and leaves a note half typed.
+        await finisher.Locator("label.cook-freeze").ClickAsync();
+        await finisher.Locator("input[name=cooked]").ClickAsync();
+        await finisher.Locator("textarea#note").FillAsync("Half typed");
+        await finisher.Locator("h2.t-display").ClickAsync();
+        await Expect(finisher.Locator("input[name=freeze]")).Not.ToBeCheckedAsync();
+        await Expect(finisher.Locator("input[name=cooked]")).Not.ToBeCheckedAsync();
+        var version = await VersionAsync(finisher);
+
+        // Another cook claims a step: the finish screen is re-fetched, and keeps what was set.
+        var other = await OpenAsync(session, "?step=2", javaScript: true, user: "bailey-kept");
+        await WatchingAsync(other);
+        await Phone(other).Locator("#claim-2").ClickAsync();
+        await Expect(Phone(other).Locator(".step__claim")).ToContainTextAsync("You're on this");
+        await SwappedPastAsync(finisher, version);
+        await HtmxIdleAsync(finisher);
+        await Expect(finisher.Locator("input[name=freeze]")).Not.ToBeCheckedAsync();
+        await Expect(finisher.Locator("input[name=cooked]")).Not.ToBeCheckedAsync();
+        await Expect(finisher.Locator("textarea#note")).ToHaveValueAsync("Half typed");
+
+        // Done freezes nothing.
+        await finisher.Locator("button#finish").ClickAsync();
+        await Expect(finisher.Locator("#cook-live")).ToHaveAttributeAsync("data-state", "finished");
+        await Expect(finisher.Locator(".cook-finish-body")).Not.ToContainTextAsync("Frozen:");
+        await Expect(finisher.Locator(".cook-finish-body")).Not.ToContainTextAsync("Marked as cooked");
+        await Expect(finisher.Locator(".cook-finish__note")).ToHaveTextAsync("Half typed");
+    }
+
+    [Fact]
+    public async Task The_roast_timeline_keeps_counting_after_another_cooks_change()
+    {
+        var (id, _) = await CreateRecipeAsync("Finish roast live", roast: true);
+        var session = await StartAsync(id, "&kg=2");
+        var page = await OpenAsync(session, "/timeline", javaScript: true);
+        await WatchingAsync(page);
+        var left = page.Locator("section.timer[data-cook-timeline] [data-next-left]");
+        var clock = new Regex(@"^\d+:\d\d(:\d\d)?$");
+        await Expect(left).ToHaveTextAsync(clock);
+        var version = await VersionAsync(page);
+
+        var other = await OpenAsync(session, "?step=2", javaScript: true, user: "bailey-roast");
+        await WatchingAsync(other);
+        await Phone(other).Locator("#claim-2").ClickAsync();
+        await SwappedPastAsync(page, version);
+        await HtmxIdleAsync(page);
+
+        // The swapped-in timeline is set up again: it counts down by the second, not "in 1 h 20 min" as drawn.
+        await Expect(left).ToHaveTextAsync(clock);
+        var first = await left.TextContentAsync();
+        await Expect(left).Not.ToHaveTextAsync(first!, new() { Timeout = 3_000 });
+        await Expect(page.Locator("[data-cook-timeline]")).ToHaveCountAsync(1);
+    }
 }

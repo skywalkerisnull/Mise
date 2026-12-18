@@ -1,7 +1,9 @@
 // Cook timeline ([data-cook-timeline]): counts down to the next row of the timeline (roast stages and timed steps),
 // moves the done and "Next" marks along the rows, chimes when a row starts and keeps the screen awake (both through
 // cook-sound.js). The page works without this: the server renders the clock times, the next row and "in 13 min" for
-// the moment it was loaded.
+// the moment it was loaded. Inside cook mode the timeline sits in #cook-live, which cook-live.js swaps whenever any cook
+// changes the session: each new [data-cook-timeline] is set up when htmx loads it, and a timeline that has left the page
+// stops ticking.
 (function () {
   "use strict";
 
@@ -41,6 +43,8 @@
   }
 
   function init(timer) {
+    if (timer.hasAttribute("data-cook-timeline-on")) return;
+    timer.setAttribute("data-cook-timeline-on", "");
     var scope = timer.closest(".cook-view") || document;
     var rows = Array.prototype.slice.call(scope.querySelectorAll("li[data-start]")).map(function (li) {
       var start = new Date(li.getAttribute("data-start")).getTime();
@@ -51,9 +55,17 @@
       };
     });
     if (rows.length === 0) return;
-    var lastNext = null;
+    var lastNext = null, interval = null;
+
+    function stop() {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", visible);
+    }
+    function visible() { if (!document.hidden) tick(); }
 
     function tick() {
+      // Swapped out (another cook's change re-rendered #cook-live): the new timeline has its own ticker.
+      if (!timer.isConnected) { stop(); return; }
       var now = Date.now();
       var next = -1;
       for (var i = 0; i < rows.length; i++) { if (rows[i].start > now) { next = i; break; } }
@@ -84,12 +96,18 @@
       lastNext = next;
     }
 
-    document.addEventListener("visibilitychange", function () { if (!document.hidden) tick(); });
+    document.addEventListener("visibilitychange", visible);
     tick();
-    setInterval(tick, 1000);
+    interval = setInterval(tick, 1000);
   }
 
-  document.addEventListener("DOMContentLoaded", function () {
-    document.querySelectorAll("[data-cook-timeline]").forEach(init);
-  });
+  function scan(root) {
+    if (!root || !root.querySelectorAll) return;
+    if (root.matches && root.matches("[data-cook-timeline]")) init(root);
+    Array.prototype.forEach.call(root.querySelectorAll("[data-cook-timeline]"), init);
+  }
+
+  document.addEventListener("DOMContentLoaded", function () { scan(document); });
+  // htmx:load fires for every element htmx puts on the page (and the body once it starts).
+  document.addEventListener("htmx:load", function (event) { scan(event.target); });
 })();

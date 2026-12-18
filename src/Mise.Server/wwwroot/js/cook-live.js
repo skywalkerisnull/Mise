@@ -7,7 +7,9 @@
 //   viewer's view and step) with htmx, swapping #cook-live in place. At most one request is in flight plus one queued,
 //   an answer older than what is on screen is not swapped in, and the address bar is never changed. A page that turns
 //   visible again, or a browser that comes back online, re-fetches once, so a phone that slept catches up. While
-//   someone is typing in a field inside #cook-live (the add-a-timer form) the re-fetch waits until they leave it.
+//   someone is typing in a field inside #cook-live (the add-a-timer form) the re-fetch waits until they leave it. The
+//   finish form (form.cook-finish) keeps what this cook has set through a re-fetch: its ticks (Mark as cooked, Freeze)
+//   and its note, so another cook's change never puts back a freeze they declined or blanks a note (Call 10/13).
 // - Count down: four times a second (so each new second shows within 250 ms), every
 //   [data-timer-state=running][data-timer-end] gets its .timer__time ("m:ss", or "h:mm:ss" from an hour) and its
 //   aria-label (data-timer-aria with "{left}" read out) from the server's end time, so every screen agrees. At zero it
@@ -99,6 +101,24 @@
     window.htmx.ajax("GET", r.getAttribute("data-live-url"), { source: r, target: r, swap: "outerHTML" }).then(done, done);
   }
 
+  // The finish form's fields by id, taken just before a re-fetch is swapped in and put back just after.
+  var kept = null;
+  function keepFinishForm(r) {
+    var fields = r.querySelectorAll("form.cook-finish input[type=checkbox][id], form.cook-finish textarea[id]");
+    if (fields.length === 0) return null;
+    var state = {};
+    Array.prototype.forEach.call(fields, function (el) { state[el.id] = el.type === "checkbox" ? el.checked : el.value; });
+    return state;
+  }
+  function restoreFinishForm(r, state) {
+    Object.keys(state).forEach(function (id) {
+      var el = document.getElementById(id);
+      if (!el || !r.contains(el) || !el.closest("form.cook-finish")) return;
+      if (el.type === "checkbox") el.checked = state[id];
+      else el.value = state[id];
+    });
+  }
+
   document.addEventListener("htmx:beforeRequest", function (event) {
     var d = event.detail;
     if (d && d.xhr && d.target && d.target.id === "cook-live" && d.elt && d.elt.id !== "cook-live") actions.push(d.xhr);
@@ -111,12 +131,16 @@
     if (d.elt && d.elt.id === "cook-live" && actionOut()) { d.shouldSwap = false; retryLater(); return; }
     // An answer older than what is on screen is not swapped in.
     var m = /data-version="(\d+)"/.exec(d.xhr.responseText || "");
-    if (m && Number(m[1]) < versionOf(root())) d.shouldSwap = false;
+    if (m && Number(m[1]) < versionOf(root())) { d.shouldSwap = false; return; }
+    if (d.elt && d.elt.id === "cook-live") kept = keepFinishForm(d.target);
   });
 
   document.addEventListener("htmx:afterSwap", function () {
     var r = root();
+    var state = kept;
+    kept = null;
     if (!r) return;
+    if (state) restoreFinishForm(r, state);
     if (!active(r)) { stopWatching(); return; }
     if (versionOf(r) < latest) refresh();
     tick();
