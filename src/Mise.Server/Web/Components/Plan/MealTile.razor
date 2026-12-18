@@ -1,0 +1,77 @@
+@* One day on the phone week list. Planned dinner(s): a magnet tile in the first dinner's kind colour that opens the
+   day sheet. Dinner options: a vote tile (as well, when a dinner is planned too). Nothing for dinner: "Nothing yet",
+   which opens the add sheet for parents. Breakfast, lunch and skipped meals are small lines. *@
+@if (dinners.Count > 0)
+{
+    var first = dinners[0];
+    <a class="@($"tile {Ui.KindClass(MealText.Tone(first.Kind))}")" href="@Model.DayUrl(Day.Date)" data-date="@Day.DateText"
+       data-panel hx-get="@Model.DayFragmentUrl(Day.Date)" hx-target="#panel-host" hx-swap="innerHTML">
+        <DayBlock Date="Day.Date" Kind="MealText.Tone(first.Kind)" />
+        <span class="tile__body">
+            @foreach (var dinner in dinners)
+            {
+                <span class="tile__title">@dinner.RecipeTitle</span>
+            }
+            <span class="tile__sub">@MealText.Detail(first)</span>
+            @Lines
+        </span>
+        <Icon Name="MealText.Icon(first.Kind)" Size="22" class="tile__icon" />
+    </a>
+}
+@if (options.Count > 0)
+{
+    <VoteTile Model="Model" Day="Day" />
+}
+@if (dinners.Count == 0 && options.Count == 0)
+{
+    var hasOthers = Day.Entries.Any(e => e.Status != MealEntryStatus.Candidate);
+    if (Model.IsParent)
+    {
+        var href = hasOthers ? Model.DayUrl(Day.Date) : Model.AddUrl(Day.Date);
+        var fragment = hasOthers ? Model.DayFragmentUrl(Day.Date) : Model.AddFragmentUrl(Day.Date);
+        <a class="tile" href="@href" data-date="@Day.DateText" data-panel hx-get="@fragment" hx-target="#panel-host" hx-swap="innerHTML">
+            <DayBlock Date="Day.Date" State="DayBlockState.Empty" />
+            <span class="tile__body"><span class="tile__title">Nothing yet</span><span class="tile__sub">Tap to add dinner</span>@Lines</span>
+            <span class="btn-icon btn-icon--primary btn-icon--sm" aria-hidden="true"><Icon Name="IconName.Plus" Size="18" /></span>
+        </a>
+    }
+    else
+    {
+        <div class="tile" data-date="@Day.DateText">
+            <DayBlock Date="Day.Date" State="DayBlockState.Empty" />
+            <span class="tile__body"><span class="tile__title">Nothing yet</span><span class="tile__sub">Nothing planned</span>@Lines</span>
+        </div>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public PlanModel Model { get; set; } = null!;
+    [Parameter, EditorRequired] public DayPlan Day { get; set; } = null!;
+
+    private IReadOnlyList<MealEntry> dinners = [];
+    private IReadOnlyList<MealEntry> options = [];
+
+    protected override void OnParametersSet()
+    {
+        dinners = Day.Planned(MealSlot.Dinner);
+        options = Day.Options(MealSlot.Dinner);
+    }
+
+    private RenderFragment Lines => __builder =>
+    {
+        foreach (var (slot, name) in PlanView.Slots.Where(s => s.Slot != MealSlot.Dinner))
+        {
+            foreach (var e in Day.Planned(slot))
+            {
+                <span class="t-small muted">@name: @e.RecipeTitle</span>
+            }
+        }
+        foreach (var (slot, _) in PlanView.Slots)
+        {
+            foreach (var e in Day.Skipped(slot))
+            {
+                <span class="t-small muted">Skipped: @e.RecipeTitle</span>
+            }
+        }
+    };
+}

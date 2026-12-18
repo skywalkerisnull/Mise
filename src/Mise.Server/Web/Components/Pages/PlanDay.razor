@@ -1,0 +1,35 @@
+@page "/plan/{Week}/day/{Date}"
+@inject MiseApiClient Api
+@inject TimeProvider Clock
+@inject IConfiguration Configuration
+@inject NavigationManager Nav
+
+@* The no-JS form of the day sheet: the plan with the day panel rendered open in #panel-host. *@
+<PageTitle>@(day?.Title ?? "Day") · Mise</PageTitle>
+
+@if (day is not null)
+{
+    <PlanPage Model="day.Plan" />
+    <div id="panel-host"><DayPanel Model="day" Open="true" /></div>
+}
+
+@code {
+    [Parameter] public string? Week { get; set; }
+    [Parameter] public string? Date { get; set; }
+    [CascadingParameter] public HttpContext HttpContext { get; set; } = null!;
+
+    private DayPanelModel? day;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Weeks.TryParse(Date, out var date))
+        {
+            Nav.NavigateTo("/plan");
+            return;
+        }
+
+        var plan = await PlanLoader.LoadAsync(Api, Weeks.ToText(date), Weeks.Today(Clock, Configuration), PlanView.IsParent(HttpContext.User), null,
+            default, SignedIn.Name(HttpContext.User));
+        day = await DayPanelModel.LoadAsync(Api, plan, date, default);
+    }
+}

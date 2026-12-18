@@ -94,9 +94,9 @@ internal static class WebEndpoints
                 entry.ExtraToFreeze = 0; // only a recipe you cook can have extra to freeze
             }
 
-            if (form.Kind is null || IsHtmx(http))
+            if (form.Kind is null)
             {
-                return await DayActionAsync(http, api, form.Date, async () =>
+                return await PlanActionAsync(http, api, form.Date, async () =>
                 {
                     if (picked) await api.CreateMealEntryAsync(entry, ct);
                 }, ct);
@@ -105,7 +105,24 @@ internal static class WebEndpoints
             var error = picked ? await TryAsync(() => api.CreateMealEntryAsync(entry, ct)) : "Choose what to plan first.";
             if (error is null && Weeks.TryParse(form.Date, out var date))
             {
-                return Results.Redirect($"/plan/{Weeks.ToText(Weeks.StartOf(date))}#d-{Weeks.ToText(date)}");
+                return IsHtmx(http)
+                    ? await PlanBodyAsync(http, api, Weeks.ToText(date), null, ct)
+                    : Results.Redirect($"/plan/{Weeks.ToText(Weeks.StartOf(date))}");
+            }
+
+            error ??= "Choose a day first.";
+            if (IsHtmx(http))
+            {
+                // A refused add from the open panel: show it again with the reason, rather than closing it.
+                var request = new AddMealRequest
+                {
+                    Date = form.Date, Slot = form.Slot, Kind = form.Kind, Pick = form.Pick, Servings = form.Servings,
+                    ExtraToFreeze = form.ExtraToFreeze, Note = form.Note, Error = error,
+                };
+                var model = await AddMealModel.LoadAsync(api, week, request, Today(http), ct);
+                http.Response.Headers["HX-Retarget"] = "#panel-host";
+                http.Response.Headers["HX-Reswap"] = "innerHTML";
+                return new RazorComponentResult<AddMealPanel>(new { Model = model, Open = false });
             }
 
             var back = new List<string>();
@@ -121,28 +138,41 @@ internal static class WebEndpoints
             Add("servings", form.Servings?.ToString(CultureInfo.InvariantCulture));
             Add("extraToFreeze", form.ExtraToFreeze?.ToString(CultureInfo.InvariantCulture));
             Add("note", form.Note);
-            Add("error", error ?? "Choose a day first.");
+            Add("error", error);
             return Results.Redirect($"/plan/{Uri.EscapeDataString(week)}/add?{string.Join('&', back)}");
         }).RequireAuthorization(MisePolicies.Parent);
 
         app.MapPost("/plan/entries/{id}/delete", async (string id, [FromForm] DayForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
         {
-            return await DayActionAsync(http, api, form.Date, () => api.DeleteMealEntryAsync(id, ct), ct);
+            return await PlanActionAsync(http, api, form.Date, () => api.DeleteMealEntryAsync(id, ct), ct);
         }).RequireAuthorization(MisePolicies.Parent);
 
         app.MapPost("/plan/entries/{id}/choose", async (string id, [FromForm] DayForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
         {
-            return await DayActionAsync(http, api, form.Date, () => api.ChooseMealEntryAsync(id, ct), ct);
+            return await PlanActionAsync(http, api, form.Date, () => api.ChooseMealEntryAsync(id, ct), ct);
         }).RequireAuthorization(MisePolicies.Parent);
 
         app.MapPost("/plan/entries/{id}/cook", async (string id, [FromForm] DayForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
         {
-            return await DayActionAsync(http, api, form.Date, () => api.CookMealEntryAsync(id, ct), ct);
+            return await PlanActionAsync(http, api, form.Date, () => api.CookMealEntryAsync(id, ct), ct);
         }).RequireAuthorization(MisePolicies.Parent);
+
+        // The morning prompt's "Yes, we did": last night's meal happened (any kind).
+        app.MapPost("/plan/entries/{id}/had", async (string id, [FromForm] DayForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
+        {
+            return await PlanActionAsync(http, api, form.Date, () => api.CookMealEntryAsync(id, ct), ct);
+        }).RequireAuthorization(MisePolicies.Parent);
+
+        app.MapGet("/plan/{week}/_day/{date}", async Task<IResult> (string week, string date, HttpContext http, MiseApiClient api, CancellationToken ct) =>
+        {
+            if (!Weeks.TryParse(date, out var day)) return Results.NotFound();
+            var plan = await PlanLoader.LoadAsync(api, date, Today(http), PlanView.IsParent(http.User), null, ct, SignedIn.Name(http.User));
+            return new RazorComponentResult<DayPanel>(new { Model = await DayPanelModel.LoadAsync(api, plan, day, ct), Open = false });
+        });
 
         app.MapPost("/plan/entries/{id}/vote", async (string id, [FromForm] DayForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
         {
-            return await DayActionAsync(http, api, form.Date, () => api.VoteForMealEntryAsync(id, ct), ct);
+            return await PlanActionAsync(http, api, form.Date, () => api.VoteForMealEntryAsync(id, ct), ct);
         });
 
         app.MapPost("/freezer", async ([FromForm] FreezerForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
@@ -304,21 +334,24 @@ internal static class WebEndpoints
     }
 
     /// <summary>
-    /// Runs a plan change. If the API refuses it (not enough left in the freezer, already chosen, gone), the
-    /// reason is shown on the day card, or on the page via ?error= for a plain form post.
+    /// Runs a plan change. A plain post redirects to the week holding <paramref name="dateText"/>, with the API's
+    /// reason for a refusal (not enough left in the freezer, already chosen, gone) in ?error=. Under htmx the week's
+    /// <see cref="PlanBody"/> comes back, carrying that reason.
     /// </summary>
-    private static async Task<IResult> DayActionAsync(HttpContext http, MiseApiClient api, string? dateText, Func<Task> action, CancellationToken ct)
+    private static async Task<IResult> PlanActionAsync(HttpContext http, MiseApiClient api, string? dateText, Func<Task> action, CancellationToken ct)
     {
         var error = await TryAsync(action);
-        if (!Weeks.TryParse(dateText, out var date)) return Results.Redirect("/plan");
-        var weekStart = Weeks.ToText(Weeks.StartOf(date));
-        if (!IsHtmx(http)) return Results.Redirect($"/plan/{weekStart}{ErrorQuery(error)}#d-{Weeks.ToText(date)}");
+        if (!Weeks.TryParse(dateText, out var date)) return Results.Redirect("/plan" + ErrorQuery(error));
+        if (!IsHtmx(http)) return Results.Redirect($"/plan/{Weeks.ToText(Weeks.StartOf(date))}{ErrorQuery(error)}");
+        return await PlanBodyAsync(http, api, Weeks.ToText(date), error, ct);
+    }
 
-        var isParent = PlanView.IsParent(http.User);
-        var week = await api.GetWeekAsync(weekStart, ct);
-        var day = PlanView.Days(week, await PlanView.ChoicesAsync(api, isParent, ct), isParent).Single(d => d.Date == date);
-        var today = Weeks.Today(http.RequestServices.GetRequiredService<TimeProvider>(), http.RequestServices.GetRequiredService<IConfiguration>());
-        return new RazorComponentResult<DayCard>(new { Day = day, Today = (DateOnly?)today, Error = error });
+    private static async Task<IResult> PlanBodyAsync(HttpContext http, MiseApiClient api, string weekText, string? error, CancellationToken ct)
+    {
+        var model = await PlanLoader.LoadAsync(api, weekText, Today(http), PlanView.IsParent(http.User), error, ct, SignedIn.Name(http.User));
+        // The panel the action came from has closed, so the address becomes the week's (a reload shows the plan).
+        http.Response.Headers["HX-Replace-Url"] = $"/plan/{model.WeekStart}";
+        return new RazorComponentResult<PlanBody>(new { Model = model });
     }
 
     private static async Task<IResult> FreezerActionAsync(HttpContext http, MiseApiClient api, Func<Task> action, CancellationToken ct)

@@ -1,0 +1,26 @@
+@* The morning after (parents): did last night's dinner happen? "Yes, we did" marks it had. *@
+<section class="card card--plain morning" aria-labelledby="ask-title">
+    <div class="morning__head">
+        <Magnet Icon="MealText.Icon(Entry.Kind)" Kind="MealText.Tone(Entry.Kind)" Size="UiSize.Lg" />
+        <div class="morning__text">
+            <span class="tonight__label">Last night · @(Weeks.TryParse(Entry.Date, out var d) ? MealText.DayAndDate(d) : Entry.Date)</span>
+            <h2 id="ask-title" class="t-h3">Did you have @Entry.RecipeTitle?</h2>
+        </div>
+    </div>
+    @foreach (var use in Entry.Leftovers)
+    {
+        var leftovers = Model.Find(use.EntryId);
+        if (leftovers is not null && Weeks.TryParse(use.Date, out var day))
+        {
+            <p class="t-small muted">@MealText.DayName(day)'s @leftovers.RecipeTitle are made from it.</p>
+        }
+    }
+    <PlanForm Action="@($"/plan/entries/{Entry.Id}/had")" Date="Model.Today" class="morning__actions">
+        <Button Icon="IconName.Check">Yes, we did</Button>
+    </PlanForm>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public PlanModel Model { get; set; } = null!;
+    [Parameter, EditorRequired] public MealEntry Entry { get; set; } = null!;
+}

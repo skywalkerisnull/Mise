@@ -434,17 +434,26 @@ html.mise body { background: var(--bg); color: var(--ink); }
 
 /* Plan, shopping, freezer, pantry, what can we make */
 ul.list { list-style: none; margin: 0; padding: 0; }
-.week { display: grid; gap: var(--s4); grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr)); align-items: start; }
-.day__head { display: flex; align-items: center; gap: var(--s3); }
-.day__head .day-name { flex: 1; min-width: 0; }
-.slot { display: flex; flex-direction: column; gap: var(--s2); }
+.plan { display: flex; flex-direction: column; gap: var(--s4); max-width: 40rem; }
+.plan form { margin: 0; }
+.tonight__kind, .tonight__actions, .morning__actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.tonight__actions .btn, .morning__actions .btn { flex: 1; padding: 0 12px; }
+.morning__head, .entry__head { display: flex; align-items: center; gap: var(--s3); }
+.morning__text, .entry__title { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.week-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
+.week-head__title { display: flex; flex-direction: column; min-width: 0; }
+.week-head__nav { display: flex; align-items: center; gap: 6px; }
+.week-tiles .tile__body .t-small { font-size: 13px; }
+.tile__head { display: flex; align-items: center; gap: var(--s3); }
+.tile__head .btn { min-height: 44px; }
+.vote-options > form { flex: 1; display: flex; }
+.vote-options > form .vote-btn { width: 100%; }
+.day-panel { display: flex; flex-direction: column; gap: var(--s5); }
+.day-panel__add { justify-content: flex-start; }
 .entry { align-items: flex-start; background: var(--card); border: 1.5px solid var(--border); }
 .entry.candidate { background: transparent; border: 2px dashed var(--ink); }
 .entry .row__body { gap: 6px; }
-.row__title a { color: inherit; }
-.add-entry { display: flex; flex-direction: column; gap: var(--s2); }
-.add-entry__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
-.other-slots summary { font-weight: 700; }
+.entry h3 a, .row__title a { color: inherit; }
 .row__trail { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--s2); }
 .freezer-item, .pantry-item { flex-wrap: wrap; }
 .freezer-item .row__body, .pantry-item .row__body { flex: 1 1 10rem; gap: 6px; }

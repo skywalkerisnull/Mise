@@ -7,17 +7,6 @@ using Mise.Server.Plans;
 
 namespace Mise.Server.Web;
 
-/// <summary>What a day card needs: the day, its entries, and (for parents) the recipes to choose from.</summary>
-public sealed record DayModel(DateOnly Date, string WeekStart, IReadOnlyList<MealEntry> Entries, PlanChoices Choices, bool IsParent)
-{
-    public string Id => "d-" + Weeks.ToText(Date);
-    public string DateText => Weeks.ToText(Date);
-    public string DayName => Date.ToString("dddd", CultureInfo.GetCultureInfo("en-AU"));
-    public string ShortDate => Date.ToString("d MMM", CultureInfo.GetCultureInfo("en-AU"));
-    public IEnumerable<MealEntry> In(MealSlot slot) =>
-        Entries.Where(e => e.Slot == slot).OrderBy(e => e.Status == MealEntryStatus.Candidate ? 1 : 0);
-}
-
 public sealed record RecipeOption(string Id, string Title, int Servings);
 
 /// <summary>What a parent can put on the plan: what's in the freezer, and the recipes.</summary>
@@ -45,13 +34,32 @@ public static class PlanView
             (await recipes).Recipes.OrderBy(r => r.Title, StringComparer.OrdinalIgnoreCase).Select(r => new RecipeOption(r.Id, r.Title, r.Servings)).ToList());
     }
 
-    public static IReadOnlyList<DayModel> Days(Week week, PlanChoices choices, bool isParent)
+    /// <summary>
+    /// The week as the plan page shows it. Tonight is today's day when the week holds it. AskAbout (parents, this
+    /// week only) is last night's first planned dinner not yet marked as had; on a Saturday it comes from
+    /// <paramref name="previousWeek"/>. UseSoonFreezer lists the stale freezer batches.
+    /// </summary>
+    public static PlanModel Build(Week week, Week? previousWeek, DateOnly today, bool isParent, IReadOnlyList<FreezerBatch> freezer, string? error)
     {
-        Weeks.TryParse(week.WeekStart, out var start);
-        return Weeks.Days(start)
-            .Select(d => new DayModel(d, week.WeekStart, week.Entries.Where(e => e.Date == Weeks.ToText(d)).ToList(), choices, isParent))
-            .ToList();
+        var start = Weeks.TryParse(week.WeekStart, out var s) ? Weeks.StartOf(s) : Weeks.StartOf(today);
+        var days = Weeks.Days(start).Select(d => new DayPlan(d, Order(week.Entries.Where(e => e.Date == Weeks.ToText(d))))).ToList();
+        var tonight = days.FirstOrDefault(d => d.Date == today);
+
+        MealEntry? askAbout = null;
+        if (isParent && tonight is not null)
+        {
+            var lastNight = Weeks.ToText(today.AddDays(-1));
+            var entries = today == start ? previousWeek?.Entries ?? [] : (IEnumerable<MealEntry>)week.Entries;
+            askAbout = Order(entries.Where(e => e.Date == lastNight && e.Slot == MealSlot.Dinner && e.Status == MealEntryStatus.Planned))
+                .FirstOrDefault(e => !e.Cooked);
+        }
+
+        return new PlanModel(Weeks.ToText(start), today, isParent, days, tonight, askAbout,
+            freezer.Where(b => b.Stale).ToList(), week.ShoppedTime?.ToDateTimeOffset(), error);
     }
+
+    private static List<MealEntry> Order(IEnumerable<MealEntry> entries) =>
+        entries.OrderBy(e => e.Slot).ThenBy(e => e.Status).ThenBy(e => e.CreateTime?.ToDateTimeOffset() ?? DateTimeOffset.MinValue).ToList();
 
     public static string FormatAmounts(ShoppingItem item)
     {

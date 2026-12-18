@@ -1,0 +1,178 @@
+using System.Globalization;
+using Mise.Contracts.Plans.V1;
+using Mise.Server.Plans;
+
+namespace Mise.Server.Web;
+
+/// <summary>One day of the plan: its entries (planned, options and skipped), ordered by slot, status and when they were added.</summary>
+public sealed record DayPlan(DateOnly Date, IReadOnlyList<MealEntry> Entries)
+{
+    public string Id => "d-" + DateText;
+
+    public string DateText => Weeks.ToText(Date);
+
+    public IReadOnlyList<MealEntry> Planned(MealSlot slot) => In(slot, MealEntryStatus.Planned);
+
+    /// <summary>The options up for a vote.</summary>
+    public IReadOnlyList<MealEntry> Options(MealSlot slot) => In(slot, MealEntryStatus.Candidate);
+
+    public IReadOnlyList<MealEntry> Skipped(MealSlot slot) => In(slot, MealEntryStatus.Skipped);
+
+    private List<MealEntry> In(MealSlot slot, MealEntryStatus status) =>
+        Entries.Where(e => e.Slot == slot && e.Status == status).ToList();
+}
+
+/// <summary>Everything the plan page renders for one week. Built by <see cref="PlanView.Build"/>; pure.</summary>
+public sealed record PlanModel(
+    string WeekStart,
+    DateOnly Today,
+    bool IsParent,
+    IReadOnlyList<DayPlan> Days,
+    DayPlan? Tonight,
+    MealEntry? AskAbout,
+    IReadOnlyList<FreezerBatch> UseSoonFreezer,
+    DateTimeOffset? ShoppedTime,
+    string? Error)
+{
+    private static readonly CultureInfo Au = CultureInfo.GetCultureInfo("en-AU");
+
+    /// <summary>The signed-in person's name, as votes carry it ("Mum"): marks their own vote.</summary>
+    public string? MyName { get; init; }
+
+    /// <summary>Tonight's first recipe has a roast guide, so the card offers "Start prepping".</summary>
+    public bool TonightHasRoastGuide { get; init; }
+
+    public DateOnly Start => Days[0].Date;
+
+    public bool ContainsToday => Today >= Start && Today <= Start.AddDays(6);
+
+    /// <summary>The days after today when this week holds today, else all seven.</summary>
+    public IReadOnlyList<DayPlan> RestOfWeek => ContainsToday ? Days.Where(d => d.Date > Today).ToList() : Days;
+
+    /// <summary>"19 – 25 December", or "26 December – 1 January" across two months.</summary>
+    public string WeekTitle
+    {
+        get
+        {
+            var end = Start.AddDays(6);
+            var first = Start.Month == end.Month ? Start.Day.ToString(Au) : Start.ToString("d MMMM", Au);
+            return $"{first} – {end.ToString("d MMMM", Au)}";
+        }
+    }
+
+    public string? WeekLabel => (Start.DayNumber - Weeks.StartOf(Today).DayNumber) switch
+    {
+        0 => "This week",
+        7 => "Next week",
+        -7 => "Last week",
+        _ => null,
+    };
+
+    /// <summary>Nothing planned or up for a vote all week (skipped meals don't count).</summary>
+    public bool IsEmpty => Days.All(d => d.Entries.All(e => e.Status == MealEntryStatus.Skipped));
+
+    public string ThisWeekUrl => $"/plan/{Weeks.ToText(Weeks.StartOf(Today))}";
+
+    public string WeekUrl(int weeks) => $"/plan/{Weeks.ToText(Start.AddDays(7 * weeks))}";
+
+    public string DayUrl(DateOnly date) => $"/plan/{WeekStart}/day/{Weeks.ToText(date)}";
+
+    public string DayFragmentUrl(DateOnly date) => $"/plan/{WeekStart}/_day/{Weeks.ToText(date)}";
+
+    public string AddUrl(DateOnly date, MealSlot slot = MealSlot.Dinner) => PlanLinks.Add(WeekStart, date, slot);
+
+    public string AddFragmentUrl(DateOnly date, MealSlot slot = MealSlot.Dinner) => PlanLinks.AddFragment(WeekStart, date, slot);
+
+    /// <summary>An entry anywhere in this week (to name the leftovers a meal feeds).</summary>
+    public MealEntry? Find(string id) => Days.SelectMany(d => d.Entries).FirstOrDefault(e => e.Id == id);
+}
+
+/// <summary>Links into the plan's panels.</summary>
+public static class PlanLinks
+{
+    public static string Add(string weekStart, DateOnly date, MealSlot slot) => $"/plan/{weekStart}/add?date={Weeks.ToText(date)}&slot={(int)slot}";
+
+    public static string AddFragment(string weekStart, DateOnly date, MealSlot slot) => $"/plan/{weekStart}/_add?date={Weeks.ToText(date)}&slot={(int)slot}";
+
+    /// <summary>"Mum, Sam (your vote)": who voted for an option, marking the caller's own vote.</summary>
+    public static string Voters(MealEntry option, string? myName)
+    {
+        var marked = false;
+        return string.Join(", ", option.VoterNames.Select(name =>
+        {
+            if (marked || !option.VotedByMe || !string.Equals(name, myName, StringComparison.OrdinalIgnoreCase)) return name;
+            marked = true;
+            return name + " (your vote)";
+        }));
+    }
+
+    /// <summary>"No votes yet", "1 vote so far", "3 votes so far".</summary>
+    public static string VotesSoFar(IEnumerable<MealEntry> options) => options.Sum(o => o.VoterNames.Count) switch
+    {
+        0 => "No votes yet",
+        1 => "1 vote so far",
+        var n => $"{n} votes so far",
+    };
+}
+
+/// <summary>The day sheet: one day's meals by slot, with what the page needs to describe them.</summary>
+/// <param name="RoastGuides">Entry id → the name of its recipe's roast guide.</param>
+public sealed record DayPanelModel(string WeekStart, DayPlan Day, bool IsParent, string? MyName, PlanModel Plan, IReadOnlyDictionary<string, string> RoastGuides)
+{
+    public string Title => MealText.DayAndDate(Day.Date);
+
+    /// <summary>"December · 2 meals planned".</summary>
+    public string Subtitle
+    {
+        get
+        {
+            var n = Day.Entries.Count(e => e.Status == MealEntryStatus.Planned);
+            var month = Day.Date.ToString("MMMM", CultureInfo.GetCultureInfo("en-AU"));
+            return $"{month} · {(n == 1 ? "1 meal" : $"{n} meals")} planned";
+        }
+    }
+
+    public static DayPanelModel From(PlanModel plan, DateOnly date, IReadOnlyDictionary<string, string> roastGuides) =>
+        new(plan.WeekStart, plan.Days.Single(d => d.Date == date), plan.IsParent, plan.MyName, plan, roastGuides);
+
+    /// <summary>Looks up the roast guide of each planned recipe on the day (a day holds a handful at most).</summary>
+    public static async Task<DayPanelModel> LoadAsync(MiseApiClient api, PlanModel plan, DateOnly date, CancellationToken ct)
+    {
+        var guides = new Dictionary<string, string>();
+        foreach (var entry in plan.Days.Single(d => d.Date == date).Entries.Where(e => e.Status == MealEntryStatus.Planned && e.RecipeId.Length > 0))
+        {
+            var recipe = await api.GetRecipeAsync(entry.RecipeId, ct);
+            if (recipe is null || recipe.RoastProfileId.Length == 0) continue;
+            var profile = await api.GetRoastProfileAsync(recipe.RoastProfileId, ct);
+            if (profile is not null) guides[entry.Id] = profile.Name;
+        }
+
+        return From(plan, date, guides);
+    }
+}
+
+/// <summary>Loads a week's <see cref="PlanModel"/> from the API.</summary>
+public static class PlanLoader
+{
+    public static async Task<PlanModel> LoadAsync(MiseApiClient api, string? weekText, DateOnly today, bool isParent, string? error,
+        CancellationToken ct, string? myName = null)
+    {
+        var start = Weeks.StartOf(Weeks.TryParse(weekText, out var w) ? w : today);
+        var week = api.GetWeekAsync(Weeks.ToText(start), ct);
+        // Saturday morning asks about Friday, which is last week.
+        var previous = isParent && today == start ? api.GetWeekAsync(Weeks.ToText(start.AddDays(-7)), ct) : null;
+        var freezer = isParent ? api.ListFreezerBatchesAsync(false, ct) : null;
+
+        var model = PlanView.Build(await week, previous is null ? null : await previous, today, isParent,
+            freezer is null ? [] : await freezer, error) with { MyName = myName };
+
+        var tonightRecipe = model.Tonight?.Planned(MealSlot.Dinner).FirstOrDefault();
+        if (tonightRecipe is { Kind: MealKind.Recipe or MealKind.Unspecified, RecipeId.Length: > 0 })
+        {
+            var recipe = await api.GetRecipeAsync(tonightRecipe.RecipeId, ct);
+            model = model with { TonightHasRoastGuide = recipe is { RoastProfileId.Length: > 0 } };
+        }
+
+        return model;
+    }
+}

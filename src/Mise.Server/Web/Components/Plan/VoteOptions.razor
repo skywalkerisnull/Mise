@@ -1,0 +1,16 @@
+@* One big button per option, each its own vote form: the caller's vote is the filled one; voting again takes it back. *@
+<div class="vote-options">
+    @foreach (var option in Options)
+    {
+        var voters = PlanLinks.Voters(option, MyName);
+        <PlanForm Action="@($"/plan/entries/{option.Id}/vote")" Date="Date">
+            <button type="submit" class="@(option.VotedByMe ? "vote-btn vote-btn--mine" : "vote-btn")" aria-pressed="@(option.VotedByMe ? "true" : "false")">@option.RecipeTitle@if (voters.Length > 0){<small>@voters</small>}</button>
+        </PlanForm>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<MealEntry> Options { get; set; } = [];
+    [Parameter, EditorRequired] public DateOnly Date { get; set; }
+    [Parameter] public string? MyName { get; set; }
+}

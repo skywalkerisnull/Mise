@@ -1,0 +1,16 @@
+@* A plan action: a plain form post that redirects back to the week, and under htmx swaps the whole #plan (which
+   also closes any open panel). Date names the week to come back to. *@
+<form method="post" action="@Action" hx-post="@Action" hx-target="#plan" hx-swap="outerHTML" @attributes="FormAttributes">
+    <AntiforgeryToken />
+    <input type="hidden" name="date" value="@Weeks.ToText(Date)" />
+    @ChildContent
+</form>
+
+@code {
+    [Parameter, EditorRequired] public string Action { get; set; } = "";
+    [Parameter, EditorRequired] public DateOnly Date { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private IReadOnlyDictionary<string, object> FormAttributes => Css.Attrs("plan-form", Attributes);
+}

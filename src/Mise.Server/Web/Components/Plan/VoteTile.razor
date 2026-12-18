@@ -1,0 +1,30 @@
+@* A day whose dinner is up for a vote: dashed outline, one big button per option. Parents get "Pick", which opens the
+   day sheet to choose one. *@
+<div class="tile tile--vote" role="group" aria-labelledby="@TitleId" data-date="@Day.DateText">
+    <div class="tile__head">
+        <DayBlock Date="Day.Date" State="DayBlockState.Vote" />
+        <span class="tile__body"><span id="@TitleId" class="tile__title">@Title</span><span class="tile__sub">@PlanLinks.VotesSoFar(options)</span></span>
+        @if (Model.IsParent)
+        {
+            <Button Href="@Model.DayUrl(Day.Date)" Variant="ButtonVariant.Ghost" Size="UiSize.Sm" aria-label="@($"Pick {MealText.DayName(Day.Date)}'s dinner")"
+                    data-panel hx-get="@Model.DayFragmentUrl(Day.Date)" hx-target="#panel-host" hx-swap="innerHTML">Pick</Button>
+        }
+    </div>
+    <VoteOptions Options="options" Date="Day.Date" MyName="@Model.MyName" />
+    @if (!Model.IsParent)
+    {
+        <span class="t-small muted vote-hint">Tap the other one to change your vote, or tap yours again to take it back.</span>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public PlanModel Model { get; set; } = null!;
+    [Parameter, EditorRequired] public DayPlan Day { get; set; } = null!;
+
+    private IReadOnlyList<MealEntry> options = [];
+    private string TitleId => $"vote-{Day.DateText}";
+
+    protected override void OnParametersSet() => options = Day.Options(MealSlot.Dinner);
+
+    private string Title => !Model.IsParent && options.FirstOrDefault(o => o.VotedByMe) is { } mine ? $"Your vote: {mine.RecipeTitle}" : "Vote for dinner";
+}

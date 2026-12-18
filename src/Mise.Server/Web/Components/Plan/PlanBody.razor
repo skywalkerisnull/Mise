@@ -1,0 +1,70 @@
+@* The week's plan on the phone: the morning prompt, Tonight, the week header and one tile per remaining day. Every
+   plan action swaps this whole #plan under htmx (and closes any open panel). *@
+<div id="plan" class="plan" data-closes-panel>
+    @if (!string.IsNullOrEmpty(Model.Error)) { <Alert Tone="AlertTone.Error">@Model.Error</Alert> }
+
+    @if (Model.AskAbout is { } ask)
+    {
+        <MorningPrompt Model="Model" Entry="ask" />
+    }
+    @if (Model.Tonight is { } tonight)
+    {
+        <TonightCard Model="Model" Day="tonight" />
+    }
+
+    <div class="week-head">
+        <div class="week-head__title">
+            @if (Model.ContainsToday)
+            {
+                <h2 class="t-h2">Rest of the week</h2>
+            }
+            else
+            {
+                <h1 class="t-h1">@Model.WeekTitle</h1>
+                @if (Model.WeekLabel is { } label) { <span class="t-small muted">@label</span> }
+            }
+        </div>
+        <nav class="week-head__nav" aria-label="Weeks">
+            @if (Model.WeekLabel != "This week")
+            {
+                <Button Href="@Model.ThisWeekUrl" Variant="ButtonVariant.Ghost" Size="UiSize.Sm">This week</Button>
+            }
+            <IconButton Icon="IconName.ChevronLeft" Label="Previous week" Href="@Model.WeekUrl(-1)" />
+            <IconButton Icon="IconName.ChevronRight" Label="Next week" Href="@Model.WeekUrl(1)" />
+        </nav>
+    </div>
+
+    @if (Model.IsEmpty && !Model.ContainsToday)
+    {
+        <EmptyState Title="Nothing planned yet" Icon="IconName.Calendar" class="card">
+            <ChildContent>Start with Saturday.</ChildContent>
+            <Actions>
+                @if (Model.IsParent)
+                {
+                    <Button Href="@Model.AddUrl(Model.Start)" Size="UiSize.Lg" Block="true" Icon="IconName.Plus"
+                            data-panel hx-get="@Model.AddFragmentUrl(Model.Start)" hx-target="#panel-host" hx-swap="innerHTML">Plan Saturday</Button>
+                }
+            </Actions>
+        </EmptyState>
+        @foreach (var batch in Model.UseSoonFreezer)
+        {
+            <Alert Tone="AlertTone.Warn"><b>Use soon:</b> @batch.Name in the freezer is @Age(batch) (@PlanView.Portions(batch.Portions)).</Alert>
+        }
+    }
+    else
+    {
+        <div class="list week-tiles">
+            @foreach (var day in Model.RestOfWeek)
+            {
+                <MealTile Model="Model" Day="day" />
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public PlanModel Model { get; set; } = null!;
+
+    private string Age(FreezerBatch batch) =>
+        Weeks.TryParse(batch.FrozenOn, out var frozen) ? PlanView.Age(frozen, Model.Today) : "getting old";
+}

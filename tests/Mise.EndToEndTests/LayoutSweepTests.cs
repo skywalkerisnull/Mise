@@ -13,7 +13,7 @@ public class LayoutSweepTests(E2eFixture fixture, LayoutSweepTests.SweepRecipe r
     public static TheoryData<string> Pages =>
     [
         "/plan", "/recipes", "/recipes/new", "/recipes/{id}", "/recipes/{id}/edit", "/recipes/{id}/prep", "/cook",
-        "/pantry", "/freezer", "/takeaway", "/takeaway/new", "/plan/{week}/add?date={today}&slot=3", "/shopping", "/roasts", "/roasts/new", "/more", "/denied", "/not-found",
+        "/pantry", "/freezer", "/takeaway", "/takeaway/new", "/plan/{week}/add?date={today}&slot=3", "/plan/{week}/day/{today}", "/shopping", "/roasts", "/roasts/new", "/more", "/denied", "/not-found",
     ];
 
     private const string TouchTargets = ".btn, .btn-icon, .tabbar a, .chip--tap, .switch-tap";
@@ -95,23 +95,16 @@ public class LayoutSweepTests(E2eFixture fixture, LayoutSweepTests.SweepRecipe r
             await Expect(page.Locator("h1")).ToHaveTextAsync(title);
             Id = new Uri(page.Url).AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries)[1];
 
-            await page.GotoAsync(fixture.BaseUrl + "/plan");
-            var form = page.Locator($"#d-{PlanUi.Today()} .slot-dinner form.add-entry");
-            await form.Locator("select[name=meal]").SelectOptionAsync(new SelectOptionValue { Label = title });
-            await form.Locator("button:has-text('Plan')").ClickAsync();
-            await Expect(Entry(page)).ToHaveCountAsync(1);
+            await PlanUi.PlanAsync(page, fixture.BaseUrl, PlanUi.Today(), "recipe", title);
+            await Expect(page.Locator(".tonight", new() { HasText = title })).ToHaveCountAsync(1);
             await page.Context.CloseAsync();
         }
 
         public async ValueTask DisposeAsync()
         {
             var page = await fixture.SignInAsync("ashley");
-            await page.GotoAsync(fixture.BaseUrl + "/plan");
-            await Entry(page).Locator("button:has-text('Remove')").ClickAsync();
-            await Expect(Entry(page)).ToHaveCountAsync(0);
+            await PlanUi.RemoveAsync(page, fixture.BaseUrl, PlanUi.Today(), title);
             await page.Context.CloseAsync();
         }
-
-        private ILocator Entry(IPage page) => page.Locator(".entry.planned", new() { HasText = title });
     }
 }

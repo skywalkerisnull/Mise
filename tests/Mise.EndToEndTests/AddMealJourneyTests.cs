@@ -16,7 +16,7 @@ public class AddMealJourneyTests(E2eFixture fixture)
 
     private static string Unique(string name) => $"{name} {Guid.NewGuid().ToString("N")[..6]}";
 
-    private static ILocator Day(IPage page, DateOnly date) => page.Locator($"#d-{Text(date)}");
+    private static ILocator Tile(IPage page, DateOnly date) => PlanUi.Tile(page, Text(date));
 
     private async Task CreatePlaceAsync(IPage page, string name, string usualOrder = "")
     {
@@ -49,9 +49,11 @@ public class AddMealJourneyTests(E2eFixture fixture)
         await panel.Locator("[data-plan-button]").ClickAsync();
 
         await page.WaitForURLAsync(u => new Uri(u).AbsolutePath == $"/plan/{Text(week)}");
-        var entry = Day(page, friday).Locator(".entry.planned", new() { HasTextString = place });
-        await Expect(entry).ToContainTextAsync("Takeaway · Two large, one garlic bread");
-        await Expect(entry.Locator(".mag.k-takeaway")).ToHaveCountAsync(1);
+        var tile = Tile(page, friday);
+        await Expect(tile.Locator(".tile__title")).ToHaveTextAsync(place);
+        await Expect(tile.Locator(".tile__sub")).ToHaveTextAsync("Takeaway · Two large, one garlic bread");
+        await Expect(tile.Locator(".dayblock.k-takeaway")).ToHaveCountAsync(1);
+        await Expect(PlanUi.Panel(page)).ToHaveCountAsync(0);
     }
 
     [Fact]
@@ -75,7 +77,8 @@ public class AddMealJourneyTests(E2eFixture fixture)
         await panel.GetByRole(AriaRole.Button, new() { Name = "Plan it" }).ClickAsync();
 
         await page.WaitForURLAsync(u => new Uri(u).AbsolutePath == $"/plan/{Text(week)}");
-        await Expect(Day(page, friday).Locator(".entry.planned", new() { HasTextString = place })).ToContainTextAsync("Takeaway · Extra rice");
+        await Expect(Tile(page, friday).Locator(".tile__title")).ToHaveTextAsync(place);
+        await Expect(Tile(page, friday).Locator(".tile__sub")).ToHaveTextAsync("Takeaway · Extra rice");
     }
 
     [Fact]
@@ -107,7 +110,7 @@ public class AddMealJourneyTests(E2eFixture fixture)
         var monday = Text(week.AddDays(2));
         await PlanUi.PlanAsync(page, fixture.BaseUrl, sunday, "recipe", title);
         await PlanUi.PlanAsync(page, fixture.BaseUrl, monday, "leftovers", title, servings: "4");
-        await Expect(Day(page, week.AddDays(2)).Locator(".entry.planned")).ToContainTextAsync("Leftovers from Sunday");
+        await Expect(Tile(page, week.AddDays(2)).Locator(".tile__sub")).ToHaveTextAsync("Leftovers from Sunday");
 
         await page.GotoAsync($"{fixture.BaseUrl}/shopping/{Text(week)}");
         var beef = page.Locator(".shopping-item", new() { HasTextString = $"beef{tag}" });
@@ -129,13 +132,15 @@ public class AddMealJourneyTests(E2eFixture fixture)
 
         var kid = await fixture.SignInAsync("child-ella", width: 390, height: 844);
         await kid.GotoAsync($"{fixture.BaseUrl}/plan/{Text(week)}");
-        var option = Day(kid, friday).Locator(".entry.candidate", new() { HasTextString = chips });
-        await option.Locator("button:has-text('Vote')").ClickAsync();
-        await Expect(option.Locator(".vote-count")).ToHaveTextAsync("1 vote");
+        var vote = kid.Locator($".tile--vote[data-date='{Text(friday)}']");
+        await vote.Locator(".vote-btn", new() { HasTextString = chips }).ClickAsync();
+        await Expect(vote.Locator(".vote-btn--mine")).ToContainTextAsync(chips);
 
         await parent.GotoAsync($"{fixture.BaseUrl}/plan/{Text(week)}");
-        await Expect(Day(parent, friday).Locator(".entry.candidate", new() { HasTextString = chips }).Locator(".vote-count")).ToHaveTextAsync("1 vote");
-        await Expect(Day(parent, friday).Locator(".entry.candidate", new() { HasTextString = pizza }).Locator(".vote-count")).ToHaveTextAsync("0 votes");
+        var parentVote = parent.Locator($".tile--vote[data-date='{Text(friday)}']");
+        await Expect(parentVote.Locator(".tile__sub")).ToHaveTextAsync("1 vote so far");
+        await Expect(parentVote.Locator(".vote-btn", new() { HasTextString = chips }).Locator("small")).ToContainTextAsync("child-ella");
+        await Expect(parentVote.Locator(".vote-btn", new() { HasTextString = pizza }).Locator("small")).ToHaveCountAsync(0);
     }
 
     [Fact]

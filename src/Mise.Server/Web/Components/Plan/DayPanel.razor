@@ -1,0 +1,119 @@
+@* The day sheet (a Panel: sheet on phone, drawer on desktop): the day's meals by slot with their actions. Rendered
+   Open by /plan/{week}/day/{date} (no JS) and as the /plan/{week}/_day/{date} fragment panel.js opens. Every form
+   swaps #plan, which closes the panel. *@
+<Overlay Kind="OverlayKind.Panel" Id="day-panel" Title="@Model.Title" Subtitle="@Model.Subtitle" Open="Open">
+    <div class="panel-body day-panel">
+        @foreach (var (slot, name) in PlanView.Slots)
+        {
+            var planned = Model.Day.Planned(slot);
+            var options = Model.Day.Options(slot);
+            var skipped = Model.Day.Skipped(slot);
+            <section class="list" aria-labelledby="@($"day-{(int)slot}")">
+                <h2 id="@($"day-{(int)slot}")" class="section-title">@name</h2>
+                @foreach (var e in planned)
+                {
+                    @Planned(e)
+                }
+                @foreach (var e in options)
+                {
+                    @Option(e)
+                }
+                @foreach (var e in skipped)
+                {
+                    <p class="t-small muted skipped">Skipped: @e.RecipeTitle@(e.Reason.Length > 0 ? " · " + e.Reason : "")</p>
+                }
+                @if (planned.Count == 0 && options.Count == 0 && skipped.Count == 0 && !Model.IsParent)
+                {
+                    <p class="t-small muted">Nothing planned.</p>
+                }
+                @if (Model.IsParent)
+                {
+                    <Button Href="@PlanLinks.Add(Model.WeekStart, Model.Day.Date, slot)" Variant="ButtonVariant.Ghost" Block="true" Icon="IconName.Plus" class="day-panel__add"
+                            data-panel hx-get="@PlanLinks.AddFragment(Model.WeekStart, Model.Day.Date, slot)" hx-target="#panel-host" hx-swap="innerHTML">Add @name.ToLowerInvariant()</Button>
+                }
+            </section>
+        }
+        @foreach (var e in Model.Day.Entries.Where(e => e.Status == MealEntryStatus.Planned))
+        {
+            foreach (var use in e.Leftovers)
+            {
+                if (Weeks.TryParse(use.Date, out var day))
+                {
+                    <Alert Tone="AlertTone.Info">@MealText.DayName(day)'s leftovers come from this meal: @(Model.Plan.Find(use.EntryId)?.RecipeTitle ?? "Leftovers") for @use.Servings.</Alert>
+                }
+            }
+        }
+    </div>
+</Overlay>
+
+@code {
+    [Parameter, EditorRequired] public DayPanelModel Model { get; set; } = null!;
+    [Parameter] public bool Open { get; set; }
+
+    private RenderFragment Planned(MealEntry e) => __builder =>
+    {
+        var guide = Model.RoastGuides.GetValueOrDefault(e.Id);
+        <div class="card card--plain entry planned">
+            <div class="entry__head">
+                <Magnet Icon="MealText.Icon(e.Kind)" Kind="MealText.Tone(e.Kind)" Size="UiSize.Lg" />
+                <div class="entry__title">
+                    <h3 class="t-h3">@if (e.RecipeId.Length > 0) { <a href="/recipes/@e.RecipeId">@e.RecipeTitle</a> } else { @e.RecipeTitle }</h3>
+                    <span class="tags">
+                        <Chip Kind="MealText.Tone(e.Kind)" Icon="MealText.Icon(e.Kind)">@MealText.Word(e.Kind)</Chip>
+                        @if (e.Cooked) { <Chip Variant="ChipVariant.Success" Icon="IconName.Check">Had it</Chip> }
+                    </span>
+                </div>
+            </div>
+            <div class="meta">
+                <span>@MealText.Detail(e)</span>
+                @if (guide is not null) { <span><Icon Name="IconName.Flame" Size="16" />Roast guide: @guide</span> }
+                @if (e.Note.Length > 0 && e.Kind != MealKind.Takeaway) { <span>@e.Note</span> }
+            </div>
+            @if (guide is not null && e.RecipeId.Length > 0)
+            {
+                <Button Href="@($"/recipes/{e.RecipeId}/prep")" Icon="IconName.Flame" Block="true">Start prepping</Button>
+            }
+            @if (Model.IsParent)
+            {
+                <div class="form-actions">
+                    @if (e.Kind is MealKind.Recipe or MealKind.Unspecified && !e.Cooked)
+                    {
+                        <PlanForm Action="@($"/plan/entries/{e.Id}/cook")" Date="Model.Day.Date">
+                            <Button Variant="ButtonVariant.Secondary" Icon="IconName.Check">@(e.ExtraToFreeze > 0 ? "Cooked & froze" : "Cooked")</Button>
+                        </PlanForm>
+                    }
+                    <PlanForm Action="@($"/plan/entries/{e.Id}/delete")" Date="Model.Day.Date">
+                        <Button Variant="ButtonVariant.Ghost" Icon="IconName.Trash">Remove</Button>
+                    </PlanForm>
+                </div>
+            }
+        </div>
+    };
+
+    private RenderFragment Option(MealEntry e) => __builder =>
+    {
+        var voters = PlanLinks.Voters(e, Model.MyName);
+        <div class="row entry candidate">
+            <Magnet Icon="MealText.Icon(e.Kind)" Kind="MealText.Tone(e.Kind)" Size="UiSize.Sm" />
+            <div class="row__body">
+                <span class="row__title">@e.RecipeTitle</span>
+                <span class="row__sub">@(e.VoterNames.Count == 1 ? "1 vote" : $"{e.VoterNames.Count} votes")@(voters.Length > 0 ? " · " + voters : "")</span>
+                <div class="form-actions">
+                    <PlanForm Action="@($"/plan/entries/{e.Id}/vote")" Date="Model.Day.Date">
+                        <Button Variant="@(e.VotedByMe ? ButtonVariant.Primary : ButtonVariant.Secondary)" Size="UiSize.Sm" aria-pressed="@(e.VotedByMe ? "true" : "false")"
+                                aria-label="@(e.VotedByMe ? $"Take back your vote for {e.RecipeTitle}" : $"Vote for {e.RecipeTitle}")">@(e.VotedByMe ? "Your vote" : "Vote")</Button>
+                    </PlanForm>
+                    @if (Model.IsParent)
+                    {
+                        <PlanForm Action="@($"/plan/entries/{e.Id}/choose")" Date="Model.Day.Date">
+                            <Button Variant="ButtonVariant.Accent" Size="UiSize.Sm">Pick</Button>
+                        </PlanForm>
+                        <PlanForm Action="@($"/plan/entries/{e.Id}/delete")" Date="Model.Day.Date">
+                            <Button Variant="ButtonVariant.Ghost" Size="UiSize.Sm">Remove</Button>
+                        </PlanForm>
+                    }
+                </div>
+            </div>
+        </div>
+    };
+}

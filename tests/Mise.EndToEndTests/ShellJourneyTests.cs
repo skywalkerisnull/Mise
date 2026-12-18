@@ -96,11 +96,8 @@ public partial class ShellJourneyTests(E2eFixture fixture)
         await Expect(page.Locator("h1")).ToHaveTextAsync(title);
 
         var today = PlanUi.Today();
-        await page.GotoAsync(fixture.BaseUrl + "/plan");
-        var form = page.Locator($"#d-{today} .slot-dinner form.add-entry");
-        await form.Locator("select[name=meal]").SelectOptionAsync(new SelectOptionValue { Label = title });
-        await form.Locator("button:has-text('Plan')").ClickAsync();
-        await Expect(page.Locator(".entry.planned", new() { HasText = title })).ToHaveCountAsync(1);
+        await PlanUi.PlanAsync(page, fixture.BaseUrl, today, "recipe", title);
+        await Expect(page.Locator(".tonight", new() { HasText = title })).ToHaveCountAsync(1);
 
         try
         {
@@ -111,9 +108,7 @@ public partial class ShellJourneyTests(E2eFixture fixture)
         finally
         {
             // Take it off the plan so other tests' lists for this week are unaffected.
-            await page.GotoAsync(fixture.BaseUrl + "/plan");
-            await page.Locator(".entry.planned", new() { HasText = title }).Locator("button:has-text('Remove')").ClickAsync();
-            await Expect(page.Locator(".entry.planned", new() { HasText = title })).ToHaveCountAsync(0);
+            await PlanUi.RemoveAsync(page, fixture.BaseUrl, today, title);
         }
     }
 

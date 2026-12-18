@@ -1,0 +1,74 @@
+@* Tonight (when the week holds today): the planned dinner(s) with the kind chip and up to two actions, the open vote
+   when nothing is planned yet, or "Nothing planned for tonight". Its title is the page's h1. *@
+<section class="tonight" aria-labelledby="tonight-title">
+    <span class="tonight__label">Tonight · @MealText.DayAndDate(Day.Date)</span>
+    @if (dinners.Count > 0)
+    {
+        var first = dinners[0];
+        <h1 id="tonight-title" class="t-display">@first.RecipeTitle</h1>
+        @foreach (var more in dinners.Skip(1))
+        {
+            <p class="t-h3">@more.RecipeTitle</p>
+        }
+        <div class="tonight__kind">
+            <Chip Kind="MealText.Tone(first.Kind)" Icon="MealText.Icon(first.Kind)">@MealText.Word(first.Kind)</Chip>
+            <span class="t-small muted">@(first.Note.Length > 0 ? first.Note : MealText.Detail(first))</span>
+        </div>
+        <div class="tonight__actions">
+            @if (first.Kind == MealKind.Takeaway && TakeawayRules.IsWebLink(first.MenuUrl))
+            {
+                <Button Href="@first.MenuUrl" Icon="IconName.Link" target="_blank" rel="noopener noreferrer">Open menu</Button>
+            }
+            else if (first.Kind is MealKind.Recipe or MealKind.Unspecified && first.RecipeId.Length > 0)
+            {
+                @if (Model.TonightHasRoastGuide)
+                {
+                    <Button Href="@($"/recipes/{first.RecipeId}/prep")" Icon="IconName.Flame">Start prepping</Button>
+                }
+                else
+                {
+                    <Button Href="@($"/recipes/{first.RecipeId}")" Icon="IconName.Book">Recipe</Button>
+                }
+            }
+            @if (Model.IsParent)
+            {
+                <Button Href="@Model.DayUrl(Day.Date)" Variant="ButtonVariant.Secondary"
+                        data-panel hx-get="@Model.DayFragmentUrl(Day.Date)" hx-target="#panel-host" hx-swap="innerHTML">Change</Button>
+            }
+        </div>
+    }
+    else if (options.Count > 0)
+    {
+        <h1 id="tonight-title" class="t-display">Vote for tonight's dinner</h1>
+        <span class="t-small muted">@PlanLinks.VotesSoFar(options)</span>
+        <VoteOptions Options="options" Date="Day.Date" MyName="@Model.MyName" />
+        @if (Model.IsParent)
+        {
+            <Button Href="@Model.DayUrl(Day.Date)" Variant="ButtonVariant.Secondary" aria-label="Pick tonight's dinner"
+                    data-panel hx-get="@Model.DayFragmentUrl(Day.Date)" hx-target="#panel-host" hx-swap="innerHTML">Pick</Button>
+        }
+    }
+    else
+    {
+        <h1 id="tonight-title" class="t-display">Nothing planned for tonight</h1>
+        @if (Model.IsParent)
+        {
+            <Button Href="@Model.AddUrl(Day.Date)" Icon="IconName.Plus"
+                    data-panel hx-get="@Model.AddFragmentUrl(Day.Date)" hx-target="#panel-host" hx-swap="innerHTML">Add dinner</Button>
+        }
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public PlanModel Model { get; set; } = null!;
+    [Parameter, EditorRequired] public DayPlan Day { get; set; } = null!;
+
+    private IReadOnlyList<MealEntry> dinners = [];
+    private IReadOnlyList<MealEntry> options = [];
+
+    protected override void OnParametersSet()
+    {
+        dinners = Day.Planned(MealSlot.Dinner);
+        options = Day.Options(MealSlot.Dinner);
+    }
+}

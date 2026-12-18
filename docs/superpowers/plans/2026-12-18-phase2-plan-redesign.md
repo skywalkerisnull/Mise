@@ -605,7 +605,7 @@ public static class PlanUi
   - `DayPanel` (Panel, title `DayAndDate`, subtitle "{Month} · {n} meals planned"): `section.list` per slot (`h2.section-title` Breakfast/Lunch/Dinner). Each planned entry is a `div.card.card--plain.entry.planned` with `Magnet Lg`, `h3.t-h3` title (a recipe links to `/recipes/{id}`), `Chip Kind` word, `div.meta` (detail, "Roast guide: …" when there is one, note), and "Had it" `Chip Success` when cooked. Parent actions: for RECIPE not cooked, a form `/plan/entries/{id}/cook` with "Cooked" (or "Cooked & froze" when there is extra); a form `/plan/entries/{id}/delete` with `Button Ghost` "Remove". Options are `div.row.entry.candidate` with a vote form and, for parents, "Pick" (`/choose`) and "Remove". Skipped entries are `p.t-small.muted` "Skipped: {title}{ · reason}". Each slot ends with a parent `Button Ghost Block` "Add {slot}" (add panel link with that date and slot). When a planned recipe has leftovers: `Alert Info` "{DayName}'s leftovers come from this meal: {title} for {n}." All forms use `hx-target="#plan"`.
   - The `.entry.planned` / `.entry.candidate` hook classes survive on the day panel, and `.tile` / `.tonight` are the new hooks.
 
-- [ ] **Step 1: Failing unit tests**
+- [x] **Step 1: Failing unit tests**
 ```csharp
 // PlanModelTests (sample week; today Sat 2026-12-19 unless stated)
 [Fact] Tonight_is_todays_planned_dinner_and_the_rest_are_later_days();     // Tonight.Planned(Dinner)[0].RecipeTitle == "Rosso's Pizza"; RestOfWeek dates == 20..25
@@ -620,8 +620,8 @@ public static class PlanUi
 [Fact] Several_planned_dinners_stack_on_one_tile();        // two .tile__title in one tile
 [Fact] Plan_has_exactly_one_h1();                          // this week with Tonight; other week
 ```
-- [ ] **Step 2: Run to fail; implement** `PlanModel` and `PlanView.Build`, `PlanLoader`, the components, pages, `PlanActionAsync`, the `_day` fragment, `/had` and the CSS. Delete `DayCard`.
-- [ ] **Step 3: Migrate the e2e tests.** Add `PlanUi.RemoveAsync(IPage page, string baseUrl, string date, string title)` (goto `/plan/{week}/day/{date}`, click "Remove" in the `.entry` containing the title, then expect it gone) and `PlanUi.Tile(IPage page, string date)` (`.tile` whose `DayBlock` is that date: give tiles `data-date`). Rewrite `PlanJourneyTests` at 390×844, keeping its five behaviours: combined shopping list, kids vote then a parent picks, planning without JS, the double batch to the freezer and back, and freezer stock without JS. Add:
+- [x] **Step 2: Run to fail; implement** `PlanModel` and `PlanView.Build`, `PlanLoader`, the components, pages, `PlanActionAsync`, the `_day` fragment, `/had` and the CSS. Delete `DayCard`.
+- [x] **Step 3: Migrate the e2e tests.** Add `PlanUi.RemoveAsync(IPage page, string baseUrl, string date, string title)` (goto `/plan/{week}/day/{date}`, click "Remove" in the `.entry` containing the title, then expect it gone) and `PlanUi.Tile(IPage page, string date)` (`.tile` whose `DayBlock` is that date: give tiles `data-date`). Rewrite `PlanJourneyTests` at 390×844, keeping its five behaviours: combined shopping list, kids vote then a parent picks, planning without JS, the double batch to the freezer and back, and freezer stock without JS. Add:
 ```csharp
 [Fact] Tonight_shows_todays_dinner_and_the_morning_after_asks_about_it();
   // plan recipe for PlanUi.Today() dinner (finally: remove): .tonight h1 has the title; (no clock control, so the morning prompt is covered by unit tests)
@@ -629,8 +629,20 @@ public static class PlanUi
 [Fact] The_day_page_works_without_javascript();                         // JS off: /plan/{week}/day/{date}; Cooked → redirect; "Had it" shown
 ```
 Update `ShellJourneyTests`, `KitchenJourneyTests` and `LayoutSweepTests.SweepRecipe` to plan through `PlanUi.PlanAsync` and remove through `PlanUi.RemoveAsync`; assertions on `.entry.planned` on `/plan` become `.tonight` or `PlanUi.Tile`. Add `"/plan/{week}/day/{today}"` to the sweep pages.
-- [ ] **Step 4: Run** the unit filter and `dotnet test tests/Mise.EndToEndTests`: all PASS (diagnostic).
-- [ ] **Step 5: Build, verdicts, commit**: `scripts/test.sh unit` and `scripts/test.sh e2e`. `git commit -m "Phone plan: Tonight card, day tiles, votes, morning prompt and day sheet"` (+ trailer).
+- [x] **Step 4: Run** the unit filter and `dotnet test tests/Mise.EndToEndTests`: all PASS (diagnostic).
+- [x] **Step 5: Build, verdicts, commit**: `scripts/test.sh unit` and `scripts/test.sh e2e`. `git commit -m "Phone plan: Tonight card, day tiles, votes, morning prompt and day sheet"` (+ trailer).
+
+**Notes (Task 7, as built):**
+- `PlanModel`, `DayPlan`, `DayPanelModel`, `PlanLinks` (add/day links, voter names, "n votes so far") and `PlanLoader` live in `Web/PlanModel.cs`; `PlanView.Build` is in `PlanView.cs`. Beyond the interface: `PlanModel.MyName` (marks "(your vote)"; the votes carry the name, so the signed-in name is matched) and `TonightHasRoastGuide` are init properties set by `PlanLoader`, which takes an optional `myName`.
+- `AskAbout` is only computed when the viewed week holds today (the prompt sits above Tonight). It renders "Yes, we did" only, as planned; Task 8 adds "Didn't happen".
+- Tonight with only dinner options (no planned dinner): the card keeps the page's h1 as "Vote for tonight's dinner" and holds the vote buttons (and "Pick" for parents), rather than swapping in a bare `VoteTile`, so the page still has exactly one h1. Copy is mine.
+- An empty week that isn't this week shows only the empty state (no tiles), as `m-plan-empty`; the e2e tests that empty a far-future week expect "Nothing planned yet".
+- A day with no dinner but a breakfast, lunch or skipped meal shows "Nothing yet" with those lines, and links (parents) to the day sheet rather than the add sheet.
+- New shared pieces: `Plan/PlanForm.razor` (every plan action form: antiforgery, hidden `date`, `hx-post`, `hx-target="#plan"`, `hx-swap="outerHTML"`), `Plan/VoteOptions.razor` (the vote buttons, used by the vote tile and Tonight), and `Plan/PlanPage.razor` (loads and renders `PlanBody` for `/plan`, `/plan/{week}/add` and `/plan/{week}/day/{date}`). `WeekPlan.razor` (Task 6's stand-in) is deleted with `DayCard`.
+- Every htmx plan action answers with `PlanBody` and `HX-Replace-Url: /plan/{week}`, so after an action from a panel page the address is the week. A refused add from the open panel under htmx re-renders the panel with the reason (`HX-Retarget: #panel-host`), as the takeaway form does, instead of closing it.
+- The day sheet's option rows use "Vote" / "Your vote" buttons (`aria-pressed`, labelled "Vote for …" / "Take back your vote for …"); the week list uses the big `vote-btn`s.
+- Plain posts now redirect to `/plan/{week}` without a `#d-…` anchor (tiles carry `data-date`, not ids).
+- Added component tests beyond the plan: the recipe Tonight actions, breakfast/lunch/skipped lines, the empty week with "Use soon", the morning prompt, and the day sheet (actions, options, skipped, "Had it"). `PlanSamples.cs` holds the sample week.
 
 ---
 

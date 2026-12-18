@@ -16,7 +16,8 @@
             </form>
         }
 
-        <form method="post" action="/plan/@Model.WeekStart/entries" class="form-stack add-form">
+        <form method="post" action="/plan/@Model.WeekStart/entries" class="form-stack add-form"
+              hx-post="/plan/@Model.WeekStart/entries" hx-target="#plan" hx-swap="outerHTML">
             <AntiforgeryToken />
             <input type="hidden" name="kind" value="@AddMealChoices.KindName(Model.Kind)" />
             @if (Model.Date is { } date)

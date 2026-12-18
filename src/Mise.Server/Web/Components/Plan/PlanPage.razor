@@ -1,0 +1,22 @@
+@* Loads and renders the week's PlanBody for the pages that show it: /plan, and those that open a panel over it. *@
+@inject MiseApiClient Api
+@inject TimeProvider Clock
+@inject IConfiguration Configuration
+
+@if (model is not null)
+{
+    <PlanBody Model="model" />
+}
+
+@code {
+    [Parameter] public string? Week { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public PlanModel? Model { get; set; }
+    [CascadingParameter] public HttpContext HttpContext { get; set; } = null!;
+
+    private PlanModel? model;
+
+    protected override async Task OnInitializedAsync() =>
+        model = Model ?? await PlanLoader.LoadAsync(Api, Week, Weeks.Today(Clock, Configuration), PlanView.IsParent(HttpContext.User), Error,
+            default, SignedIn.Name(HttpContext.User));
+}

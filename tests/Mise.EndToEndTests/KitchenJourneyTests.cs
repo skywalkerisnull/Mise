@@ -44,15 +44,13 @@ public class KitchenJourneyTests(E2eFixture fixture)
 
         // Plan it for tonight, and the zucchinis are already ticked on the shopping list.
         await match.Locator("button:has-text('Plan for tonight')").ClickAsync();
-        await Expect(page.Locator(".entry.planned", new() { HasText = $"Fritters {tag}" })).ToHaveCountAsync(1);
-        await page.ClickAsync("a:has-text('Shopping list')");
+        await Expect(page.Locator(".tonight", new() { HasText = $"Fritters {tag}" })).ToHaveCountAsync(1);
+        await page.GotoAsync(fixture.BaseUrl + "/shopping");
         await Expect(page.Locator(".shopping-items.have .shopping-item", new() { HasText = veg })).ToContainTextAsync("in the garden");
         await Expect(page.Locator(".shopping-items:not(.have) .shopping-item", new() { HasText = $"feta{tag}" })).ToHaveCountAsync(1);
 
         // Remove the plan again so other tests' shopping lists for this week are unaffected.
-        await page.GotoAsync(fixture.BaseUrl + "/plan");
-        await page.Locator(".entry.planned", new() { HasText = $"Fritters {tag}" }).Locator("button:has-text('Remove')").ClickAsync();
-        await Expect(page.Locator(".entry.planned", new() { HasText = $"Fritters {tag}" })).ToHaveCountAsync(0);
+        await PlanUi.RemoveAsync(page, fixture.BaseUrl, PlanUi.Today(), $"Fritters {tag}");
     }
 
     [Fact]

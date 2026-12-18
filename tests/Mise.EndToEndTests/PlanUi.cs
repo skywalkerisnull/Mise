@@ -41,4 +41,20 @@ public static class PlanUi
         await panel.Locator($"button[name=mode][value={mode}]").ClickAsync();
         await page.WaitForURLAsync(u => new Uri(u).AbsolutePath == $"/plan/{week}");
     }
+    /// <summary>The week list's tile (or tiles: a vote tile too) for <paramref name="date"/> (yyyy-MM-dd).</summary>
+    public static ILocator Tile(IPage page, string date) => page.Locator($".week-tiles .tile[data-date='{date}']");
+
+    /// <summary>The day sheet or page, open.</summary>
+    public static ILocator DayPanel(IPage page) => page.Locator("dialog[open]#day-panel");
+
+    /// <summary>Removes the planned meal or option titled <paramref name="title"/> through the day page.</summary>
+    public static async Task RemoveAsync(IPage page, string baseUrl, string date, string title)
+    {
+        await page.GotoAsync($"{baseUrl}/plan/{WeekOf(date)}/day/{date}");
+        var entry = DayPanel(page).Locator(".entry", new() { HasTextString = title });
+        await entry.First.GetByRole(AriaRole.Button, new() { Name = "Remove" }).ClickAsync();
+        await Expect(DayPanel(page)).ToHaveCountAsync(0); // htmx swapped the plan and closed it, or the post redirected
+        await page.GotoAsync($"{baseUrl}/plan/{WeekOf(date)}/day/{date}");
+        await Expect(DayPanel(page).Locator(".entry", new() { HasTextString = title })).ToHaveCountAsync(0);
+    }
 }
