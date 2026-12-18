@@ -709,6 +709,7 @@ Update `ShellJourneyTests`, `KitchenJourneyTests` and `LayoutSweepTests.SweepRec
 - The day sheet shows "Move" for every planned meal and "Didn't happen" for those not yet had; the morning prompt adds "Didn't happen" beside "Yes, we did".
 - Done shopping lives inside `ShoppingListView` (`#shopping-list`) so the htmx post swaps it in place. Children see the "Shopped …" line but no buttons. `Weeks.LocalDate` turns the shopped time into the household's date.
 - Added component tests beyond the plan (`Ui/DidntHappenPanelTests.cs`: move/vote consequences, swap card, leftovers/skip, Move to…, Done shopping) and entry-point assertions in `PlanComponentTests`. The e2e skip test plans a second meal in its week, because a week holding only skipped meals shows the empty state rather than tiles.
+- `dotnet build Mise.slnx`: 0 warnings, 0 errors; no proto change. `scripts/test.sh unit` (launch 4516077559650649401) and `scripts/test.sh e2e` (launch 1138567065824766203), `meridian.git.sut-sha` c3f876e1…: both `RESULT: NO VERDICT` (no Meridian project `mise` for the key), so there is no verdict for this task.
 
 ---
 
