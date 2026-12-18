@@ -52,9 +52,12 @@ public sealed record DidntHappenModel(
     DateOnly? To,
     IReadOnlyList<NightOption> Nights,
     MealEntry? SwapWith,
+    DateOnly? SwapTo,
+    string? SwapNote,
     bool ClosesVote,
     IReadOnlyList<MealEntry> Leftovers,
     IReadOnlyList<(AlertTone Tone, string Text)> Consequences,
+    bool Refused,
     DateOnly Today)
 {
     public const string Move = "move";
@@ -83,7 +86,7 @@ public sealed record DidntHappenModel(
     public NightOption? Selected => Nights.FirstOrDefault(n => n.Date == To);
 
     /// <summary>Whether the main button can be pressed: a skip needs nothing, a move or leftovers a night.</summary>
-    public bool Ready => What == Skip ? Leftovers.Count == 0 : To is not null;
+    public bool Ready => What == Skip ? Leftovers.Count == 0 : To is not null && !Refused;
 
     /// <summary>"Move roast to Thursday 24", "Swap roast and bolognese", "Plan leftovers for Monday 21" or "Skip Rolled rib eye roast".</summary>
     public string Action => What switch
@@ -92,9 +95,6 @@ public sealed record DidntHappenModel(
         TurnIntoLeftovers => To is { } d ? $"Plan leftovers for {MealText.DayAndDate(d)}" : "Plan leftovers",
         _ => To is { } to ? MoveText.MoveButton(Entry, to, SwapWith) : "Move it",
     };
-
-    /// <summary>Where the swapped meal goes: the meal's old night, or (once that has passed) the next free one.</summary>
-    public string SwapBackTo => Date >= Today ? MealText.DayAndDate(Date) : "the next night with no dinner";
 
     public static DidntHappenModel Build(string weekStart, MealEntry entry, IReadOnlyList<DayPlan> days, string? what, DateOnly? to, DateOnly today, bool weekShopped)
     {
@@ -123,7 +123,10 @@ public sealed record DidntHappenModel(
             .ToList();
 
         MealEntry? swapWith = null;
+        DateOnly? swapTo = null;
+        string? swapNote = null;
         var closesVote = false;
+        string? refusal = null;
         IReadOnlyList<(AlertTone, string)> consequences = [];
         if (chosen == Move && selected is not null)
         {
@@ -133,11 +136,65 @@ public sealed record DidntHappenModel(
                 swapWith = day?.Planned(entry.Slot).FirstOrDefault(e => e.Id != entry.Id && e.LeftoversOfEntryId != entry.Id);
             }
 
-            closesVote = day is not null && day.Options(entry.Slot).Count > 0;
-            consequences = MoveText.Consequences(entry, selected.Date, leftovers, weekShopped, closesVote);
+            // Ask the planner the server moves with, so the panel names the night a swapped meal really goes to
+            // and every vote the move closes, there as well as on the chosen night.
+            var (plan, keys, refused) = PlanMove(entry, selected.Date, swapWith is not null, days, today);
+            refusal = refused;
+            var closedOn = plan is null
+                ? (day is not null && day.Options(entry.Slot).Count > 0 ? [selected.Date] : new HashSet<DateOnly>())
+                : days.Where(x => x.Entries.Any(e => plan.ClosedCandidates.Contains(keys(e.Id)))).Select(x => x.Date).ToHashSet();
+            closesVote = closedOn.Contains(selected.Date);
+
+            if (swapWith is not null && plan is not null)
+            {
+                swapTo = plan.Moves.FirstOrDefault(m => m.Id == keys(swapWith.Id))?.Date;
+                if (swapTo is { } night && from < today)
+                {
+                    swapNote = $"{MealText.DayName(from)} has passed, so the {MoveText.Short(swapWith)} goes to the next night with no dinner planned."
+                        + (night != selected.Date && closedOn.Contains(night) ? $" {MealText.DayName(night)}'s vote closes." : "");
+                }
+            }
+
+            var lines = MoveText.Consequences(entry, selected.Date, leftovers, weekShopped, closesVote).ToList();
+            if (refusal is not null) lines.Add((AlertTone.Warn, refusal));
+            consequences = lines;
         }
 
-        return new DidntHappenModel(weekStart, entry, chosen, selected?.Date, nights, swapWith, closesVote, leftovers, consequences, today);
+        return new DidntHappenModel(weekStart, entry, chosen, selected?.Date, nights, swapWith, swapTo, swapNote, closesVote, leftovers, consequences,
+            refusal is not null, today);
+    }
+
+    /// <summary>
+    /// What <see cref="MovePlanner"/> makes of the move over <paramref name="days"/>, with the key it gave each entry id
+    /// (ids that aren't GUIDs get one); or the reason it refuses.
+    /// </summary>
+    private static (MovePlan? Plan, Func<string, Guid> Key, string? Refusal) PlanMove(MealEntry entry, DateOnly to, bool swap,
+        IReadOnlyList<DayPlan> days, DateOnly today)
+    {
+        var made = new Dictionary<string, Guid>(StringComparer.Ordinal);
+        Guid Key(string id)
+        {
+            if (Guid.TryParse(id, out var g)) return g;
+            if (!made.TryGetValue(id, out g)) made[id] = g = Guid.NewGuid();
+            return g;
+        }
+
+        var items = days.SelectMany(d => d.Entries)
+            .Where(e => e.Status is MealEntryStatus.Planned or MealEntryStatus.Candidate)
+            .DistinctBy(e => e.Id)
+            .Where(e => Weeks.TryParse(e.Date, out _))
+            .Select(e => new PlanItem(Key(e.Id), Weeks.TryParse(e.Date, out var d) ? d : default, e.Slot, e.Kind, e.Status,
+                string.IsNullOrEmpty(e.LeftoversOfEntryId) ? null : Key(e.LeftoversOfEntryId)))
+            .ToList();
+        var titles = days.SelectMany(d => d.Entries).DistinctBy(e => e.Id).ToDictionary(e => Key(e.Id), e => e.RecipeTitle);
+        try
+        {
+            return (MovePlanner.Plan(Key(entry.Id), to, entry.Slot, swap, items, today, titles), Key, null);
+        }
+        catch (MoveRefusedException refused)
+        {
+            return (null, Key, refused.Message);
+        }
     }
 
     /// <summary>Null when the entry is not a planned meal in the week of <paramref name="weekText"/> or the one before.</summary>
@@ -155,6 +212,10 @@ public sealed record DidntHappenModel(
         await cache.GetAsync(from.AddDays(LeftoversRules.FridgeDays));
         await cache.GetAsync(first);
         await cache.GetAsync(first.AddDays(6));
+        // A swap from a night that has passed sends the other meal to the first free night in the next fortnight.
+        await cache.GetAsync(today);
+        await cache.GetAsync(today.AddDays(7));
+        await cache.GetAsync(today.AddDays(MovePlanner.FreeNightSearchDays - 1));
         var shopped = Weeks.TryParse(entry.ShoppingWeek, out var shoppingWeek) && (await cache.GetAsync(shoppingWeek)).ShoppedTime is not null;
 
         return Build(Weeks.ToText(weekStart), entry, cache.Days(), what, Weeks.TryParse(toText, out var to) ? to : null, today, shopped);

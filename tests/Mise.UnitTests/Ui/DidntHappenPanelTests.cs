@@ -78,10 +78,44 @@ public class DidntHappenPanelTests
         var card = root.QuerySelector("section.card.card--outline.swap-card")!;
         Assert.Equal("Swap with Spaghetti bolognese?", card.QuerySelector("h2")!.TextContent);
         Assert.Contains("Rolled rib eye roast moves to Tuesday 22", card.TextContent);
-        Assert.Contains("Spaghetti bolognese moves to the next night with no dinner", card.TextContent); // Sunday has passed
+        // Sunday has passed, so the bolognese goes where the move will put it: the first free night, here tonight
+        // (the rolls move on to Wednesday with the roast).
+        Assert.Contains("Spaghetti bolognese moves to Monday 21", card.TextContent);
+        Assert.Equal("Sunday has passed, so the bolognese goes to the next night with no dinner planned.",
+            card.QuerySelector("p.t-small.muted")!.TextContent.Trim());
         var post = root.QuerySelector("form[method=post]")!;
         Assert.Equal("true", post.QuerySelector("input[name=swap]")!.GetAttribute("value"));
         Assert.Equal("Swap roast and bolognese", post.QuerySelector("button")!.TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task A_swap_names_the_free_night_and_warns_its_vote_closes()
+    {
+        // With tonight taken, the next night with no dinner planned is Thursday, which has a vote on.
+        var week = Week();
+        week.Entries.Add(Entry("curry", "2026-12-21", "Chicken curry", Mise.Contracts.Plans.V1.MealKind.Recipe));
+        var days = PlanView.Build(week, null, Monday, true, [], null).Days;
+        var model = DidntHappenModel.Build(WeekStart, week.Entries.Single(e => e.Id == "roast"), days, null, new DateOnly(2026, 12, 22), Monday, true);
+
+        var root = await RenderAsync(model);
+
+        var card = root.QuerySelector("section.swap-card")!;
+        Assert.Contains("Spaghetti bolognese moves to Thursday 24", card.TextContent);
+        Assert.Equal("Sunday has passed, so the bolognese goes to the next night with no dinner planned. Thursday's vote closes.",
+            card.QuerySelector("p.t-small.muted")!.TextContent.Trim());
+        Assert.NotNull(root.QuerySelector("form[method=post][action='/plan/entries/roast/move']"));
+    }
+
+    [Fact]
+    public async Task A_swap_onto_a_night_that_has_not_passed_goes_back_to_the_old_night()
+    {
+        var model = Model("bolognese", to: new DateOnly(2026, 12, 23));
+
+        var root = await RenderAsync(model);
+
+        var card = root.QuerySelector("section.swap-card")!;
+        Assert.Contains("Beef and barley soup moves to Tuesday 22", card.TextContent);
+        Assert.Null(card.QuerySelector("p.t-small.muted"));
     }
 
     [Fact]

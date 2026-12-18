@@ -130,6 +130,26 @@ public class MealPlanMoveApiTests(MiseFixture fixture)
     }
 
     [Fact]
+    public async Task An_option_moved_out_of_a_shopped_week_is_bought_in_its_new_week_once_chosen()
+    {
+        var parent = await fixture.ApiClientAsync("parent");
+        var saturday = FreshSaturday();
+        var next = saturday.AddDays(7);
+        var tag = Tag();
+        var option = await PlanAsync(parent, saturday.AddDays(4),
+            await RecipeAsync(parent, $"Laksa {tag}", new { name = $"noodles{tag}", quantity = 200.0, unit = "g" }), "MEAL_ENTRY_STATUS_CANDIDATE");
+        await ReadAsync(await parent.PostAsJsonAsync($"/v1/weeks/{D(saturday)}/shopping-list:shopped", new { shopped = true }, Ct));
+
+        // An option was never bought, so it follows its new date rather than staying on the shopped list.
+        var moved = await ReadAsync(await MoveAsync(parent, option, next.AddDays(4)));
+        Assert.Equal(D(next), Text(moved, "shoppingWeek"));
+
+        await ReadAsync(await parent.PostAsJsonAsync($"/v1/meal-entries/{option}:choose", new { }, Ct));
+        Assert.DoesNotContain($"noodles{tag}", await ListKeysAsync(parent, saturday));
+        Assert.Contains($"noodles{tag}", await ListKeysAsync(parent, next));
+    }
+
+    [Fact]
     public async Task Swap_moves_the_whole_slot()
     {
         var parent = await fixture.ApiClientAsync("parent");

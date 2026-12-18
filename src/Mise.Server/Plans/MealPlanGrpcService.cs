@@ -226,6 +226,8 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
             .Where(m => m.Id != entry.Id && m.Date == entry.Date && m.Slot == entry.Slot && m.Status == Candidate)
             .ExecuteDeleteAsync(context.CancellationToken);
         entry.Status = Planned;
+        // An option was never bought for: once chosen it's bought in its own week.
+        entry.ShoppingWeek = Weeks.StartOf(entry.Date);
         entry.Votes.Clear();
         await db.SaveChangesAsync(context.CancellationToken);
         await tx.CommitAsync(context.CancellationToken);
@@ -412,8 +414,9 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
                         .ExecuteDeleteAsync(ct);
                 }
 
-                // A meal stays on the list it was bought on; otherwise it's bought for in its new week.
-                row.ShoppingWeek = ShoppingWeeks.AfterMove(row.ShoppingWeek, move.Date, shopped.Contains(row.ShoppingWeek));
+                // A bought meal stays on the list it was bought on; otherwise it's bought for in its new week.
+                row.ShoppingWeek = ShoppingWeeks.AfterMove(row.ShoppingWeek, move.Date, shopped.Contains(row.ShoppingWeek),
+                    ShoppingWeeks.IsBought((MealKind)row.Kind, (MealEntryStatus)row.Status));
                 row.Date = move.Date;
                 row.Slot = (short)move.Slot;
             }

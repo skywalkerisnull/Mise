@@ -30,14 +30,18 @@
             <noscript><Button Variant="ButtonVariant.Secondary" Block="true">Show what changes</Button></noscript>
         </form>
 
-        @if (Model.SwapWith is { } other && Model.To is { } to)
+        @if (Model.SwapWith is { } other && Model.To is { } to && Model.SwapTo is { } back)
         {
             <section class="card card--outline swap-card" aria-labelledby="swap-title">
                 <h2 id="swap-title" class="t-h3">Swap with @other.RecipeTitle?</h2>
                 <div class="list swap-card__lines">
                     <div class="swap-card__line"><Magnet Icon="MealText.Icon(Model.Entry.Kind)" Kind="MealText.Tone(Model.Entry.Kind)" Size="UiSize.Sm" /><span><b>@Model.Entry.RecipeTitle</b> moves to @MealText.DayAndDate(to)</span></div>
-                    <div class="swap-card__line"><Magnet Icon="MealText.Icon(other.Kind)" Kind="MealText.Tone(other.Kind)" Size="UiSize.Sm" /><span><b>@other.RecipeTitle</b> moves to @Model.SwapBackTo</span></div>
+                    <div class="swap-card__line"><Magnet Icon="MealText.Icon(other.Kind)" Kind="MealText.Tone(other.Kind)" Size="UiSize.Sm" /><span><b>@other.RecipeTitle</b> moves to @MealText.DayAndDate(back)</span></div>
                 </div>
+                @if (Model.SwapNote is { } note)
+                {
+                    <p class="t-small muted">@note</p>
+                }
             </section>
         }
 
