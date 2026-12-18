@@ -713,7 +713,7 @@ Specifics (the plan *redesign*, Tonight card, add sheet and kinds are phase 2; h
 
 - Denied (`m-denied`): `EmptyState IsPageTitle Icon=Warning Title="You can't do that"` + existing text + `Button Href="/plan" Variant=Secondary` "Back to the plan" — keep the h1 text (RecipeJourneyTests:127 asserts it). NotFound (`d-notfound`): `EmptyState IsPageTitle Title="Nothing here"` + text + `Button Href="/plan"` "Back to the plan". (Link target changes from /recipes to /plan, matching the renders; no test depends on it.)
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 `StylesheetTests`:
 ```csharp
@@ -731,19 +731,26 @@ public static TheoryData<string> Pages => ["/plan", "/recipes", "/recipes/new", 
 [Theory, MemberData(nameof(Pages))] Every_page_renders_dark(string path)
 // cookie mise-theme=dark: html[data-theme=dark]; computed body background "rgb(15, 18, 32)".
 ```
-- [ ] **Step 2: Run to see them fail** — unit filter `StylesheetTests` → FAIL (old files exist); e2e filter `LayoutSweepTests` → FAIL wherever a page overflows or a target is small.
-- [ ] **Step 3: Restyle Denied and NotFound; delete `tokens.css` and `site.css`; drop their links from `App.razor`.**
-- [ ] **Step 4: Fix whatever the sweep finds** in `mise.css` (e.g. `overflow-wrap: anywhere` on long titles, wrapping toolbars, `.btn--sm` targets) or the page markup. No inline styles.
-- [ ] **Step 5: Run everything and build** — `dotnet build Mise.slnx` clean; `buf lint` clean (no proto change expected); `dotnet test tests/Mise.UnitTests`, `tests/Mise.IntegrationTests`, `tests/Mise.EndToEndTests` all PASS locally (diagnostic only).
-- [ ] **Step 6: Verdicts**
+- [x] **Step 2: Run to see them fail** — unit filter `StylesheetTests` → FAIL (old files exist); e2e filter `LayoutSweepTests` → FAIL wherever a page overflows or a target is small.
+- [x] **Step 3: Restyle Denied and NotFound; delete `tokens.css` and `site.css`; drop their links from `App.razor`.**
+- [x] **Step 4: Fix whatever the sweep finds** in `mise.css` (e.g. `overflow-wrap: anywhere` on long titles, wrapping toolbars, `.btn--sm` targets) or the page markup. No inline styles.
+- [x] **Step 5: Run everything and build** — `dotnet build Mise.slnx` clean; `buf lint` clean (no proto change expected); `dotnet test tests/Mise.UnitTests`, `tests/Mise.IntegrationTests`, `tests/Mise.EndToEndTests` all PASS locally (diagnostic only).
+- [x] **Step 6: Verdicts**
 
 Run `scripts/test.sh all`. Report each tier's VERDICT block (launch id, `meridian.git.sut-sha`, `results:` line, `RESULT:`), or "no verdict" for any tier without one. Do not substitute any local reading.
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add -A src/Mise.Server tests
 git commit -m "Finish phase 1: restyle Denied and NotFound, remove tokens.css and site.css, whole-app layout sweep" -m "<trailer lines>"
 ```
+
+**Notes (Task 9, as built):**
+- Step 2's red: the unit filter failed as expected (`Only_mise_css_remains`, and the colour guard once its `LegacyFiles` exemption went). The e2e sweep was already green before the deletions (mise.css loads last and the earlier tasks had fixed overflow and targets), so it stands as a regression guard rather than a red test. `No_page_uses_legacy_classes` also passed on first run: Tasks 7–8 had already cleared every component.
+- The sweep's recipe (roast guide, planned for today's dinner) lives in a class fixture, `LayoutSweepTests.SweepRecipe`, that takes it off the plan when the sweep ends. Leaving it planned put "2 to buy" on the Shopping tab and broke `ShellJourneyTests.Phone_has_a_tab_bar_and_a_more_page` (its tab labels assume an empty list).
+- NotFound's text adds the render's "The link may be old, or the recipe was deleted." The h1 stays "Nothing here" (`ShellJourneyTests` asserts it); the render's "We couldn't find that page" is left for a later copy pass.
+- mise.css lost the shims that only cancelled site.css (`.timeline > .steplist__item` and the hook-class block in the plan/kitchen section); nothing else needed fixing.
+- `scripts/test.sh all`, `meridian.git.sut-sha` 904d03eb…: unit launch 490112456049928258, integration launch 2326716045459433008, e2e launch 2790661734366397919; each `results: none`, `RESULT: NO VERDICT` (execution unattributed: no Meridian project `mise` for the key). There is no verdict for this task, or for phase 1.
 
 ---
 
