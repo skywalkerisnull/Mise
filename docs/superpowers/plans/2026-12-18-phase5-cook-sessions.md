@@ -440,6 +440,10 @@ tests/Mise.EndToEndTests/     CookStartJourneyTests, CookModeJourneyTests, CookL
   is first exercised by Task 8's e2e journey. Add it there if the handshake reports "WebSockets request was expected".
 - `Microsoft.AspNetCore.SignalR.Client` 11.0.1 (test project only); `MiseFixture.TokenForAsync(role)` added.
 - `dotnet build Mise.slnx`: 0 warnings, 0 errors. No proto changed, so `buf` was not re-run.
+- Verdict, at commit `b091578` (`meridian.git.sut-sha`
+  b0915786f6bcb48306c496e3636eb08f74d6801c6e85052e1d72560a5977718e): `scripts/test.sh integration`, launch
+  1284368061032337509, `RESULT: NO VERDICT`. The key still has no `mise` Meridian project, so the evidence cannot be
+  read: **no verdict**. No unit code changed, so the unit tier was not re-run.
 
 ---
 
