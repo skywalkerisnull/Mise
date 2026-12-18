@@ -368,7 +368,6 @@ html.mise body { background: var(--bg); color: var(--ink); }
 .roast-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: var(--s3); }
 .stat { display: flex; flex-direction: column; gap: 2px; } .stat__value { font-size: 20px; font-weight: 800; }
 .roast-timeline { display: flex; flex-direction: column; gap: var(--s3); }
-.timeline > .steplist__item { display: flex; border-left: 0; background: var(--surface); } /* site.css's .timeline li until Task 9 removes it */
 .timeline li.current { background: var(--card); border: 2px solid var(--outline); }
 .timeline li.done { opacity: 0.6; } .timeline li.done .steplist__text { text-decoration: line-through; }
 .steplist__left { flex: none; color: var(--muted); font-weight: 700; }
@@ -405,17 +404,6 @@ ul.list { list-style: none; margin: 0; padding: 0; }
 .item-amount { flex: none; font-weight: 700; }
 .chip.check-label:has(input:checked) { background: var(--tint); }
 .match .tags { align-items: center; }
-/* site.css still styles these hook classes until Task 9 deletes it */
-.day { border: 0; box-shadow: none; } .day.card--outline { border: 2px solid var(--outline); }
-.day h2 { margin: 0; }
-.slot h3 { text-transform: none; letter-spacing: normal; }
-.shopping-items { background: transparent; border: 0; border-radius: 0; }
-.shopping-item { display: block; padding: 0; }
-.freezer-item, .pantry-item { border-bottom: 0; }
-.check { min-height: 0; }
-.chip:not(.chip--tap) { min-height: 0; } .chip:not(.chip--outline) { border: 0; } .chip:not(.chip--tap):not(button) { cursor: auto; }
-.match-form { padding: 0; margin: 0; }
-.add-entry { flex-wrap: nowrap; align-items: stretch; } .add-entry select { flex: none; }
 
 /* Cook mode */
 .progress { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }

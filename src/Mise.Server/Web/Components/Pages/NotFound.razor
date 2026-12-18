@@ -1,7 +1,7 @@
 @page "/not-found"
 @attribute [AllowAnonymous]
 <PageTitle>Not found · Mise</PageTitle>
-<section class="empty">
-    <h1>Nothing here</h1>
-    <p>That page doesn't exist. <a href="/recipes">Back to the recipes</a>.</p>
-</section>
+<EmptyState IsPageTitle="true" Title="Nothing here">
+    <ChildContent>That page doesn't exist. The link may be old, or the recipe was deleted.</ChildContent>
+    <Actions><Button Href="/plan">Back to the plan</Button></Actions>
+</EmptyState>

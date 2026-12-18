@@ -1,0 +1,120 @@
+using Microsoft.Playwright;
+using static Microsoft.Playwright.Assertions;
+
+namespace Mise.EndToEndTests;
+
+/// <summary>
+/// Every page, swept for the layout rules: it fits a 320 px phone with 44 px touch targets, has exactly one
+/// visible h1 on phone and desktop, and renders the dark theme from the cookie.
+/// </summary>
+[Collection(E2eCollection.Name)]
+public class LayoutSweepTests(E2eFixture fixture, LayoutSweepTests.SweepRecipe recipe) : IClassFixture<LayoutSweepTests.SweepRecipe>
+{
+    public static TheoryData<string> Pages =>
+    [
+        "/plan", "/recipes", "/recipes/new", "/recipes/{id}", "/recipes/{id}/edit", "/recipes/{id}/prep", "/cook",
+        "/pantry", "/freezer", "/shopping", "/roasts", "/roasts/new", "/more", "/denied", "/not-found",
+    ];
+
+    private const string TouchTargets = ".btn, .btn-icon, .tabbar a, .chip--tap, .switch-tap";
+
+    [Theory, MemberData(nameof(Pages))]
+    public async Task Every_page_fits_a_320px_phone(string path)
+    {
+        var page = await fixture.SignInAsync("ashley", width: 320, height: 640);
+        await OpenAsync(page, path);
+
+        var scrollWidth = await page.EvaluateAsync<int>("document.documentElement.scrollWidth");
+        Assert.True(scrollWidth <= 320, $"{path} scrolls sideways: {scrollWidth}px wide");
+
+        var small = new List<string>();
+        foreach (var target in await page.Locator(TouchTargets).AllAsync())
+        {
+            if (!await target.IsVisibleAsync()) continue;
+            var box = await target.BoundingBoxAsync();
+            if (box is null || box.Height >= 44) continue;
+            var label = await target.EvaluateAsync<string>(
+                "e => `${e.tagName.toLowerCase()}.${[...e.classList].join('.')} \"${(e.getAttribute('aria-label') ?? e.textContent ?? '').trim()}\"`");
+            small.Add($"{label}: {box.Height}px");
+        }
+
+        Assert.True(small.Count == 0, $"{path}: targets under 44px tall: {string.Join("; ", small)}");
+    }
+
+    [Theory, MemberData(nameof(Pages))]
+    public async Task Every_page_has_one_h1_in_both_layouts(string path)
+    {
+        foreach (var (width, height) in new[] { (390, 844), (1280, 800) })
+        {
+            var page = await fixture.SignInAsync("ashley", width: width, height: height);
+            await OpenAsync(page, path);
+            await Expect(page.Locator("h1:visible")).ToHaveCountAsync(1);
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [Theory, MemberData(nameof(Pages))]
+    public async Task Every_page_renders_dark(string path)
+    {
+        var page = await fixture.SignInAsync("ashley");
+        await page.Context.AddCookiesAsync([new() { Name = "mise-theme", Value = "dark", Url = fixture.BaseUrl }]);
+        await OpenAsync(page, path);
+
+        await Expect(page.Locator("html")).ToHaveAttributeAsync("data-theme", "dark");
+        var background = await page.EvaluateAsync<string>("getComputedStyle(document.body).backgroundColor");
+        Assert.Equal("rgb(15, 18, 32)", background);
+    }
+
+    private async Task OpenAsync(IPage page, string path) =>
+        await page.GotoAsync(fixture.BaseUrl + path.Replace("{id}", recipe.Id, StringComparison.Ordinal));
+
+    /// <summary>One recipe with a roast guide, planned for dinner today, so every page has something on it. Its
+    /// ingredients are tagged so no other test's list counts them, and it comes off the plan when the sweep ends
+    /// so the shopping count other tests see is unchanged.</summary>
+    public sealed class SweepRecipe(E2eFixture fixture) : IAsyncLifetime
+    {
+        public string Id { get; private set; } = "";
+        private string title = "";
+
+        public async ValueTask InitializeAsync()
+        {
+            var page = await fixture.SignInAsync("ashley");
+            title = $"Sweep roast with a deliberately long title to wrap {Guid.NewGuid().ToString("N")[..6]}";
+            var tag = title[^6..];
+            await page.GotoAsync(fixture.BaseUrl + "/recipes/new");
+            await page.FillAsync("#title", title);
+            await page.FillAsync("#servings", "6");
+            await page.FillAsync("#ingredients", $"2 kg rolled rib eye{tag}\n1 tbsp olive oil{tag}");
+            await page.FillAsync("#steps", "Season the beef.\nRoast it.");
+            await page.FillAsync("#tags", "roast, Sunday");
+            await page.Locator("#roast").SelectOptionAsync(new SelectOptionValue { Label = "Beef: rolled rib eye / scotch fillet roast" });
+            await page.ClickAsync("button:has-text('Save recipe')");
+            await Expect(page.Locator("h1")).ToHaveTextAsync(title);
+            Id = new Uri(page.Url).AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries)[1];
+
+            await page.GotoAsync(fixture.BaseUrl + "/plan");
+            var form = page.Locator($"#d-{TodayInBrisbane()} .slot-dinner form.add-entry");
+            await form.Locator("select[name=meal]").SelectOptionAsync(new SelectOptionValue { Label = title });
+            await form.Locator("button:has-text('Plan')").ClickAsync();
+            await Expect(Entry(page)).ToHaveCountAsync(1);
+            await page.Context.CloseAsync();
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            var page = await fixture.SignInAsync("ashley");
+            await page.GotoAsync(fixture.BaseUrl + "/plan");
+            await Entry(page).Locator("button:has-text('Remove')").ClickAsync();
+            await Expect(Entry(page)).ToHaveCountAsync(0);
+            await page.Context.CloseAsync();
+        }
+
+        private ILocator Entry(IPage page) => page.Locator(".entry.planned", new() { HasText = title });
+
+        private static string TodayInBrisbane()
+        {
+            var zone = TimeZoneInfo.FindSystemTimeZoneById("Australia/Brisbane");
+            return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, zone).DateTime).ToString("yyyy-MM-dd");
+        }
+    }
+}

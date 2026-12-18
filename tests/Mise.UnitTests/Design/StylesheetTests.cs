@@ -12,13 +12,6 @@ public partial class StylesheetTests
 {
     private const string StylesheetPath = "src/Mise.Server/wwwroot/css/mise.css";
 
-    /// <summary>The old stylesheets, still loaded until the last restyle task deletes them.</summary>
-    private static readonly HashSet<string> LegacyFiles = new(StringComparer.Ordinal)
-    {
-        "src/Mise.Server/wwwroot/css/site.css",
-        "src/Mise.Server/wwwroot/css/tokens.css",
-    };
-
     private static string Css => StripComments(File.ReadAllText(RepoPaths.Of(StylesheetPath)));
 
     [Fact]
@@ -30,7 +23,7 @@ public partial class StylesheetTests
                 .Where(f => Path.GetFileName(f) != "htmx.min.js"))
             .Concat(Directory.EnumerateFiles(Path.Combine(server, "Web", "Components"), "*.razor", SearchOption.AllDirectories))
             .Select(f => Path.GetRelativePath(RepoPaths.Root, f).Replace(Path.DirectorySeparatorChar, '/'))
-            .Where(f => f != StylesheetPath && !LegacyFiles.Contains(f))
+            .Where(f => f != StylesheetPath)
             .ToList();
 
         var offenders = files
@@ -109,28 +102,29 @@ public partial class StylesheetTests
     };
 
     [Fact]
-    public void Recipe_pages_use_no_legacy_classes()
+    public void Only_mise_css_remains()
     {
-        string[] files =
-        [
-            "Pages/RecipeList.razor", "Pages/RecipeView.razor", "Pages/RecipeEdit.razor", "Pages/RecipePrep.razor",
-            "Pages/Roasts.razor", "Pages/RoastEdit.razor", "Partials/RecipeResults.razor", "Partials/IngredientList.razor",
-            "Partials/IngredientPreview.razor", "Partials/StartPrepping.razor",
-        ];
+        var server = RepoPaths.Of("src/Mise.Server");
+        var sheets = Directory.EnumerateFiles(Path.Combine(server, "wwwroot", "css"))
+            .Select(Path.GetFileName)
+            .ToList();
+        Assert.Equal(["mise.css"], sheets);
 
-        AssertNoLegacyClasses(files);
+        var app = File.ReadAllText(Path.Combine(server, "Web", "Components", "App.razor"));
+        var links = StylesheetLink().Matches(app).Select(m => m.Groups[1].Value).ToList();
+        Assert.Equal(["css/mise.css"], links);
     }
 
     [Fact]
-    public void Plan_and_kitchen_pages_use_no_legacy_classes()
+    public void No_page_uses_legacy_classes()
     {
-        string[] files =
-        [
-            "Pages/Plan.razor", "Pages/Shopping.razor", "Pages/Freezer.razor", "Pages/Pantry.razor", "Pages/Cook.razor",
-            "Partials/DayCard.razor", "Partials/ShoppingListView.razor", "Partials/FreezerList.razor",
-            "Partials/PantryList.razor",
-        ];
+        var components = RepoPaths.Of("src/Mise.Server/Web/Components");
+        var files = Directory.EnumerateFiles(components, "*.razor", SearchOption.AllDirectories)
+            .Select(f => Path.GetRelativePath(components, f).Replace(Path.DirectorySeparatorChar, '/'))
+            .Order(StringComparer.Ordinal)
+            .ToList();
 
+        Assert.NotEmpty(files);
         AssertNoLegacyClasses(files);
     }
 
@@ -201,6 +195,9 @@ public partial class StylesheetTests
 
     [GeneratedRegex("class=\"([^\"@]*)\"")]
     private static partial Regex LiteralClass();
+
+    [GeneratedRegex("<link rel=\"stylesheet\" href=\"([^\"]*)\"")]
+    private static partial Regex StylesheetLink();
 
     [GeneratedRegex(@"/\*.*?\*/", RegexOptions.Singleline)]
     private static partial Regex Comment();
