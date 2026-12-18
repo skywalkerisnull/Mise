@@ -421,7 +421,7 @@ Run to fail, implement, PASS.
   `MiseApiClient.ListFoodWarningsAsync(IEnumerable<string> recipeIds, IEnumerable<string>? personIds)`.
 - Entry warnings: `MealServings` returns warnings alongside `Eating` (loading ingredients for the recipes involved); TAKEAWAY and recipe-less freezer meals have none.
 
-- [ ] **Step 1: Unit tests**
+- [x] **Step 1: Unit tests**
 
 ```csharp
 [Fact] public void Plurals_and_case_are_ignored();                   // "Peanuts" vs ["peanut butter", "crushed peanuts", "chicken"] → one ALLERGY listing both
@@ -432,8 +432,8 @@ Run to fail, implement, PASS.
 [Fact] public void No_foods_or_no_ingredients_no_warnings();
 ```
 Run to fail, implement, PASS.
-- [ ] **Step 2: Proto, handler, entry warnings, client.** `buf lint`, `buf breaking`.
-- [ ] **Step 3: Integration tests**
+- [x] **Step 2: Proto, handler, entry warnings, client.** `buf lint`, `buf breaking`.
+- [x] **Step 3: Integration tests**
 
 ```csharp
 // FoodWarningsApiTests (food words carry the tag: "zorbnuts{tag}")
@@ -442,7 +442,15 @@ Run to fail, implement, PASS.
 [Fact] Leftovers_and_freezer_meals_carry_their_recipe_warnings(); // leftovers of it; batch made from it → same warning; takeaway → none
 [Fact] Children_can_read_warnings();
 ```
-- [ ] **Step 4: Build, verdicts, commit.** `scripts/test.sh unit`, `scripts/test.sh integration`. `git commit -m "Allergy and dislike warnings for recipes and planned meals"` (+ trailer).
+- [x] **Step 4: Build, verdicts, commit.** `scripts/test.sh unit`, `scripts/test.sh integration`. `git commit -m "Allergy and dislike warnings for recipes and planned meals"` (+ trailer).
+
+**Notes (Task 5, as built):**
+- **Correction: `FoodWarning` lives in `mise.plans.v1`**, at `proto/mise/plans/v1/food_warning.proto` (C# `Mise.Contracts.Plans.V1.FoodWarning`), not `mise.household.v1`. buf v2 STANDARD includes `PACKAGE_NO_IMPORT_CYCLE`, which works on packages, not files: household → plans → household fails lint even with the import-free file. `people.proto` already imports plans for `MealSlot`, so `ListFoodWarningsResponse.warnings` is `repeated mise.plans.v1.FoodWarning`. `MealEntry.warnings = 29` as planned. `buf lint` and `buf breaking` (against a `git archive main` export) are clean.
+- **Test data correction:** the plan's `"zorbnuts{tag}"` against `"zorbnut{tag} butter"` can never match (plurals fold at the end of a word, and the tag is there). The tests put the tag in front: `"{tag}zorbnuts"` against `"{tag}zorbnut butter"`. Tasks 6–9 should do the same.
+- `FoodWarnings.Find` also skips a dislike that is the same food as one of the person's allergies (one allergy warning only), and blank foods. Extra unit test `A_food_on_both_lists_warns_once_as_an_allergy`.
+- `ListFoodWarnings` (Member): `recipe_ids` empty → INVALID_ARGUMENT `recipe_ids` "Name at least one recipe."; a non-UUID → "Give recipes by their ids." (same for `person_ids`); more than 200 → "That's a lot: keep it to 200.". Ids are de-duplicated; unknown recipes and people just give nothing. Warnings come recipe by recipe in the order asked.
+- `MealServings.FoodWarningsAsync(recipeIds, personIds?)` loads people and ingredients (people without foods are filtered in memory: EF can't translate predicates over the `text[]` columns) and is shared by `ListFoodWarnings` and `MealServings.WarningsAsync(entries, eating)`, which finds each entry's recipe (`recipe_id ?? freezer batch's recipe ?? leftovers source's recipe`; takeaway skipped) and keeps the warnings for `eating_ids`. `GetWeek` and every single-entry response fill `warnings`. Extra integration test `Asking_with_no_recipe_or_a_bad_id_is_refused`.
+- Verdicts (commit `8c71bb0`): `scripts/test.sh unit` launch `968459923465046511`, `scripts/test.sh integration` launch `3257994481168964083`, both `meridian.git.sut-sha` `8c71bb0850c8bd415c3d9cb6eb580f6291d6ea85717078489d7277855e988600`, each **RESULT: NO VERDICT** (unattributed: no `mise` Meridian project for the key). Unverified. `dotnet build Mise.slnx` 0 warnings.
 
 ---
 
