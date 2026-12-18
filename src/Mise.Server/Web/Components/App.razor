@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en-AU">
+<html lang="en-AU" class="mise" data-theme="@Theme.ToAttribute(Choice)">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="@Theme.ColorScheme(Choice)" />
     <base href="/" />
     <link rel="stylesheet" href="css/tokens.css" />
     <link rel="stylesheet" href="css/site.css" />
@@ -17,3 +17,10 @@
     <Routes />
 </body>
 </html>
+
+@code {
+    [CascadingParameter] public HttpContext? HttpContext { get; set; }
+
+    // Rendered by the server from the mise-theme cookie, so the first paint is already the right theme.
+    private ThemeChoice Choice => HttpContext is null ? ThemeChoice.Auto : Theme.FromRequest(HttpContext.Request);
+}

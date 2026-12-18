@@ -45,6 +45,15 @@ internal static class WebEndpoints
 
         app.MapPlanEndpoints();
 
+        // The theme switch: a plain form post that sets the mise-theme cookie and goes back where it came from.
+        // Antiforgery-checked; the fallback member policy applies.
+        app.MapPost("/theme", ([FromForm] ThemeForm form, HttpContext http, TimeProvider clock) =>
+        {
+            var choice = Theme.Parse(form.Theme);
+            http.Response.Cookies.Append(Theme.CookieName, Theme.ToAttribute(choice), Theme.CookieOptions(http.Request.IsHttps, clock.GetUtcNow()));
+            return Results.Redirect(Theme.SafeReturnUrl(form.ReturnUrl));
+        });
+
         app.MapPost("/signout", async (HttpContext context, [FromForm] string? _) =>
         {
             await context.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
@@ -275,5 +284,11 @@ internal static class WebEndpoints
     {
         public string? Key { get; set; }
         public bool Checked { get; set; }
+    }
+
+    internal sealed class ThemeForm
+    {
+        public string? Theme { get; set; }
+        public string? ReturnUrl { get; set; }
     }
 }

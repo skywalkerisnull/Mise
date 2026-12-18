@@ -216,7 +216,7 @@ git commit -m "Design system: mise.css with review fixes, auto theme and app she
   ```
   Endpoint `POST /theme` form fields `theme`, `returnUrl`; default (member) policy; antiforgery-checked.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 `ThemeTests` (unit):
 ```csharp
@@ -242,19 +242,19 @@ public void SafeReturnUrl_only_allows_local_paths(string? input, string expected
 ```
 Parse the HTML with AngleSharp (`new HtmlParser().ParseDocument(body)`).
 
-- [ ] **Step 2: Run them to see them fail**
+- [x] **Step 2: Run them to see them fail**
 
 Run: `dotnet test tests/Mise.UnitTests --filter "FullyQualifiedName~ThemeTests"` → FAIL (type missing); integration filter `ThemeRenderingTests` → FAIL (no data-theme).
 
-- [ ] **Step 3: Implement `Theme` in `Web/Theme.cs`**
+- [x] **Step 3: Implement `Theme` in `Web/Theme.cs`**
 
 `SafeReturnUrl`: accept only strings starting with a single `/` whose second character is not `/` or `\`, with no control characters; otherwise `/plan`.
 
-- [ ] **Step 4: Render it in `App.razor`**
+- [x] **Step 4: Render it in `App.razor`**
 
 Add `[CascadingParameter] public HttpContext? HttpContext { get; set; }` in an `@code` block; `choice = HttpContext is null ? ThemeChoice.Auto : Theme.FromRequest(HttpContext.Request)`. Render `<html lang="en-AU" class="mise" data-theme="@Theme.ToAttribute(choice)">` and `<meta name="color-scheme" content="@Theme.ColorScheme(choice)" />` (replacing the fixed one).
 
-- [ ] **Step 5: Map `POST /theme`** in `WebEndpoints.MapWebEndpoints`:
+- [x] **Step 5: Map `POST /theme`** in `WebEndpoints.MapWebEndpoints`:
 
 ```csharp
 app.MapPost("/theme", ([FromForm] ThemeForm form, HttpContext http, TimeProvider clock) =>
@@ -267,11 +267,11 @@ internal sealed class ThemeForm { public string? Theme { get; set; } public stri
 ```
 (No `.AllowAnonymous()`: the fallback member policy applies. The UI for it arrives in Task 6, where e2e covers it with and without JavaScript.)
 
-- [ ] **Step 6: Run tests and build**
+- [x] **Step 6: Run tests and build**
 
 `dotnet build Mise.slnx` clean; both filters PASS.
 
-- [ ] **Step 7: Verdicts and commit**
+- [x] **Step 7: Verdicts and commit**
 
 `scripts/test.sh unit`, `scripts/test.sh integration` → quote VERDICT blocks or "no verdict".
 `git commit -m "Theme: mise-theme cookie, POST /theme, data-theme rendered server-side"` (+ trailer).
