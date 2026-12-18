@@ -181,6 +181,10 @@ tests/Mise.EndToEndTests/     CookStartJourneyTests, CookModeJourneyTests, CookL
   JSON does.
 - `buf lint` clean; `buf breaking` against the `git archive main buf.yaml proto` export clean. `dotnet build
   Mise.slnx`: 0 warnings, 0 errors. `CookSessionService.CookSessionServiceBase` is generated and not mapped yet.
+- Verdicts, at commit `09a542f` (`meridian.git.sut-sha` 09a542fded5360cbfd59f75c0145bf843908620473f9adcc0cd0924f12631113):
+  `scripts/test.sh unit`, launch 2791194836257222686, `RESULT: NO VERDICT`; `scripts/test.sh integration`, launch
+  2286232151838436705, `RESULT: NO VERDICT`. As in phases 1–4, the key has no `mise` Meridian project, so the
+  evidence cannot be read: **no verdict**.
 
 ---
 
