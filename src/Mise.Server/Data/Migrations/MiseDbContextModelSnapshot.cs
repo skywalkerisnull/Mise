@@ -16,7 +16,7 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218055830_PantryAndRoasting";
+    public override string LastMigrationId => "20261218122721_MealKindsAndTakeaway";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -115,6 +115,22 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("freezer_batch_id");
 
+                b.Property<short>("Kind")
+                    .HasColumnType("smallint")
+                    .HasColumnName("kind");
+
+                b.Property<Guid?>("LeftoversOfEntryId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("leftovers_of_entry_id");
+
+                b.Property<string>("Note")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasDefaultValue("")
+                    .HasColumnName("note");
+
                 b.Property<Guid?>("RecipeId")
                     .HasColumnType("uuid")
                     .HasColumnName("recipe_id");
@@ -131,6 +147,10 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("smallint")
                     .HasColumnName("status");
 
+                b.Property<Guid?>("TakeawayPlaceId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("takeaway_place_id");
+
                 b.Property<string>("Title")
                     .IsRequired()
                     .ValueGeneratedOnAdd()
@@ -143,13 +163,23 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("FreezerBatchId");
 
+                b.HasIndex("LeftoversOfEntryId");
+
                 b.HasIndex("RecipeId");
+
+                b.HasIndex("TakeawayPlaceId");
 
                 b.HasIndex("Date", "Slot");
 
                 b.ToTable("meal_entries", t =>
                     {
+                        t.HasCheckConstraint("ck_meal_entries_extra_kind", "kind = 1 OR extra_to_freeze = 0");
+
                         t.HasCheckConstraint("ck_meal_entries_extra_to_freeze", "extra_to_freeze BETWEEN 0 AND 100");
+
+                        t.HasCheckConstraint("ck_meal_entries_kind", "kind BETWEEN 1 AND 4");
+
+                        t.HasCheckConstraint("ck_meal_entries_kind_link", "(kind = 1 AND freezer_batch_id IS NULL AND leftovers_of_entry_id IS NULL AND takeaway_place_id IS NULL) OR (kind = 2 AND recipe_id IS NULL AND leftovers_of_entry_id IS NULL AND takeaway_place_id IS NULL) OR (kind = 3 AND recipe_id IS NULL AND freezer_batch_id IS NULL AND takeaway_place_id IS NULL) OR (kind = 4 AND recipe_id IS NULL AND freezer_batch_id IS NULL AND leftovers_of_entry_id IS NULL)");
 
                         t.HasCheckConstraint("ck_meal_entries_servings", "servings BETWEEN 1 AND 100");
 
@@ -474,6 +504,53 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("shopping_checks");
             });
 
+        modelBuilder.Entity("Mise.Server.Data.TakeawayPlaceEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("MenuUrl")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("menu_url");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(80)
+                    .HasColumnType("character varying(80)")
+                    .HasColumnName("name");
+
+                b.Property<string>("NameKey")
+                    .IsRequired()
+                    .HasMaxLength(80)
+                    .HasColumnType("character varying(80)")
+                    .HasColumnName("name_key");
+
+                b.Property<string>("Note")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("note");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("Id");
+
+                b.HasIndex("NameKey")
+                    .IsUnique();
+
+                b.ToTable("takeaway_places");
+            });
+
         modelBuilder.Entity("Mise.Server.Data.FreezerBatchEntity", b =>
             {
                 b.HasOne("Mise.Server.Data.RecipeEntity", null)
@@ -489,14 +566,28 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("FreezerBatchId")
                     .OnDelete(DeleteBehavior.SetNull);
 
+                b.HasOne("Mise.Server.Data.MealEntryEntity", "LeftoversOf")
+                    .WithMany()
+                    .HasForeignKey("LeftoversOfEntryId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
                 b.HasOne("Mise.Server.Data.RecipeEntity", "Recipe")
                     .WithMany()
                     .HasForeignKey("RecipeId")
                     .OnDelete(DeleteBehavior.Cascade);
 
+                b.HasOne("Mise.Server.Data.TakeawayPlaceEntity", "TakeawayPlace")
+                    .WithMany()
+                    .HasForeignKey("TakeawayPlaceId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
                 b.Navigation("FreezerBatch");
 
+                b.Navigation("LeftoversOf");
+
                 b.Navigation("Recipe");
+
+                b.Navigation("TakeawayPlace");
             });
 
         modelBuilder.Entity("Mise.Server.Data.MealVoteEntity", b =>

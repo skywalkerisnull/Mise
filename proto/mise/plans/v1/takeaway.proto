@@ -1,0 +1,93 @@
+syntax = "proto3";
+
+package mise.plans.v1;
+
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option csharp_namespace = "Mise.Contracts.Plans.V1";
+
+// The household's saved takeaway places. Anyone in the household can read them; only
+// parents add, change or remove them. A takeaway night on the plan is a MealEntry of kind
+// MEAL_KIND_TAKEAWAY pointing at a place (see MealPlanService.CreateMealEntry).
+service TakeawayService {
+  // Lists the places, most ordered first, then by name.
+  rpc ListTakeawayPlaces(ListTakeawayPlacesRequest) returns (ListTakeawayPlacesResponse) {
+    option (google.api.http) = {get: "/v1/takeaway-places"};
+  }
+
+  // Saves a new place. Names are unique, ignoring case.
+  rpc CreateTakeawayPlace(CreateTakeawayPlaceRequest) returns (CreateTakeawayPlaceResponse) {
+    option (google.api.http) = {
+      post: "/v1/takeaway-places"
+      body: "place"
+      response_body: "place"
+    };
+  }
+
+  // Replaces a place's name, menu link and note.
+  rpc UpdateTakeawayPlace(UpdateTakeawayPlaceRequest) returns (UpdateTakeawayPlaceResponse) {
+    option (google.api.http) = {
+      put: "/v1/takeaway-places/{place.id}"
+      body: "place"
+      response_body: "place"
+    };
+  }
+
+  // Removes a place. Takeaway nights already planned from it stay on the plan by name.
+  rpc DeleteTakeawayPlace(DeleteTakeawayPlaceRequest) returns (DeleteTakeawayPlaceResponse) {
+    option (google.api.http) = {delete: "/v1/takeaway-places/{id}"};
+  }
+}
+
+// A takeaway place the household orders from.
+message TakeawayPlace {
+  // Server-assigned identifier (UUID). Empty on create.
+  string id = 1;
+  // What it's called, e.g. "Rosso's Pizza". Required, at most 80 characters, unique ignoring case.
+  string name = 2;
+  // A link to its menu: an absolute http or https address, at most 500 characters. Optional.
+  string menu_url = 3;
+  // The usual order or anything else worth remembering, at most 200 characters.
+  string note = 4;
+  // How many planned takeaway nights from this place fall on or before today. Output only.
+  int32 order_count = 5;
+  // The latest of those nights, as YYYY-MM-DD; empty when there are none. Output only.
+  string last_ordered = 6;
+  // When the place was saved. Output only.
+  google.protobuf.Timestamp create_time = 7;
+}
+
+message ListTakeawayPlacesRequest {}
+
+message ListTakeawayPlacesResponse {
+  // Places, most ordered first, then by name.
+  repeated TakeawayPlace places = 1;
+}
+
+message CreateTakeawayPlaceRequest {
+  // The place: a name, and optionally a menu link and note.
+  TakeawayPlace place = 1;
+}
+
+message CreateTakeawayPlaceResponse {
+  // The saved place.
+  TakeawayPlace place = 1;
+}
+
+message UpdateTakeawayPlaceRequest {
+  // The place, with its id.
+  TakeawayPlace place = 1;
+}
+
+message UpdateTakeawayPlaceResponse {
+  // The updated place.
+  TakeawayPlace place = 1;
+}
+
+message DeleteTakeawayPlaceRequest {
+  // The place's id.
+  string id = 1;
+}
+
+message DeleteTakeawayPlaceResponse {}

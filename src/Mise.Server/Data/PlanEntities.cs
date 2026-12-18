@@ -9,6 +9,13 @@ public sealed class MealEntryEntity
     public RecipeEntity? Recipe { get; set; }
     public Guid? FreezerBatchId { get; set; }
     public FreezerBatchEntity? FreezerBatch { get; set; }
+    /// <summary>The <c>MealKind</c>: 1 recipe, 2 freezer, 3 leftovers, 4 takeaway.</summary>
+    public short Kind { get; set; }
+    public Guid? LeftoversOfEntryId { get; set; }
+    public MealEntryEntity? LeftoversOf { get; set; }
+    public Guid? TakeawayPlaceId { get; set; }
+    public TakeawayPlaceEntity? TakeawayPlace { get; set; }
+    public string Note { get; set; } = "";
     /// <summary>The meal's name when it was added; shown when the recipe or batch is gone.</summary>
     public string Title { get; set; } = "";
     public int Servings { get; set; }
@@ -18,6 +25,18 @@ public sealed class MealEntryEntity
     public string CreatedBy { get; set; } = "";
     public DateTimeOffset CreatedAt { get; set; }
     public List<MealVoteEntity> Votes { get; set; } = [];
+}
+
+public sealed class TakeawayPlaceEntity
+{
+    public Guid Id { get; set; }
+    public required string Name { get; set; }
+    /// <summary>The name trimmed, lower-cased and single-spaced: unique.</summary>
+    public required string NameKey { get; set; }
+    public string MenuUrl { get; set; } = "";
+    public string Note { get; set; } = "";
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
 }
 
 public sealed class MealVoteEntity

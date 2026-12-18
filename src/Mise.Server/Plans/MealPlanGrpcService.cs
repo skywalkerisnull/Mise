@@ -17,6 +17,8 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock) : 
 {
     private const short Planned = (short)MealEntryStatus.Planned;
     private const short Candidate = (short)MealEntryStatus.Candidate;
+    private const short RecipeKind = (short)MealKind.Recipe;
+    private const int DefaultTakeawayServings = 4;
 
     public override async Task<GetWeekResponse> GetWeek(GetWeekRequest request, ServerCallContext context)
     {
@@ -26,6 +28,7 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock) : 
         var entries = await db.MealEntries.AsNoTracking()
             .Include(m => m.Recipe)
             .Include(m => m.FreezerBatch)
+            .Include(m => m.TakeawayPlace)
             .Include(m => m.Votes)
             .Where(m => m.Date >= start && m.Date <= end)
             .OrderBy(m => m.Date).ThenBy(m => m.Slot).ThenBy(m => m.CreatedAt)
@@ -49,12 +52,25 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock) : 
         if (entry.Servings is < 0 or > 100) errors["servings"] = "Servings must be between 1 and 100.";
         if (entry.ExtraToFreeze is < 0 or > 100) errors["extra_to_freeze"] = "Extra to freeze must be between 0 and 100.";
 
-        var fromFreezer = entry.FreezerBatchId.Length > 0;
-        Guid recipeId = default, batchId = default;
-        if (fromFreezer == (entry.RecipeId.Length > 0)) errors["recipe_id"] = "Choose a recipe or a freezer meal.";
-        else if (fromFreezer && !Guid.TryParse(entry.FreezerBatchId, out batchId)) errors["freezer_batch_id"] = "That freezer meal doesn't exist.";
-        else if (!fromFreezer && !Guid.TryParse(entry.RecipeId, out recipeId)) errors["recipe_id"] = "That recipe doesn't exist.";
-        if (fromFreezer && entry.ExtraToFreeze > 0) errors["extra_to_freeze"] = "A freezer meal is already cooked.";
+        var (kind, kindErrors) = MealKinds.Resolve(entry);
+        foreach (var (field, message) in kindErrors) errors.TryAdd(field, message);
+        Guid recipeId = default, batchId = default, placeId = default;
+        switch (kind)
+        {
+            case MealKind.Recipe when !Guid.TryParse(entry.RecipeId, out recipeId):
+                errors["recipe_id"] = "That recipe doesn't exist.";
+                break;
+            case MealKind.Freezer when !Guid.TryParse(entry.FreezerBatchId, out batchId):
+                errors["freezer_batch_id"] = "That freezer meal doesn't exist.";
+                break;
+            case MealKind.Leftovers:
+                errors["leftovers_of_entry_id"] = "Leftovers aren't available yet.";
+                break;
+            case MealKind.Takeaway when !Guid.TryParse(entry.TakeawayPlaceId, out placeId):
+                errors["takeaway_place_id"] = "That place doesn't exist.";
+                break;
+        }
+
         if (errors.Count > 0) throw RpcErrors.Invalid(errors);
 
         var status = entry.Status == MealEntryStatus.Candidate ? Candidate : Planned;
@@ -64,13 +80,15 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock) : 
             Date = date,
             Slot = (short)entry.Slot,
             Status = status,
+            Kind = (short)kind,
+            Note = entry.Note.Trim(),
             ExtraToFreeze = entry.ExtraToFreeze,
             CreatedBy = Caller(context).Subject,
             CreatedAt = clock.GetUtcNow(),
         };
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        if (fromFreezer)
+        if (kind == MealKind.Freezer)
         {
             var batch = await db.FreezerBatches.AsNoTracking().FirstOrDefaultAsync(b => b.Id == batchId, ct)
                 ?? throw RpcErrors.Invalid("freezer_batch_id", "That freezer meal doesn't exist.");
@@ -85,6 +103,14 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock) : 
             }
 
             if (status == Planned) await TakeFromFreezerAsync(batch.Id, entity.Servings, ct);
+        }
+        else if (kind == MealKind.Takeaway)
+        {
+            var place = await db.TakeawayPlaces.AsNoTracking().FirstOrDefaultAsync(p => p.Id == placeId, ct)
+                ?? throw RpcErrors.Invalid("takeaway_place_id", "That place doesn't exist.");
+            entity.TakeawayPlaceId = place.Id;
+            entity.Title = place.Name;
+            entity.Servings = entry.Servings > 0 ? entry.Servings : DefaultTakeawayServings;
         }
         else
         {
@@ -206,7 +232,7 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock) : 
         var start = ParseWeek(request.WeekStart, "week_start");
         var end = start.AddDays(6);
         var planned = await db.MealEntries.AsNoTracking()
-            .Where(m => m.Date >= start && m.Date <= end && m.Status == Planned && m.RecipeId != null && m.FreezerBatchId == null)
+            .Where(m => m.Date >= start && m.Date <= end && m.Status == Planned && m.Kind == RecipeKind && m.RecipeId != null)
             .Include(m => m.Recipe!).ThenInclude(r => r.Ingredients)
             .AsSplitQuery()
             .ToListAsync(context.CancellationToken);
@@ -270,7 +296,7 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock) : 
     private static string Portions(int n) => n == 1 ? "portion" : "portions";
 
     private async Task<MealEntryEntity> LoadAsync(Guid id, CancellationToken ct) =>
-        await db.MealEntries.Include(m => m.Recipe).Include(m => m.FreezerBatch).Include(m => m.Votes).FirstOrDefaultAsync(m => m.Id == id, ct)
+        await db.MealEntries.Include(m => m.Recipe).Include(m => m.FreezerBatch).Include(m => m.TakeawayPlace).Include(m => m.Votes).FirstOrDefaultAsync(m => m.Id == id, ct)
         ?? throw RpcErrors.NotFound("Meal");
 
     private static MealEntry ToContract(MealEntryEntity e, string me)
@@ -282,8 +308,14 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock) : 
             Slot = (MealSlot)e.Slot,
             // A freezer meal links to the recipe its batch was made from, when there is one.
             RecipeId = (e.RecipeId ?? e.FreezerBatch?.RecipeId)?.ToString() ?? "",
-            RecipeTitle = e.Recipe?.Title ?? e.FreezerBatch?.Name ?? e.Title,
+            // The current name of what it links to; the snapshot once that's gone.
+            RecipeTitle = e.Recipe?.Title ?? e.FreezerBatch?.Name ?? e.TakeawayPlace?.Name ?? e.Title,
             FreezerBatchId = e.FreezerBatchId?.ToString() ?? "",
+            Kind = (MealKind)e.Kind,
+            LeftoversOfEntryId = e.LeftoversOfEntryId?.ToString() ?? "",
+            TakeawayPlaceId = e.TakeawayPlaceId?.ToString() ?? "",
+            Note = e.Note,
+            MenuUrl = e.TakeawayPlace?.MenuUrl ?? "",
             ExtraToFreeze = e.ExtraToFreeze,
             Cooked = e.Cooked,
             Servings = e.Servings,

@@ -9,6 +9,7 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
     public DbSet<MealVoteEntity> MealVotes => Set<MealVoteEntity>();
     public DbSet<ShoppingCheckEntity> ShoppingChecks => Set<ShoppingCheckEntity>();
     public DbSet<FreezerBatchEntity> FreezerBatches => Set<FreezerBatchEntity>();
+    public DbSet<TakeawayPlaceEntity> TakeawayPlaces => Set<TakeawayPlaceEntity>();
     public DbSet<PantryItemEntity> PantryItems => Set<PantryItemEntity>();
     public DbSet<RoastProfileEntity> RoastProfiles => Set<RoastProfileEntity>();
 
@@ -79,6 +80,10 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             e.Property(m => m.ExtraToFreeze).HasColumnName("extra_to_freeze").HasDefaultValue(0);
             e.Property(m => m.Cooked).HasColumnName("cooked").HasDefaultValue(false);
             e.Property(m => m.Status).HasColumnName("status");
+            e.Property(m => m.Kind).HasColumnName("kind");
+            e.Property(m => m.LeftoversOfEntryId).HasColumnName("leftovers_of_entry_id");
+            e.Property(m => m.TakeawayPlaceId).HasColumnName("takeaway_place_id");
+            e.Property(m => m.Note).HasColumnName("note").HasMaxLength(200).IsRequired().HasDefaultValue("");
             e.Property(m => m.CreatedBy).HasColumnName("created_by").HasMaxLength(200).IsRequired();
             e.Property(m => m.CreatedAt).HasColumnName("created_at");
             e.HasIndex(m => new { m.Date, m.Slot });
@@ -88,12 +93,38 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
                 t.HasCheckConstraint("ck_meal_entries_slot", "slot BETWEEN 1 AND 3");
                 t.HasCheckConstraint("ck_meal_entries_status", "status BETWEEN 1 AND 2");
                 t.HasCheckConstraint("ck_meal_entries_extra_to_freeze", "extra_to_freeze BETWEEN 0 AND 100");
+                t.HasCheckConstraint("ck_meal_entries_kind", "kind BETWEEN 1 AND 4");
+                // Only the link matching the kind may be set. It may also be null: a deleted recipe,
+                // batch or place leaves the meal on the plan by its title snapshot.
+                t.HasCheckConstraint("ck_meal_entries_kind_link",
+                    "(kind = 1 AND freezer_batch_id IS NULL AND leftovers_of_entry_id IS NULL AND takeaway_place_id IS NULL)"
+                    + " OR (kind = 2 AND recipe_id IS NULL AND leftovers_of_entry_id IS NULL AND takeaway_place_id IS NULL)"
+                    + " OR (kind = 3 AND recipe_id IS NULL AND freezer_batch_id IS NULL AND takeaway_place_id IS NULL)"
+                    + " OR (kind = 4 AND recipe_id IS NULL AND freezer_batch_id IS NULL AND leftovers_of_entry_id IS NULL)");
+                t.HasCheckConstraint("ck_meal_entries_extra_kind", "kind = 1 OR extra_to_freeze = 0");
             });
             // Deleting a recipe takes it off the plan.
             e.HasOne(m => m.Recipe).WithMany().HasForeignKey(m => m.RecipeId).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(m => m.Votes).WithOne().HasForeignKey(v => v.EntryId).OnDelete(DeleteBehavior.Cascade);
             // Removing a freezer batch leaves meals already planned from it on the plan, by title.
             e.HasOne(m => m.FreezerBatch).WithMany().HasForeignKey(m => m.FreezerBatchId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne(m => m.LeftoversOf).WithMany().HasForeignKey(m => m.LeftoversOfEntryId).OnDelete(DeleteBehavior.SetNull);
+            // Removing a takeaway place leaves its nights on the plan, by name.
+            e.HasOne(m => m.TakeawayPlace).WithMany().HasForeignKey(m => m.TakeawayPlaceId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        model.Entity<TakeawayPlaceEntity>(e =>
+        {
+            e.ToTable("takeaway_places");
+            e.HasKey(p => p.Id);
+            e.Property(p => p.Id).HasColumnName("id");
+            e.Property(p => p.Name).HasColumnName("name").HasMaxLength(80);
+            e.Property(p => p.NameKey).HasColumnName("name_key").HasMaxLength(80);
+            e.Property(p => p.MenuUrl).HasColumnName("menu_url").HasMaxLength(500).IsRequired();
+            e.Property(p => p.Note).HasColumnName("note").HasMaxLength(200).IsRequired();
+            e.Property(p => p.CreatedAt).HasColumnName("created_at");
+            e.Property(p => p.UpdatedAt).HasColumnName("updated_at");
+            e.HasIndex(p => p.NameKey).IsUnique();
         });
 
         model.Entity<MealVoteEntity>(e =>
