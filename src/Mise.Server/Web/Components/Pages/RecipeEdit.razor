@@ -39,6 +39,9 @@ else
     <Card Variant="CardVariant.Plain">
         <EditForm Model="Form" FormName="recipe" OnSubmit="SubmitAsync" class="recipe-form form-stack" Enhance="false">
             <DataAnnotationsValidator />
+            @* The form's default button, first in tree order: Enter in a field saves, rather than "clicking" the first
+               step's move or delete button (they are submit buttons too, and come before "Save recipe"). *@
+            <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true" data-default-submit></button>
             @if (saveError is not null) { <Alert Tone="AlertTone.Error">@saveError</Alert> }
 
             <TextField Id="title" Label="Title" Error="@ErrorFor("title")">

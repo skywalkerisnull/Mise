@@ -1,82 +1,8 @@
 @* "Start cooking" (m-start-cooking, m-start-roast, d-start-cooking): a Panel, a sheet on phone and a wide two-column
-   drawer on desktop. It is a GET form to /recipes/{id}/prep, so it works without JavaScript and a reload keeps every
-   choice: "Update the times" reloads the sheet, "Start cooking" (start=1) opens the timeline. Under htmx each change
-   re-renders only the preview. Rendered Open by the /recipes/{id}/prep page; closed as the _prep fragment. *@
+   drawer on desktop, holding StartCookingSheet (the GET form). Rendered Open by the /recipes/{id}/prep page; closed
+   as the _prep fragment. *@
 <Overlay Kind="OverlayKind.Panel" Id="start-panel" Title="Start cooking" Subtitle="@Subtitle" Open="Open" class="panel--wide">
-    <form method="get" action="/recipes/@Model.Recipe.Id/prep" class="start-sheet"
-          hx-get="/recipes/@Model.Recipe.Id/_prep-preview" hx-trigger="change, input changed delay:500ms from:#kg"
-          hx-target="#prep-preview" hx-swap="outerHTML" hx-sync="this:replace">
-        <div class="start-sheet__fields">
-            @if (Model.People.Count > 0)
-            {
-                <div class="field eaters" role="group" aria-labelledby="start-eating">
-                    <span id="start-eating" class="field__label">Who's eating</span>
-                    <input type="hidden" name="eaters_posted" value="1" />
-                    <div class="eaters__people">
-                        @foreach (var person in Model.People)
-                        {
-                            <PersonCheck Name="@person.Name" FieldName="eater" Value="@person.Id" Colour="person.AvatarColour"
-                                         Checked="@Model.Choices.Eating.Contains(person.Id)" Sub="@PeopleText.Portion(person.Portion)" />
-                        }
-                    </div>
-                </div>
-            }
-
-            <div class="start-sheet__servings">
-                <InputStepper Id="servings" Name="servings" Label="Servings" Value="@(Model.Choices.ServingsOverridden ? Model.Choices.Servings : null)"
-                              Min="1" Max="100" Hint="@Model.ServingsHint" DecreaseLabel="One fewer serving" IncreaseLabel="One more serving"
-                              placeholder="@Model.Choices.AutoServings.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
-                @if (Model.Choices.ServingsOverridden)
-                {
-                    <Button Href="@Model.Url(start: false, resetServings: true)" Variant="ButtonVariant.Ghost" Size="UiSize.Sm">Reset to @Model.Choices.AutoServings</Button>
-                }
-                @if (Model.Errors.TryGetValue("servings", out var servingsError)) { <p class="field__error" role="alert">@servingsError</p> }
-            </div>
-
-            @if (Model.Choices.NeedsWeight)
-            {
-                <TextField Id="kg" Name="kg" Label="Weight" Value="@Model.Choices.KgText" Unit="kg" Hint="From the label on the meat"
-                           Error="@Model.Errors.GetValueOrDefault("kg")" inputmode="decimal" autocomplete="off" class="t-num start-sheet__kg" />
-            }
-
-            @if (Model.Profile is { } profile && profile.Timings.Count > 0)
-            {
-                <div class="field">
-                    <span class="field__label" id="start-doneness">Doneness</span>
-                    <div class="segmented segmented--radios" role="radiogroup" aria-labelledby="start-doneness">
-                        @foreach (var timing in profile.Timings)
-                        {
-                            <label><input type="radio" name="doneness" value="@timing.Doneness.ToString()" checked="@(timing.Doneness == Model.Choices.Doneness)" />@RoastCalculator.DonenessName(timing.Doneness)</label>
-                        }
-                    </div>
-                    <span class="field__hint">@CookPlanText.DonenessHint(profile, Model.Choices.Doneness)</span>
-                    @if (Model.Errors.TryGetValue("doneness", out var donenessError)) { <p class="field__error" role="alert">@donenessError</p> }
-                </div>
-            }
-
-            <div class="field">
-                <span class="field__label" id="start-when">When</span>
-                <div class="segmented segmented--radios" role="radiogroup" aria-labelledby="start-when">
-                    <label><input type="radio" name="when" value="at" checked="@(Model.Choices.When == "at")" />Eat at a set time</label>
-                    <label><input type="radio" name="when" value="now" checked="@(Model.Choices.When == "now")" />Start now</label>
-                </div>
-                <div class="start-sheet__serve">
-                    <label for="serve" class="t-small muted">Serve at</label>
-                    <input id="serve" class="input t-num" type="time" name="serve" value="@Model.Choices.Serve"
-                           aria-invalid="@(Model.Errors.ContainsKey("serve") ? "true" : null)" />
-                </div>
-                @if (Model.Errors.TryGetValue("serve", out var serveError)) { <p class="field__error" role="alert">@serveError</p> }
-            </div>
-        </div>
-
-        <StartCookingPreview Model="Model" />
-
-        <div class="start-sheet__actions">
-            <Button Variant="ButtonVariant.Ghost">Update the times</Button>
-            <Button Variant="ButtonVariant.Secondary" formmethod="dialog" formnovalidate>Cancel</Button>
-            <Button Size="UiSize.Lg" Icon="IconName.Play" name="start" value="1">Start cooking</Button>
-        </div>
-    </form>
+    <StartCookingSheet Model="Model" />
 </Overlay>
 
 @code {

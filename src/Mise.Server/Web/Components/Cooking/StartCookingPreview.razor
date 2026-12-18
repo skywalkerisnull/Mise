@@ -1,6 +1,6 @@
-@* The start sheet's live preview (m-start-cooking's alert, m-start-roast's "Your timeline"). Under htmx, the sheet's
-   form re-renders only this on every change (/recipes/{id}/_prep-preview); without JS, "Update the times" reloads the
-   page with it. *@
+@* The start sheet's live preview (m-start-cooking's alert, m-start-roast's "Your timeline"). Under htmx it re-renders
+   with the rest of StartCookingSheet on every change (/recipes/{id}/_prep-sheet); without JS, "Update the times"
+   reloads the page with it. *@
 <section id="prep-preview" class="start-sheet__preview" aria-live="polite" aria-label="Your timeline">
     @if (Model.Errors.TryGetValue("", out var general))
     {

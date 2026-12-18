@@ -1,6 +1,7 @@
 @* A number field with minus/plus buttons, for a value posted with its form (servings, portions). The input is the
    value: without JavaScript the buttons do nothing and the number stays editable; panel.js makes them step it within
-   Min and Max. Compare Stepper, whose buttons each post a delta. *@
+   Min and Max. The buttons carry ids ({Id}-less, {Id}-more) so focus survives an htmx re-render of the form.
+   Compare Stepper, whose buttons each post a delta. *@
 <div class="field field--stepper">
     <div class="field__text">
         <label class="field__label" for="@Id">@Label</label>
@@ -10,9 +11,9 @@
         }
     </div>
     <div class="stepper">
-        <IconButton Icon="IconName.Minus" Label="@DecreaseLabel" Type="button" data-step="-1" />
+        <IconButton Icon="IconName.Minus" Label="@DecreaseLabel" Type="button" data-step="-1" id="@($"{Id}-less")" />
         <input id="@Id" class="stepper__value input" type="number" name="@Name" value="@Value" min="@Min" max="@Max" step="1" inputmode="numeric" @attributes="Attributes" />
-        <IconButton Icon="IconName.Plus" Label="@IncreaseLabel" Type="button" data-step="1" />
+        <IconButton Icon="IconName.Plus" Label="@IncreaseLabel" Type="button" data-step="1" id="@($"{Id}-more")" />
     </div>
 </div>
 

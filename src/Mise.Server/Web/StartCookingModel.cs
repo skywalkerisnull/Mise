@@ -8,7 +8,7 @@ using Mise.Server.Cooking;
 namespace Mise.Server.Web;
 
 /// <summary>
-/// The start sheet's address (<c>/recipes/{id}/prep</c>, <c>_prep</c>, <c>_prep-preview</c>): a GET form, so a reload
+/// The start sheet's address (<c>/recipes/{id}/prep</c>, <c>_prep</c>, <c>_prep-sheet</c>): a GET form, so a reload
 /// keeps every choice. Text, as a blank box sends <c>servings=</c> (which a number would refuse with a 400).
 /// </summary>
 public sealed class StartCookingQuery
@@ -75,7 +75,7 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
     public bool AwaitingWeight => Choices.NeedsWeight && Choices.KgText.Trim().Length == 0;
 
     /// <summary>
-    /// The same choices as an address: <paramref name="path"/> is "prep", "_prep" or "_prep-preview". <paramref name="when"/>
+    /// The same choices as an address: <paramref name="path"/> is "prep", "_prep" or "_prep-sheet". <paramref name="when"/>
     /// overrides the choice ("Start now instead"); <paramref name="resetServings"/> drops a typed serving ("Reset to 4").
     /// </summary>
     public string Url(bool start, string path = "prep", string? when = null, bool resetServings = false)

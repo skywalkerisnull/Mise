@@ -156,6 +156,38 @@ public class StartCookingJourneyTests(E2eFixture fixture)
         await Expect(Sheet(page).Locator("#kg")).ToHaveValueAsync("40");
         await Expect(Sheet(page)).Not.ToContainTextAsync("Your timeline");
     }
+
+    [Fact]
+    public async Task With_htmx_a_bad_weight_and_the_hints_update_on_the_sheet()
+    {
+        var (id, _) = await CreateRoastAsync();
+        var page = await fixture.SignInAsync("ashley-start-badkg-htmx");
+        await page.GotoAsync($"{fixture.BaseUrl}/recipes/{id}");
+        await page.Locator("aside.recipe__aside a", new() { HasTextString = "Start cooking" }).ClickAsync();
+        await Expect(Sheet(page)).ToBeVisibleAsync();
+
+        // The doneness hint sits outside the preview: it changes with the choice.
+        await Expect(Sheet(page).Locator(".field__hint", new() { HasTextString = "for rare" })).ToHaveCountAsync(0);
+        await Sheet(page).Locator(".segmented--radios label", new() { HasTextRegex = new Regex("^Rare$") }).ClickAsync();
+        await Expect(Sheet(page).Locator(".field__hint", new() { HasTextString = "for rare" })).ToBeVisibleAsync();
+
+        await Sheet(page).Locator("#kg").FillAsync("40");
+        await Expect(Sheet(page).Locator("#kg-error")).ToHaveTextAsync("Weigh it between 0.1 and 15 kg.");
+        await Expect(Sheet(page).Locator("#kg")).ToHaveValueAsync("40");
+        await Expect(Sheet(page).Locator("#kg")).ToBeFocusedAsync();
+        await Expect(Sheet(page)).Not.ToContainTextAsync("Your timeline");
+
+        await Sheet(page).Locator("#kg").FillAsync("3");
+        await Expect(Sheet(page).Locator("#prep-preview")).ToContainTextAsync("Your timeline");
+        await Expect(Sheet(page).Locator("#kg-error")).ToHaveCountAsync(0);
+
+        await Sheet(page).Locator("#servings").FillAsync("9");
+        await Sheet(page).Locator("#servings").DispatchEventAsync("change");
+        await Expect(Sheet(page)).ToContainTextAsync("You changed it to 9.");
+        await Expect(Sheet(page).Locator("a.btn--ghost", new() { HasTextRegex = new Regex("^Reset to \\d+$") })).ToBeVisibleAsync();
+        Assert.Equal($"/recipes/{id}", new Uri(page.Url).AbsolutePath);
+    }
+
     [Fact]
     public async Task Starting_now_pins_the_start_and_survives_a_reload()
     {

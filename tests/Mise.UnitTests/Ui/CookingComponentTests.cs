@@ -49,8 +49,9 @@ public class CookingComponentTests
         Assert.Equal("Start cooking", dialog.QuerySelector("h2")!.TextContent.Trim());
         Assert.Contains("Spaghetti bolognese · base recipe serves 4", dialog.TextContent);
         var form = dialog.QuerySelector("form[method=get][action='/recipes/r1/prep']")!;
-        Assert.Equal("/recipes/r1/_prep-preview", form.GetAttribute("hx-get"));
-        Assert.Equal("#prep-preview", form.GetAttribute("hx-target"));
+        Assert.Equal("/recipes/r1/_prep-sheet", form.GetAttribute("hx-get"));
+        Assert.Equal("this", form.GetAttribute("hx-target"));
+        Assert.Equal("outerHTML", form.GetAttribute("hx-swap"));
         var start = form.QuerySelector("button[name=start][value='1']")!;
         Assert.Equal("Start cooking", start.TextContent.Trim());
         Assert.NotNull(form.QuerySelector("button:not([name])[type=submit]"));
@@ -87,6 +88,26 @@ public class CookingComponentTests
         Assert.Equal("3:53 pm", rows[0].QuerySelector(".t-num")!.TextContent.Trim());
         Assert.Equal("Out of the fridge", rows[0].QuerySelector(".row__title")!.TextContent.Trim());
         Assert.Contains("Change the weight and every time updates.", preview.TextContent);
+    }
+
+    [Fact]
+    public async Task The_htmx_re_render_carries_the_field_errors_and_hints()
+    {
+        // _prep-sheet swaps this whole form, so what depends on the choices outside the preview updates with it.
+        var sheet = await UiRenderer.RenderAsync<StartCookingSheet>(new Dictionary<string, object?>
+        {
+            ["Model"] = await Model(roast: true, new StartCookingQuery { Kg = "40", Servings = "5", Doneness = "Rare" }),
+        });
+
+        var form = sheet.QuerySelector("form.start-sheet[hx-target=this]")!;
+        Assert.Equal("Weigh it between 0.1 and 15 kg.", form.QuerySelector("#kg-error")!.TextContent.Trim());
+        Assert.Equal("true", form.QuerySelector("input#kg")!.GetAttribute("aria-invalid"));
+        Assert.Contains("You changed it to 5.", form.TextContent);
+        Assert.NotNull(form.QuerySelector("a.btn--ghost[href*='/prep?']"));
+        Assert.Contains("for rare", form.TextContent);
+        Assert.NotNull(form.QuerySelector("#prep-preview"));
+        Assert.NotNull(form.QuerySelector("button#servings-less[type=button]"));
+        Assert.NotNull(form.QuerySelector("button#servings-more[type=button]"));
     }
 
     [Fact]

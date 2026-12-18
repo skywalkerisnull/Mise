@@ -124,4 +124,24 @@ public class StepEditorJourneyTests(E2eFixture fixture)
         await Expect(child.Locator("h1")).ToHaveTextAsync("You can't do that");
         await Expect(child.Locator("#steps-editor")).ToHaveCountAsync(0);
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Enter_in_a_field_saves_the_recipe(bool javaScript)
+    {
+        var page = await fixture.SignInAsync($"ashley-steps-enter-{(javaScript ? "js" : "nojs")}", javaScript: javaScript);
+        var title = Unique("Shakshuka");
+        await page.GotoAsync(fixture.BaseUrl + "/recipes/new");
+        await StepsUi.FillAsync(page, "Soften the capsicum", "Crack in the eggs");
+        await page.FillAsync("#title", title);
+
+        // Enter submits with the form's default button: Save, not "Move step 1 down" or "Delete step 1".
+        await page.Locator("#title").PressAsync("Enter");
+
+        await Expect(page.Locator("h1")).ToHaveTextAsync(title);
+        await page.GotoAsync($"{fixture.BaseUrl}/recipes/{RecipeId(page)}/edit");
+        await Expect(page.Locator("#step-1")).ToHaveValueAsync("Soften the capsicum");
+        await Expect(page.Locator("#step-2")).ToHaveValueAsync("Crack in the eggs");
+    }
 }

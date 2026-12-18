@@ -166,7 +166,7 @@ public class StartCookingQueryTests
 
         Assert.Equal("/recipes/r2/prep?eaters_posted=1&eater=mum&eater=dad&servings=3&kg=2%2C6&doneness=Rare&when=at&serve=18%3A00&start=1",
             model.Url(start: true));
-        Assert.Equal("/recipes/r2/_prep-preview?eaters_posted=1&eater=mum&eater=dad&kg=2%2C6&doneness=Rare&when=now",
-            model.Url(start: false, path: "_prep-preview", when: "now", resetServings: true));
+        Assert.Equal("/recipes/r2/_prep-sheet?eaters_posted=1&eater=mum&eater=dad&kg=2%2C6&doneness=Rare&when=now",
+            model.Url(start: false, path: "_prep-sheet", when: "now", resetServings: true));
     }
 }

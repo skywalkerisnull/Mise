@@ -14,6 +14,9 @@
 //   its data-day. All of it is also right without JS after a reload; this only saves one.
 // - A click on [data-close-details] (the step timer's "Set timer") closes its <details>. Opening one step's timer
 //   (details.rule-picker) closes any other that is open. Without JS the summary opens and closes it.
+// - A form marked data-keep-typing (the start sheet) re-renders whole on each change. If the focused field's value
+//   changed while a request was out (typing into the weight just after ticking a box), the re-rendered field gets
+//   the typed value back and an input event, so nothing typed is lost and the sheet catches up.
 // - A data-panel link whose fragment fails to load (an error status, or no answer) follows its href instead, so the
 //   page it names (the no-JS form of the panel) still opens.
 (function () {
@@ -127,6 +130,41 @@
     } else if (input.name === 'servings') {
       leftoversAlert(form);
     }
+  });
+
+  // A data-keep-typing form's text fields as its request went out, so the focused one can be compared on the answer.
+  var sent = null;
+  var typing = null;
+  function keepTypingForm(event) {
+    var form = event.detail && event.detail.elt;
+    return form && form.matches && form.matches('form[data-keep-typing]') ? form : null;
+  }
+  document.addEventListener('htmx:beforeRequest', function (event) {
+    var form = keepTypingForm(event);
+    if (!form) return;
+    sent = {};
+    form.querySelectorAll('input[id]').forEach(function (input) { sent[input.id] = input.value; });
+  });
+  document.addEventListener('htmx:beforeSwap', function (event) {
+    var form = keepTypingForm(event);
+    var active = document.activeElement;
+    typing = null;
+    if (form && sent && active instanceof HTMLInputElement && form.contains(active) &&
+        Object.prototype.hasOwnProperty.call(sent, active.id) && sent[active.id] !== active.value) {
+      typing = { id: active.id, value: active.value };
+    }
+    if (form) sent = null;
+  });
+  // After settling, when htmx has wired up the new form, so the input event reaches its trigger.
+  document.addEventListener('htmx:afterSettle', function () {
+    var kept = typing;
+    typing = null;
+    if (!kept) return;
+    var input = document.getElementById(kept.id);
+    if (!(input instanceof HTMLInputElement) || input.value === kept.value) return;
+    input.value = kept.value;
+    input.focus();
+    input.dispatchEvent(new Event('input', { bubbles: true }));
   });
 
   function upgrade() { openIn(panelHost()); }
