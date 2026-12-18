@@ -606,9 +606,9 @@ Add the mark-out page to `LayoutSweepTests`.
 - Add sheet: each recipe row that conflicts with the ticked eaters gets a danger chip "Peanuts · Ella" (one `ListFoodWarningsAsync` call for the rows shown).
 - Plan: `FoodAlerts` (the headlines and dislike notes for an entry's `warnings`) on the Tonight card and each day-sheet entry; tiles get a `Warning` icon with sr-only text = the first headline; board cards a small `chip chip--danger` with the food. Nothing is disabled by a warning.
 
-- [ ] **Step 1: Unit tests** — `WarningTextTests` (each string above); `PlanComponentTests`: a tile with an allergy warning has the icon and sr text, the day panel shows the alert, a dislike renders muted, and the plan buttons are still enabled. Run to fail.
-- [ ] **Step 2: Implement.** PASS.
-- [ ] **Step 3: E2E**
+- [x] **Step 1: Unit tests** — `WarningTextTests` (each string above); `PlanComponentTests`: a tile with an allergy warning has the icon and sr text, the day panel shows the alert, a dislike renders muted, and the plan buttons are still enabled. Run to fail.
+- [x] **Step 2: Implement.** PASS.
+- [x] **Step 3: E2E**
 
 ```csharp
 // AllergyJourneyTests (person "Ivo{tag}" allergic to "zorbnuts{tag}"; recipe "Satay {tag}" with "3 tbsp zorbnut{tag} butter")
@@ -617,8 +617,18 @@ Add the mark-out page to `LayoutSweepTests`.
 [Fact] The_plan_warns_but_still_plans();                 // add sheet shows "Zorbnuts{tag} · Ivo{tag}" on the row; Plan works; day sheet shows the alert; mark Ivo{tag} out → alert gone
 ```
 Add a recipe page with warnings to `LayoutSweepTests`.
-- [ ] **Step 4: Phase sweep.** Add the CLAUDE.md **People** bullet (`PeopleService` in `mise.household.v1`; claimed at sign-in by first name; absences; empty eaters = everyone home not on another meal; servings on read unless overridden; freezer portions follow; warnings never block). Fill in "Self-review notes" below with what was built and any deferrals. `buf lint`, `buf breaking`.
-- [ ] **Step 5: Build, verdicts, commit.** `scripts/test.sh all`; record the three launches. `git commit -m "Allergy and dislike warnings on recipes, the add sheet and the plan"` (+ trailer).
+- [x] **Step 4: Phase sweep.** Add the CLAUDE.md **People** bullet (`PeopleService` in `mise.household.v1`; claimed at sign-in by first name; absences; empty eaters = everyone home not on another meal; servings on read unless overridden; freezer portions follow; warnings never block). Fill in "Self-review notes" below with what was built and any deferrals. `buf lint`, `buf breaking`.
+- [x] **Step 5: Build, verdicts, commit.** `scripts/test.sh all`; record the three launches. `git commit -m "Allergy and dislike warnings on recipes, the add sheet and the plan"` (+ trailer).
+
+**Notes (Task 9, as built):**
+- `WarningText` also has `AllergyGroups` (allergies by food, case ignored, first warned first), `Headline(food, group)`, `RowChips` (the add sheet's "Peanuts · Ella", grouped: "Peanuts · Ella and Sam"), `IngredientChips(name, warnings)`, `EaterLabel` ("Ella is eating, allergic to peanuts" / "Mum isn't eating") and `IsAllergic`. Foods read inside a sentence lose only their first capital.
+- The recipe page's who's eating card is its own component, `Partials/RecipeEaters.razor`, unit-tested in `Ui/RecipeWarningComponentTests`. The query is parsed by `Web/RecipeEatersQuery.cs`: absent → everyone, `eaters=none` (or empty) → nobody, unknown ids dropped. Nobody ticked reads "Nobody's eating" and the ingredients scale for the recipe's own servings. The page asks `ListFoodWarnings` for everyone (not just the eaters) so a toggle can say "Ella isn't eating, allergic to peanuts"; the alerts and ingredient chips keep only the eaters'. The existing "Serves / Scale" box stays as the override (the render's stepper) and carries `eaters` as a hidden field; `/recipes/{id}/_ingredients` takes `eaters` so the htmx re-render keeps the chips. The toggles are a plain GET form with JS on too (a full page load).
+- Add sheet: `AddMealModel.Warnings` + `RowChips(choice)`; `LoadAsync` makes one `ListFoodWarningsAsync` call (rows shown, ≤ 200; the ticked eaters) for the Cook kind only. Rows stay pickable.
+- Plan: `FoodAlerts` on the Tonight card (all of tonight's dinners) and each day-sheet planned entry; tiles get `.tile__warn` (Warning icon + sr-only first headline across the day's dinners); board cards a `chip chip--danger` per allergen with the headline as `title`. Dislikes only show in `FoodAlerts`.
+- `LayoutSweepTests` gained `/recipes/{warned}` (a child allergic to a long food name). It caught the page scrolling sideways at 320 px: matched chips and alert text now wrap (`.ing__name`, `.ing__warn`, `.food-alert`).
+- E2E `Untoggling_the_person_clears_the_warning` is a `[Theory]` (JS on/off) and also checks Scale keeps who's eating. The e2e tests were written after the screens, so they were not seen failing first; the unit tests were (they did not compile).
+- No proto changes. `buf lint` clean; `buf breaking` against a `git archive main` export clean.
+- Verdicts (commit `9ca3757`): `scripts/test.sh all`: unit launch `2132326211872970553`, integration launch `1676071870727487006`, e2e launch `1384990321174278658`, all `meridian.git.sut-sha` `9ca3757216a357c75c1e4a33a5bc1f8255bbf8ce6717ee640990654bd6cf6ee9`, each **RESULT: NO VERDICT** (unattributed: no `mise` Meridian project for the key). Unverified. `dotnet build Mise.slnx` 0 warnings.
 
 ---
 
@@ -628,3 +638,5 @@ Add a recipe page with warnings to `LayoutSweepTests`.
 - **Deferred by design:** "Start cooking" and step timing rules (phase 4), cook sessions and live updates (phase 5), the BlazingStory catalogue (phase 6). `MealEntry` 31+ and `Person` 13+ are free for them.
 - **Names used across tasks:** `PeopleRules`, `PersonClaims.{Read, PickToClaim, NewName, FirstWord}`, `SignIn`, `ClaimablePerson`, `PersonDirectory.EnsureCallerAsync`, `ClaimOnSignIn.HandleAsync`, `RpcErrors.PermissionDenied`, `WhoIsEating.{Resolve, ServingsFor}`, `Diner`, `SlotMeal`, `Eating`, `MealServings.{ResolveAsync, ReconcileFreezerAsync, ReconcileFreezerFromTodayAsync}`, `FreezerPortions.Adjust`, `FoodWarnings.{Find, AllergyMatches, DislikeMatches}`, `PersonFoods`, `PeopleText`, `HomeText`, `EatersText`, `WarningText`, `PersonCheck`, `WhosHome`, `MarkOutPanel`, `EatersPanel`, `EatersLine`, `FoodAlerts`. Client: `ListPeopleAsync`, `GetPersonAsync`, `CreatePersonAsync`, `UpdatePersonAsync`, `DeletePersonAsync`, `ClaimMyPersonAsync`, `UnlinkPersonAsync`, `LinkPersonAsync`, `MergePeopleAsync`, `SetAbsenceAsync`, `ClearAbsenceAsync`, `ListAbsencesAsync`, `SetMealEntryEatersAsync`, `ListFoodWarningsAsync`.
 - **Routes:** `/people`, `/people/new`, `/people/{id}/edit`, `/people/_edit`, `/people/save`, `/people/{id}/{delete|unlink|link|merge}`; `/plan/{week}/out` + `_out` (GET), `/plan/{week}/out` (POST); `/plan/absences/toggle`; `/plan/entries/{id}/eaters` + `/plan/entries/_eaters` (GET), `/plan/entries/{id}/eaters` (POST). API: `/v1/people`, `/v1/people/{id}`, `/v1/people:claim`, `/v1/people/{id}:{unlink|link|merge}`, `/v1/absences`, `/v1/absences:clear`, `/v1/food-warnings`, `/v1/meal-entries/{id}:eaters`.
+- **As built (phase sweep, Task 9):** every task landed; corrections are in each task's notes: `FoodWarning` lives in `mise.plans.v1` (buf package cycle), `Person.claimable_by_name = 13` (so phases 4–5 start `Person` at 14; `MealEntry` 31+ still free), the day sheet link reads "Mark someone out", allergy test foods carry the tag in front. Extra names: `PeopleView`, `PersonFormValues`, `MarkOutModel`/`MarkOutPanels`, `EatersModel`, `Eaters`, `RecipeEaters`, `RecipeEatersQuery`.
+- **Deferred:** the recipe page's who's eating card is a GET form (no htmx swap); the render's in-card stepper is the existing Scale box. Every phase 3 Meridian run ended **NO VERDICT** (no `mise` Meridian project for the key): the phase is unverified until that project exists and the tiers are re-run.
