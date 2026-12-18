@@ -339,7 +339,17 @@ Run with the rest of the integration project: PASS.
 [Fact] Setting_eaters_changes_servings();                      // :eaters [A] → servings 1; [] + servings 5 → 5 fixed; unknown id → 400 eater_ids; child → 403
 [Fact] Merging_people_merges_their_meals();                    // dinner [A], merge B into A … B in eaterIds becomes A, no duplicates
 ```
-- [ ] **Step 6: Build, verdicts, commit.** `scripts/test.sh unit`, `scripts/test.sh integration`, and `scripts/test.sh e2e` (the servings defaults moved). `git commit -m "Who's eating: eaters per meal, servings worked out from portions and who's home"` (+ trailer).
+- [x] **Step 6: Build, verdicts, commit.** `scripts/test.sh unit`, `scripts/test.sh integration`, and `scripts/test.sh e2e` (the servings defaults moved). `git commit -m "Who's eating: eaters per meal, servings worked out from portions and who's home"` (+ trailer).
+
+**Notes (Task 3, as built):**
+- Migration correction: `portions_taken` is copied from `servings` only for **planned** freezer meals (`kind = 2 AND status = 1`); candidates and skipped meals held no portions (skip had already put them back). Every entry still gets `servings_override = servings`. Skipping a freezer meal now also sets its `PortionsTaken` to 0.
+- `MealServings.ResolveAsync` reads what's saved, so handlers save first and then resolve (create saves the new entry, then works out a planned freezer meal's target with it in its slot). Fallbacks with an empty household: recipe servings; 4 for leftovers and takeaway (`MealServings.DefaultServings`); a planned freezer meal's `PortionsTaken`; a freezer option up to 4 of what's left (the old default). Skipped meals don't take eaters from the others in their slot.
+- `servings_needed` for a planned freezer meal is its target (typed servings, else who's eating), ready for Task 4's "3 portions for 4". Freezer create/choose refuse an empty batch or typed servings above it (create: INVALID_ARGUMENT `servings`, as before; choose: FAILED_PRECONDITION); otherwise they take `min(target, batch)`. `SetMealEntryEaters` locks the row and refuses when more portions are needed than are left.
+- `eater_ids` validation: an id that isn't a UUID or isn't a person → `eater_ids` "Someone on the list isn't in the household any more."; more than 20 → `eater_ids` "That's a lot: keep it to 20.".
+- Removing a person cascades their `meal_entry_eaters` rows; a meal whose only named eater is removed goes back to "everyone else home". Task 4 reconciles freezer portions after that.
+- Existing tests that relied on default servings now type them (`MealPlanApiTests` cake, `LeftoversApiTests` sources and leftovers (renamed `Leftovers_count_across_the_week_boundary`), e2e Board roast, Plan tart, AddMeal roast) or assert `servings == servingsNeeded` and not fixed (`MealPlanApiTests` goulash, `MealKindsApiTests`). Extra tests: `A_candidates_eaters_do_not_take_people_off_a_planned_meal`, `Servings_are_portions_added_up_and_rounded_up`, `A_skipped_meal_keeps_its_eaters`.
+- Web copy left for Task 8: the add sheet's hints still say "Leave as is for the recipe's servings" / "Leave empty for up to 4", and leftovers pre-fill 4 servings (which now becomes typed servings). Empty servings now means "work it out from who's eating".
+- Verdicts (commit `db915e1`): `scripts/test.sh unit` launch `955512654748599659`, `scripts/test.sh integration` launch `617896091469828089`, `scripts/test.sh e2e` launch `2965777388412710699`, all `meridian.git.sut-sha` `db915e15e64c67f8cb9cf13aca3d74ec334354a2376ca50db30399d637263039`, each **RESULT: NO VERDICT** (unattributed: no `mise` Meridian project for the key). Unverified. `dotnet build Mise.slnx` 0 warnings; `buf lint` and `buf breaking` (against `git archive main`) clean.
 
 ---
 
