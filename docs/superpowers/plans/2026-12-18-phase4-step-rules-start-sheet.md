@@ -518,7 +518,7 @@ Update any existing e2e that used `.prep-card` on the recipe page; `KitchenJourn
 - `roast-timer.js`: for each `[data-cook-timeline]` root, read `li[data-start]`. Each second, update the `.timer` card (next row title, mm:ss or h:mm:ss) and the `row--done`/`row--selected` classes and "Next" chip. Chime at each row's start (the existing `chime()`), and keep `keepAwake()`. Drop the old `data-oven-in`/`data-offset` contract. Keep the file name (CLAUDE.md names it).
 - `RecipePrep.razor` with `start=1`: when `PinStarted` is set, it redirects (`Nav.NavigateTo(Model.Url(start: true))` with `started` added). If the plan has errors, it falls back to the sheet with those errors. Otherwise it renders `CookTimelineView`.
 
-- [ ] **Step 1: Write the failing component tests**
+- [x] **Step 1: Write the failing component tests**
 
 ```csharp
 [Fact] public void The_roast_timeline_names_the_next_step();   // rib eye plan, Now 16:40 → .timer__label "Next, at 4:53 pm"; h2 "Into the oven at 220 °C"; chips "Probe 54 °C", "2.6 kg · medium rare"; li[data-start] count = rows
@@ -526,9 +526,9 @@ Update any existing e2e that used `.prep-card` on the recipe page; `KitchenJourn
 [Fact] public void A_plain_recipe_lists_scaled_ingredients_and_timed_method(); // bolognese ×1.25 → "625 g" beef mince; method step 6 shows "5:35 pm" and ".rule" "45 min"
 ```
 
-- [ ] **Step 2: Run to fail, implement** `CookTimelineView`, the page branch, the script and the CSS. PASS.
+- [x] **Step 2: Run to fail, implement** `CookTimelineView`, the page branch, the script and the CSS. PASS.
 
-- [ ] **Step 3: E2E**
+- [x] **Step 3: E2E**
 
 ```csharp
 // StartCookingJourneyTests (+)
@@ -539,7 +539,19 @@ Update any existing e2e that used `.prep-card` on the recipe page; `KitchenJourn
 ```
 Keep the roast-guide tuning test as it is (it checks "Medium rare" now).
 
-- [ ] **Step 4: Build, verdicts, commit.** `scripts/test.sh unit`, `scripts/test.sh e2e`. `git commit -m "Cook timeline: clock times, next-step countdown and chimes for roasts and timed steps"` (+ trailer).
+- [x] **Step 4: Build, verdicts, commit.** `scripts/test.sh unit`, `scripts/test.sh e2e`. `git commit -m "Cook timeline: clock times, next-step countdown and chimes for roasts and timed steps"` (+ trailer).
+
+**Notes (Task 6, as built)**
+- Code commit `05bae3b`. `dotnet build Mise.slnx` 0 warnings, 0 errors. No proto change, so `buf` was not re-run.
+- Verdicts (`scripts/test.sh`, run on the committed tree): unit launch `3490503044638624862`, `meridian.git.sut-sha: 05bae3b2ddba8423ffc6af5a32400bfc962b587fcd342cc719e2a0de4db1f1de`, `RESULT: NO VERDICT` (unattributed: no `mise` Meridian project for the key). E2E launch `2692983354439977903`, same sut-sha, `RESULT: NO VERDICT` (same reason). **No verdict.** Filtered `dotnet test` runs were used only for red/green: the component tests were red (no `CookTimelineView`) then green; the e2e tests were written after the page, so they were only seen green (local diagnostics, not verdicts).
+- **Corrections to the plan:**
+  - The header is the existing `PageHeader` (one `h1`, phone back link "Back to the recipe", a desktop "Back to the recipe" button), not a bare `m-header` with `h1.t-h3`, as Task 5's sheet page does.
+  - `[data-cook-timeline]` sits on the `.timer` card, as planned, but the rows are outside it: the script reads `li[data-start]` from the card's `.cook-view` wrapper. The card's parts carry `data-next-label`, `data-next-title`, `data-next-left`, `data-next-sub`. The script also moves the "Done" check and the "Next" chip, and does not chime on the first tick.
+  - The server countdown is rounded up ("in 13 min" at 4:40 for 4:53). With every row past, the card is `timer--done` with `h2` "Time to eat." and no label, countdown or sub.
+  - Ingredients are `plan.ingredients` at `Factor` 1: the API already scales them, so `Factor = plan.Scale` would scale twice.
+  - `MethodList` gained `Times` (each step's clock, by position, as a leading `span.t-num.method__time`); with it the desktop count drops "timers start in cook mode".
+  - `start=1` with any field error, or no plan yet, falls back to the sheet with its errors (the old earlier-roast markup is gone). CSS: `.roast-summary`, `.roast-timeline`, `.timeline li.*` and `.steplist__left` removed; `.cook-view*` and `.method__time` added. The alert uses the Flame icon, as the render does.
+- Tests beyond the plan: `The_roast_timeline_names_the_next_step` also checks the "Change weight" link drops `start=1` and the selected row; `A_plain_recipe_…` checks the "Serves 5" / scale chips and the plain alert. `Starting_a_3kg_rib_eye_…` keeps the 2 kg check (into the oven at 5:10 pm) and the chips "3 kg · rare", "Probe 60 °C".
 
 ---
 
