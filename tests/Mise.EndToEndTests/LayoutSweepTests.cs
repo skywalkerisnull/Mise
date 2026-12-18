@@ -15,7 +15,7 @@ public class LayoutSweepTests(E2eFixture fixture, LayoutSweepTests.SweepRecipe r
         "/plan", "/recipes", "/recipes/new", "/recipes/{id}", "/recipes/{warned}", "/recipes/{id}/edit", "/recipes/{id}/prep",
         "/recipes/{id}/prep?kg=2&start=1", "/recipes/{id}/prep?when=now&kg=2&start=1", "/cook", "/what-can-we-make",
         "/pantry", "/freezer", "/takeaway", "/takeaway/new", "/people", "/people/new", "/plan/{week}/add?date={today}&slot=3", "/plan/{week}/day/{today}", "/plan/{week}/out?date={today}&slot=3",
-        "/plan/entries/{entry}/didnt-happen?week={week}", "/shopping", "/roasts", "/roasts/new", "/more", "/denied", "/not-found",
+        "/plan/entries/{entry}/didnt-happen?week={week}", "{session}", "{session}/steps", "{session}/ingredients", "/shopping", "/roasts", "/roasts/new", "/more", "/denied", "/not-found",
     ];
 
     private const string TouchTargets = ".btn, .btn-icon, .tabbar a, .chip--tap, .switch-tap";
@@ -87,6 +87,7 @@ public class LayoutSweepTests(E2eFixture fixture, LayoutSweepTests.SweepRecipe r
             .Replace("{id}", recipe.Id, StringComparison.Ordinal)
             .Replace("{warned}", recipe.WarnedId, StringComparison.Ordinal)
             .Replace("{entry}", recipe.EntryId, StringComparison.Ordinal)
+            .Replace("{session}", recipe.SessionPath, StringComparison.Ordinal)
             .Replace("{week}", PlanUi.WeekOf(PlanUi.Today()), StringComparison.Ordinal)
             .Replace("{today}", PlanUi.Today(), StringComparison.Ordinal));
 
@@ -98,6 +99,8 @@ public class LayoutSweepTests(E2eFixture fixture, LayoutSweepTests.SweepRecipe r
         public string Id { get; private set; } = "";
         /// <summary>The plan entry of today's dinner.</summary>
         public string EntryId { get; private set; } = "";
+        /// <summary>A cook session of the roast (2 kg, started now, from the recipe alone): "/cook/sessions/{id}".</summary>
+        public string SessionPath { get; private set; } = "";
         /// <summary>A recipe with an allergy warning: someone in the household is allergic to an ingredient.</summary>
         public string WarnedId { get; private set; } = "";
         private string title = "";
@@ -128,6 +131,13 @@ public class LayoutSweepTests(E2eFixture fixture, LayoutSweepTests.SweepRecipe r
 
             // Someone allergic to an ingredient of a second recipe, with a long food name to wrap (the no-JS pages).
             page = await fixture.SignInAsync("ashley", javaScript: false);
+
+            // A cook session of the roast, for the cook mode pages.
+            await page.GotoAsync($"{fixture.BaseUrl}/recipes/{Id}/prep?when=now&kg=2&start=1");
+            await page.Locator(".start-confirm").GetByRole(AriaRole.Button, new() { Name = "Start cooking" }).ClickAsync();
+            await page.WaitForURLAsync(u => new Uri(u).AbsolutePath.StartsWith("/cook/sessions/", StringComparison.Ordinal));
+            SessionPath = new Uri(page.Url).AbsolutePath;
+
             await page.GotoAsync(fixture.BaseUrl + "/people/new");
             var panel = page.Locator("dialog[open].panel-dialog");
             await panel.Locator("#p-name").FillAsync("Sweeper" + tag);

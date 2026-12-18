@@ -1,5 +1,6 @@
-@* One bar per step: done, the current one, and claimed by someone (m-cook, m-cook-step). Its label says "Step 4 of 9". *@
-<div class="progress" role="img" aria-label="@CookText.StepOf(Session)">
+@* One bar per step: done, the current one, and claimed by someone (m-cook, m-cook-step). Its label says "Step 4 of 9", or
+   in cook mode (People given) reads the whole bar: "Steps 1 to 3 done, step 4 in progress, step 8 claimed by Ella". *@
+<div class="progress" role="img" aria-label="@Label">
     @foreach (var step in Session.Plan.Steps.OrderBy(s => s.Number))
     {
         <span class="@Class(step)"></span>
@@ -8,10 +9,18 @@
 
 @code {
     [Parameter, EditorRequired] public Mise.Contracts.Cooking.V1.CookSession Session { get; set; } = null!;
+    /// <summary>The step being viewed; defaults to the first not done.</summary>
+    [Parameter] public int? Current { get; set; }
+    [Parameter] public IReadOnlyList<Mise.Contracts.Household.V1.Person>? People { get; set; }
+    [Parameter] public string? MeId { get; set; }
+
+    private int CurrentNumber => Current ?? CookText.CurrentStep(Session);
+
+    private string Label => People is null ? CookText.StepOf(Session) : CookText.ProgressLabel(Session, People, CurrentNumber, MeId);
 
     private string? Class(Mise.Contracts.Cooking.V1.CookStep step) =>
         step.DoneByPersonId.Length > 0 ? "is-done"
-        : step.Number == CookText.CurrentStep(Session) ? "is-current"
+        : step.Number == CurrentNumber ? "is-current"
         : step.ClaimedByPersonId.Length > 0 ? "is-claimed"
         : null;
 }

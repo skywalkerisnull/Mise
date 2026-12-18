@@ -1,0 +1,107 @@
+@* The phone's one step at a time (m-cook-step): the progress bar, other steps' timers as mini chips, the step and its
+   claim, "For this step", its timer, then Previous | All steps | Next. When a timer is done, m-cook-timer-done leads
+   instead: the alarm with "Stop alarm", the step, and what's up next. *@
+@{
+    var step = Model.Current;
+    var alarms = Model.Alarms;
+    // Done timers lead as alarms; the other running ones float as mini chips.
+    var minis = Model.Session.Timers.Where(t => t.StepNumber != Model.Step && Model.StateOf(t) == CookTimerState.Running).ToList();
+}
+<div class="cook-phone only-phone">
+    <StepProgress Session="Model.Session" Current="Model.Step" People="Model.People" MeId="@Model.MeId" />
+    @if (minis.Count > 0)
+    {
+        <div class="cook-minis">
+            @foreach (var t in minis)
+            {
+                var state = Model.StateOf(t);
+                var left = Model.SecondsLeft(t);
+                var name = CookText.TimerName(t, Model.Plan);
+                var label = $"{name} timer, {(state == CookTimerState.Done ? "finished" : CookText.Spoken(left) + " left")}{(t.StepNumber > 0 ? $", from step {t.StepNumber}" : "")}";
+                var css = Css.Join("timer", "timer--mini", CookTimerCard.StateClass(state));
+                @if (t.StepNumber > 0)
+                {
+                    <a href="@Model.StepUrl(t.StepNumber)" class="@Css.Join(css, "cook-mini")" aria-label="@label" id="@($"mini-{t.Id}")"><Icon Name="IconName.Timer" Size="18" /><span class="timer__label">@name</span><span class="timer__time">@CookText.Countdown(left)</span></a>
+                }
+                else
+                {
+                    <span class="@Css.Join(css, "cook-mini")" role="img" aria-label="@label"><Icon Name="IconName.Timer" Size="18" /><span class="timer__label">@name</span><span class="timer__time">@CookText.Countdown(left)</span></span>
+                }
+            }
+        </div>
+    }
+    @foreach (var alarm in alarms)
+    {
+        var heading = $"alarm-{alarm.Id}-h";
+        <section class="timer timer--done cook-alarm" role="alert" aria-labelledby="@heading">
+            <div class="cook-alarm__head">
+                <span class="mag mag--lg mag--success"><Icon Name="IconName.Timer" Size="28" /></span>
+                <span class="cook-alarm__title"><h2 class="t-h2 cook-alarm__heading" id="@heading">@CookText.AlarmTitle(alarm, Model.Plan)</h2><span class="timer__label">@CookText.SetBy(alarm, Model.People, Model.MeId)</span></span>
+            </div>
+            <span class="timer__time" aria-label="@($"{CookText.Spoken(alarm.DurationSeconds)}, finished")">@CookText.Countdown(alarm.DurationSeconds)</span>
+            <CookForm Action="@($"{Model.Base}/timers/{Uri.EscapeDataString(alarm.Id)}/stop")" Back="@Model.BackUrl" Block="true"><Button Size="UiSize.Lg" Block="true" id="@($"alarm-{alarm.Id}")">Stop alarm</Button></CookForm>
+        </section>
+    }
+    @if (step is null)
+    {
+        <p class="muted">This recipe has no method steps.</p>
+    }
+    else
+    {
+        <section class="step" aria-labelledby="step-h">
+            <div class="step__head">
+                <span class="step__count" id="step-h">@CookText.StepCount(step.Number, Model.StepTotal)</span>
+                @if (step.Minutes > 0){<span class="rule"><Icon Name="IconName.Timer" Size="14" />@step.Minutes min</span>}
+            </div>
+            <p class="step__text">@step.Text</p>
+            <CookClaim Model="Model" Step="step" />
+        </section>
+        @if (alarms.Count == 0)
+        {
+            var indexes = step.IngredientIndexes.Where(i => i >= 0 && i < Model.Plan.Ingredients.Count).ToList();
+            @if (indexes.Count > 0)
+            {
+                <section class="cook-step-ings" aria-labelledby="ings-h">
+                    <h2 class="section-title" id="ings-h">For this step</h2>
+                    @foreach (var i in indexes)
+                    {
+                        <CookTickForm Model="Model" Index="i" Id="@($"tick-{i}")" Row="true" />
+                    }
+                </section>
+            }
+            @if (step.Minutes > 0)
+            {
+                <CookTimerCard Model="Model" Step="step" />
+            }
+        }
+        else if (Model.NextStep is { } n && Model.Plan.Steps.FirstOrDefault(s => s.Number == n) is { } next)
+        {
+            var uses = string.Join(", ", next.IngredientIndexes.Where(i => i >= 0 && i < Model.Plan.Ingredients.Count).Select(i => CookText.IngredientLine(Model.Plan.Ingredients[i])));
+            var rule = string.Join(" · ", new[] { next.Minutes > 0 ? $"{next.Minutes} min" : "", uses }.Where(x => x.Length > 0));
+            <section class="card card--plain cook-next" aria-labelledby="next-h">
+                <span class="t-label" id="next-h">Up next · step @n</span>
+                <p class="t-h3">@next.Text</p>
+                <div class="cook-next__row">
+                    @if (rule.Length > 0){<span class="rule">@if (next.Minutes > 0){<Icon Name="IconName.Timer" Size="14" />}@rule</span>}
+                    <Button Href="@Model.StepUrl(n)" Variant="ButtonVariant.Secondary" Size="UiSize.Sm" id="@($"go-step-{n}")">Go to step @n</Button>
+                </div>
+            </section>
+        }
+    }
+</div>
+<nav class="cook-nav only-phone" aria-label="Steps">
+    @if (Model.Step > 1)
+    {
+        <Button Href="@Model.StepUrl(Model.Step - 1)" Variant="ButtonVariant.Ghost" Icon="IconName.ChevronLeft" id="prev">Previous</Button>
+    }
+    else
+    {
+        <span></span>
+    }
+    <Button Href="@($"{Model.Base}/steps?step={Model.Step}")" Variant="ButtonVariant.Ghost" Icon="IconName.List" id="all-steps">All steps</Button>
+    <CookNext Model="Model" Text="@(Model.NextStep is null ? "Done" : "Next")" Id="next" />
+</nav>
+
+@code {
+    [Parameter, EditorRequired] public CookSessionModel Model { get; set; } = null!;
+}

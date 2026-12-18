@@ -29,7 +29,7 @@ public class CookStartJourneyTests(E2eFixture fixture)
         await page.FillAsync("#ingredients", "500 g beef mince\n400 g spaghetti");
         await StepsUi.FillAsync(page, "Brown the mince.", "Cook the spaghetti.");
         await page.ClickAsync("button:has-text('Save recipe')");
-        await Expect(page.Locator("h1")).ToHaveTextAsync(title);
+        await Expect(page.Locator("h1:visible")).ToHaveTextAsync(title);
         var id = RecipeId(page);
         await page.Context.CloseAsync();
         return (id, title);
@@ -83,7 +83,7 @@ public class CookStartJourneyTests(E2eFixture fixture)
 
         await Sheet(page).Locator("button[name=start][value='1']").ClickAsync();
         await page.WaitForURLAsync(u => new Uri(u).AbsolutePath.StartsWith("/cook/sessions/", StringComparison.Ordinal));
-        await Expect(page.Locator("h1")).ToHaveTextAsync(title);
+        await Expect(page.Locator("h1:visible")).ToHaveTextAsync(title);
 
         // On the Cook tab it is live with both cooks, and you are already in it.
         await page.GotoAsync(fixture.BaseUrl + "/cook");
@@ -109,7 +109,7 @@ public class CookStartJourneyTests(E2eFixture fixture)
         await confirm.GetByRole(AriaRole.Button, new() { Name = "Start cooking" }).ClickAsync();
 
         await page.WaitForURLAsync(u => new Uri(u).AbsolutePath.StartsWith("/cook/sessions/", StringComparison.Ordinal));
-        await Expect(page.Locator("h1")).ToHaveTextAsync(title);
+        await Expect(page.Locator("h1:visible")).ToHaveTextAsync(title);
     }
 
     [Fact]
@@ -171,7 +171,7 @@ public class CookStartJourneyTests(E2eFixture fixture)
             await HtmxIdleAsync(other);
             await Sheet(other).GetByRole(AriaRole.Button, new() { NameRegex = new Regex("^Join ", RegexOptions.IgnoreCase) }).ClickAsync();
             await other.WaitForURLAsync(u => new Uri(u).AbsolutePath == session);
-            await Expect(other.Locator("h1")).ToHaveTextAsync(title);
+            await Expect(other.Locator("h1:visible")).ToHaveTextAsync(title);
         }
         finally
         {
@@ -198,7 +198,7 @@ public class CookStartJourneyTests(E2eFixture fixture)
         await join.ClickAsync();
 
         await other.WaitForURLAsync(u => new Uri(u).AbsolutePath == session);
-        await Expect(other.Locator("h1")).ToHaveTextAsync(title);
+        await Expect(other.Locator("h1:visible")).ToHaveTextAsync(title);
         await other.GotoAsync(fixture.BaseUrl + "/cook");
         await Expect(CookingNow(other, title).Locator(".live")).ToContainTextAsync("Live · 2 cooking");
         await Expect(CookingNow(other, title).GetByRole(AriaRole.Link, new() { Name = "Back to it" })).ToBeVisibleAsync();

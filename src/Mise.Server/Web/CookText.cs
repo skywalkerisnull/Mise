@@ -1,9 +1,13 @@
+using System.Globalization;
 using Mise.Contracts.Cooking.V1;
 using Mise.Contracts.Household.V1;
+using Mise.Contracts.Recipes.V1;
+using Mise.Server.Recipes;
 
 namespace Mise.Server.Web;
 
-/// <summary>Cook session copy (pure): the Cook tab's "Cooking now" card, and later cook mode (m-cook, m-cook-step).</summary>
+/// <summary>Cook session copy (pure): the Cook tab's "Cooking now" card and cook mode (m-cook, m-cook-step, m-cook-all,
+/// m-cook-timer-done, d-cook). People are looked up by id; <c>meId</c> is the signed-in person ("you").</summary>
 public static class CookText
 {
     /// <summary>"Join Dad", "Join Dad and Ella", "Join Dad, Ella and Sam"; "Join in" with nobody to name.</summary>
@@ -46,4 +50,210 @@ public static class CookText
     /// <summary>The name of whoever started it, or "Someone".</summary>
     public static string StarterName(CookSession session, IReadOnlyList<Person> people) =>
         people.FirstOrDefault(p => p.Id == session.StartedByPersonId)?.Name ?? "Someone";
+
+    /// <summary>"Dad is on this", "You're on this", or "" when nobody has claimed the step (or it is done).</summary>
+    public static string Claim(CookStep step, IReadOnlyList<Person> people, string? meId) =>
+        step.DoneByPersonId.Length > 0 || step.ClaimedByPersonId.Length == 0 ? ""
+        : step.ClaimedByPersonId == meId ? "You're on this"
+        : $"{NameOf(step.ClaimedByPersonId, people)} is on this";
+
+    /// <summary>"Done by Mum", "Done by you", or "" while the step isn't done.</summary>
+    public static string DoneBy(CookStep step, IReadOnlyList<Person> people, string? meId) =>
+        step.DoneByPersonId.Length == 0 ? ""
+        : step.DoneByPersonId == meId ? "Done by you"
+        : $"Done by {NameOf(step.DoneByPersonId, people)}";
+
+    /// <summary>"Step 4 of 9".</summary>
+    public static string StepCount(int n, int total) => $"Step {n} of {total}";
+
+    /// <summary>The progress bar read out: "Steps 1 to 3 done, step 4 in progress, step 8 claimed by Ella"; "All 9 steps
+    /// done".</summary>
+    public static string ProgressLabel(CookSession session, IReadOnlyList<Person> people, int current, string? meId)
+    {
+        var steps = session.Plan?.Steps.OrderBy(s => s.Number).ToList() ?? [];
+        if (steps.Count == 0) return "No steps";
+        var done = steps.Where(s => s.DoneByPersonId.Length > 0).Select(s => s.Number).ToList();
+        if (done.Count == steps.Count) return $"All {steps.Count} steps done";
+
+        var parts = new List<string>();
+        if (done.Count > 0) parts.Add($"{(done.Count == 1 ? "Step" : "Steps")} {Ranges(done)} done");
+        if (steps.Any(s => s.Number == current && s.DoneByPersonId.Length == 0)) parts.Add($"step {current} in progress");
+        foreach (var s in steps.Where(s => s.Number != current && s.DoneByPersonId.Length == 0 && s.ClaimedByPersonId.Length > 0))
+        {
+            parts.Add($"step {s.Number} claimed by {(s.ClaimedByPersonId == meId ? "you" : NameOf(s.ClaimedByPersonId, people))}");
+        }
+
+        var label = string.Join(", ", parts);
+        return label.Length == 0 ? StepCount(current, steps.Count) : char.ToUpperInvariant(label[0]) + label[1..];
+    }
+
+    /// <summary>"Live · 3 cooking", and its label "Live · 3 cooking: Mum, Dad, Ella cooking".</summary>
+    public static (string Text, string Aria) LiveLabel(IReadOnlyList<Person> cooks) =>
+        (Live(cooks.Count), $"{Live(cooks.Count)}: {string.Join(", ", cooks.Select(c => c.Name))} cooking");
+
+    /// <summary>"Started by Dad · serves 5 + 4 to freeze".</summary>
+    public static string StartedBy(CookSession session, IReadOnlyList<Person> people) =>
+        Started(StarterName(session, people), session.Servings, session.ExtraToFreeze);
+
+    /// <summary>"×2.25 · 9 portions (5 + 4 to freeze)"; "9 portions" at the recipe's own size.</summary>
+    public static string Portions(CookSession session)
+    {
+        var total = session.Servings + session.ExtraToFreeze;
+        var scale = session.Plan is { Scale: > 0 } p && Math.Abs(p.Scale - 1) > 0.0001 ? $"×{Number(p.Scale)} · " : "";
+        var split = session.ExtraToFreeze > 0 ? $" ({session.Servings} + {session.ExtraToFreeze} to freeze)" : "";
+        return $"{scale}{total} {(total == 1 ? "portion" : "portions")}{split}";
+    }
+
+    /// <summary>"Spaghetti bolognese · 3 of 9 done".</summary>
+    public static string DoneCount(CookSession session)
+    {
+        var steps = session.Plan?.Steps ?? [];
+        return $"{session.Title} · {steps.Count(s => s.DoneByPersonId.Length > 0)} of {steps.Count} done";
+    }
+
+    /// <summary>A step's first clause, for labels: up to the first comma, " and " or full stop, at most 32 characters
+    /// ("Add the mince and cook…" → "Add the mince"; "Simmer, lid ajar…" → "Simmer").</summary>
+    public static string Clause(string text)
+    {
+        var t = (text ?? "").Trim();
+        var cut = t.Length;
+        foreach (var mark in new[] { ",", " and ", "." })
+        {
+            var i = t.IndexOf(mark, StringComparison.Ordinal);
+            if (i > 0 && i < cut) cut = i;
+        }
+
+        t = t[..cut].Trim();
+        if (t.Length <= 32) return t;
+        var head = t[..31];
+        var space = head.LastIndexOf(' ');
+        return (space > 0 ? head[..space] : head).TrimEnd() + "…";
+    }
+
+    /// <summary>A step's clause with a lower-case first letter, for the middle of a line ("stir in tomato paste").</summary>
+    public static string LowerClause(string text)
+    {
+        var c = Clause(text);
+        return c.Length == 0 ? c : char.ToLowerInvariant(c[0]) + c[1..];
+    }
+
+    /// <summary>"Step 4 · Add the mince" for a step's timer; a free timer's label, plus " · Ella" when someone else set it.</summary>
+    public static string TimerLabel(CookTimer timer, CookPlan plan, IReadOnlyList<Person> people, string? meId)
+    {
+        if (timer.StepNumber > 0) return $"Step {timer.StepNumber} · {Clause(StepText(plan, timer.StepNumber))}";
+        return timer.StartedByPersonId.Length == 0 || timer.StartedByPersonId == meId || people.All(p => p.Id != timer.StartedByPersonId)
+            ? timer.Label
+            : $"{timer.Label} · {NameOf(timer.StartedByPersonId, people)}";
+    }
+
+    /// <summary>A timer's short name: its step's clause, or a free timer's label ("Heat the oil", "Pasta water").</summary>
+    public static string TimerName(CookTimer timer, CookPlan plan) =>
+        timer.StepNumber > 0 ? Clause(StepText(plan, timer.StepNumber)) : timer.Label;
+
+    /// <summary>The timer done heading: "Simmer done".</summary>
+    public static string AlarmTitle(CookTimer timer, CookPlan plan) => $"{TimerName(timer, plan)} done";
+
+    /// <summary>"Step 6 · set by Dad", "Step 6 · set by you"; "Set by Ella" for a free timer.</summary>
+    public static string SetBy(CookTimer timer, IReadOnlyList<Person> people, string? meId)
+    {
+        var who = timer.StartedByPersonId == meId ? "you" : NameOf(timer.StartedByPersonId, people);
+        return timer.StepNumber > 0 ? $"Step {timer.StepNumber} · set by {who}" : $"Set by {who}";
+    }
+
+    /// <summary>"2:41"; "1:05:00" from an hour; "0:00" when it's up.</summary>
+    public static string Countdown(int seconds)
+    {
+        var s = Math.Max(0, seconds);
+        return s >= 3600 ? $"{s / 3600}:{s / 60 % 60:00}:{s % 60:00}" : $"{s / 60}:{s % 60:00}";
+    }
+
+    /// <summary>A countdown read out: "2 minutes 41 seconds", "45 minutes", "1 hour 1 minute".</summary>
+    public static string Spoken(int seconds)
+    {
+        var s = Math.Max(0, seconds);
+        var parts = new List<string>();
+        if (s >= 3600) parts.Add(Plural(s / 3600, "hour"));
+        if (s / 60 % 60 > 0) parts.Add(Plural(s / 60 % 60, "minute"));
+        if (s % 60 > 0 || parts.Count == 0) parts.Add(Plural(s % 60, "second"));
+        return string.Join(" ", parts);
+    }
+
+    /// <summary>"5 of 11 ticked" (ticks past the plan's ingredients are ignored).</summary>
+    public static string TickedCount(CookSession session)
+    {
+        var count = session.Plan?.Ingredients.Count ?? 0;
+        return $"{session.TickedIngredients.Count(i => i >= 0 && i < count)} of {count} ticked";
+    }
+
+    /// <summary>A scaled quantity as a cook reads it: "1.1 kg" (from 1125 g), "4½ tbsp", "2"; "" with no quantity.</summary>
+    public static string Amount(Ingredient ingredient) => ingredient.HasQuantity ? Amount(ingredient.Quantity, ingredient.Unit) : "";
+
+    /// <summary>"1.1 kg beef mince", "parmesan, to serve".</summary>
+    public static string IngredientLine(Ingredient ingredient)
+    {
+        var amount = Amount(ingredient);
+        var name = ingredient.Note.Length > 0 ? $"{ingredient.Name}, {ingredient.Note}" : ingredient.Name;
+        return amount.Length > 0 ? $"{amount} {name}" : name;
+    }
+
+    /// <summary>"×2.25 of 500 g": what the scaled line was in the recipe. "" at the recipe's own size or with no quantity.</summary>
+    public static string ScaledFrom(Ingredient ingredient, double scale) =>
+        !ingredient.HasQuantity || scale <= 0 || Math.Abs(scale - 1) < 0.0001 ? ""
+        : $"×{Number(scale)} of {Amount(ingredient.Quantity / scale, ingredient.Unit)}";
+
+    /// <summary>The next button: "Next: stir in tomato paste", or "Done" on the last step.</summary>
+    public static string NextLabel(CookPlan plan, int n)
+    {
+        var next = plan.Steps.FirstOrDefault(s => s.Number == n + 1);
+        return next is null ? "Done" : $"Next: {LowerClause(next.Text)}";
+    }
+
+    /// <summary>A cook's line in the Cooks column: "Step 4 · add the mince", or "Free · claim a step".</summary>
+    public static string Doing(CookSession session, Person person)
+    {
+        var step = session.Plan?.Steps.OrderBy(s => s.Number)
+            .FirstOrDefault(s => s.ClaimedByPersonId == person.Id && s.DoneByPersonId.Length == 0);
+        return step is null ? "Free · claim a step" : $"Step {step.Number} · {LowerClause(step.Text)}";
+    }
+
+    private static string StepText(CookPlan plan, int n) => plan.Steps.FirstOrDefault(s => s.Number == n)?.Text ?? "";
+
+    private static string NameOf(string personId, IReadOnlyList<Person> people) =>
+        people.FirstOrDefault(p => p.Id == personId)?.Name ?? "Someone";
+
+    private static string Plural(int n, string unit) => n == 1 ? $"1 {unit}" : $"{n} {unit}s";
+
+    private static string Number(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+
+    private static string Amount(double quantity, string unit)
+    {
+        var u = (unit ?? "").Trim();
+        if (u == "g" && quantity >= 1000) return $"{(quantity / 1000).ToString("0.#", CultureInfo.InvariantCulture)} kg";
+        if (u == "ml" && quantity >= 1000) return $"{(quantity / 1000).ToString("0.#", CultureInfo.InvariantCulture)} L";
+        var q = QuantityFormatter.Format(quantity);
+        return u.Length == 0 ? q : $"{q} {u}";
+    }
+
+    // "1 to 3", "1 to 3 and 5", "1, 2 and 4".
+    private static string Ranges(IReadOnlyList<int> numbers)
+    {
+        var ranges = new List<string>();
+        for (var i = 0; i < numbers.Count;)
+        {
+            var j = i;
+            while (j + 1 < numbers.Count && numbers[j + 1] == numbers[j] + 1) j++;
+            if (j - i >= 2)
+            {
+                ranges.Add($"{numbers[i]} to {numbers[j]}");
+                i = j + 1;
+            }
+            else
+            {
+                ranges.Add($"{numbers[i]}");
+                i++;
+            }
+        }
+
+        return Names(ranges);
+    }
 }

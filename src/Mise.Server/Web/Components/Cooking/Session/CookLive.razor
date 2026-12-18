@@ -1,0 +1,47 @@
+@* The single swap target of cook mode: the page renders it, every action's htmx answer replaces it, and cook-live.js
+   (Task 8) re-fetches it from data-live-url when the hub says the session changed. It carries the header and the
+   view's body. A finished session shows only that it has finished (Task 9 makes that the summary). *@
+<div id="cook-live" class="cook-live" data-session="@Model.Session.Id" data-version="@Model.Session.Version" data-live-url="@Model.LiveUrl" data-state="@(Model.Finished ? "finished" : "active")">
+    @if (Model.Finished)
+    {
+        <CookHeader Model="Model" />
+        <div class="cook-body">
+            <p>This cook session has finished.</p>
+            <Button Href="/cook" Size="UiSize.Lg" Block="true" id="back-to-cook">Back to the Cook tab</Button>
+        </div>
+    }
+    else
+    {
+        @if (Model.Error is { Length: > 0 } error)
+        {
+            <Alert Tone="AlertTone.Error" class="cook-error">@error</Alert>
+        }
+        <CookHeader Model="Model" />
+        @switch (Model.View)
+        {
+            case CookView.Steps:
+                <CookStepList Model="Model" />
+                break;
+            case CookView.Ingredients:
+                <div class="cook-body cook-ingredients"><CookIngredients Model="Model" /></div>
+                <CookBackBar Model="Model" />
+                break;
+            case CookView.Finish:
+            case CookView.Timeline:
+                @* Task 9 fills these in. *@
+                <div class="cook-body">
+                    <span class="t-label">@CookText.DoneCount(Model.Session)</span>
+                    <Button Href="@($"{Model.Base}/steps?step={Model.Step}")" Variant="ButtonVariant.Secondary" id="to-steps">All steps</Button>
+                </div>
+                break;
+            default:
+                <CookStepView Model="Model" />
+                <CookBoard Model="Model" />
+                break;
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public CookSessionModel Model { get; set; } = null!;
+}

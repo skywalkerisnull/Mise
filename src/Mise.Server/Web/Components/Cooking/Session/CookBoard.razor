@@ -1,0 +1,69 @@
+@* The desktop's cook mode (d-cook): a toolbar (Leave cook mode, the title, how much and when, the live chip) over three
+   columns: ingredients grouped by step | the steps, the viewer's step large | timers, cooks. Ids carry "d-". *@
+@{
+    var step = Model.Current;
+    var before = Model.Steps.Where(s => s.Number < Model.Step).ToList();
+    var after = Model.Steps.Where(s => s.Number > Model.Step).ToList();
+    var scaled = Model.Plan.Scale > 0 && Math.Abs(Model.Plan.Scale - 1) > 0.0001;
+}
+<div class="cook-desk only-desktop">
+    <header class="toolbar cook-toolbar">
+        <Button Href="/cook" Variant="ButtonVariant.Secondary" Icon="IconName.ChevronLeft" id="d-leave">Leave cook mode</Button>
+        <div class="cook-toolbar__title">
+            <h1 class="t-h1">@Model.Session.Title</h1>
+            <span class="meta"><span>@CookText.Portions(Model.Session)</span>@if (Model.Plan.ServeTime is { } serve){<span>Eat @CookPlanText.Clock(serve.ToDateTimeOffset(), Model.Zone)</span>}</span>
+        </div>
+        <LiveChip Cooks="Model.Cooks" />
+    </header>
+    <div class="cook-board">
+        <section class="cook-board__col cook-board__ings" aria-labelledby="d-ings-h">
+            <div class="cook-board__head"><h2 class="t-h2" id="d-ings-h">Ingredients</h2>@if (scaled){<span class="chip">×@Model.Plan.Scale.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)</span>}</div>
+            <CookIngredients Model="Model" Prefix="d-" />
+        </section>
+        <section class="cook-board__col cook-board__steps" aria-label="Steps">
+            <StepProgress Session="Model.Session" Current="Model.Step" People="Model.People" MeId="@Model.MeId" />
+            @if (before.Count > 0){<CookStepItems Model="Model" Items="before" Prefix="d-" />}
+            @if (step is null)
+            {
+                <p class="muted">This recipe has no method steps.</p>
+            }
+            else
+            {
+                var timer = Model.TimerFor(step.Number);
+                var running = timer is not null && Model.StateOf(timer) == CookTimerState.Running;
+                var uses = string.Join(", ", step.IngredientIndexes.Where(i => i >= 0 && i < Model.Plan.Ingredients.Count).Select(i => CookText.IngredientLine(Model.Plan.Ingredients[i])));
+                <article class="steplist__item steplist__item--current cook-current" aria-labelledby="d-step-h">
+                    <div class="cook-current__head">
+                        <span class="step__count" id="d-step-h">@CookText.StepCount(step.Number, Model.StepTotal)</span>
+                        <CookClaim Model="Model" Step="step" Prefix="d-" />
+                    </div>
+                    <p class="step__text cook-current__text">@step.Text</p>
+                    @if (step.Minutes > 0 || uses.Length > 0)
+                    {
+                        <div class="cook-current__meta">
+                            @if (step.Minutes > 0){<span class="rule"><Icon Name="IconName.Timer" Size="14" />@step.Minutes min@(running ? " · timer running" : "")</span>}
+                            @if (uses.Length > 0){<span class="t-small muted">Uses @uses</span>}
+                        </div>
+                    }
+                    @if (step.Minutes > 0 && timer is null)
+                    {
+                        <CookTimerCard Model="Model" Step="step" Prefix="d-" />
+                    }
+                    <div class="cook-current__nav">
+                        @if (Model.Step > 1){<Button Href="@Model.StepUrl(Model.Step - 1)" Variant="ButtonVariant.Ghost" Icon="IconName.ChevronLeft" id="d-prev">Previous</Button>}
+                        <span class="cook-current__gap"></span>
+                        <CookNext Model="Model" Text="@CookText.NextLabel(Model.Plan, Model.Step)" Id="d-next" Size="UiSize.Lg" />
+                    </div>
+                </article>
+            }
+            @if (after.Count > 0){<CookStepItems Model="Model" Items="after" Prefix="d-" />}
+        </section>
+        <aside class="cook-board__col d-aside cook-board__aside" aria-label="Timers and cooks">
+            <CookTimersAside Model="Model" />
+        </aside>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public CookSessionModel Model { get; set; } = null!;
+}

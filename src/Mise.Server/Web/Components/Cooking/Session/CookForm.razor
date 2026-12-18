@@ -1,0 +1,11 @@
+@* One cook mode action: a plain form post with the token and the address to come back to, which htmx sends instead
+   and swaps #cook-live with the answer (ADR-0002: every action works without JavaScript). *@
+<form method="post" action="@Action" hx-post="@Action" hx-target="#cook-live" hx-swap="outerHTML" class="@Css.Join(Block ? "cook-form" : "inline-form", Class)"><AntiforgeryToken /><input type="hidden" name="back" value="@Back" />@ChildContent</form>
+
+@code {
+    [Parameter, EditorRequired] public string Action { get; set; } = "";
+    [Parameter, EditorRequired] public string Back { get; set; } = "";
+    [Parameter] public bool Block { get; set; }
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

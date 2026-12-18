@@ -1,0 +1,35 @@
+@* A step's claim line and its one control, which keeps the id {prefix}claim-{n} in every state so focus stays on it
+   through a swap: "Take over" (someone else's), "Release" (mine), "Claim" (free), "Undo" (done). *@
+<div class="step__claim">
+    @if (Step.DoneByPersonId.Length > 0)
+    {
+        <span class="claim">@if (Model.PersonOf(Step.DoneByPersonId) is { } by){<Avatar Name="@by.Name" Colour="by.AvatarColour" />}@CookText.DoneBy(Step, Model.People, Model.MeId)</span>
+        <CookForm Action="@Url("complete")" Back="@Model.BackUrl"><input type="hidden" name="reopen" value="true" /><Button Variant="ButtonVariant.Secondary" Size="UiSize.Sm" id="@Id">Undo<span class="sr-only"> step @Step.Number</span></Button></CookForm>
+    }
+    else if (Step.ClaimedByPersonId.Length > 0 && Step.ClaimedByPersonId == Model.MeId)
+    {
+        <span class="claim">@if (Model.Me is { } me){<Avatar Name="@me.Name" Colour="me.AvatarColour" />}@CookText.Claim(Step, Model.People, Model.MeId)</span>
+        <CookForm Action="@Url("release")" Back="@Model.BackUrl"><Button Variant="ButtonVariant.Secondary" Size="UiSize.Sm" id="@Id">Release<span class="sr-only"> step @Step.Number</span></Button></CookForm>
+    }
+    else if (Step.ClaimedByPersonId.Length > 0)
+    {
+        <span class="claim">@if (Model.PersonOf(Step.ClaimedByPersonId) is { } who){<Avatar Name="@who.Name" Colour="who.AvatarColour" />}@CookText.Claim(Step, Model.People, Model.MeId)</span>
+        <CookForm Action="@Url("claim")" Back="@Model.BackUrl"><Button Variant="ButtonVariant.Secondary" Size="UiSize.Sm" id="@Id">Take over</Button></CookForm>
+    }
+    else
+    {
+        <span class="claim muted">Nobody's on this</span>
+        <CookForm Action="@Url("claim")" Back="@Model.BackUrl"><Button Variant="ButtonVariant.Secondary" Size="UiSize.Sm" id="@Id">Claim<span class="sr-only"> step @Step.Number</span></Button></CookForm>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public CookSessionModel Model { get; set; } = null!;
+    [Parameter, EditorRequired] public Mise.Contracts.Cooking.V1.CookStep Step { get; set; } = null!;
+    /// <summary>"" on the phone, "d-" on the desktop board, so ids stay unique with both in the page.</summary>
+    [Parameter] public string Prefix { get; set; } = "";
+
+    private string Id => $"{Prefix}claim-{Step.Number}";
+
+    private string Url(string action) => $"{Model.Base}/steps/{Step.Number}/{action}";
+}

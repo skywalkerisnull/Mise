@@ -1,0 +1,26 @@
+@* One ingredient tick. Rows (the phone's "For this step") show the scaled line and what it was in the recipe; otherwise
+   it is an .ing line of quantity and name. *@
+@{
+    var ingredient = Model.Plan.Ingredients[Index];
+    var ticked = Model.IsTicked(Index);
+}
+<CookForm Action="@($"{Model.Base}/ingredients/{Index}/tick")" Back="@Model.BackUrl" Block="true"><input type="hidden" name="ticked" value="@(ticked ? "false" : "true")" />
+    @if (Row)
+    {
+        var from = CookText.ScaledFrom(ingredient, Model.Plan.Scale);
+        <button type="submit" class="@Css.Join("row", "cook-tick", ticked ? "row--done" : null)" role="checkbox" aria-checked="@(ticked ? "true" : "false")" id="@Id"><span class="@Css.Join("check", ticked ? "check--on" : null)">@if (ticked){<Icon Name="IconName.Check" Size="18" />}</span><span class="row__body"><span class="row__title">@CookText.IngredientLine(ingredient)</span>@if (from.Length > 0){<span class="row__sub">@from</span>}</span></button>
+    }
+    else
+    {
+        <button type="submit" class="@Css.Join("ing", "cook-ing", ticked ? "cook-ing--ticked" : null)" role="checkbox" aria-checked="@(ticked ? "true" : "false")" id="@Id"><span class="@Css.Join("check", ticked ? "check--on" : null)">@if (ticked){<Icon Name="IconName.Check" Size="18" />}</span><span class="ing__qty">@CookText.Amount(ingredient)</span><span class="ing__name">@Name(ingredient)</span></button>
+    }
+</CookForm>
+
+@code {
+    [Parameter, EditorRequired] public CookSessionModel Model { get; set; } = null!;
+    [Parameter, EditorRequired] public int Index { get; set; }
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter] public bool Row { get; set; }
+
+    private static string Name(Ingredient i) => i.Note.Length > 0 ? $"{i.Name}, {i.Note}" : i.Name;
+}

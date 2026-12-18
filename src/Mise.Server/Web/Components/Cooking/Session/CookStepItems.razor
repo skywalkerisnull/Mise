@@ -1,0 +1,52 @@
+@* Steps as .steplist items (m-cook-all, d-cook's steps column): number (a tick when done), the step as a link to it, who
+   did it or is on it, its timer rule and clock time, then the avatar or a Claim / Release button. *@
+<ol class="steplist cook-steplist">
+    @foreach (var step in Items)
+    {
+        var done = step.DoneByPersonId.Length > 0;
+        var claimed = !done && step.ClaimedByPersonId.Length > 0;
+        var line = done ? CookText.DoneBy(step, Model.People, Model.MeId) : CookText.Claim(step, Model.People, Model.MeId);
+        <li class="@Css.Join("steplist__item", done ? "steplist__item--done" : null, MarkCurrent && step.Number == Model.Step ? "steplist__item--current" : null)">
+            @if (done)
+            {
+                <span class="method__num method__num--done" role="img" aria-label="@($"Step {step.Number}, done")"><Icon Name="IconName.Check" Size="18" /></span>
+            }
+            else
+            {
+                <span class="method__num">@step.Number</span>
+            }
+            <span class="steplist__text">
+                <a class="steplist__link" href="@Model.StepUrl(step.Number)" id="@($"{Prefix}step-{step.Number}")">@step.Text</a>
+                @if (line.Length > 0){<span class="t-small muted">@line</span>}
+                @if (step.Minutes > 0){<span class="rule"><Icon Name="IconName.Timer" Size="14" />@step.Minutes min</span>}
+            </span>
+            @if (Times && step.StartTime is { } start){<span class="steplist__time t-small muted">@CookPlanText.Clock(start.ToDateTimeOffset(), Model.Zone)</span>}
+            @if (done && Model.PersonOf(step.DoneByPersonId) is { } by)
+            {
+                <span class="steplist__who" role="img" aria-label="@line"><Avatar Name="@by.Name" Colour="by.AvatarColour" /></span>
+            }
+            else if (claimed && step.ClaimedByPersonId == Model.MeId)
+            {
+                <CookForm Action="@($"{Model.Base}/steps/{step.Number}/release")" Back="@Model.BackUrl"><Button Variant="ButtonVariant.Secondary" Size="UiSize.Sm" id="@($"{Prefix}claim-{step.Number}")">Release<span class="sr-only"> step @step.Number</span></Button></CookForm>
+            }
+            else if (claimed && Model.PersonOf(step.ClaimedByPersonId) is { } who)
+            {
+                <span class="steplist__who" role="img" aria-label="@line"><Avatar Name="@who.Name" Colour="who.AvatarColour" /></span>
+            }
+            else if (!done)
+            {
+                <CookForm Action="@($"{Model.Base}/steps/{step.Number}/claim")" Back="@Model.BackUrl"><Button Variant="ButtonVariant.Secondary" Size="UiSize.Sm" id="@($"{Prefix}claim-{step.Number}")">Claim<span class="sr-only"> step @step.Number</span></Button></CookForm>
+            }
+        </li>
+    }
+</ol>
+
+@code {
+    [Parameter, EditorRequired] public CookSessionModel Model { get; set; } = null!;
+    [Parameter, EditorRequired] public IReadOnlyList<Mise.Contracts.Cooking.V1.CookStep> Items { get; set; } = [];
+    [Parameter] public string Prefix { get; set; } = "";
+    /// <summary>Highlight the viewer's step (the all steps list; the board shows it as its own card instead).</summary>
+    [Parameter] public bool MarkCurrent { get; set; }
+    /// <summary>Show each step's clock time.</summary>
+    [Parameter] public bool Times { get; set; }
+}

@@ -1,6 +1,7 @@
 using Mise.Contracts.Cooking.V1;
 using Mise.Contracts.Household.V1;
 using Mise.Contracts.Recipes.V1;
+using Google.Protobuf.WellKnownTypes;
 using Mise.Server.Cooking;
 
 namespace Mise.UnitTests.Web;
@@ -92,4 +93,65 @@ internal static class CookSamples
 
     public static CookPlan RibEyePlan(int grams = 2600, Doneness doneness = Doneness.MediumRare, DateTimeOffset? serve = null) =>
         CookPlanner.Plan(new CookPlanInput(RibEye(), RibEyeProfile(), 6, grams, doneness, serve ?? At(18, 30), null, At(14, 0)));
+
+    /// <summary>"Now" in the flow-cook-together session: 5:30 pm on Sunday.</summary>
+    public static readonly DateTimeOffset FlowNow = At(17, 30);
+
+    /// <summary>The household with Mum signed in (IsMe).</summary>
+    public static IReadOnlyList<Person> FlowPeople()
+    {
+        var people = People().Select(p => p.Clone()).ToList();
+        people[0].IsMe = true;
+        return people;
+    }
+
+    /// <summary>flow-cook-together's bolognese: started by Dad for 5 + 4 to freeze (×2.25), Mum, Dad and Ella cooking.
+    /// Steps 1 to 3 done (Mum, Ella, Mum), Dad on 4, Ella on 8; onion, carrots, celery, garlic and oil ticked (5 of 11);
+    /// the step 3 vegetables timer running with 2:41 left.</summary>
+    public static CookSession FlowSession()
+    {
+        var plan = CookPlanner.Plan(new CookPlanInput(Bolognese(), null, 9, 0, Doneness.Unspecified, At(18, 30), null, At(14, 0)));
+        var session = new CookSession
+        {
+            Id = "s1", RecipeId = "r1", MealEntryId = "e1", Title = "Spaghetti bolognese", State = CookSessionState.Active, Plan = plan,
+            Version = 7, StartedByPersonId = "dad", CreateTime = Timestamp.FromDateTimeOffset(At(17, 0)), Servings = 5, ExtraToFreeze = 4,
+        };
+        foreach (var id in new[] { "mum", "dad", "ella" }) session.Cooks.Add(new SessionCook { PersonId = id, JoinTime = Timestamp.FromDateTimeOffset(At(17, 0)) });
+        Done(plan, 1, "mum");
+        Done(plan, 2, "ella");
+        Done(plan, 3, "mum");
+        plan.Steps[3].ClaimedByPersonId = "dad";
+        plan.Steps[7].ClaimedByPersonId = "ella";
+        session.TickedIngredients.Add([1, 2, 3, 4, 5]);
+        session.Timers.Add(new CookTimer
+        {
+            Id = "t3", StepNumber = 3, DurationSeconds = 480, State = CookTimerState.Running,
+            EndTime = Timestamp.FromDateTimeOffset(FlowNow.AddSeconds(161)), StartedByPersonId = "mum",
+        });
+        return session;
+    }
+
+    /// <summary>m-cook-timer-done: steps 1 to 5 done, Dad on 6 and its 45 minute simmer timer has just finished.</summary>
+    public static CookSession AlarmSession()
+    {
+        var session = FlowSession();
+        session.Timers.Clear();
+        Done(session.Plan, 4, "dad");
+        Done(session.Plan, 5, "mum");
+        session.Plan.Steps[5].ClaimedByPersonId = "dad";
+        session.Timers.Add(new CookTimer
+        {
+            Id = "t6", StepNumber = 6, DurationSeconds = 2700, State = CookTimerState.Done,
+            EndTime = Timestamp.FromDateTimeOffset(FlowNow.AddSeconds(-5)), StartedByPersonId = "dad",
+        });
+        return session;
+    }
+
+    private static void Done(CookPlan plan, int number, string by)
+    {
+        var step = plan.Steps[number - 1];
+        step.ClaimedByPersonId = "";
+        step.DoneByPersonId = by;
+        step.DoneTime = Timestamp.FromDateTimeOffset(FlowNow.AddMinutes(-30 + number));
+    }
 }

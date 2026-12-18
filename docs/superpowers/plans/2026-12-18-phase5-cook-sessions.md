@@ -598,7 +598,7 @@ tests/Mise.EndToEndTests/     CookStartJourneyTests, CookModeJourneyTests, CookL
     - `.steplist .rule { align-self: flex-start; }` (css-gaps).
     - Everything else uses existing classes. Check both themes (`d-cook-dark`, `m-cook-step-dark`).
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `CookTextTests`: one `[Theory]` per method, with the exact strings above (sample: the flow session).
   - `CookSessionModelTests`: `Opens_on_my_claimed_step`; `Else_the_first_step_not_done`; `An_asked_step_wins_if_it_exists`; `I_can_complete_free_or_my_steps_only`; `Done_timers_are_alarms`.
   - `CookSessionComponentTests` (`UiRenderer`, flow sample, me = Mum):
@@ -618,12 +618,49 @@ tests/Mise.EndToEndTests/     CookStartJourneyTests, CookModeJourneyTests, CookL
     - `All_steps_and_back`.
     - `A_bad_step_number_shows_an_alert` (POST to step 99).
     - With JS, assert the URL doesn't change on actions (htmx swap) and that focus stays on the pressed control's id.
-- [ ] **Step 2: Run to fail** (unit `--filter FullyQualifiedName~CookText|FullyQualifiedName~CookSessionModel|FullyQualifiedName~CookSessionComponent`; e2e `--filter FullyQualifiedName~CookMode`).
-- [ ] **Step 3: Implement** the model, text, layout, components, page, endpoints and CSS.
-- [ ] **Step 4: Run to pass**, plus `--filter FullyQualifiedName~LayoutSweep|FullyQualifiedName~Stylesheet` (e2e/unit).
-- [ ] **Step 5: Build, verdicts, commit.** `scripts/test.sh unit`, `scripts/test.sh e2e`. `git commit -m "Cook mode: one step at a time on phone, three columns on desktop, claims, ticks and timers"` (+ trailer).
+- [x] **Step 2: Run to fail** (unit `--filter FullyQualifiedName~CookText|FullyQualifiedName~CookSessionModel|FullyQualifiedName~CookSessionComponent`; e2e `--filter FullyQualifiedName~CookMode`).
+- [x] **Step 3: Implement** the model, text, layout, components, page, endpoints and CSS.
+- [x] **Step 4: Run to pass**, plus `--filter FullyQualifiedName~LayoutSweep|FullyQualifiedName~Stylesheet` (e2e/unit).
+- [x] **Step 5: Build, verdicts, commit.** `scripts/test.sh unit`, `scripts/test.sh e2e`. `git commit -m "Cook mode: one step at a time on phone, three columns on desktop, claims, ticks and timers"` (+ trailer).
 
 **Notes (Task 7, as built)**
+
+- Red: the unit tests failed to compile (no `CookView`, `CookSessionModel`, `CookLive`, nor the new `CookText` methods).
+  Green with the same filters, then `CookMode`, `LayoutSweep`, `CookStart`, `StartCooking` and `Kitchen` (e2e) and
+  `Stylesheet` (unit). All diagnostic `dotnet test`, not a verdict. The e2e tests were written with the code rather
+  than run red first (the page they drive did not exist, so they could only have failed on navigation).
+- `CookText`, `LiveChip` and `StepProgress` came from Task 6 and were extended. `LiveChip` gains `Short` (the phone
+  header's plain "Live"); `StepProgress` gains `Current`, `People` and `MeId` and then reads the whole bar out
+  ("Steps 1 to 3 done, step 4 in progress, step 8 claimed by Ella"), keeping "Step 4 of 9" on the Cook tab.
+  `CookText` method names differ slightly from the plan: `StartedBy(session, people)`, `LiveLabel` returns
+  `(Text, Aria)`, `TimerLabel(timer, plan, people, meId)`, `ScaledFrom(ingredient, scale)`, plus `Portions`,
+  `DoneCount`, `AlarmTitle`, `SetBy`, `Spoken` (aria countdowns), `Amount`/`IngredientLine` (1125 g reads "1.1 kg",
+  as the renders have it) and `Doing` (the Cooks rows).
+- Components beyond the plan's list, to keep each one small: `CookForm` (the htmx + plain post form with token and
+  `back`), `CookClaim` (claim line), `CookNext` (Next/Done as a complete form or a link), `CookStepItems` (steplist
+  items shared by All steps and the board), `CookTickForm`, `CookBackBar` ("Back to step 4").
+- Ids: the phone uses `claim-4`, `tick-3`, `timer-4`, `next`, `prev`, `all-steps`; the desktop board, rendered in the
+  same page, prefixes `d-` so ids stay unique. A step's claim control keeps `claim-{n}` whatever it says (Take over,
+  Release, Claim, Undo) and a step timer's main control keeps `timer-{n}` (Start, Pause, Resume, Stop alarm), so htmx
+  puts focus back on it after the swap. A done step's claim control is "Undo" (complete with `reopen`), which the
+  plan did not name.
+- Next with htmx moves to the next step in place and sets `HX-Replace-Url` to `?step=n`, so a refresh and the live
+  re-fetch stay on that step (the other actions keep the address, as planned). On the last step "Done" goes to
+  `/cook/sessions/{id}/finish`. That route exists now with a placeholder body ("{title} · n of m done" and "All
+  steps"); Task 9 fills it with the finish screen. `CookView.Timeline` has no route yet (Task 9).
+- On desktop only the step view is the three-column board; All steps and Ingredients are a single column with the
+  same header as on the phone (one visible h1 per layout either way).
+- The timer done layout leads with one alarm section per DONE timer, then the step, then "Up next · step 7"; the
+  step's ingredients and timer card are left out while an alarm sounds, as in `m-cook-timer-done`. DONE is also
+  derived at render time (RUNNING past its end), and a paused timer is `.timer--paused` (new, dashed outline).
+- A refused action shows its message: the API's field messages, or its status message ("This cook session has
+  finished."); NOT_FOUND (a timer someone reset) reads "That isn't there any more: someone may have reset it. Have
+  another look." A finished session renders "This cook session has finished." and "Back to the Cook tab", never the
+  error.
+- `CookStartJourneyTests` now looks for `h1:visible`: cook mode has the phone header's h1 and the desktop toolbar's.
+- The sweep's `SweepRecipe` starts a session on its roast (2 kg, now) and sweeps `/cook/sessions/{id}`, `/steps` and
+  `/ingredients`.
+- `dotnet build Mise.slnx`: 0 warnings, 0 errors. No proto changed, so `buf` was not re-run.
 
 ---
 

@@ -1,11 +1,19 @@
 @page "/cook/sessions/{Id}"
+@page "/cook/sessions/{Id}/steps"
+@page "/cook/sessions/{Id}/ingredients"
+@page "/cook/sessions/{Id}/finish"
+@layout CookLayout
 @inject MiseApiClient Api
+@inject NavigationManager Navigation
+@inject TimeProvider Clock
+@inject IConfiguration Configuration
 
-@* A cook session's page. For now its title and the way back; Task 7 makes it cook mode (CookLayout, one step at a
-   time, all steps, ingredients, timers and claims). *@
+@* Cook mode: one step at a time on a phone and three columns on a desktop (the step view), all steps, and the
+   ingredients. Every action is a form post into #cook-live (CookEndpoints); the step lives in the address. Without
+   JavaScript the live views refresh every 30 seconds so other people's changes show (Call 13). *@
 @if (loaded)
 {
-    @if (session is null)
+    @if (model is null)
     {
         <PageTitle>Not found · Mise</PageTitle>
         <EmptyState Title="Cook session not found" Icon="IconName.Flame" IsPageTitle="true">
@@ -14,24 +22,31 @@
     }
     else
     {
-        <PageTitle>Cooking @session.Title · Mise</PageTitle>
-        <PageHeader Title="@session.Title" Sub="@CookText.StepOf(session)">
-            <Actions>
-                <Button Href="/cook" Variant="ButtonVariant.Secondary">Leave cook mode</Button>
-            </Actions>
-        </PageHeader>
+        <PageTitle>Cooking @model.Session.Title · Mise</PageTitle>
+        @if (!model.Finished && model.View is CookView.Step or CookView.Steps or CookView.Ingredients)
+        {
+            <HeadContent><noscript><meta http-equiv="refresh" content="30" /></noscript></HeadContent>
+        }
+        <CookLive Model="model" />
     }
 }
 
 @code {
     [Parameter] public string Id { get; set; } = "";
+    [SupplyParameterFromQuery(Name = "step")] public int? Step { get; set; }
+    [SupplyParameterFromQuery(Name = "error")] public string? Error { get; set; }
+    [CascadingParameter] public HttpContext? HttpContext { get; set; }
 
     private bool loaded;
-    private CookSession? session;
+    private CookSessionModel? model;
 
     protected override async Task OnInitializedAsync()
     {
-        session = await Api.GetCookSessionAsync(Id);
+        var path = "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0];
+        var view = CookSessionModel.ParseBack(Id, path).View;
+        model = await CookSessionModel.LoadAsync(Api, Id, view, Step, Clock.GetUtcNow(), Weeks.Zone(Configuration),
+            HttpContext?.RequestAborted ?? default);
+        if (model is not null && Error is { Length: > 0 } error) model = model with { Error = error.Length > 300 ? error[..300] : error };
         loaded = true;
     }
 }

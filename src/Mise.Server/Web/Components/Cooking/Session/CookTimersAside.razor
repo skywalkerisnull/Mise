@@ -1,0 +1,58 @@
+@* d-cook's right column: the session's timers (running, paused, done) with their controls, "Add a timer" (a details
+   holding a plain form), the cooks and what each is on, and the live note. *@
+@{
+    var timers = Model.Session.Timers.Where(t => Model.StateOf(t) is CookTimerState.Running or CookTimerState.Paused or CookTimerState.Done).ToList();
+}
+<h2 class="t-h2">Timers</h2>
+@if (timers.Count == 0)
+{
+    <p class="t-small muted">No timers running.</p>
+}
+@foreach (var t in timers)
+{
+    var state = Model.StateOf(t);
+    var seconds = Model.SecondsLeft(t);
+    var label = CookText.TimerLabel(t, Model.Plan, Model.People, Model.MeId);
+    var name = CookText.TimerName(t, Model.Plan);
+    var id = $"d-timer-{t.Id}";
+    <div class="@Css.Join("timer", CookTimerCard.StateClass(state))" role="@(state == CookTimerState.Done ? "alert" : "timer")" aria-label="@($"{name}, {(state == CookTimerState.Done ? "finished" : CookText.Spoken(seconds) + " left")}")">
+        <span class="timer__body"><span class="@Css.Join("timer__label", state == CookTimerState.Done ? "timer__label--done" : null)">@label@(state == CookTimerState.Done ? " done" : "")</span><span class="timer__time">@CookText.Countdown(state == CookTimerState.Done ? t.DurationSeconds : seconds)</span></span>
+        <span class="timer__actions">
+            @switch (state)
+            {
+                case CookTimerState.Running:
+                    <CookForm Action="@Url(t, "pause")" Back="@Model.BackUrl"><IconButton Icon="IconName.Pause" Primary="true" Label="@($"Pause {name}")" id="@id" /></CookForm>
+                    break;
+                case CookTimerState.Paused:
+                    <CookForm Action="@($"{Model.Base}/timers/start")" Back="@Model.BackUrl"><input type="hidden" name="timer" value="@t.Id" /><IconButton Icon="IconName.Play" Primary="true" Label="@($"Resume {name}")" id="@id" /></CookForm>
+                    <CookForm Action="@Url(t, "reset")" Back="@Model.BackUrl"><IconButton Icon="IconName.Close" Label="@($"Reset {name}")" id="@($"{id}-reset")" /></CookForm>
+                    break;
+                default:
+                    <CookForm Action="@Url(t, "stop")" Back="@Model.BackUrl"><Button Size="UiSize.Sm" id="@id">Stop alarm</Button></CookForm>
+                    break;
+            }
+        </span>
+    </div>
+}
+<details class="cook-add-timer">
+    <summary class="btn btn--ghost" id="d-add-timer"><Icon Name="IconName.Plus" Size="18" />Add a timer</summary>
+    <CookForm Action="@($"{Model.Base}/timers/start")" Back="@Model.BackUrl" Block="true" Class="cook-add-timer__form">
+        <TextField Id="d-timer-label" Label="Name" Name="label" maxlength="40" required="required" autocomplete="off" />
+        <TextField Id="d-timer-minutes" Label="Minutes" Name="minutes" Type="number" min="1" max="1440" inputmode="numeric" required="required" />
+        <Button id="d-timer-add">Start timer</Button>
+    </CookForm>
+</details>
+<h2 class="t-h2">Cooks</h2>
+<ul class="list cook-cooks">
+    @foreach (var cook in Model.Cooks)
+    {
+        <li class="row"><Avatar Name="@cook.Name" Colour="cook.AvatarColour" Large="true" /><span class="row__body"><span class="row__title">@cook.Name</span><span class="row__sub">@CookText.Doing(Model.Session, cook)</span></span></li>
+    }
+</ul>
+<span class="t-small muted">Ticks and claims show up on every screen within a second.</span>
+
+@code {
+    [Parameter, EditorRequired] public CookSessionModel Model { get; set; } = null!;
+
+    private string Url(CookTimer t, string action) => $"{Model.Base}/timers/{Uri.EscapeDataString(t.Id)}/{action}";
+}

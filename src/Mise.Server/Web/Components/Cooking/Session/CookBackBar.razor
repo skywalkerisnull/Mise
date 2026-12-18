@@ -1,0 +1,9 @@
+@* The bottom bar of all steps and the ingredients page: "Back to step 4". *@
+@if (Model.Step > 0)
+{
+    <div class="cook-nav cook-nav--single"><Button Href="@Model.StepUrl(Model.Step)" Size="UiSize.Lg" Block="true" id="back-to-step">Back to step @Model.Step</Button></div>
+}
+
+@code {
+    [Parameter, EditorRequired] public CookSessionModel Model { get; set; } = null!;
+}

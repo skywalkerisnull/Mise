@@ -1,0 +1,27 @@
+@* The phone header of cook mode (m-cook-step, m-cook-all): the way out (or back to the step), the title and the live
+   chip. On the step view the desktop board carries its own toolbar, so this header is phone only there. *@
+<header class="@Css.Join("m-header", "cook-header", PhoneOnly ? "only-phone" : null)">
+    @if (Model.View is CookView.Steps or CookView.Ingredients && !Model.Finished && Model.Step > 0)
+    {
+        <IconButton Href="@Model.StepUrl(Model.Step)" Label="@($"Back to step {Model.Step}")" Icon="IconName.ChevronLeft" id="back" />
+    }
+    else
+    {
+        <IconButton Href="/cook" Label="Leave cook mode" Icon="IconName.Close" id="leave" />
+    }
+    <h1 class="t-h3 cook-header__title">@Title</h1>
+    <LiveChip Cooks="Model.Cooks" Short="true" />
+</header>
+
+@code {
+    [Parameter, EditorRequired] public CookSessionModel Model { get; set; } = null!;
+
+    private bool PhoneOnly => Model.View == CookView.Step && !Model.Finished;
+
+    private string Title => Model.Finished ? Model.Session.Title : Model.View switch
+    {
+        CookView.Steps => "All steps",
+        CookView.Ingredients => "Ingredients",
+        _ => Model.Session.Title,
+    };
+}

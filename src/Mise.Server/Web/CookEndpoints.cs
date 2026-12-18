@@ -3,12 +3,14 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Mise.Server.Auth;
 using Mise.Server.Plans;
 using Mise.Server.Web.Components.Cooking;
+using Mise.Server.Web.Components.Cooking.Session;
 
 namespace Mise.Server.Web;
 
 /// <summary>
-/// The cook session form posts. Each is a plain form post answered with 303 See Other; when htmx sent it
-/// (HX-Request) the answer is 204 with HX-Redirect, so htmx follows it as a full page load. Any member may cook
+/// The cook session form posts. Each is a plain form post answered with 303 See Other. Starting and joining answer
+/// htmx (HX-Request) with 204 and HX-Redirect, so htmx follows it as a full page load; cook mode's actions answer it
+/// with <see cref="CookLive"/> for the form's <c>back</c>, which htmx swaps into <c>#cook-live</c>. Any member may cook
 /// (the API re-checks every call). Antiforgery-checked: every one reads the posted form.
 /// </summary>
 internal static class CookEndpoints
@@ -72,6 +74,97 @@ internal static class CookEndpoints
 
             return Go(http, $"/cook/sessions/{Uri.EscapeDataString(id)}");
         }).RequireAuthorization(MisePolicies.Member).WithMetadata(new RequireAntiforgeryTokenAttribute());
+
+        // Cook mode: claims, ticks and timers. Each form carries "back", the address it was on.
+        app.MapPost("/cook/sessions/{id}/steps/{n:int}/claim", (string id, int n, IFormCollection form, HttpContext http) =>
+            ActAsync(http, id, form, (api, ct) => api.ClaimCookStepAsync(id, n, ct))).CookAction();
+        app.MapPost("/cook/sessions/{id}/steps/{n:int}/release", (string id, int n, IFormCollection form, HttpContext http) =>
+            ActAsync(http, id, form, (api, ct) => api.ReleaseCookStepAsync(id, n, ct))).CookAction();
+        app.MapPost("/cook/sessions/{id}/steps/{n:int}/complete", (string id, int n, IFormCollection form, HttpContext http) =>
+        {
+            var reopen = form["reopen"].FirstOrDefault() == "true";
+            var next = !reopen && form["next"].FirstOrDefault() == "1";
+            return ActAsync(http, id, form, (api, ct) => api.CompleteCookStepAsync(id, n, reopen, ct),
+                next ? session => Onward(session, n) : null);
+        }).CookAction();
+        app.MapPost("/cook/sessions/{id}/ingredients/{i:int}/tick", (string id, int i, IFormCollection form, HttpContext http) =>
+            ActAsync(http, id, form, (api, ct) => api.TickCookIngredientAsync(id, i, form["ticked"].FirstOrDefault() != "false", ct))).CookAction();
+        app.MapPost("/cook/sessions/{id}/timers/start", (string id, IFormCollection form, HttpContext http) =>
+        {
+            var timer = form["timer"].FirstOrDefault() is { Length: > 0 } t ? t : null;
+            int? step = int.TryParse(form["step"].FirstOrDefault(), out var s) && s > 0 ? s : null;
+            var label = form["label"].FirstOrDefault()?.Trim() is { Length: > 0 } l ? l : null;
+            int? minutes = int.TryParse(form["minutes"].FirstOrDefault(), out var m) ? m : null;
+            if (timer is null && step is null && (label is not null || form.ContainsKey("minutes"))) minutes ??= 0;
+            return ActAsync(http, id, form, (api, ct) => api.StartCookTimerAsync(id, timer, step, label, minutes, ct));
+        }).CookAction();
+        app.MapPost("/cook/sessions/{id}/timers/{t}/pause", (string id, string t, IFormCollection form, HttpContext http) =>
+            ActAsync(http, id, form, (api, ct) => api.PauseCookTimerAsync(id, t, ct))).CookAction();
+        app.MapPost("/cook/sessions/{id}/timers/{t}/reset", (string id, string t, IFormCollection form, HttpContext http) =>
+            ActAsync(http, id, form, (api, ct) => api.ResetCookTimerAsync(id, t, ct))).CookAction();
+        app.MapPost("/cook/sessions/{id}/timers/{t}/stop", (string id, string t, IFormCollection form, HttpContext http) =>
+            ActAsync(http, id, form, (api, ct) => api.StopCookTimerAsync(id, t, ct))).CookAction();
+
+        // The live fragment: this view at this step, re-fetched by cook-live.js (Task 8).
+        app.MapGet("/cook/sessions/{id}/_live", async Task<IResult> (string id, string? view, string? step, HttpContext http, MiseApiClient api,
+            TimeProvider clock, IConfiguration configuration, CancellationToken ct) =>
+        {
+            var v = Enum.TryParse<CookView>(view, ignoreCase: true, out var parsed) && Enum.IsDefined(parsed) ? parsed : CookView.Step;
+            int? n = int.TryParse(step, out var s) && s > 0 ? s : null;
+            var model = await CookSessionModel.LoadAsync(api, id, v, n, clock.GetUtcNow(), Weeks.Zone(configuration), ct);
+            return model is null ? Results.NotFound() : new RazorComponentResult<CookLive>(new { Model = model });
+        }).RequireAuthorization(MisePolicies.Member);
+    }
+
+    private static RouteHandlerBuilder CookAction(this RouteHandlerBuilder builder) =>
+        builder.RequireAuthorization(MisePolicies.Member).WithMetadata(new RequireAntiforgeryTokenAttribute());
+
+    /// <summary>Where "Next" goes once step <paramref name="n"/> is ticked off: the next step, or the finish screen.</summary>
+    private static (string Url, CookView View, int? Step) Onward(Mise.Contracts.Cooking.V1.CookSession session, int n)
+    {
+        var root = $"/cook/sessions/{Uri.EscapeDataString(session.Id)}";
+        return session.Plan.Steps.Any(s => s.Number == n + 1) ? ($"{root}?step={n + 1}", CookView.Step, n + 1) : ($"{root}/finish", CookView.Finish, null);
+    }
+
+    /// <summary>
+    /// One cook mode action. Without htmx: 303 to the form's <c>back</c> (or onward), with <c>error=</c> when refused. With
+    /// htmx: <see cref="CookLive"/> for it, the refusal in an alert at its top; moving onward also replaces the address.
+    /// </summary>
+    private static async Task<IResult> ActAsync(HttpContext http, string id, IFormCollection form,
+        Func<MiseApiClient, CancellationToken, Task<Mise.Contracts.Cooking.V1.CookSession>> call,
+        Func<Mise.Contracts.Cooking.V1.CookSession, (string Url, CookView View, int? Step)>? onward = null)
+    {
+        var services = http.RequestServices;
+        var api = services.GetRequiredService<MiseApiClient>();
+        var ct = http.RequestAborted;
+        var back = CookSessionModel.ParseBack(id, form["back"].FirstOrDefault());
+        var target = back;
+        string? error = null;
+        try
+        {
+            var session = await call(api, ct);
+            if (onward is not null) target = onward(session);
+        }
+        catch (ApiValidationException e)
+        {
+            error = e.Fields.Count > 0 ? string.Join(" ", e.Fields.Values) : e.Message;
+        }
+        catch (MiseApiClient.ApiNotFoundException)
+        {
+            error = "That isn't there any more: someone may have reset it. Have another look.";
+        }
+
+        if (error is not null && error.Length > 300) error = error[..300];
+        if (!IsHtmx(http))
+        {
+            return SeeOther(http, error is null ? target.Url : $"{target.Url}{(target.Url.Contains('?') ? '&' : '?')}error={Uri.EscapeDataString(error)}");
+        }
+
+        var model = await CookSessionModel.LoadAsync(api, id, target.View, target.Step, services.GetRequiredService<TimeProvider>().GetUtcNow(),
+            Weeks.Zone(services.GetRequiredService<IConfiguration>()), ct);
+        if (model is null) return Results.NotFound();
+        if (target.Url != back.Url) http.Response.Headers["HX-Replace-Url"] = target.Url;
+        return new RazorComponentResult<CookLive>(new { Model = model with { Error = error } });
     }
 
     private static IResult Go(HttpContext http, string url)
