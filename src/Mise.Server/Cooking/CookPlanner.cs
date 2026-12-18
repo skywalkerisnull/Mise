@@ -116,9 +116,11 @@ public static class CookPlanner
             Doneness = roast?.Doneness ?? Doneness.Unspecified,
         };
         plan.Ingredients.AddRange(recipe.Ingredients.Select(i => Scale(i, scale)));
+        var ingredientsByStep = StepIngredients.Assign(recipe.Ingredients, recipe.Method.Select(s => s.Text).ToList());
         for (var i = 0; i < steps.Count; i++)
         {
             steps[i].Step.StartTime = Timestamp.FromDateTimeOffset(starts[i]);
+            steps[i].Step.IngredientIndexes.AddRange(ingredientsByStep[i]);
             plan.Steps.Add(steps[i].Step);
         }
 

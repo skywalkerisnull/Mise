@@ -247,9 +247,9 @@ message GetCookPlanResponse {
   CookPlan plan = 1;
 }
 
-// A recipe worked out for one cook: scaled ingredients and its steps on the clock.
-// Fields 12 and up are left free for phase 5's cook sessions (session id, claims, ticks,
-// timer state).
+// A recipe worked out for one cook: scaled ingredients and its steps on the clock. A cook
+// session (cook_sessions.proto) carries one, re-planned on every read. Fields 12 and up are
+// free.
 message CookPlan {
   // The recipe's id.
   string recipe_id = 1;
@@ -277,8 +277,8 @@ message CookPlan {
   Doneness doneness = 11;
 }
 
-// One method step of a cook plan. Fields 7 and up are left free for phase 5's cook
-// sessions (claims, ticks, timer state).
+// One method step of a cook plan. Fields 8 to 10 are filled only inside a cook session.
+// Fields 11 and up are free.
 message CookStep {
   // 1-based position in the method.
   int32 number = 1;
@@ -294,4 +294,17 @@ message CookStep {
   // How a per-kg length was worked out, e.g. "22 min per kg × 2.6 kg + 20 min". Also set
   // for a ROAST_GUIDE oven step. Empty for other steps.
   string timing_note = 6;
+  // The ingredients this step uses: 0-based indexes into CookPlan.ingredients, in ingredient
+  // order. Each ingredient belongs to the first step whose text names it (any word of its
+  // name 3 or more letters long, whole words, plurals folded). An ingredient no step names
+  // belongs to no step.
+  repeated int32 ingredient_indexes = 7;
+  // In a cook session: the person who has claimed the step. Empty when nobody has, when it
+  // is done, or outside a session.
+  string claimed_by_person_id = 8;
+  // In a cook session: the person who ticked the step done. Empty while it isn't done, or
+  // outside a session.
+  string done_by_person_id = 9;
+  // In a cook session: when the step was ticked done. Unset while it isn't done.
+  google.protobuf.Timestamp done_time = 10;
 }

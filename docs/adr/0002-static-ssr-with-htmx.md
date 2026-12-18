@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. Amended by ADR-0004
 **Date:** 2026-12-17
 **Deviates from:** ARCH-070 (Blazor Server + MudBlazor by default)
 
@@ -15,6 +15,8 @@ ARCH-070 makes interactive Blazor Server with MudBlazor the default. Interactive
 ### D1 — Static server-side rendering
 
 Pages are Razor components rendered with Blazor **static SSR**. There are no interactive render modes: no `@rendermode`, no SignalR circuit and no WebAssembly. Forms post with `[SupplyParameterFromForm]` and enhanced form handling.
+
+Amended by ADR-0004: one notify-only SignalR hub, `/hubs/cook`, may tell open cook session pages that the session changed. It carries no state and is not a circuit.
 
 ### D2 — htmx for partial updates
 

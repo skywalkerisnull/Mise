@@ -32,22 +32,31 @@ internal static class CookSamples
         return i;
     }
 
-    /// <summary>Serves 4, prep 20 + cook 60, fixed 8/8/45/10 on steps 3/4/6/7.</summary>
+    /// <summary>SCREENS-SPEC's bolognese: serves 4, prep 20 + cook 60, its 11 ingredients and 9 steps, fixed 8/8/45/10 on
+    /// steps 3/4/6/7.</summary>
     public static Recipe Bolognese()
     {
         var r = new Recipe { Id = "r1", Title = "Spaghetti bolognese", Servings = 4, PrepMinutes = 20, CookMinutes = 60 };
         r.Ingredients.Add(Line(500, "g", "beef mince"));
+        r.Ingredients.Add(Line(1, "", "brown onion"));
+        r.Ingredients.Add(Line(2, "", "carrots"));
+        r.Ingredients.Add(Line(2, "", "celery sticks"));
+        r.Ingredients.Add(Line(2, "", "garlic cloves"));
+        r.Ingredients.Add(Line(2, "tbsp", "olive oil"));
+        r.Ingredients.Add(Line(700, "g", "passata"));
+        r.Ingredients.Add(Line(1, "tbsp", "tomato paste"));
+        r.Ingredients.Add(Line(1, "cup", "beef stock"));
         r.Ingredients.Add(Line(400, "g", "spaghetti"));
         r.Ingredients.Add(Line(null, "", "parmesan", "to serve"));
         r.Method.Add(Step("Dice the onion, carrots and celery."));
-        r.Method.Add(Step("Heat the oil in a heavy pot."));
-        r.Method.Add(Step("Soften the vegetables.", StepTimingKind.Fixed, 8));
-        r.Method.Add(Step("Brown the mince.", StepTimingKind.Fixed, 8));
-        r.Method.Add(Step("Add the tomatoes and stock."));
-        r.Method.Add(Step("Simmer, lid ajar.", StepTimingKind.Fixed, 45));
+        r.Method.Add(Step("Crush the garlic."));
+        r.Method.Add(Step("Heat the oil and soften the vegetables.", StepTimingKind.Fixed, 8));
+        r.Method.Add(Step("Add the mince and cook until browned, breaking it up.", StepTimingKind.Fixed, 8));
+        r.Method.Add(Step("Stir in tomato paste, passata and stock."));
+        r.Method.Add(Step("Simmer, lid ajar, stirring now and then.", StepTimingKind.Fixed, 45));
         r.Method.Add(Step("Cook the spaghetti.", StepTimingKind.Fixed, 10));
-        r.Method.Add(Step("Drain and toss with the sauce."));
-        r.Method.Add(Step("Serve with parmesan."));
+        r.Method.Add(Step("Grate the parmesan."));
+        r.Method.Add(Step("Serve the sauce over the spaghetti."));
         return r;
     }
 

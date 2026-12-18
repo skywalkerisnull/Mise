@@ -155,19 +155,32 @@ tests/Mise.EndToEndTests/     CookStartJourneyTests, CookModeJourneyTests, CookL
 - Produces (C#): `public static class StepIngredients { public static IReadOnlyList<int>[] Assign(IReadOnlyList<Ingredient> ingredients, IReadOnlyList<string> stepTexts); }`. The result has one list of 0-based ingredient indexes per step, in ingredient order. `CookPlanner.Plan` fills `CookStep.IngredientIndexes` from it.
 - ADR-0004 sections (match ADR-0002's shape): Status (Accepted, 2026-12-19, Amends ADR-0002 D1). Context: cooks on several phones need each other's ticks within a second, and polling every second from every phone is wasteful. Decision: D1, one notify-only hub, cookie auth (a bearer is accepted on `/hubs` too, for tests and the extension), a group per session, the one client method `Watch`, and the one server message `changed(id, version)`. D2, state changes stay REST/form posts. D3, pages work without it (refresh, noscript refresh). D4, no Blazor circuit and no render mode. D5, this is the ARCH-010 carve-out. Revisit when: a second live feature wants push, or the hub starts to carry state. Consequences.
 
-- [ ] **Step 1: Write the ADR and the proto** with full comments. `buf lint`; `buf breaking --against` the `git archive main buf.yaml proto` export. `dotnet build Mise.slnx`: the generated `CookSessionService.CookSessionServiceBase` exists, and nothing maps it yet.
-- [ ] **Step 2: Write the failing tests.** `StepIngredientsTests`:
+- [x] **Step 1: Write the ADR and the proto** with full comments. `buf lint`; `buf breaking --against` the `git archive main buf.yaml proto` export. `dotnet build Mise.slnx`: the generated `CookSessionService.CookSessionServiceBase` exists, and nothing maps it yet.
+- [x] **Step 2: Write the failing tests.** `StepIngredientsTests`:
   - `The_bolognese_groups_as_the_desktop_render`: with the SCREENS-SPEC bolognese, step 1 → [brown onion, carrots, celery sticks], step 2 → [garlic cloves], step 3 → [olive oil], step 4 → [beef mince], step 5 → [passata, tomato paste, beef stock] (in ingredient order), step 7 → [spaghetti], step 8 → [parmesan], and steps 6 and 9 → [].
   - `Each_ingredient_goes_to_its_first_step_only` ("spaghetti" is in steps 7 and 9 → step 7 only).
   - `Short_words_and_partial_words_do_not_match` ("browned" in step 4 doesn't take "brown onion"; a 2-letter word never matches).
   - `An_ingredient_no_step_mentions_belongs_to_none`.
 
   `CookPlanApiTests.Cook_plans_list_each_steps_ingredients`: GET `/v1/recipes/{id}/cook-plan` → `steps[0].ingredientIndexes` as expected; `claimedByPersonId` empty.
-- [ ] **Step 3: Run to fail** (`dotnet test tests/Mise.UnitTests --filter FullyQualifiedName~StepIngredients`): it fails to compile (no `StepIngredients`).
-- [ ] **Step 4: Implement** `StepIngredients.Assign` (words from `IngredientMatch.Words`, words of length ≥ 3) and the `CookPlanner` hook. Run to pass: unit + `--filter FullyQualifiedName~CookPlanApi` (integration).
-- [ ] **Step 5: Build, verdicts, commit.** `dotnet build Mise.slnx`, `buf lint`, `buf breaking`; `scripts/test.sh unit`, `scripts/test.sh integration`. Record the verdicts. `git commit -m "ADR-0004 and the cook session contract; cook plans list each step's ingredients"` (+ trailer).
+- [x] **Step 3: Run to fail** (`dotnet test tests/Mise.UnitTests --filter FullyQualifiedName~StepIngredients`): it fails to compile (no `StepIngredients`).
+- [x] **Step 4: Implement** `StepIngredients.Assign` (words from `IngredientMatch.Words`, words of length ≥ 3) and the `CookPlanner` hook. Run to pass: unit + `--filter FullyQualifiedName~CookPlanApi` (integration).
+- [x] **Step 5: Build, verdicts, commit.** `dotnet build Mise.slnx`, `buf lint`, `buf breaking`; `scripts/test.sh unit`, `scripts/test.sh integration`. Record the verdicts. `git commit -m "ADR-0004 and the cook session contract; cook plans list each step's ingredients"` (+ trailer).
 
 **Notes (Task 1, as built)**
+
+- `CookSamples.Bolognese()` already existed with 9 steps but only 3 ingredients and shortened step texts. It now
+  holds the SCREENS-SPEC bolognese exactly (11 ingredients, 9 steps, same timers), so later tasks' "5 of 11 ticked"
+  samples come from it. One `CookPlanTextTests` expectation followed the step 6 text ("Simmer, lid ajar, stirring
+  now and then.").
+- `StepIngredients` also skips a few joining words in an ingredient's name ("and", "the", "for", "with", "plus"),
+  so "salt and pepper" doesn't go to the first step that says "and". Pinned by
+  `StepIngredientsTests.Joining_words_in_a_name_do_not_match`. Everything else is Call 3 as written.
+- `Cook_plans_list_each_steps_ingredients` uses the integration test's own short bolognese (3 ingredients), so it
+  checks steps 4, 7 and 9 and an empty step 1. An empty `ingredientIndexes` is omitted from the JSON, as proto3
+  JSON does.
+- `buf lint` clean; `buf breaking` against the `git archive main buf.yaml proto` export clean. `dotnet build
+  Mise.slnx`: 0 warnings, 0 errors. `CookSessionService.CookSessionServiceBase` is generated and not mapped yet.
 
 ---
 

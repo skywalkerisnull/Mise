@@ -127,6 +127,22 @@ public class CookPlanApiTests(MiseFixture fixture)
     }
 
     [Fact]
+    public async Task Cook_plans_list_each_steps_ingredients()
+    {
+        var id = await BologneseAsync(await fixture.ApiClientAsync("parent"));
+
+        var plan = await ReadAsync(await (await fixture.ApiClientAsync("child")).GetAsync($"/v1/recipes/{id}/cook-plan", Ct));
+
+        var steps = plan["steps"]!.AsArray();
+        int[] Indexes(int step) => steps[step]!["ingredientIndexes"]?.AsArray().Select(n => n!.GetValue<int>()).ToArray() ?? [];
+        Assert.Empty(Indexes(0));
+        Assert.Equal([0], Indexes(3)); // "Brown the mince." takes the beef mince
+        Assert.Equal([1], Indexes(6)); // "Cook the spaghetti."
+        Assert.Equal([2], Indexes(8)); // "Serve with parmesan."
+        Assert.All(steps, s => Assert.Equal("", Text(s, "claimedByPersonId")));
+    }
+
+    [Fact]
     public async Task An_unknown_recipe_is_404()
     {
         var client = await fixture.ApiClientAsync("child");

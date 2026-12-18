@@ -92,7 +92,7 @@ public class CookPlanTextTests
         var rows = CookPlanText.Rows(BolognesePlan(), null, Zone);
 
         Assert.Equal(("5:10 pm", "Start", "Dice the onion, carrots and celery."), (rows[0].Time, rows[0].Title, rows[0].Sub));
-        Assert.Equal(("5:35 pm", "Simmer, lid ajar.", "45 min"), (rows[3].Time, rows[3].Title, rows[3].Sub));
+        Assert.Equal(("5:35 pm", "Simmer, lid ajar, stirring now and then.", "45 min"), (rows[3].Time, rows[3].Title, rows[3].Sub));
         Assert.Equal(("6:30 pm", "Serve"), (rows[^1].Time, rows[^1].Title));
         Assert.Equal(6, rows.Count); // start, four timed steps, serve
     }

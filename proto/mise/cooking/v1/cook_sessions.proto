@@ -1,0 +1,439 @@
+syntax = "proto3";
+
+package mise.cooking.v1;
+
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+import "mise/cooking/v1/cooking.proto";
+
+option csharp_namespace = "Mise.Contracts.Cooking.V1";
+
+// Cook sessions: several people cooking one recipe together. A session is started from a
+// recipe or from a planned recipe meal, and stores only what the plan is worked out from
+// (servings, extra to freeze, weight, doneness, serve or start time) plus what the cooks
+// have done: who is cooking, step claims and completions, ingredient ticks and timers. Its
+// plan is worked out afresh with GetCookPlan's rules on every read, so if the recipe is
+// edited mid-session, claims and ticks past its new steps and ingredients are ignored.
+//
+// Any member may start, join, claim, tick, run timers and finish; acting on a session joins
+// you to it. Marking the meal cooked and freezing portions on finish need a parent. Every
+// change to a finished session is FAILED_PRECONDITION "This cook session has finished.".
+//
+// Changes are announced on the `/hubs/cook` SignalR hub as `changed(session_id, version)`.
+// It carries no state; re-read the session (ADR-0004).
+service CookSessionService {
+  // Starts a session and adds the caller (and any chosen cooks) to it. One active session
+  // per meal entry: a second is FAILED_PRECONDITION "{Name} is already cooking this: join in
+  // from the Cook tab.". The meal entry must be a planned recipe meal that isn't cooked or
+  // skipped, otherwise FAILED_PRECONDITION "Only a planned recipe meal that isn't cooked yet
+  // can be cooked.".
+  rpc StartCookSession(StartCookSessionRequest) returns (StartCookSessionResponse) {
+    option (google.api.http) = {
+      post: "/v1/cook-sessions"
+      body: "*"
+      response_body: "session"
+    };
+  }
+
+  // Returns one session, active or finished, however old.
+  rpc GetCookSession(GetCookSessionRequest) returns (GetCookSessionResponse) {
+    option (google.api.http) = {
+      get: "/v1/cook-sessions/{id}"
+      response_body: "session"
+    };
+  }
+
+  // Lists the active sessions started in the last 24 hours, newest first. Older active
+  // sessions drop off the list but still open by id and can still be finished.
+  rpc ListCookSessions(ListCookSessionsRequest) returns (ListCookSessionsResponse) {
+    option (google.api.http) = {get: "/v1/cook-sessions"};
+  }
+
+  // Adds the caller to the session's cooks. Joining twice adds you once.
+  rpc JoinCookSession(JoinCookSessionRequest) returns (JoinCookSessionResponse) {
+    option (google.api.http) = {
+      post: "/v1/cook-sessions/{id}:join"
+      body: "*"
+      response_body: "session"
+    };
+  }
+
+  // Puts the caller on a step. Claiming a step someone else has takes it over: the last
+  // claim holds.
+  rpc ClaimCookStep(ClaimCookStepRequest) returns (ClaimCookStepResponse) {
+    option (google.api.http) = {
+      post: "/v1/cook-sessions/{session_id}/steps/{number}:claim"
+      body: "*"
+      response_body: "session"
+    };
+  }
+
+  // Takes the caller off a step. Only your own claim can be released: someone else's is
+  // FAILED_PRECONDITION "{Name} is on this step.".
+  rpc ReleaseCookStep(ReleaseCookStepRequest) returns (ReleaseCookStepResponse) {
+    option (google.api.http) = {
+      post: "/v1/cook-sessions/{session_id}/steps/{number}:release"
+      body: "*"
+      response_body: "session"
+    };
+  }
+
+  // Ticks a step done by the caller, clearing its claim; or, with reopen, undoes that.
+  rpc CompleteCookStep(CompleteCookStepRequest) returns (CompleteCookStepResponse) {
+    option (google.api.http) = {
+      post: "/v1/cook-sessions/{session_id}/steps/{number}:complete"
+      body: "*"
+      response_body: "session"
+    };
+  }
+
+  // Ticks an ingredient (got it out, measured it) or unticks it. Ticks are shared by all
+  // the cooks.
+  rpc TickCookIngredient(TickCookIngredientRequest) returns (TickCookIngredientResponse) {
+    option (google.api.http) = {
+      post: "/v1/cook-sessions/{session_id}/ingredients/{index}:tick"
+      body: "*"
+      response_body: "session"
+    };
+  }
+
+  // Starts a timer: resumes a paused one or restarts a stopped or done one (timer_id),
+  // starts a step's timer for the step's minutes, creating it the first time (step_number),
+  // or starts a new free timer (label and minutes). Give exactly one of the three, otherwise
+  // INVALID_ARGUMENT on timer_id: "Say which timer to start.".
+  rpc StartCookTimer(StartCookTimerRequest) returns (StartCookTimerResponse) {
+    option (google.api.http) = {
+      post: "/v1/cook-sessions/{session_id}/timers:start"
+      body: "*"
+      response_body: "session"
+    };
+  }
+
+  // Pauses a running timer, keeping what's left. Pausing a done timer stops it. An unknown
+  // timer is NOT_FOUND.
+  rpc PauseCookTimer(PauseCookTimerRequest) returns (PauseCookTimerResponse) {
+    option (google.api.http) = {
+      post: "/v1/cook-sessions/{session_id}/timers/{timer_id}:pause"
+      body: "*"
+      response_body: "session"
+    };
+  }
+
+  // Removes a timer; a step's timer goes back to not started. An unknown timer is NOT_FOUND.
+  rpc ResetCookTimer(ResetCookTimerRequest) returns (ResetCookTimerResponse) {
+    option (google.api.http) = {
+      post: "/v1/cook-sessions/{session_id}/timers/{timer_id}:reset"
+      body: "*"
+      response_body: "session"
+    };
+  }
+
+  // Stops a timer and silences its alarm on every screen. An unknown timer is NOT_FOUND.
+  rpc StopCookTimer(StopCookTimerRequest) returns (StopCookTimerResponse) {
+    option (google.api.http) = {
+      post: "/v1/cook-sessions/{session_id}/timers/{timer_id}:stop"
+      body: "*"
+      response_body: "session"
+    };
+  }
+
+  // Finishes the session, whether or not every step is done. With mark_cooked, a session
+  // for a meal entry marks the meal cooked and freezes freeze_portions as a new batch, the
+  // same as CookMealEntry; a meal already marked cooked is left alone and freezes nothing
+  // more. Otherwise freeze_portions > 0 freezes a new batch named after the recipe, frozen
+  // today. mark_cooked and freeze_portions > 0 need a parent: PERMISSION_DENIED "Ask a parent
+  // to mark it cooked.".
+  rpc FinishCookSession(FinishCookSessionRequest) returns (FinishCookSessionResponse) {
+    option (google.api.http) = {
+      post: "/v1/cook-sessions/{id}:finish"
+      body: "*"
+      response_body: "session"
+    };
+  }
+}
+
+// Whether a session is still cooking.
+enum CookSessionState {
+  // Not set.
+  COOK_SESSION_STATE_UNSPECIFIED = 0;
+  // Cooking: it can be joined and changed.
+  COOK_SESSION_STATE_ACTIVE = 1;
+  // Finished: nothing changes it any more.
+  COOK_SESSION_STATE_FINISHED = 2;
+}
+
+// Where a timer is up to.
+enum CookTimerState {
+  // Not set.
+  COOK_TIMER_STATE_UNSPECIFIED = 0;
+  // Counting down to end_time.
+  COOK_TIMER_STATE_RUNNING = 1;
+  // Paused with remaining_seconds left.
+  COOK_TIMER_STATE_PAUSED = 2;
+  // Output only: running and past its end_time. The alarm sounds until someone stops it.
+  COOK_TIMER_STATE_DONE = 3;
+  // Stopped, its alarm silenced. Starting it again restarts it from its full length.
+  COOK_TIMER_STATE_STOPPED = 4;
+}
+
+// A person cooking in a session. Fields 3 and up are free.
+message SessionCook {
+  // The person's id.
+  string person_id = 1;
+  // When they joined.
+  google.protobuf.Timestamp join_time = 2;
+}
+
+// A timer shared by everyone in a session: a step's timer or a free one. Its countdown is
+// worked out from end_time, so every screen agrees. Fields 9 and up are free.
+message CookTimer {
+  // The timer's id.
+  string id = 1;
+  // The step it times, 1-based. 0 for a free timer. A step has at most one timer.
+  int32 step_number = 2;
+  // A free timer's name, e.g. "Garlic bread". Empty for a step's timer.
+  string label = 3;
+  // Its full length in seconds.
+  int32 duration_seconds = 4;
+  // Where it is up to.
+  CookTimerState state = 5;
+  // When it ends (RUNNING) or ended (DONE). Unset otherwise.
+  google.protobuf.Timestamp end_time = 6;
+  // Seconds left while PAUSED. 0 otherwise.
+  int32 remaining_seconds = 7;
+  // Who last started it.
+  string started_by_person_id = 8;
+}
+
+// A shared cook of one recipe. Fields 19 and up are free (phase 6 needs none).
+message CookSession {
+  // The session's id.
+  string id = 1;
+  // The recipe being cooked.
+  string recipe_id = 2;
+  // The planned meal being cooked. Empty when started from the recipe alone, or when the
+  // meal has since been deleted.
+  string meal_entry_id = 3;
+  // The recipe's title.
+  string title = 4;
+  // Whether it is still cooking.
+  CookSessionState state = 5;
+  // The plan, worked out afresh on every read for servings + extra_to_freeze. Its steps carry
+  // the session's claims and completions (CookStep fields 8 to 10).
+  CookPlan plan = 6;
+  // Who is cooking, in the order they joined.
+  repeated SessionCook cooks = 7;
+  // The ticked ingredients: 0-based indexes into plan.ingredients, ascending.
+  repeated int32 ticked_ingredients = 8;
+  // The timers, step timers first by step, then free timers oldest first.
+  repeated CookTimer timers = 9;
+  // Goes up by one with every change; the hub sends it. Starts at 1.
+  int64 version = 10;
+  // Who started the session. Empty if that person has since been removed.
+  string started_by_person_id = 11;
+  // When the session started.
+  google.protobuf.Timestamp create_time = 12;
+  // When it was finished. Unset while active.
+  google.protobuf.Timestamp finish_time = 13;
+  // How many are eating.
+  int32 servings = 14;
+  // Extra portions cooked to freeze; plan.servings is servings + extra_to_freeze.
+  int32 extra_to_freeze = 15;
+  // Whether finishing marked the meal cooked (or found it already cooked).
+  bool marked_cooked = 16;
+  // The freezer batch finishing made. Empty when nothing was frozen.
+  string frozen_batch_id = 17;
+  // A note left on finishing, e.g. "Sam asked for seconds".
+  string note = 18;
+}
+
+message StartCookSessionRequest {
+  // The recipe to cook. Give recipe_id, meal_entry_id, or both naming the same recipe
+  // (otherwise meal_entry_id: "That meal isn't this recipe.").
+  string recipe_id = 1;
+  // The planned meal to cook: a PLANNED recipe meal, not cooked or skipped. At most one
+  // active session per meal.
+  string meal_entry_id = 2;
+  // How many are eating, 1 to 100. 0 means the meal's servings, else the recipe's.
+  int32 servings = 3;
+  // Extra portions to cook and freeze, 0 to 100. Unset means the meal's extra to freeze,
+  // else 0. The plan is worked out for servings + extra_to_freeze (servings: "Servings must
+  // be between 1 and 100.").
+  optional int32 extra_to_freeze = 4;
+  // The weight being cooked in grams, 100 to 15000. Required when the recipe links a roast
+  // guide or has a PER_KG step (weight_grams: "Weigh it between 0.1 and 15 kg."); ignored
+  // otherwise.
+  int32 weight_grams = 5;
+  // How well done, for a recipe with a roast guide. Must be one the guide has a timing for;
+  // unspecified means the guide's first.
+  Doneness doneness = 6;
+  // When we want to eat; the plan is worked back from it. At most one of serve_time and
+  // start_time (serve_time: "Give a serve time or a start time, not both."). With neither,
+  // the session starts now, and now is stored as its start time.
+  google.protobuf.Timestamp serve_time = 7;
+  // When cooking starts; the plan is worked forward from it.
+  google.protobuf.Timestamp start_time = 8;
+  // Others cooking, besides the caller (who is always added). Existing people only, at most
+  // 20 (cook_person_ids: "Choose cooks from the household.").
+  repeated string cook_person_ids = 9;
+}
+
+message StartCookSessionResponse {
+  // The new session, at version 1.
+  CookSession session = 1;
+}
+
+message GetCookSessionRequest {
+  // The session's id.
+  string id = 1;
+}
+
+message GetCookSessionResponse {
+  // The session.
+  CookSession session = 1;
+}
+
+message ListCookSessionsRequest {}
+
+message ListCookSessionsResponse {
+  // Active sessions started in the last 24 hours, newest first.
+  repeated CookSession sessions = 1;
+}
+
+message JoinCookSessionRequest {
+  // The session's id.
+  string id = 1;
+}
+
+message JoinCookSessionResponse {
+  // The session, with the caller among its cooks.
+  CookSession session = 1;
+}
+
+message ClaimCookStepRequest {
+  // The session's id.
+  string session_id = 1;
+  // The step, 1 to the plan's step count (number: "There is no step {n}.").
+  int32 number = 2;
+}
+
+message ClaimCookStepResponse {
+  // The session.
+  CookSession session = 1;
+}
+
+message ReleaseCookStepRequest {
+  // The session's id.
+  string session_id = 1;
+  // The step, 1 to the plan's step count (number: "There is no step {n}.").
+  int32 number = 2;
+}
+
+message ReleaseCookStepResponse {
+  // The session.
+  CookSession session = 1;
+}
+
+message CompleteCookStepRequest {
+  // The session's id.
+  string session_id = 1;
+  // The step, 1 to the plan's step count (number: "There is no step {n}.").
+  int32 number = 2;
+  // True undoes the tick: the step is no longer done.
+  bool reopen = 3;
+}
+
+message CompleteCookStepResponse {
+  // The session.
+  CookSession session = 1;
+}
+
+message TickCookIngredientRequest {
+  // The session's id.
+  string session_id = 1;
+  // The ingredient: a 0-based index into the plan's ingredients (index: "There is no
+  // ingredient {n}.").
+  int32 index = 2;
+  // True ticks it; false unticks it.
+  bool ticked = 3;
+}
+
+message TickCookIngredientResponse {
+  // The session.
+  CookSession session = 1;
+}
+
+message StartCookTimerRequest {
+  // The session's id.
+  string session_id = 1;
+  // An existing timer to resume (paused) or restart from full (stopped or done).
+  string timer_id = 2;
+  // A step to start the timer of, for the step's planned minutes. The step must have a
+  // timer (step_number: "Step {n} has no timer.").
+  int32 step_number = 3;
+  // A new free timer's name, 1 to 40 characters (label: "Name the timer (up to 40
+  // characters).").
+  string label = 4;
+  // A new free timer's length, 1 to 1440 minutes (minutes: "Give the timer 1 to 1440
+  // minutes.").
+  int32 minutes = 5;
+}
+
+message StartCookTimerResponse {
+  // The session.
+  CookSession session = 1;
+}
+
+message PauseCookTimerRequest {
+  // The session's id.
+  string session_id = 1;
+  // The timer's id.
+  string timer_id = 2;
+}
+
+message PauseCookTimerResponse {
+  // The session.
+  CookSession session = 1;
+}
+
+message ResetCookTimerRequest {
+  // The session's id.
+  string session_id = 1;
+  // The timer's id.
+  string timer_id = 2;
+}
+
+message ResetCookTimerResponse {
+  // The session.
+  CookSession session = 1;
+}
+
+message StopCookTimerRequest {
+  // The session's id.
+  string session_id = 1;
+  // The timer's id.
+  string timer_id = 2;
+}
+
+message StopCookTimerResponse {
+  // The session.
+  CookSession session = 1;
+}
+
+message FinishCookSessionRequest {
+  // The session's id.
+  string id = 1;
+  // Mark the meal cooked. Parents only. Ignored for a session with no meal entry.
+  bool mark_cooked = 2;
+  // Portions to freeze as a new batch, 0 to 100 (freeze_portions: "Freeze between 0 and 100
+  // portions."). More than 0 needs a parent.
+  int32 freeze_portions = 3;
+  // How it went, at most 500 characters (note: "Keep the note under 500 characters.").
+  // Trimmed.
+  string note = 4;
+}
+
+message FinishCookSessionResponse {
+  // The finished session.
+  CookSession session = 1;
+}
