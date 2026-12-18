@@ -349,7 +349,7 @@ PASS.
   - Desktop: a `d-aside.only-desktop` "Cook it" outline card ("Pick who's eating, the servings and a serve time, then cook step by step together." + the same Start cooking link, block), and for parents an "Add to plan" card: a GET form to `/plan/{this week}/add` with `kind=cook`, `pick={id}`, a Day select (`date`, the 7 days of this week, "Sat 19" format, today selected) and a Meal select (`slot` 1–3, Dinner selected), and the button "Plan it". The phone "Add to plan" links to `/plan/{week}/add?kind=cook&pick={id}`. Check `AddMealChoices.KindName` for the exact `kind` value and use it.
   - The render's "Last cooked" / freezer history card is left out: it has no data behind it yet.
 
-- [ ] **Step 1: Write the failing component tests**
+- [x] **Step 1: Write the failing component tests**
 
 ```csharp
 [Fact] public void The_method_shows_rule_pills_and_a_step_count(); // bolognese method → ".t-small" "9 steps"; li:nth-child(6) .rule "45 min"; li:nth-child(1) has no .rule
@@ -357,9 +357,9 @@ PASS.
 [Fact] public void A_missing_guide_is_muted();                      // HasGuide false → .rule.rule--muted "Roast guide (none chosen)"
 ```
 
-- [ ] **Step 2: Run to fail, implement `MethodList`, rebuild the recipe page, PASS.**
+- [x] **Step 2: Run to fail, implement `MethodList`, rebuild the recipe page, PASS.**
 
-- [ ] **Step 3: E2E** (add to `RecipeJourneyTests`):
+- [x] **Step 3: E2E** (add to `RecipeJourneyTests`):
 
 ```csharp
 [Fact] The_recipe_page_shows_timers_and_start_cooking();   // parent creates a recipe with a FIXED 8 step (API helper or editor) → page shows ".rule" "8 min"; phone viewport: ".actionbar a" "Start cooking" href "/recipes/{id}/prep"
@@ -367,7 +367,18 @@ PASS.
 ```
 Update any existing e2e that used `.prep-card` on the recipe page; `KitchenJourneyTests` is rewritten in Task 6. Until then, change its first step to `GotoAsync("/recipes/{id}/prep")`.
 
-- [ ] **Step 4: Build, verdicts, commit.** `scripts/test.sh unit`, `scripts/test.sh e2e`. `git commit -m "Recipe page: timer pills, roast guide card, Start cooking and Add to plan"` (+ trailer).
+- [x] **Step 4: Build, verdicts, commit.** `scripts/test.sh unit`, `scripts/test.sh e2e`. `git commit -m "Recipe page: timer pills, roast guide card, Start cooking and Add to plan"` (+ trailer).
+
+**Notes (Task 4, as built)**
+- Code commit `88844dd`. `dotnet build Mise.slnx` 0 warnings, 0 errors. No proto change, so `buf` was not re-run.
+- Verdicts (`scripts/test.sh`, run on the committed tree): unit launch `2644533355749422800`, e2e launch `2263085244588199899`, both `meridian.git.sut-sha: 88844dd17dc292d938b43a5a2ebe351126978a3c779eb76153094db15f0de312`, both `RESULT: NO VERDICT` (unattributed: no `mise` Meridian project for the key). **No verdict.** Filtered `dotnet test` runs were used only for red/green: the component tests were red (no `MethodList`, `RoastGuideCard`, `AddToPlanCard`) then green. The e2e tests were written after the page, so they were only seen green. A filtered local e2e diagnostic still shows `RecipeJourneyTests.A_parent_adds_a_recipe_and_scales_it` failing as noted under Task 3 (not a verdict; not changed here).
+- **Corrections to the plan:**
+  - `kind` is `recipe` (`AddMealChoices.KindName(MealKind.Recipe)`), not `cook`, and `pick` is `r:{id}` (`AddMealChoices.Apply`). The form and the phone link also send `q={title}`, so the recipe is among the panel's rows however many recipes there are (the panel lists at most 200).
+  - "Start cooking" uses the Flame icon, as `m-recipe`, `m-recipe-roast` and `d-recipe` draw it, not Play.
+  - Until Task 5's `/recipes/{id}/_prep` fragment exists, an htmx GET to it fails, and htmx would leave the click doing nothing. `panel.js` now follows a `data-panel` link's `href` when its fragment answers an error status or doesn't answer (`htmx:responseError` / `htmx:sendError`). That keeps the link working now, and it is a general fallback afterwards.
+  - The roast guide stores no first-stage temperature, so "Start" reads it from the front of `initial_note` ("220°C to brown" → "220 °C"; `RoastGuideText.FirstStageHeat`; a note without one is shown as written). "Then" uses the guide's first timing, the start sheet's default doneness. A guide with no first stage shows only "Then" and "Rest". "Change" (to the recipe editor) is shown to parents only.
+- New pieces: `Recipes/RoastGuideCard.razor`, `Recipes/AddToPlanCard.razor` (with `AddToPlanCard.Href` for the phone link) and `Web/RoastGuideText.cs`, alongside `MethodList`. The step count is two spans (`.only-phone` "9 steps", `.only-desktop` "9 steps · timers start in cook mode"). The list keeps the `steps` class next to `method`, which older e2e tests select. CSS: `.recipe` (column gap), `.section-head`, `.method__body`, `.roast-guide__stats`, `.actionbar > .btn` widths, `.add-to-plan__fields`, and `.recipe-page` (main + 300 px sticky aside from 64rem; ingredients | method become two columns only from 80rem, so the aside leaves room).
+- Tests beyond the plan: `RecipeComponentTests.One_step_is_one_step_and_none_says_so`, `…The_roast_guide_card_shows_its_three_stages`, `…A_guide_without_a_first_stage_has_two_stats_and_no_change_link_for_children`, `…Add_to_plan_offers_this_weeks_days_and_dinner`; `RoastGuideTextTests`. The phone e2e also clicks "Start cooking" and lands on `/recipes/{id}/prep`. The no-JS e2e picks tomorrow, or today when tomorrow is next week (the card offers this week's days), and removes the meal afterwards. `KitchenJourneyTests`' roast test now opens `/recipes/{id}/prep` directly.
 
 ---
 
