@@ -1,0 +1,47 @@
+@page "/pantry"
+@inject MiseApiClient Api
+
+<PageTitle>Pantry · Mise</PageTitle>
+
+<div class="page-head">
+    <h1>What we have</h1>
+    <a class="button primary" href="/cook">What can we make?</a>
+</div>
+<p class="muted">Anything here is ticked off the shopping list for you, and counts when finding recipes. Garden produce counts once it's ready to pick.</p>
+
+@if (items is not null)
+{
+    <section class="card">
+        <h2>We've got…</h2>
+        <form method="post" action="/pantry" class="freezer-form" hx-post="/pantry" hx-target="#pantry-list" hx-swap="outerHTML">
+            <AntiforgeryToken />
+            <div class="field">
+                <label for="pt-name">Ingredient</label>
+                <input id="pt-name" name="name" required maxlength="200" placeholder="e.g. zucchini" />
+            </div>
+            <div class="field">
+                <label for="pt-where">Where</label>
+                <select id="pt-where" name="location">
+                    <option value="1">Pantry</option>
+                    <option value="2">Fridge</option>
+                    <option value="3">Garden</option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="pt-note">Note</label>
+                <input id="pt-note" name="note" maxlength="500" placeholder="e.g. half a bag" />
+            </div>
+            <label class="check"><input type="checkbox" name="inSeason" value="true" checked /> Ready to pick (garden)</label>
+            <button type="submit" class="button primary">Add</button>
+        </form>
+    </section>
+
+    <PantryList Items="items" Error="@Error" />
+}
+
+@code {
+    [SupplyParameterFromQuery] public string? Error { get; set; }
+    private IReadOnlyList<PantryItem>? items;
+
+    protected override async Task OnInitializedAsync() => items = await Api.ListPantryItemsAsync();
+}

@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using Mise.Contracts.Cooking.V1;
+using Mise.Contracts.Pantry.V1;
 using Mise.Contracts.Plans.V1;
 using Mise.Server.Auth;
 using Mise.Server.Plans;
@@ -126,6 +128,47 @@ internal static class WebEndpoints
             return await FreezerActionAsync(http, api, () => api.DeleteFreezerBatchAsync(id, ct), ct);
         }).RequireAuthorization(MisePolicies.Parent);
 
+        app.MapPost("/pantry", async ([FromForm] PantryForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
+            await PantryActionAsync(http, api, () => api.CreatePantryItemAsync(new PantryItem
+            {
+                Name = form.Name ?? "",
+                Location = form.Location is >= 1 and <= 3 ? (PantryLocation)form.Location : PantryLocation.Pantry,
+                Note = form.Note ?? "",
+                InSeason = form.InSeason,
+            }, ct), ct));
+
+        app.MapPost("/pantry/{id}/season", async (string id, HttpContext http, MiseApiClient api, CancellationToken ct) =>
+            await PantryActionAsync(http, api, async () =>
+            {
+                var item = (await api.ListPantryItemsAsync(ct)).FirstOrDefault(i => i.Id == id);
+                if (item is null) return;
+                item.InSeason = !item.InSeason;
+                await api.UpdatePantryItemAsync(item, ct);
+            }, ct));
+
+        app.MapPost("/pantry/{id}/delete", async (string id, HttpContext http, MiseApiClient api, CancellationToken ct) =>
+            await PantryActionAsync(http, api, () => api.DeletePantryItemAsync(id, ct), ct));
+
+        app.MapPost("/roasts/save", async ([FromForm] RoastForm form, MiseApiClient api, CancellationToken ct) =>
+        {
+            var profile = form.ToProfile();
+            string? id = form.Id;
+            var error = await TryAsync(async () =>
+            {
+                id = string.IsNullOrEmpty(form.Id)
+                    ? (await api.CreateRoastProfileAsync(profile, ct)).Id
+                    : (await api.UpdateRoastProfileAsync(profile, ct)).Id;
+            });
+            if (error is null) return Results.Redirect("/roasts");
+            return Results.Redirect((string.IsNullOrEmpty(form.Id) ? "/roasts/new" : $"/roasts/{Uri.EscapeDataString(form.Id)}/edit") + ErrorQuery(error));
+        }).RequireAuthorization(MisePolicies.Parent);
+
+        app.MapPost("/roasts/{id}/delete", async (string id, MiseApiClient api, CancellationToken ct) =>
+        {
+            await api.DeleteRoastProfileAsync(id, ct);
+            return Results.Redirect("/roasts");
+        }).RequireAuthorization(MisePolicies.Parent);
+
         app.MapPost("/shopping/{week}/check", async Task<IResult> (string week, [FromForm] CheckForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
         {
             if (!Weeks.TryParse(week, out var date)) return Results.NotFound();
@@ -161,6 +204,13 @@ internal static class WebEndpoints
         if (!IsHtmx(http)) return Results.Redirect("/freezer" + ErrorQuery(error));
         var batches = await api.ListFreezerBatchesAsync(false, ct);
         return new RazorComponentResult<FreezerList>(new { Batches = batches, IsParent = PlanView.IsParent(http.User), Error = error });
+    }
+
+    private static async Task<IResult> PantryActionAsync(HttpContext http, MiseApiClient api, Func<Task> action, CancellationToken ct)
+    {
+        var error = await TryAsync(action);
+        if (!IsHtmx(http)) return Results.Redirect("/pantry" + ErrorQuery(error));
+        return new RazorComponentResult<PantryList>(new { Items = await api.ListPantryItemsAsync(ct), Error = error });
     }
 
     private static async Task<string?> TryAsync(Func<Task> action)
@@ -201,6 +251,14 @@ internal static class WebEndpoints
         public int? Portions { get; set; }
         public string? FrozenOn { get; set; }
         public string? Note { get; set; }
+    }
+
+    internal sealed class PantryForm
+    {
+        public string? Name { get; set; }
+        public int Location { get; set; }
+        public string? Note { get; set; }
+        public bool InSeason { get; set; }
     }
 
     internal sealed class AdjustForm

@@ -5,6 +5,8 @@ using System.Text.Json;
 using Google.Protobuf;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Mise.Contracts.Cooking.V1;
+using Mise.Contracts.Pantry.V1;
 using Mise.Contracts.Plans.V1;
 using Mise.Contracts.Recipes.V1;
 
@@ -124,6 +126,72 @@ public sealed class MiseApiClient(HttpClient http)
         {
             // Already gone.
         }
+    }
+
+    public async Task<IReadOnlyList<PantryItem>> ListPantryItemsAsync(CancellationToken ct = default) =>
+        (await SendAsync<ListPantryItemsResponse>(HttpMethod.Get, "v1/pantry-items", null, ct)).Items;
+
+    public Task<PantryItem> CreatePantryItemAsync(PantryItem item, CancellationToken ct = default) =>
+        SendAsync<PantryItem>(HttpMethod.Post, "v1/pantry-items", item, ct);
+
+    public Task<PantryItem> UpdatePantryItemAsync(PantryItem item, CancellationToken ct = default) =>
+        SendAsync<PantryItem>(HttpMethod.Put, $"v1/pantry-items/{Uri.EscapeDataString(item.Id)}", item, ct);
+
+    public async Task DeletePantryItemAsync(string id, CancellationToken ct = default)
+    {
+        try
+        {
+            await SendAsync<DeletePantryItemResponse>(HttpMethod.Delete, $"v1/pantry-items/{Uri.EscapeDataString(id)}", null, ct);
+        }
+        catch (ApiNotFoundException)
+        {
+            // Already gone.
+        }
+    }
+
+    public async Task<IReadOnlyList<RecipeMatch>> MatchRecipesAsync(IEnumerable<string> ingredients, CancellationToken ct = default)
+    {
+        var query = string.Join('&', ingredients.Select(i => "ingredients=" + Uri.EscapeDataString(i)));
+        return (await SendAsync<MatchRecipesResponse>(HttpMethod.Get, "v1/recipes:match?" + query, null, ct)).Matches;
+    }
+
+    public async Task<IReadOnlyList<RoastProfile>> ListRoastProfilesAsync(CancellationToken ct = default) =>
+        (await SendAsync<ListRoastProfilesResponse>(HttpMethod.Get, "v1/roast-profiles", null, ct)).Profiles;
+
+    public async Task<RoastProfile?> GetRoastProfileAsync(string id, CancellationToken ct = default)
+    {
+        try
+        {
+            return await SendAsync<RoastProfile>(HttpMethod.Get, $"v1/roast-profiles/{Uri.EscapeDataString(id)}", null, ct);
+        }
+        catch (ApiNotFoundException)
+        {
+            return null;
+        }
+    }
+
+    public Task<RoastProfile> CreateRoastProfileAsync(RoastProfile profile, CancellationToken ct = default) =>
+        SendAsync<RoastProfile>(HttpMethod.Post, "v1/roast-profiles", profile, ct);
+
+    public Task<RoastProfile> UpdateRoastProfileAsync(RoastProfile profile, CancellationToken ct = default) =>
+        SendAsync<RoastProfile>(HttpMethod.Put, $"v1/roast-profiles/{Uri.EscapeDataString(profile.Id)}", profile, ct);
+
+    public async Task DeleteRoastProfileAsync(string id, CancellationToken ct = default)
+    {
+        try
+        {
+            await SendAsync<DeleteRoastProfileResponse>(HttpMethod.Delete, $"v1/roast-profiles/{Uri.EscapeDataString(id)}", null, ct);
+        }
+        catch (ApiNotFoundException)
+        {
+        }
+    }
+
+    public Task<RoastPlan> PlanRoastAsync(string profileId, int weightGrams, Doneness doneness, DateTimeOffset? serveTime, CancellationToken ct = default)
+    {
+        var url = $"v1/roast-profiles/{Uri.EscapeDataString(profileId)}:plan?weightGrams={weightGrams}&doneness={CookingReflection.Descriptor.FindTypeByName<Google.Protobuf.Reflection.EnumDescriptor>("Doneness").FindValueByNumber((int)doneness).Name}";
+        if (serveTime is { } serve) url += "&serveTime=" + Uri.EscapeDataString(serve.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture));
+        return SendAsync<RoastPlan>(HttpMethod.Get, url, null, ct);
     }
 
     public Task<ShoppingList> GetShoppingListAsync(string weekStart, CancellationToken ct = default) =>

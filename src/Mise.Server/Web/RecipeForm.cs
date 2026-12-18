@@ -22,6 +22,7 @@ public sealed class RecipeForm
     public string IngredientsText { get; set; } = "";
     public string StepsText { get; set; } = "";
     public string TagsText { get; set; } = "";
+    public string RoastProfileId { get; set; } = "";
 
     public static RecipeForm From(Recipe r) => new()
     {
@@ -34,6 +35,7 @@ public sealed class RecipeForm
         IngredientsText = string.Join('\n', r.Ingredients.Select(ToLine)),
         StepsText = string.Join("\n", r.Steps),
         TagsText = string.Join(", ", r.Tags),
+        RoastProfileId = r.RoastProfileId,
     };
 
     public static IEnumerable<string> Lines(string text) =>
@@ -50,6 +52,7 @@ public sealed class RecipeForm
             PrepMinutes = PrepMinutes,
             CookMinutes = CookMinutes,
             SourceUrl = SourceUrl.Trim(),
+            RoastProfileId = RoastProfileId.Trim(),
         };
         r.Ingredients.AddRange(parsedIngredients);
         r.Steps.AddRange(Lines(StepsText));

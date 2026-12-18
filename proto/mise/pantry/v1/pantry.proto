@@ -1,0 +1,104 @@
+syntax = "proto3";
+
+package mise.pantry.v1;
+
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option csharp_namespace = "Mise.Contracts.Pantry.V1";
+
+// What the household already has: in the pantry or fridge, or growing in the garden.
+// An item on the list means we have it; removing it means we've run out. Anyone in the
+// household can update it. Items we have are pre-ticked on the shopping list, and they
+// drive "what can we make" (RecipeService.MatchRecipes).
+service PantryService {
+  // Lists everything on hand, by location then name.
+  rpc ListPantryItems(ListPantryItemsRequest) returns (ListPantryItemsResponse) {
+    option (google.api.http) = {get: "/v1/pantry-items"};
+  }
+
+  // Records something we have. Adding a name already on the list (in the same
+  // location) updates it instead of duplicating it.
+  rpc CreatePantryItem(CreatePantryItemRequest) returns (CreatePantryItemResponse) {
+    option (google.api.http) = {
+      post: "/v1/pantry-items"
+      body: "item"
+      response_body: "item"
+    };
+  }
+
+  // Replaces an item's name, location, note and in_season flag.
+  rpc UpdatePantryItem(UpdatePantryItemRequest) returns (UpdatePantryItemResponse) {
+    option (google.api.http) = {
+      put: "/v1/pantry-items/{item.id}"
+      body: "item"
+      response_body: "item"
+    };
+  }
+
+  // Removes an item: we've run out, or the garden's finished with it.
+  rpc DeletePantryItem(DeletePantryItemRequest) returns (DeletePantryItemResponse) {
+    option (google.api.http) = {delete: "/v1/pantry-items/{id}"};
+  }
+}
+
+// Where an item is kept.
+enum PantryLocation {
+  PANTRY_LOCATION_UNSPECIFIED = 0;
+  PANTRY_LOCATION_PANTRY = 1;
+  PANTRY_LOCATION_FRIDGE = 2;
+  // Growing at home. Only counts as on hand while in_season is set.
+  PANTRY_LOCATION_GARDEN = 3;
+}
+
+// Something we have.
+message PantryItem {
+  // Server-assigned identifier (UUID). Empty on create.
+  string id = 1;
+  // The ingredient, e.g. "zucchini". Required.
+  string name = 2;
+  // The name as recipes and the shopping list match it: lower case, singular. Output only.
+  string key = 3;
+  // Where it is. Unspecified on create means the pantry.
+  PantryLocation location = 4;
+  // Free text, e.g. "half a bag" or "ready late January".
+  string note = 5;
+  // For garden items: ready to pick now. Out of season, it's growing but not on hand.
+  bool in_season = 6;
+  // When it was last changed. Output only.
+  google.protobuf.Timestamp update_time = 7;
+}
+
+message ListPantryItemsRequest {}
+
+message ListPantryItemsResponse {
+  // Items, by location then name.
+  repeated PantryItem items = 1;
+}
+
+message CreatePantryItemRequest {
+  // The item.
+  PantryItem item = 1;
+}
+
+message CreatePantryItemResponse {
+  // The item as stored.
+  PantryItem item = 1;
+}
+
+message UpdatePantryItemRequest {
+  // The item, with its id.
+  PantryItem item = 1;
+}
+
+message UpdatePantryItemResponse {
+  // The item as stored.
+  PantryItem item = 1;
+}
+
+message DeletePantryItemRequest {
+  // The item's id.
+  string id = 1;
+}
+
+message DeletePantryItemResponse {}

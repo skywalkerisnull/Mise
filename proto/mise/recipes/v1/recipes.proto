@@ -57,6 +57,14 @@ service RecipeService {
     };
   }
 
+  // "What can we make": ranks recipes by how many of the given ingredients they use,
+  // then by how few other ingredients we'd need that aren't on hand (see PantryService).
+  // An ingredient matches when all its words appear in a recipe ingredient's name,
+  // ignoring case and plurals ("zucchinis" matches "large zucchini, grated").
+  rpc MatchRecipes(MatchRecipesRequest) returns (MatchRecipesResponse) {
+    option (google.api.http) = {get: "/v1/recipes:match"};
+  }
+
   // Parses free-text ingredient lines ("2 cups flour, sifted") into structured
   // ingredients. Stateless.
   rpc ParseIngredients(ParseIngredientsRequest) returns (ParseIngredientsResponse) {
@@ -93,6 +101,9 @@ message Recipe {
   google.protobuf.Timestamp create_time = 11;
   // When the recipe was last changed. Server-assigned.
   google.protobuf.Timestamp update_time = 12;
+  // The roasting profile (mise.cooking.v1) for the joint this recipe roasts, if any: the
+  // recipe page then offers a timer from the weight and doneness. Empty for none.
+  string roast_profile_id = 13;
 }
 
 // One ingredient line of a recipe.
@@ -181,4 +192,30 @@ message ParseIngredientsRequest {
 message ParseIngredientsResponse {
   // One parsed ingredient per non-blank input line, in order.
   repeated Ingredient ingredients = 1;
+}
+
+message MatchRecipesRequest {
+  // The ingredients to use up, e.g. ["zucchini", "tomato"]. At least one, at most 20.
+  repeated string ingredients = 1;
+  // Maximum results; 0 means 20, at most 100.
+  int32 page_size = 2;
+}
+
+message MatchRecipesResponse {
+  // Recipes using at least one of the ingredients, best first.
+  repeated RecipeMatch matches = 1;
+}
+
+// A recipe that uses some of the requested ingredients.
+message RecipeMatch {
+  // The recipe's id.
+  string recipe_id = 1;
+  // The recipe's title.
+  string title = 2;
+  // Which of the requested ingredients it uses, as requested.
+  repeated string used = 3;
+  // Ingredient names it needs that aren't requested and aren't on hand.
+  repeated string missing = 4;
+  // How many ingredient lines the recipe has.
+  int32 ingredient_count = 5;
 }

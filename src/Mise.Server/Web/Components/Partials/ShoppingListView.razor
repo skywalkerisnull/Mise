@@ -40,7 +40,7 @@
             <div class="item-text">
                 <span class="item-name">@item.Name</span>
                 <span class="item-amount">@PlanView.FormatAmounts(item)</span>
-                <span class="item-sources muted small">@string.Join(", ", item.RecipeTitles)</span>
+                <span class="item-sources muted small">@string.Join(", ", item.RecipeTitles)@(item.OnHand.Length > 0 ? $" · in the {item.OnHand.ToLowerInvariant()}" : "")</span>
             </div>
         </li>
     };

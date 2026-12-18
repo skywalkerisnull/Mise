@@ -1,0 +1,213 @@
+syntax = "proto3";
+
+package mise.cooking.v1;
+
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option csharp_namespace = "Mise.Contracts.Cooking.V1";
+
+// Roasting guides and the timelines worked out from them. A profile holds the
+// timing for one kind of roast (e.g. rolled beef rib eye at 180°C); a recipe can link
+// one. Given the joint's weight, the doneness wanted and when we want to eat, PlanRoast
+// works out when to take it out of the fridge, preheat, put it in, take it out and serve.
+// Times are estimates: the probe temperature is the real test.
+service CookingService {
+  // Lists the roasting profiles, by name.
+  rpc ListRoastProfiles(ListRoastProfilesRequest) returns (ListRoastProfilesResponse) {
+    option (google.api.http) = {get: "/v1/roast-profiles"};
+  }
+
+  // Returns one profile.
+  rpc GetRoastProfile(GetRoastProfileRequest) returns (GetRoastProfileResponse) {
+    option (google.api.http) = {
+      get: "/v1/roast-profiles/{id}"
+      response_body: "profile"
+    };
+  }
+
+  // Adds a profile. Parents only.
+  rpc CreateRoastProfile(CreateRoastProfileRequest) returns (CreateRoastProfileResponse) {
+    option (google.api.http) = {
+      post: "/v1/roast-profiles"
+      body: "profile"
+      response_body: "profile"
+    };
+  }
+
+  // Replaces a profile, e.g. to tune its minutes per kg to our oven. Parents only.
+  rpc UpdateRoastProfile(UpdateRoastProfileRequest) returns (UpdateRoastProfileResponse) {
+    option (google.api.http) = {
+      put: "/v1/roast-profiles/{profile.id}"
+      body: "profile"
+      response_body: "profile"
+    };
+  }
+
+  // Removes a profile; recipes that linked it no longer show a timer. Parents only.
+  rpc DeleteRoastProfile(DeleteRoastProfileRequest) returns (DeleteRoastProfileResponse) {
+    option (google.api.http) = {delete: "/v1/roast-profiles/{id}"};
+  }
+
+  // Works out the timeline for a joint of the given weight and doneness. With
+  // serve_time, every step also gets a clock time; without it, offsets only.
+  rpc PlanRoast(PlanRoastRequest) returns (PlanRoastResponse) {
+    option (google.api.http) = {
+      get: "/v1/roast-profiles/{id}:plan"
+      response_body: "plan"
+    };
+  }
+}
+
+// How well done.
+enum Doneness {
+  DONENESS_UNSPECIFIED = 0;
+  DONENESS_RARE = 1;
+  DONENESS_MEDIUM_RARE = 2;
+  DONENESS_MEDIUM = 3;
+  DONENESS_MEDIUM_WELL = 4;
+  // Cooked through. The only choice for poultry and most pork.
+  DONENESS_WELL_DONE = 5;
+}
+
+// The timing for one doneness.
+message RoastTiming {
+  // The doneness. Each appears at most once in a profile.
+  Doneness doneness = 1;
+  // Roasting minutes per kilogram at the profile's oven temperature.
+  double minutes_per_kg = 2;
+  // The core temperature for this doneness in the thickest part (°C), as the guide gives it.
+  // Red meat keeps rising a few degrees while resting, so it can come out a little early.
+  int32 target_core_c = 3;
+}
+
+// A roasting guide for one kind of joint.
+message RoastProfile {
+  // Server-assigned identifier (UUID). Empty on create.
+  string id = 1;
+  // E.g. "Beef: rolled rib eye (scotch fillet) roast". Required.
+  string name = 2;
+  // Oven temperature for the main roast, °C (conventional; fan-forced is usually 20°C lower).
+  int32 oven_c = 3;
+  // Minutes on the bench out of the fridge before it goes in. At most 120: raw meat
+  // shouldn't sit out of the fridge longer than 2 hours (FSANZ 2-hour/4-hour rule).
+  int32 bench_minutes = 4;
+  // Minutes of a fixed first stage before the per-kg roast, e.g. a hot blast for crackling. 0 for none.
+  int32 initial_minutes = 5;
+  // What the first stage is, e.g. "220°C for the crackling".
+  string initial_note = 6;
+  // Minutes to rest after it comes out.
+  int32 rest_minutes = 7;
+  // Timings by doneness. At least one.
+  repeated RoastTiming timings = 8;
+  // Anything else worth knowing, and where the numbers came from.
+  string notes = 9;
+  // When it was last changed. Output only.
+  google.protobuf.Timestamp update_time = 10;
+}
+
+// What a step of the timeline is.
+enum RoastStepKind {
+  ROAST_STEP_KIND_UNSPECIFIED = 0;
+  // Out of the fridge onto the bench.
+  ROAST_STEP_KIND_BENCH = 1;
+  // Turn the oven on.
+  ROAST_STEP_KIND_PREHEAT = 2;
+  // The profile's fixed first stage.
+  ROAST_STEP_KIND_INITIAL = 3;
+  // The per-kg roast.
+  ROAST_STEP_KIND_ROAST = 4;
+  // Out of the oven, resting.
+  ROAST_STEP_KIND_REST = 5;
+  // Carve and serve.
+  ROAST_STEP_KIND_SERVE = 6;
+}
+
+// One step of a roast's timeline.
+message RoastStep {
+  RoastStepKind kind = 1;
+  // What to do, e.g. "Into the oven at 180°C".
+  string label = 2;
+  // How long the step lasts. 0 for SERVE.
+  int32 minutes = 3;
+  // When the step starts, in minutes relative to the roast going in the oven (negative before).
+  int32 offset_minutes = 4;
+  // When the step starts, if a serve time was given.
+  google.protobuf.Timestamp start_time = 5;
+}
+
+// The worked-out timeline.
+message RoastPlan {
+  // The profile used.
+  string profile_id = 1;
+  // The weight used, grams.
+  int32 weight_grams = 2;
+  // The doneness used.
+  Doneness doneness = 3;
+  // The probe reading to take it out at, °C.
+  int32 target_core_c = 4;
+  // Minutes in the oven (initial stage plus roast).
+  int32 oven_minutes = 5;
+  // Steps in order, from the bench to serving.
+  repeated RoastStep steps = 6;
+}
+
+message ListRoastProfilesRequest {}
+
+message ListRoastProfilesResponse {
+  // Profiles, by name.
+  repeated RoastProfile profiles = 1;
+}
+
+message GetRoastProfileRequest {
+  // The profile's id.
+  string id = 1;
+}
+
+message GetRoastProfileResponse {
+  // The profile.
+  RoastProfile profile = 1;
+}
+
+message CreateRoastProfileRequest {
+  // The profile.
+  RoastProfile profile = 1;
+}
+
+message CreateRoastProfileResponse {
+  // The created profile.
+  RoastProfile profile = 1;
+}
+
+message UpdateRoastProfileRequest {
+  // The profile, with its id.
+  RoastProfile profile = 1;
+}
+
+message UpdateRoastProfileResponse {
+  // The updated profile.
+  RoastProfile profile = 1;
+}
+
+message DeleteRoastProfileRequest {
+  // The profile's id.
+  string id = 1;
+}
+
+message DeleteRoastProfileResponse {}
+
+message PlanRoastRequest {
+  // The profile's id.
+  string id = 1;
+  // The joint's weight in grams, as weighed when prepping starts. 100 to 15000.
+  int32 weight_grams = 2;
+  // How well done. Must be one the profile has a timing for; unspecified means its first.
+  Doneness doneness = 3;
+  // When we want to eat. Optional.
+  google.protobuf.Timestamp serve_time = 4;
+}
+
+message PlanRoastResponse {
+  // The timeline.
+  RoastPlan plan = 1;
+}

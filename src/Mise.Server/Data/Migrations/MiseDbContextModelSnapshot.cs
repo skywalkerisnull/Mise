@@ -16,7 +16,7 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261217194807_Freezer";
+    public override string LastMigrationId => "20261218055830_PantryAndRoasting";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -185,6 +185,54 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("meal_votes");
             });
 
+        modelBuilder.Entity("Mise.Server.Data.PantryItemEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<bool>("InSeason")
+                    .HasColumnType("boolean")
+                    .HasColumnName("in_season");
+
+                b.Property<string>("Key")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("key");
+
+                b.Property<short>("Location")
+                    .HasColumnType("smallint")
+                    .HasColumnName("location");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("name");
+
+                b.Property<string>("Note")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("note");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Key", "Location")
+                    .IsUnique();
+
+                b.ToTable("pantry_items", t =>
+                    {
+                        t.HasCheckConstraint("ck_pantry_items_location", "location BETWEEN 1 AND 3");
+                    });
+            });
+
         modelBuilder.Entity("Mise.Server.Data.RecipeEntity", b =>
             {
                 b.Property<Guid>("Id")
@@ -209,6 +257,10 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("PrepMinutes")
                     .HasColumnType("integer")
                     .HasColumnName("prep_minutes");
+
+                b.Property<Guid?>("RoastProfileId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("roast_profile_id");
 
                 b.Property<int>("Servings")
                     .HasColumnType("integer")
@@ -236,6 +288,8 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     .HasColumnName("updated_at");
 
                 b.HasKey("Id");
+
+                b.HasIndex("RoastProfileId");
 
                 b.HasIndex("UpdatedAt");
 
@@ -310,6 +364,90 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("recipe_steps");
             });
 
+        modelBuilder.Entity("Mise.Server.Data.RoastProfileEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int>("BenchMinutes")
+                    .HasColumnType("integer")
+                    .HasColumnName("bench_minutes");
+
+                b.Property<int>("InitialMinutes")
+                    .HasColumnType("integer")
+                    .HasColumnName("initial_minutes");
+
+                b.Property<string>("InitialNote")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("initial_note");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("name");
+
+                b.Property<string>("Notes")
+                    .IsRequired()
+                    .HasMaxLength(4000)
+                    .HasColumnType("character varying(4000)")
+                    .HasColumnName("notes");
+
+                b.Property<int>("OvenC")
+                    .HasColumnType("integer")
+                    .HasColumnName("oven_c");
+
+                b.Property<int>("RestMinutes")
+                    .HasColumnType("integer")
+                    .HasColumnName("rest_minutes");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("Id");
+
+                b.ToTable("roast_profiles", t =>
+                    {
+                        t.HasCheckConstraint("ck_roast_profiles_minutes", "bench_minutes BETWEEN 0 AND 120 AND initial_minutes BETWEEN 0 AND 240 AND rest_minutes BETWEEN 0 AND 240");
+
+                        t.HasCheckConstraint("ck_roast_profiles_oven_c", "oven_c BETWEEN 50 AND 300");
+                    });
+            });
+
+        modelBuilder.Entity("Mise.Server.Data.RoastTimingEntity", b =>
+            {
+                b.Property<Guid>("ProfileId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("profile_id");
+
+                b.Property<short>("Doneness")
+                    .HasColumnType("smallint")
+                    .HasColumnName("doneness");
+
+                b.Property<decimal>("MinutesPerKg")
+                    .HasPrecision(6, 2)
+                    .HasColumnType("numeric(6,2)")
+                    .HasColumnName("minutes_per_kg");
+
+                b.Property<int>("TargetCoreC")
+                    .HasColumnType("integer")
+                    .HasColumnName("target_core_c");
+
+                b.HasKey("ProfileId", "Doneness");
+
+                b.ToTable("roast_timings", t =>
+                    {
+                        t.HasCheckConstraint("ck_roast_timings_doneness", "doneness BETWEEN 1 AND 5");
+
+                        t.HasCheckConstraint("ck_roast_timings_values", "minutes_per_kg > 0 AND minutes_per_kg <= 600 AND target_core_c BETWEEN 30 AND 100");
+                    });
+            });
+
         modelBuilder.Entity("Mise.Server.Data.ShoppingCheckEntity", b =>
             {
                 b.Property<DateOnly>("WeekStart")
@@ -320,6 +458,12 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(200)
                     .HasColumnType("character varying(200)")
                     .HasColumnName("item_key");
+
+                b.Property<bool>("Checked")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(true)
+                    .HasColumnName("checked");
 
                 b.Property<DateTimeOffset>("CheckedAt")
                     .HasColumnType("timestamp with time zone")
@@ -364,6 +508,14 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("Mise.Server.Data.RecipeEntity", b =>
+            {
+                b.HasOne("Mise.Server.Data.RoastProfileEntity", null)
+                    .WithMany()
+                    .HasForeignKey("RoastProfileId")
+                    .OnDelete(DeleteBehavior.SetNull);
+            });
+
         modelBuilder.Entity("Mise.Server.Data.RecipeIngredientEntity", b =>
             {
                 b.HasOne("Mise.Server.Data.RecipeEntity", null)
@@ -382,6 +534,15 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("Mise.Server.Data.RoastTimingEntity", b =>
+            {
+                b.HasOne("Mise.Server.Data.RoastProfileEntity", null)
+                    .WithMany("Timings")
+                    .HasForeignKey("ProfileId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("Mise.Server.Data.MealEntryEntity", b =>
             {
                 b.Navigation("Votes");
@@ -392,6 +553,11 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Ingredients");
 
                 b.Navigation("Steps");
+            });
+
+        modelBuilder.Entity("Mise.Server.Data.RoastProfileEntity", b =>
+            {
+                b.Navigation("Timings");
             });
 #pragma warning restore 612, 618
     }

@@ -53,6 +53,15 @@ One ASP.NET Core host (`src/Mise.Server`) holds both halves; `src/Mise.AppHost` 
   An entry is a recipe *or* a freezer batch. Planning a freezer meal **deducts** portions at once (a candidate only
   when chosen) and removing it puts them back; freezer meals never reach the shopping list. A recipe meal's
   `extra_to_freeze` is bought for, and `:cook` turns it into a new batch. Over 3 months old is flagged stale.
+- **Pantry** — `PantryGrpcService` (`mise.pantry.v1`): a have-it list (pantry/fridge/garden, no counts); garden
+  items count only while `in_season`. Any member may edit it. `IngredientMatch` (whole words, plurals folded) drives
+  `RecipeService.MatchRecipes` ("what can we make") and pre-ticks the shopping list; a stored tick or untick for
+  the week overrides it (`shopping_checks.checked`).
+- **Roasting** — `CookingGrpcService` (`mise.cooking.v1`): editable roast profiles (bench, optional first stage,
+  minutes/kg and probe °C per doneness, rest) seeded from sourced MLA / Australian Pork / FSIC figures in the
+  `PantryAndRoasting` migration. A recipe links one via `roast_profile_id`; `/recipes/{id}/prep` takes the weight at
+  "Start prepping" and `RoastCalculator` works the timeline back from the serve time (or forward from now).
+  `wwwroot/js/roast-timer.js` only adds countdowns and chimes; bench time is capped at 2 hours (FSANZ).
 - **Import** — `RecipeImporter` reads schema.org Recipe JSON-LD. Outbound fetches go through `SafeHttp`, which
   refuses private/loopback addresses at connect time (including redirects): Mise is internet-facing.
 

@@ -58,6 +58,8 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = c => c
 app.MapGrpcService<RecipeGrpcService>();
 app.MapGrpcService<MealPlanGrpcService>();
 app.MapGrpcService<FreezerGrpcService>();
+app.MapGrpcService<Mise.Server.Pantry.PantryGrpcService>();
+app.MapGrpcService<Mise.Server.Cooking.CookingGrpcService>();
 app.MapWebEndpoints();
 app.MapRazorComponents<App>();
 

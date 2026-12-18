@@ -1,0 +1,131 @@
+@page "/recipes/{Id}/prep"
+@inject MiseApiClient Api
+@inject TimeProvider Clock
+@inject IConfiguration Configuration
+@inject NavigationManager Nav
+
+@if (loaded)
+{
+    @if (recipe is null || profile is null)
+    {
+        <PageTitle>Not found · Mise</PageTitle>
+        <section class="empty"><h1>No roasting guide for this recipe</h1><p><a href="/recipes/@Id">Back to the recipe</a></p></section>
+    }
+    else
+    {
+        <PageTitle>Prepping @recipe.Title · Mise</PageTitle>
+        <div class="page-head">
+            <h1>@recipe.Title</h1>
+            <a class="button" href="/recipes/@recipe.Id">Back to the recipe</a>
+        </div>
+        <p class="muted">@profile.Name</p>
+
+        @if (error is not null) { <p class="form-error" role="alert">@error</p> }
+
+        @if (plan is null)
+        {
+            <StartPrepping Recipe="recipe" Profile="profile" />
+        }
+        else
+        {
+            <section class="card roast-summary">
+                <div><span class="big">@KgText(plan.WeightGrams) kg</span><span class="muted small">weighed</span></div>
+                <div><span class="big">@RoastCalculator.DonenessName(plan.Doneness)</span><span class="muted small">doneness</span></div>
+                <div><span class="big">@plan.TargetCoreC°C</span><span class="muted small">probe target</span></div>
+                <div><span class="big">@Time.Format(plan.OvenMinutes)</span><span class="muted small">in the oven</span></div>
+            </section>
+
+            <section class="card" data-roast-timer data-key="roast-@recipe.Id" data-oven-in="@OvenIn.UtcDateTime.ToString("o")">
+                <p class="timer-status" data-status aria-live="polite"></p>
+                <ol class="timeline">
+                    @foreach (var step in plan.Steps)
+                    {
+                        <li data-offset="@step.OffsetMinutes" data-minutes="@step.Minutes" data-label="@step.Label">
+                            <span class="time" data-clock>@Local(step.StartTime)</span>
+                            <span class="what">@step.Label
+                                @if (step.Minutes > 0) { <span class="muted small"> · @Time.Format(step.Minutes)</span> }
+                            </span>
+                            <span class="left" data-left></span>
+                        </li>
+                    }
+                </ol>
+                <p class="muted small">Times are a guide: ovens and joints vary. Trust the probe: @plan.TargetCoreC°C in the thickest part, away from the bone.</p>
+            </section>
+
+            @if (profile.Notes.Length > 0)
+            {
+                <details class="card notes"><summary>About this guide</summary><p class="small">@profile.Notes</p></details>
+            }
+
+            <details class="card">
+                <summary>Start again with a different weight or time</summary>
+                <StartPrepping Recipe="recipe" Profile="profile" />
+            </details>
+        }
+    }
+}
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+    [SupplyParameterFromQuery] public double? Kg { get; set; }
+    [SupplyParameterFromQuery] public string? Doneness { get; set; }
+    [SupplyParameterFromQuery] public string? Serve { get; set; }
+    [SupplyParameterFromQuery] public string? Started { get; set; }
+
+    private bool loaded;
+    private Recipe? recipe;
+    private RoastProfile? profile;
+    private RoastPlan? plan;
+    private string? error;
+    private TimeZoneInfo zone = TimeZoneInfo.Utc;
+    private DateTimeOffset OvenIn => plan!.Steps.First(s => s.OffsetMinutes == 0 && s.Kind is RoastStepKind.Initial or RoastStepKind.Roast).StartTime.ToDateTimeOffset();
+
+    private static string KgText(int grams) => (grams / 1000.0).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+    private string Local(Google.Protobuf.WellKnownTypes.Timestamp? t) =>
+        t is null ? "" : TimeZoneInfo.ConvertTime(t.ToDateTimeOffset(), zone).ToString("h:mm tt", System.Globalization.CultureInfo.GetCultureInfo("en-AU")).ToLowerInvariant();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var zoneId = Configuration["Mise:TimeZone"] ?? "Australia/Brisbane";
+        zone = TimeZoneInfo.TryFindSystemTimeZoneById(zoneId, out var z) ? z : TimeZoneInfo.Utc;
+        recipe = await Api.GetRecipeAsync(Id);
+        if (recipe is not null && recipe.RoastProfileId.Length > 0) profile = await Api.GetRoastProfileAsync(recipe.RoastProfileId);
+        if (profile is not null && Kg is { } kg)
+        {
+            var doneness = Enum.TryParse<Doneness>(Doneness, out var d) ? d : Contracts.Cooking.V1.Doneness.Unspecified;
+            var grams = (int)Math.Round(kg * 1000);
+            var now = Clock.GetUtcNow();
+            try
+            {
+                DateTimeOffset serve;
+                if (TimeOnly.TryParse(Serve, System.Globalization.CultureInfo.InvariantCulture, out var at))
+                {
+                    var local = TimeZoneInfo.ConvertTime(now, zone);
+                    serve = new DateTimeOffset(DateOnly.FromDateTime(local.DateTime).ToDateTime(at), zone.GetUtcOffset(local.DateTime));
+                    if (serve < now) serve = serve.AddDays(1);
+                }
+                else
+                {
+                    // No serve time: prepping starts now. Pin "now" in the address so a reload keeps the same timeline.
+                    if (!DateTimeOffset.TryParse(Started, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var started))
+                    {
+                        Nav.NavigateTo(Nav.GetUriWithQueryParameter("started", now.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'")));
+                        return;
+                    }
+
+                    var shape = await Api.PlanRoastAsync(profile.Id, grams, doneness, null);
+                    var lead = -shape.Steps.Min(s => s.OffsetMinutes);
+                    serve = started.AddMinutes(lead + shape.OvenMinutes + profile.RestMinutes);
+                }
+
+                plan = await Api.PlanRoastAsync(profile.Id, grams, doneness, serve);
+            }
+            catch (ApiValidationException e)
+            {
+                error = e.Fields.Count > 0 ? string.Join(" ", e.Fields.Values) : e.Message;
+            }
+        }
+
+        loaded = true;
+    }
+}

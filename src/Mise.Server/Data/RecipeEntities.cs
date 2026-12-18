@@ -10,6 +10,7 @@ public sealed class RecipeEntity
     public int CookMinutes { get; set; }
     public string SourceUrl { get; set; } = "";
     public string[] Tags { get; set; } = [];
+    public Guid? RoastProfileId { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
     public List<RecipeIngredientEntity> Ingredients { get; set; } = [];

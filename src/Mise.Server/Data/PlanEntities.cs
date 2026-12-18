@@ -32,6 +32,8 @@ public sealed class ShoppingCheckEntity
 {
     public DateOnly WeekStart { get; set; }
     public required string ItemKey { get; set; }
+    /// <summary>The household's explicit tick for the week; overrides what's on hand.</summary>
+    public bool Checked { get; set; } = true;
     public DateTimeOffset CheckedAt { get; set; }
 }
 
@@ -45,4 +47,37 @@ public sealed class FreezerBatchEntity
     public string Note { get; set; } = "";
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
+}
+
+public sealed class PantryItemEntity
+{
+    public Guid Id { get; set; }
+    public required string Name { get; set; }
+    public required string Key { get; set; }
+    public short Location { get; set; }
+    public string Note { get; set; } = "";
+    public bool InSeason { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
+public sealed class RoastProfileEntity
+{
+    public Guid Id { get; set; }
+    public required string Name { get; set; }
+    public int OvenC { get; set; }
+    public int BenchMinutes { get; set; }
+    public int InitialMinutes { get; set; }
+    public string InitialNote { get; set; } = "";
+    public int RestMinutes { get; set; }
+    public string Notes { get; set; } = "";
+    public DateTimeOffset UpdatedAt { get; set; }
+    public List<RoastTimingEntity> Timings { get; set; } = [];
+}
+
+public sealed class RoastTimingEntity
+{
+    public Guid ProfileId { get; set; }
+    public short Doneness { get; set; }
+    public decimal MinutesPerKg { get; set; }
+    public int TargetCoreC { get; set; }
 }

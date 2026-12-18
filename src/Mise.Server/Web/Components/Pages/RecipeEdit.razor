@@ -99,6 +99,15 @@ else
             </div>
         </div>
 
+        <div class="field">
+            <label for="roast">Roast timer <span class="hint">for recipes built around a roast joint</span></label>
+            <InputSelect id="roast" @bind-Value="Form!.RoastProfileId">
+                <option value="">None</option>
+                @foreach (var p in roastProfiles) { <option value="@p.Id">@p.Name</option> }
+            </InputSelect>
+            @FieldError("roast_profile_id")
+        </div>
+
         <div class="actions">
             <button type="submit" class="button primary">Save recipe</button>
             <a class="button" href="@(IsNew ? "/recipes" : $"/recipes/{Id}")">Cancel</a>
@@ -126,6 +135,7 @@ else
     private string? importError;
     private string? saveError;
     private IReadOnlyDictionary<string, string> fieldErrors = new Dictionary<string, string>();
+    private IReadOnlyList<RoastProfile> roastProfiles = [];
 
     public sealed class ImportForm
     {
@@ -135,6 +145,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         Import ??= new();
+        roastProfiles = await Api.ListRoastProfilesAsync();
         if (Form is null)
         {
             if (IsNew)

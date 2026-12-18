@@ -155,8 +155,11 @@ message ShoppingItem {
   bool has_unquantified = 4;
   // Titles of the planned recipes that use it.
   repeated string recipe_titles = 5;
-  // Whether it has been ticked off as already in the pantry.
+  // Whether it's ticked off as already had. Items on hand (see PantryService) start
+  // ticked; ticking or unticking by hand overrides that for the week.
   bool checked = 6;
+  // Where we have it, when it's on hand: "Pantry", "Fridge" or "Garden". Empty otherwise.
+  string on_hand = 7;
 }
 
 // A quantity in a unit. An empty unit is a plain count.

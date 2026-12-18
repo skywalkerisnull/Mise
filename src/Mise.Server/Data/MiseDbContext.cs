@@ -9,6 +9,8 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
     public DbSet<MealVoteEntity> MealVotes => Set<MealVoteEntity>();
     public DbSet<ShoppingCheckEntity> ShoppingChecks => Set<ShoppingCheckEntity>();
     public DbSet<FreezerBatchEntity> FreezerBatches => Set<FreezerBatchEntity>();
+    public DbSet<PantryItemEntity> PantryItems => Set<PantryItemEntity>();
+    public DbSet<RoastProfileEntity> RoastProfiles => Set<RoastProfileEntity>();
 
     /// <summary>PostgreSQL's array_to_string, so tag search can run in the database.</summary>
     public static string ArrayToString(string[] array, string separator) => throw new NotSupportedException("Database-only function.");
@@ -29,6 +31,9 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             e.Property(r => r.CookMinutes).HasColumnName("cook_minutes");
             e.Property(r => r.SourceUrl).HasColumnName("source_url").HasMaxLength(2000).IsRequired();
             e.Property(r => r.Tags).HasColumnName("tags").HasColumnType("text[]").IsRequired();
+            e.Property(r => r.RoastProfileId).HasColumnName("roast_profile_id");
+            // Deleting a roasting profile just removes the recipe's timer.
+            e.HasOne<RoastProfileEntity>().WithMany().HasForeignKey(r => r.RoastProfileId).OnDelete(DeleteBehavior.SetNull);
             e.Property(r => r.CreatedAt).HasColumnName("created_at");
             e.Property(r => r.UpdatedAt).HasColumnName("updated_at");
             e.HasIndex(r => r.UpdatedAt);
@@ -121,12 +126,61 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             e.HasOne<RecipeEntity>().WithMany().HasForeignKey(b => b.RecipeId).OnDelete(DeleteBehavior.SetNull);
         });
 
+        model.Entity<RoastProfileEntity>(e =>
+        {
+            e.ToTable("roast_profiles", t =>
+            {
+                t.HasCheckConstraint("ck_roast_profiles_oven_c", "oven_c BETWEEN 50 AND 300");
+                t.HasCheckConstraint("ck_roast_profiles_minutes", "bench_minutes BETWEEN 0 AND 120 AND initial_minutes BETWEEN 0 AND 240 AND rest_minutes BETWEEN 0 AND 240");
+            });
+            e.HasKey(p => p.Id);
+            e.Property(p => p.Id).HasColumnName("id");
+            e.Property(p => p.Name).HasColumnName("name").HasMaxLength(200);
+            e.Property(p => p.OvenC).HasColumnName("oven_c");
+            e.Property(p => p.BenchMinutes).HasColumnName("bench_minutes");
+            e.Property(p => p.InitialMinutes).HasColumnName("initial_minutes");
+            e.Property(p => p.InitialNote).HasColumnName("initial_note").HasMaxLength(200).IsRequired();
+            e.Property(p => p.RestMinutes).HasColumnName("rest_minutes");
+            e.Property(p => p.Notes).HasColumnName("notes").HasMaxLength(4000).IsRequired();
+            e.Property(p => p.UpdatedAt).HasColumnName("updated_at");
+            e.HasMany(p => p.Timings).WithOne().HasForeignKey(t => t.ProfileId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        model.Entity<RoastTimingEntity>(e =>
+        {
+            e.ToTable("roast_timings", t =>
+            {
+                t.HasCheckConstraint("ck_roast_timings_doneness", "doneness BETWEEN 1 AND 5");
+                t.HasCheckConstraint("ck_roast_timings_values", "minutes_per_kg > 0 AND minutes_per_kg <= 600 AND target_core_c BETWEEN 30 AND 100");
+            });
+            e.HasKey(t => new { t.ProfileId, t.Doneness });
+            e.Property(t => t.ProfileId).HasColumnName("profile_id");
+            e.Property(t => t.Doneness).HasColumnName("doneness");
+            e.Property(t => t.MinutesPerKg).HasColumnName("minutes_per_kg").HasPrecision(6, 2);
+            e.Property(t => t.TargetCoreC).HasColumnName("target_core_c");
+        });
+
+        model.Entity<PantryItemEntity>(e =>
+        {
+            e.ToTable("pantry_items", t => t.HasCheckConstraint("ck_pantry_items_location", "location BETWEEN 1 AND 3"));
+            e.HasKey(p => p.Id);
+            e.Property(p => p.Id).HasColumnName("id");
+            e.Property(p => p.Name).HasColumnName("name").HasMaxLength(200);
+            e.Property(p => p.Key).HasColumnName("key").HasMaxLength(200);
+            e.Property(p => p.Location).HasColumnName("location");
+            e.Property(p => p.Note).HasColumnName("note").HasMaxLength(500).IsRequired();
+            e.Property(p => p.InSeason).HasColumnName("in_season");
+            e.Property(p => p.UpdatedAt).HasColumnName("updated_at");
+            e.HasIndex(p => new { p.Key, p.Location }).IsUnique();
+        });
+
         model.Entity<ShoppingCheckEntity>(e =>
         {
             e.ToTable("shopping_checks");
             e.HasKey(c => new { c.WeekStart, c.ItemKey });
             e.Property(c => c.WeekStart).HasColumnName("week_start");
             e.Property(c => c.ItemKey).HasColumnName("item_key").HasMaxLength(200);
+            e.Property(c => c.Checked).HasColumnName("checked").HasDefaultValue(true);
             e.Property(c => c.CheckedAt).HasColumnName("checked_at");
         });
     }

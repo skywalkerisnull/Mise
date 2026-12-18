@@ -210,10 +210,12 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock) : 
             .Include(m => m.Recipe!).ThenInclude(r => r.Ingredients)
             .AsSplitQuery()
             .ToListAsync(context.CancellationToken);
-        var checkedKeys = (await db.ShoppingChecks.AsNoTracking()
+        var ticks = await db.ShoppingChecks.AsNoTracking()
             .Where(c => c.WeekStart == start)
-            .Select(c => c.ItemKey)
-            .ToListAsync(context.CancellationToken)).ToHashSet(StringComparer.Ordinal);
+            .ToDictionaryAsync(c => c.ItemKey, c => c.Checked, StringComparer.Ordinal, context.CancellationToken);
+        var onHand = (await Pantry.PantryGrpcService.OnHand(db).OrderBy(p => p.Location).ToListAsync(context.CancellationToken))
+            .Select(p => (Words: Pantry.IngredientMatch.Words(p.Name), Where: Pantry.PantryGrpcService.LocationName(p.Location)))
+            .ToList();
 
         var items = ShoppingListBuilder.Build(planned.Select(m =>
         {
@@ -224,7 +226,9 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock) : 
         var list = new ShoppingList { WeekStart = Weeks.ToText(start) };
         foreach (var item in items)
         {
-            item.Checked = checkedKeys.Contains(item.Key);
+            var itemWords = Pantry.IngredientMatch.Words(item.Name);
+            item.OnHand = onHand.FirstOrDefault(h => Pantry.IngredientMatch.Matches(h.Words, itemWords)).Where ?? "";
+            item.Checked = ticks.TryGetValue(item.Key, out var ticked) ? ticked : item.OnHand.Length > 0;
             list.Items.Add(item);
         }
 
@@ -237,18 +241,13 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock) : 
         var key = request.Key.Trim();
         if (key.Length is 0 or > 200) throw RpcErrors.Invalid("key", "Name the item to tick off.");
 
-        if (request.Checked)
-        {
-            // Idempotent, and safe if two people tick the same item at once.
-            var now = clock.GetUtcNow();
-            await db.Database.ExecuteSqlAsync(
-                $"INSERT INTO shopping_checks (week_start, item_key, checked_at) VALUES ({start}, {key}, {now}) ON CONFLICT DO NOTHING",
-                context.CancellationToken);
-        }
-        else
-        {
-            await db.ShoppingChecks.Where(c => c.WeekStart == start && c.ItemKey == key).ExecuteDeleteAsync(context.CancellationToken);
-        }
+        // Idempotent, and safe if two people tick the same item at once. Unticking is stored too, so it
+        // can override "we have it" when the pantry is running low.
+        var now = clock.GetUtcNow();
+        var isChecked = request.Checked;
+        await db.Database.ExecuteSqlAsync(
+            $"INSERT INTO shopping_checks (week_start, item_key, checked, checked_at) VALUES ({start}, {key}, {isChecked}, {now}) ON CONFLICT (week_start, item_key) DO UPDATE SET checked = excluded.checked, checked_at = excluded.checked_at",
+            context.CancellationToken);
 
         return new SetShoppingItemCheckedResponse();
     }

@@ -39,6 +39,15 @@ else
             <p class="tags">@foreach (var t in recipe.Tags) { <a class="tag" href="/recipes?q=@Uri.EscapeDataString(t)">@t</a> }</p>
         }
 
+        @if (roast is not null)
+        {
+            <section class="card prep-card" aria-labelledby="prep-heading">
+                <h2 id="prep-heading">Roast timer</h2>
+                <p class="muted small">@roast.Name: weigh the joint, then start prepping for bench, oven and resting times.</p>
+                <StartPrepping Recipe="recipe" Profile="roast" />
+            </section>
+        }
+
         <div class="recipe-body">
             <section class="ingredients" aria-labelledby="ingredients-heading">
                 <h2 id="ingredients-heading">Ingredients</h2>
@@ -74,9 +83,15 @@ else
     [Parameter] public string Id { get; set; } = "";
     [SupplyParameterFromQuery(Name = "servings")] public int? Servings { get; set; }
     private Recipe? recipe;
+    private RoastProfile? roast;
 
     private int ShownServings => Servings is >= 1 and <= 100 ? Servings.Value : recipe?.Servings ?? 1;
     private double Factor => recipe is null || recipe.Servings < 1 ? 1 : (double)ShownServings / recipe.Servings;
 
-    protected override async Task OnInitializedAsync() => recipe = await Api.GetRecipeAsync(Id);
+    protected override async Task OnInitializedAsync()
+    {
+        var loaded = await Api.GetRecipeAsync(Id);
+        if (loaded is { RoastProfileId.Length: > 0 }) roast = await Api.GetRoastProfileAsync(loaded.RoastProfileId);
+        recipe = loaded;
+    }
 }

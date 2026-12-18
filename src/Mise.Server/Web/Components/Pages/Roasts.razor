@@ -1,0 +1,51 @@
+@page "/roasts"
+@inject MiseApiClient Api
+
+<PageTitle>Roasting guides · Mise</PageTitle>
+
+<div class="page-head">
+    <h1>Roasting guides</h1>
+    <AuthorizeView Policy="@MisePolicies.Parent">
+        <a class="button primary" href="/roasts/new">New guide</a>
+    </AuthorizeView>
+</div>
+<p class="muted">Minutes per kilogram, bench and resting times used by recipe roast timers. Tune them to our oven.</p>
+
+@if (profiles is not null)
+{
+    @if (profiles.Count == 0)
+    {
+        <section class="empty"><p>No guides yet.</p></section>
+    }
+    <ul class="match-list">
+        @foreach (var p in profiles)
+        {
+            <li class="card match">
+                <div class="match-head">
+                    <h3>@p.Name</h3>
+                    <AuthorizeView Policy="@MisePolicies.Parent">
+                        <a class="button small" href="/roasts/@p.Id/edit">Edit</a>
+                    </AuthorizeView>
+                </div>
+                <p class="small">
+                    @p.OvenC°C@(p.InitialMinutes > 0 ? $" after {p.InitialMinutes} min {p.InitialNote}" : "")
+                    · bench @(p.BenchMinutes > 0 ? Time.Format(p.BenchMinutes) : "not set") · rest @(p.RestMinutes > 0 ? Time.Format(p.RestMinutes) : "none")
+                </p>
+                <table class="timings small">
+                    <thead><tr><th>Doneness</th><th>min / kg</th><th>Probe</th></tr></thead>
+                    <tbody>
+                        @foreach (var t in p.Timings)
+                        {
+                            <tr><td>@RoastCalculator.DonenessName(t.Doneness)</td><td>@t.MinutesPerKg.ToString("0.#")</td><td>@t.TargetCoreC°C</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    private IReadOnlyList<RoastProfile>? profiles;
+    protected override async Task OnInitializedAsync() => profiles = await Api.ListRoastProfilesAsync();
+}

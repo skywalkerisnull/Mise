@@ -1,0 +1,29 @@
+<form method="get" action="/recipes/@Recipe.Id/prep" class="start-prepping">
+    <div class="field">
+        <label for="kg">Weight of the joint</label>
+        <div class="with-unit"><input id="kg" name="kg" type="number" step="0.05" min="0.1" max="15" required inputmode="decimal" /> <span>kg</span></div>
+    </div>
+    <div class="field">
+        <label for="doneness">How we want it</label>
+        <select id="doneness" name="doneness">
+            @foreach (var t in Profile.Timings)
+            {
+                <option value="@t.Doneness" selected="@(t.Doneness == Default)">@RoastCalculator.DonenessName(t.Doneness) (@t.TargetCoreC°C)</option>
+            }
+        </select>
+    </div>
+    <div class="field">
+        <label for="serve">Eat at <span class="muted small">(optional)</span></label>
+        <input id="serve" name="serve" type="time" />
+    </div>
+    <button type="submit" class="button primary">Start prepping</button>
+</form>
+<p class="muted small">Leave "eat at" empty to start now; give a time and Mise works back from it.</p>
+
+@code {
+    [Parameter, EditorRequired] public Recipe Recipe { get; set; } = null!;
+    [Parameter, EditorRequired] public RoastProfile Profile { get; set; } = null!;
+
+    private Doneness Default =>
+        new[] { Doneness.MediumRare, Doneness.Medium }.FirstOrDefault(d => Profile.Timings.Any(t => t.Doneness == d), Profile.Timings.First().Doneness);
+}

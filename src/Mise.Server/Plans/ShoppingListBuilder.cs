@@ -74,13 +74,13 @@ public static class ShoppingListBuilder
         return key.Length > 200 ? key[..200] : key;
     }
 
-    private static string Singular(string word)
+    internal static string Singular(string word)
     {
         if (word.Length <= 3 || word.EndsWith("sses", StringComparison.Ordinal)) return word; // molasses, glasses
         if (word.EndsWith("ies", StringComparison.Ordinal)) return word[..^3] + "y";
         if (word.EndsWith("oes", StringComparison.Ordinal)) return word[..^2];
         if (word.EndsWith("ches", StringComparison.Ordinal) || word.EndsWith("shes", StringComparison.Ordinal)) return word[..^2];
-        if (word.EndsWith('s') && !word.EndsWith("ss", StringComparison.Ordinal) && !word.EndsWith("us", StringComparison.Ordinal) && !word.EndsWith("is", StringComparison.Ordinal))
+        if (word.EndsWith('s') && !word.EndsWith("ss", StringComparison.Ordinal) && !word.EndsWith("us", StringComparison.Ordinal))
             return word[..^1];
         return word;
     }

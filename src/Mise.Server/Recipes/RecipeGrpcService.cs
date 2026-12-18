@@ -59,7 +59,7 @@ public sealed class RecipeGrpcService(MiseDbContext db, RecipeImporter importer,
     public override async Task<CreateRecipeResponse> CreateRecipe(CreateRecipeRequest request, ServerCallContext context)
     {
         var recipe = request.Recipe ?? throw Invalid(new() { ["recipe"] = "A recipe is required." });
-        ThrowIfInvalid(recipe);
+        await ThrowIfInvalidAsync(recipe, context.CancellationToken);
 
         var now = clock.GetUtcNow();
         var entity = new RecipeEntity { Id = Guid.CreateVersion7(), Title = "", CreatedAt = now, UpdatedAt = now };
@@ -73,7 +73,7 @@ public sealed class RecipeGrpcService(MiseDbContext db, RecipeImporter importer,
     public override async Task<UpdateRecipeResponse> UpdateRecipe(UpdateRecipeRequest request, ServerCallContext context)
     {
         var recipe = request.Recipe ?? throw Invalid(new() { ["recipe"] = "A recipe is required." });
-        ThrowIfInvalid(recipe);
+        await ThrowIfInvalidAsync(recipe, context.CancellationToken);
 
         var entity = await LoadAsync(recipe.Id, tracking: true, context.CancellationToken);
         // Lines are replaced wholesale: drop the old ones before adding the new set.
@@ -114,6 +114,52 @@ public sealed class RecipeGrpcService(MiseDbContext db, RecipeImporter importer,
         }
     }
 
+    public override async Task<MatchRecipesResponse> MatchRecipes(MatchRecipesRequest request, ServerCallContext context)
+    {
+        var ct = context.CancellationToken;
+        var wanted = request.Ingredients
+            .Select(i => (Text: i.Trim(), Words: Pantry.IngredientMatch.Words(i)))
+            .Where(i => i.Words.Length > 0)
+            .DistinctBy(i => string.Join(' ', i.Words))
+            .ToList();
+        if (wanted.Count == 0) throw Invalid(new() { ["ingredients"] = "Choose at least one ingredient." });
+        if (wanted.Count > 20) throw Invalid(new() { ["ingredients"] = "Choose at most 20 ingredients." });
+        var size = request.PageSize <= 0 ? 20 : Math.Min(request.PageSize, 100);
+
+        var onHand = (await Pantry.PantryGrpcService.OnHand(db).Select(p => p.Name).ToListAsync(ct))
+            .Select(Pantry.IngredientMatch.Words).ToList();
+        var recipes = await db.Recipes.AsNoTracking()
+            .Select(r => new { r.Id, r.Title, Names = r.Ingredients.OrderBy(i => i.Position).Select(i => i.Name).ToList() })
+            .ToListAsync(ct);
+
+        var matches = recipes
+            .Select(r =>
+            {
+                var lines = r.Names.Select(n => (Name: n, Words: Pantry.IngredientMatch.Words(n))).Where(l => l.Words.Length > 0).ToList();
+                var used = wanted.Where(w => lines.Any(l => Pantry.IngredientMatch.Matches(w.Words, l.Words))).Select(w => w.Text).ToList();
+                var missing = lines
+                    .Where(l => !wanted.Any(w => Pantry.IngredientMatch.Matches(w.Words, l.Words)) && !onHand.Any(h => Pantry.IngredientMatch.Matches(h, l.Words)))
+                    .Select(l => l.Name)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                return (r.Id, r.Title, Used: used, Missing: missing, Count: lines.Count);
+            })
+            .Where(m => m.Used.Count > 0)
+            .OrderByDescending(m => m.Used.Count).ThenBy(m => m.Missing.Count).ThenBy(m => m.Title, StringComparer.OrdinalIgnoreCase)
+            .Take(size);
+
+        var response = new MatchRecipesResponse();
+        foreach (var m in matches)
+        {
+            var match = new RecipeMatch { RecipeId = m.Id.ToString(), Title = m.Title, IngredientCount = m.Count };
+            match.Used.AddRange(m.Used);
+            match.Missing.AddRange(m.Missing);
+            response.Matches.Add(match);
+        }
+
+        return response;
+    }
+
     public override Task<ParseIngredientsResponse> ParseIngredients(ParseIngredientsRequest request, ServerCallContext context)
     {
         if (request.Lines.Count > 200 || request.Lines.Any(l => l.Length > 500))
@@ -138,9 +184,15 @@ public sealed class RecipeGrpcService(MiseDbContext db, RecipeImporter importer,
     private static Guid ParseId(string id) =>
         Guid.TryParse(id, out var guid) ? guid : throw new RpcException(new Status(StatusCode.NotFound, "Recipe not found."));
 
-    private static void ThrowIfInvalid(Recipe recipe)
+    private async Task ThrowIfInvalidAsync(Recipe recipe, CancellationToken ct)
     {
         var errors = RecipeValidator.Validate(recipe);
+        if (recipe.RoastProfileId.Length > 0
+            && !(Guid.TryParse(recipe.RoastProfileId, out var roast) && await db.RoastProfiles.AnyAsync(p => p.Id == roast, ct)))
+        {
+            errors["roast_profile_id"] = "That roasting profile doesn't exist.";
+        }
+
         if (errors.Count > 0) throw Invalid(errors);
     }
 
