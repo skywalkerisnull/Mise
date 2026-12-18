@@ -170,10 +170,14 @@ public class PlanComponentTests
     [Fact]
     public async Task Plan_has_exactly_one_h1()
     {
-        Assert.Single((await RenderAsync(Model())).QuerySelectorAll("h1"));
+        // One in each layout: the phone part and the desktop board are toggled by CSS.
+        var root = await RenderAsync(Model());
+        Assert.Single(root.QuerySelectorAll(".only-phone h1"));
+        Assert.Single(root.QuerySelectorAll(".only-desktop h1"));
+        Assert.Equal(2, root.QuerySelectorAll("h1").Length);
 
         var other = await RenderAsync(Model(new Week { WeekStart = "2026-12-26" }));
-        var h1 = Assert.Single(other.QuerySelectorAll("h1"));
+        var h1 = Assert.Single(other.QuerySelectorAll(".only-phone h1"));
         Assert.Equal("26 December – 1 January", h1.TextContent.Trim());
         Assert.Equal("Next week", other.QuerySelector(".week-head .t-small.muted")!.TextContent);
         Assert.Equal("/plan/2026-12-19", other.QuerySelectorAll(".week-head a").Single(a => a.TextContent.Trim() == "This week").GetAttribute("href"));
@@ -277,5 +281,136 @@ public class PlanComponentTests
         var tuesday = await RenderDayAsync(DayPanelModel.From(Model(week), new DateOnly(2026, 12, 22), new Dictionary<string, string>()));
         Assert.Equal("Had it", tuesday.QuerySelector(".entry.planned .chip.chip--success")!.TextContent.Trim());
         Assert.Null(tuesday.QuerySelector("form[action$='/cook']"));
+    }
+
+    [Fact]
+    public async Task Board_has_a_cell_per_day_and_slot_with_drop_labels()
+    {
+        var root = await RenderAsync(Model());
+
+        var board = root.QuerySelector(".only-desktop div.board[role=grid]")!;
+        Assert.Equal("Meals for 19 – 25 December", board.GetAttribute("aria-label"));
+        Assert.Equal("19 – 25 December", root.QuerySelector(".only-desktop .toolbar h1.t-h1")!.TextContent.Trim());
+        Assert.Equal("date", root.QuerySelectorAll(".only-desktop .toolbar a").Single(a => a.TextContent.Trim() == "This week").GetAttribute("aria-current"));
+        Assert.Equal("/shopping/2026-12-19", root.QuerySelectorAll(".only-desktop .toolbar a").Single(a => a.TextContent.Contains("Shopping list")).GetAttribute("href"));
+
+        var days = board.QuerySelectorAll(".board__day");
+        Assert.Equal(7, days.Length);
+        var today = Assert.Single(board.QuerySelectorAll(".board__day--today"));
+        Assert.Equal("Sat, today", today.QuerySelector("span")!.TextContent);
+        Assert.Equal("19", today.QuerySelector("b")!.TextContent);
+        Assert.Equal("Sun", days[1].QuerySelector("span")!.TextContent);
+        Assert.Equal(["Breakfast", "Lunch", "Dinner"], board.QuerySelectorAll(".board__rowlabel").Select(l => l.TextContent));
+
+        var cells = board.QuerySelectorAll(".board__cell[data-date][data-slot]");
+        Assert.Equal(21, cells.Length);
+        Assert.Equal(21, cells.Select(c => (c.GetAttribute("data-date"), c.GetAttribute("data-slot"))).Distinct().Count());
+        var friday = board.QuerySelector(".board__cell[data-date='2026-12-25'][data-slot='3']")!;
+        Assert.Equal("Drop to plan Friday dinner", friday.GetAttribute("data-drop-label"));
+        Assert.Contains("board__cell--empty", friday.ClassList);
+        var add = friday.QuerySelector("a.btn.btn--sm.btn--ghost[data-panel]")!;
+        Assert.Equal("Add dinner", add.TextContent.Trim());
+        Assert.Equal("/plan/2026-12-19/add?date=2026-12-25&slot=3", add.GetAttribute("href"));
+        Assert.Equal("/plan/2026-12-19/_add?date=2026-12-25&slot=3", add.GetAttribute("hx-get"));
+
+        var thursday = board.QuerySelector(".board__cell[data-date='2026-12-24'][data-slot='3']")!;
+        Assert.Equal("Drop to plan Thursday dinner. The vote closes.", thursday.GetAttribute("data-drop-label"));
+        Assert.Equal(["/plan/entries/tacos/vote", "/plan/entries/fritters/vote"],
+            thursday.QuerySelectorAll("form[method=post]").Select(f => f.GetAttribute("action")));
+        Assert.NotNull(thursday.QuerySelector("button.vote-btn.vote-btn--mine[aria-pressed=true]"));
+
+        var tonight = board.QuerySelector(".board__cell--tonight")!;
+        Assert.Equal(("2026-12-19", "3"), (tonight.GetAttribute("data-date"), tonight.GetAttribute("data-slot")));
+        var pizza = tonight.QuerySelector(".board__card")!;
+        Assert.Equal("Rosso's Pizza", pizza.QuerySelector(".board__title")!.TextContent);
+        Assert.Equal("Takeaway · Two large, one garlic bread", pizza.QuerySelector(".board__sub")!.TextContent);
+        Assert.NotNull(pizza.QuerySelector(".mag.mag--sm.k-takeaway"));
+        Assert.Equal("Open menu", pizza.QuerySelector("a[href='https://rossos.example/menu']")!.TextContent.Trim());
+
+        var sunday = board.QuerySelector(".board__cell[data-date='2026-12-20'][data-slot='3'] .board__card")!;
+        Assert.Equal("Recipe · serves 6 + 4 for Monday", sunday.QuerySelector(".board__sub")!.TextContent);
+        Assert.Equal("Recipe", sunday.QuerySelector("a[href='/recipes/r-roast']")!.TextContent.Trim());
+
+        // The drop form board.js fills in.
+        var drop = root.QuerySelector("form#board-drop")!;
+        Assert.NotNull(drop.QuerySelector("input[name=__RequestVerificationToken]"));
+        foreach (var name in new[] { "date", "slot", "week", "kind", "pick", "mode", "note" })
+        {
+            Assert.NotNull(drop.QuerySelector($"input[name={name}]"));
+        }
+
+        Assert.Equal("2026-12-19", drop.QuerySelector("input[name=week]")!.GetAttribute("value"));
+        Assert.NotNull(root.QuerySelector(".only-desktop [aria-live=polite]#board-live"));
+    }
+
+    [Fact]
+    public async Task Board_cards_have_menus_for_parents_only()
+    {
+        var week = Week();
+        week.Entries.Single(e => e.Id == "soup").Cooked = true;
+        var root = await RenderAsync(Model(week));
+
+        var roast = root.QuerySelector(".board__card[data-entry-id=roast]")!;
+        Assert.Equal("true", roast.GetAttribute("draggable"));
+        var menu = roast.QuerySelector("details.menu-wrap")!;
+        Assert.Equal("Actions for Rolled rib eye roast", menu.QuerySelector("summary .sr-only")!.TextContent);
+        var items = menu.QuerySelectorAll(".menu__item");
+        Assert.Equal(["Move to…", "Didn't happen", "Remove"], items.Select(i => i.TextContent.Trim()));
+        Assert.Equal("/plan/entries/roast/move-to?week=2026-12-19", items[0].GetAttribute("href"));
+        Assert.Equal("/plan/entries/_move-to?id=roast&week=2026-12-19", items[0].GetAttribute("hx-get"));
+        Assert.True(items[0].HasAttribute("data-panel"));
+        Assert.Equal("/plan/entries/roast/didnt-happen?week=2026-12-19", items[1].GetAttribute("href"));
+        Assert.True(items[1].HasAttribute("data-panel"));
+        Assert.Equal("/plan/entries/roast/delete", items[2].Closest("form")!.GetAttribute("action"));
+
+        // Had it: a chip, and nothing left to say didn't happen.
+        var soup = root.QuerySelector(".board__card[data-entry-id=soup]")!;
+        Assert.Equal("Had it", soup.QuerySelector(".chip.chip--success")!.TextContent.Trim());
+        Assert.DoesNotContain(soup.QuerySelectorAll(".menu__item"), i => i.TextContent.Trim() == "Didn't happen");
+
+        // The shelf is for parents.
+        var shelf = Shelf.Build(null, Saturday, [], [], [], [], [], []);
+        Assert.NotNull((await RenderAsync(Model(week) with { Shelf = shelf })).QuerySelector(".only-desktop aside.d-aside"));
+        Assert.Null((await RenderAsync(Model(isParent: false) with { Shelf = shelf })).QuerySelector("aside.d-aside"));
+
+        var child = await RenderAsync(Model(isParent: false));
+        var cards = child.QuerySelectorAll(".board__card");
+        Assert.NotEmpty(cards);
+        Assert.All(cards, c => Assert.Null(c.GetAttribute("draggable")));
+        Assert.All(cards, c => Assert.Null(c.GetAttribute("data-entry-id")));
+        Assert.Empty(child.QuerySelectorAll(".board details.menu-wrap"));
+        Assert.DoesNotContain(child.QuerySelectorAll(".board a[data-panel]"), a => a.TextContent.Trim().StartsWith("Add", StringComparison.Ordinal));
+        Assert.Null(child.QuerySelector("aside.d-aside"));
+        Assert.Null(child.QuerySelector("form#board-drop"));
+        Assert.NotEmpty(child.QuerySelectorAll(".board button.vote-btn"));
+    }
+
+    [Fact]
+    public async Task Shelf_lists_its_sections_with_drag_and_plus_links()
+    {
+        var korma = new FreezerBatch { Id = "korma", Name = "Chicken korma", Portions = 3, FrozenOn = "2026-08-15", Stale = true };
+        var shelf = Shelf.Build(null, Saturday, [korma], [], [], [], [new TakeawayPlace { Id = "rossos", Name = "Rosso's Pizza", OrderCount = 2, Note = "Two large" }], []);
+        var root = await RenderAsync(Model() with { Shelf = shelf });
+
+        var aside = root.QuerySelector("aside.d-aside")!;
+        Assert.Equal("Add to the week", aside.QuerySelector("h2")!.TextContent.Trim());
+        var search = aside.QuerySelector("form[method=get][action='/plan/2026-12-19']")!;
+        var q = search.QuerySelector("input[name=q]")!;
+        Assert.Equal("/plan/2026-12-19/_shelf", q.GetAttribute("hx-get"));
+        Assert.Equal("#shelf-results", q.GetAttribute("hx-target"));
+        Assert.Contains("Drag onto a day, or press + to choose the day.", aside.TextContent);
+        Assert.Equal(["Use soon", "Our takeaway places"], aside.QuerySelectorAll("#shelf-results h3.section-title").Select(h => h.TextContent));
+
+        var place = aside.QuerySelector(".row[draggable=true][data-pick='t:rossos']")!;
+        Assert.Equal("takeaway", place.GetAttribute("data-kind"));
+        Assert.Equal("Two large", place.GetAttribute("data-note"));
+        Assert.Equal("Rosso's Pizza", place.QuerySelector(".row__title")!.TextContent);
+        Assert.Equal("Ordered twice", place.QuerySelector(".row__sub")!.TextContent);
+        var plus = place.QuerySelector("a.btn-icon[aria-label=\"Add Rosso's Pizza to a day\"]")!;
+        Assert.Equal("/plan/2026-12-19/add?kind=takeaway&pick=t%3Arossos", plus.GetAttribute("href"));
+        Assert.True(plus.HasAttribute("data-panel"));
+        Assert.Equal("/plan/2026-12-19/_add?kind=takeaway&pick=t%3Arossos", plus.GetAttribute("hx-get"));
+
+        Assert.Equal("/recipes", aside.QuerySelectorAll("a.btn").Single(a => a.TextContent.Trim() == "Browse all recipes").GetAttribute("href"));
     }
 }

@@ -742,7 +742,7 @@ Update `ShellJourneyTests`, `KitchenJourneyTests` and `LayoutSweepTests.SweepRec
   - Shelf (`aside.d-aside`, parents only): `h2` "Add to the week"; a search `form[method=get][action=/plan/{week}]` with `input[name=q]` (`hx-get=/plan/{week}/_shelf hx-trigger="input changed delay:300ms" hx-target="#shelf-results"`); hint "Drag onto a day, or press + to choose the day."; the sections; `Button Secondary Block` "Browse all recipes" (`/recipes`). Each item is a `div.row[draggable=true][data-pick]` with `Magnet Sm`, body, and an `IconButton Plus` link `aria-label="Add {title} to a day"` → `/plan/{week}/add?kind={kind}&pick={pick}` (no date, so the panel shows its day and slot picker, as Task 6 provides).
   - `board.js` (vanilla, about 100 lines, no dependencies beyond htmx): on `dragstart` from `[data-entry-id]` or `[data-pick]`, store the payload in `dataTransfer` (`text/plain`, JSON). On `dragover` of `.board__cell`, `preventDefault` and add `board__cell--drop`, showing `data-drop-label` in an `aria-live` region. On `drop`, fill the hidden `form#board-drop` (rendered by `PlanBoard` with `<AntiforgeryToken />` and inputs `date`, `slot`, `week`, `kind`, `pick`, `mode=plan`) and call `htmx.ajax('POST', url, { source: form, target: '#plan', swap: 'outerHTML' })`. The URL is `/plan/entries/{id}/move` for a card (swap=false) or `/plan/{week}/entries` for a shelf item. Dropping onto the card's own cell does nothing. Keyboard and no-JS users use the Menu and "+" links. Re-bind after `htmx:afterSwap` (or delegate from `document`).
 
-- [ ] **Step 1: Failing unit tests**
+- [x] **Step 1: Failing unit tests**
 ```csharp
 // ShelfModelTests (today Mon 21)
 [Fact] Use_soon_lists_stale_freezer_batches_and_recent_meals_that_could_be_leftovers(); // korma stale → "3 portions · 4 months old"; Sun roast without leftovers → "Rolled rib eye roast leftovers", "From Sunday · until Wednesday"; a roast with planned leftovers → absent; Thu (future) → absent
@@ -752,8 +752,8 @@ Update `ShellJourneyTests`, `KitchenJourneyTests` and `LayoutSweepTests.SweepRec
 [Fact] Board_has_a_cell_per_day_and_slot_with_drop_labels();  // 21 .board__cell[data-date][data-slot]; today header .board__day--today "Sat, today"
 [Fact] Board_cards_have_menus_for_parents_only();             // details.menu-wrap with "Move to…", "Didn't happen", "Remove"; child: none, no draggable
 ```
-- [ ] **Step 2: Implement** `Shelf`, the components, the `_shelf` fragment, `board.js`, the CSS and the `.only-phone` / `.only-desktop` split. Run the unit tests: PASS.
-- [ ] **Step 3: E2E** (1280×800)
+- [x] **Step 2: Implement** `Shelf`, the components, the `_shelf` fragment, `board.js`, the CSS and the `.only-phone` / `.only-desktop` split. Run the unit tests: PASS.
+- [x] **Step 3: E2E** (1280×800)
 ```csharp
 // BoardJourneyTests
 [Fact] The_board_shows_the_week_as_days_by_meals();                 // 7 .board__day, 21 cells; a planned recipe card in its cell with "Recipe · serves 4"
@@ -764,9 +764,19 @@ Update `ShellJourneyTests`, `KitchenJourneyTests` and `LayoutSweepTests.SweepRec
 [Fact] Searching_the_shelf();                                       // type the place's unique name → only it in #shelf-results
 ```
 Extend `LayoutSweepTests` at 1280 to cover `/plan` with the board (every page keeps one visible h1; no horizontal scroll at 1280). Then run the whole e2e project once (diagnostic): `dotnet test tests/Mise.EndToEndTests`. Fix any test that assumed the phone layout at 1280: such tests sign in at 390×844.
-- [ ] **Step 4: Run everything and build**: `dotnet build Mise.slnx` clean; `buf lint` and `buf breaking --against '.git#branch=main'` clean; `dotnet test` each test project (diagnostic only).
+- [x] **Step 4: Run everything and build**: `dotnet build Mise.slnx` clean; `buf lint` and `buf breaking --against '.git#branch=main'` clean; `dotnet test` each test project (diagnostic only).
 - [ ] **Step 5: Verdicts**: run `scripts/test.sh all`. Record each tier's VERDICT block (launch id, `meridian.git.sut-sha`, `results:`, `RESULT:`), or "no verdict". Never substitute a local reading.
-- [ ] **Step 6: Commit**: `git commit -m "Desktop planning board: shelf, drag and drop, Move to and add drawers"` (+ trailer).
+- [x] **Step 6: Commit**: `git commit -m "Desktop planning board: shelf, drag and drop, Move to and add drawers"` (+ trailer).
+
+**Notes (Task 9, as built):**
+- The shelf component is `Plan/PlanShelf.razor` (not `Shelf.razor`): a component named `Shelf` in `Components.Plan` would shadow the pure `Web.Shelf` class inside the plan components. Its lists are `Plan/ShelfResults.razor`, which is also the `GET /plan/{week}/_shelf?q=` fragment (parent only) swapped into `#shelf-results`.
+- `ShelfItem` gains an optional `Note` (a place's usual order, carried as `data-note` so a dropped place gets it, as the add panel pre-fills it) and `KindName`. `PlanModel` gains `Shelf` (parents) and `ToBuy` (the viewed week's unticked count for "Shopping list"; a failure hides it). `PlanLoader.LoadAsync` takes the shelf query; `PlanLoader.LoadShelfAsync` reads places, the weeks holding the last three days, the pantry and `MatchRecipes` for the in-season garden names (or `ListRecipes(q)` when searching).
+- Use soon's leftovers items link "+" to the add panel on today's dinner (leftovers need a day to list their sources, and today is always inside the fridge window of a meal from the last three days). The other "+" links have no day, so the panel shows its day and slot picker.
+- The board is `role=grid` with `role=row` wrappers (`display: contents`), `columnheader` day links and `rowheader` slot labels. Each day header links to that day's sheet (pick, breakfast and lunch, had it) — the board has no other way there. Empty cells show "+ Add" with the slot as sr-only text ("Add dinner" to assistive tech; the columns are too narrow at 1280 for the word); cells that already hold something get a small "+" ("Add to Friday dinner") for a second meal in the slot. Skipped meals show as a "Skipped: …" line in their cell.
+- Card actions: "Open menu" (takeaway with a web menu link), else "Recipe", or "Start prepping" for tonight's first recipe when it has a roast guide (the only roast-guide lookup the plan makes). Board buttons drop their icons to fit the columns. "Didn't happen" is left out of the menu once the meal is had.
+- `board.js` posts `#board-drop` with `htmx.ajax` (values copied from the form, antiforgery token included). A dropped shelf item sends `kind`, so a refusal (e.g. not enough portions) opens the add panel with the reason, as the panel's own form does. Drop hints show through `board__cell--drop::after { content: attr(data-drop-label) }` and `#board-live`.
+- At 1280 the shelf is 250 px (300 px from 90rem) and the board gap 6 px, so no column scrolls sideways; long titles wrap (`hyphens: auto`). `LayoutSweepTests.The_planning_board_fits_1280_without_scrolling_sideways` covers `/plan` and the add page over it.
+- `buf breaking` was run against a `git archive main buf.yaml proto` export (this repo is SHA-256): clean, as was `buf lint`. No proto change in this task. Diagnostic `dotnet test` runs of the three projects were green, which is not a verdict.
 
 ---
 

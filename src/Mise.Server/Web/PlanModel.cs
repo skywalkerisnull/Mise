@@ -1,5 +1,6 @@
 using System.Globalization;
 using Mise.Contracts.Plans.V1;
+using Mise.Contracts.Recipes.V1;
 using Mise.Server.Plans;
 
 namespace Mise.Server.Web;
@@ -42,6 +43,12 @@ public sealed record PlanModel(
     /// <summary>Tonight's first recipe has a roast guide, so the card offers "Start prepping".</summary>
     public bool TonightHasRoastGuide { get; init; }
 
+    /// <summary>The desktop shelf ("Add to the week"): parents only, else null.</summary>
+    public ShelfModel? Shelf { get; init; }
+
+    /// <summary>Unticked items on this week's shopping list, for the board's "Shopping list" button (null when unknown).</summary>
+    public int? ToBuy { get; init; }
+
     public DateOnly Start => Days[0].Date;
 
     public bool ContainsToday => Today >= Start && Today <= Start.AddDays(6);
@@ -83,6 +90,10 @@ public sealed record PlanModel(
 
     public string AddFragmentUrl(DateOnly date, MealSlot slot = MealSlot.Dinner) => PlanLinks.AddFragment(WeekStart, date, slot);
 
+    public string ShoppingUrl => $"/shopping/{WeekStart}";
+
+    public bool IsThisWeek => WeekLabel == "This week";
+
     /// <summary>An entry anywhere in this week (to name the leftovers a meal feeds).</summary>
     public MealEntry? Find(string id) => Days.SelectMany(d => d.Entries).FirstOrDefault(e => e.Id == id);
 }
@@ -93,6 +104,13 @@ public static class PlanLinks
     public static string Add(string weekStart, DateOnly date, MealSlot slot) => $"/plan/{weekStart}/add?date={Weeks.ToText(date)}&slot={(int)slot}";
 
     public static string AddFragment(string weekStart, DateOnly date, MealSlot slot) => $"/plan/{weekStart}/_add?date={Weeks.ToText(date)}&slot={(int)slot}";
+
+    /// <summary>The add panel for a shelf item, with no day chosen yet (leftovers start on today, within their fridge window).</summary>
+    public static string AddPick(string path, ShelfItem item, DateOnly today)
+    {
+        var url = $"{path}?kind={item.KindName}&pick={Uri.EscapeDataString(item.Pick)}";
+        return item.Kind == Components.Ui.KindTone.Leftovers ? url + $"&date={Weeks.ToText(today)}&slot={(int)MealSlot.Dinner}" : url;
+    }
 
     public static string DidntHappen(string weekStart, string entryId) => $"/plan/entries/{Uri.EscapeDataString(entryId)}/didnt-happen?week={weekStart}";
 
@@ -163,7 +181,7 @@ public sealed record DayPanelModel(string WeekStart, DayPlan Day, bool IsParent,
 public static class PlanLoader
 {
     public static async Task<PlanModel> LoadAsync(MiseApiClient api, string? weekText, DateOnly today, bool isParent, string? error,
-        CancellationToken ct, string? myName = null)
+        CancellationToken ct, string? myName = null, string? shelfQuery = null)
     {
         var start = Weeks.StartOf(Weeks.TryParse(weekText, out var w) ? w : today);
         var week = api.GetWeekAsync(Weeks.ToText(start), ct);
@@ -181,6 +199,45 @@ public static class PlanLoader
             model = model with { TonightHasRoastGuide = recipe is { RoastProfileId.Length: > 0 } };
         }
 
-        return model;
+        model = model with { ToBuy = await ToBuyAsync(api, model.WeekStart, ct) };
+        return isParent ? model with { Shelf = await LoadShelfAsync(api, today, shelfQuery, freezer is null ? [] : await freezer, ct) } : model;
+    }
+
+    /// <summary>The shelf: the stale batches and recent meals to use soon, garden recipes and places, or the search results.</summary>
+    public static async Task<ShelfModel> LoadShelfAsync(MiseApiClient api, DateOnly today, string? query, IReadOnlyList<FreezerBatch> freezer,
+        CancellationToken ct)
+    {
+        var q = string.IsNullOrWhiteSpace(query) ? null : query.Trim();
+        var places = await api.ListTakeawayPlacesAsync(ct);
+        if (q is not null)
+        {
+            var recipes = await api.ListRecipesAsync(q, ct);
+            return Shelf.Build(q, today, freezer, [], [], [], places, recipes.Recipes);
+        }
+
+        // Meals from the last three days, which may sit in last week.
+        var recent = new List<MealEntry>();
+        foreach (var start in new[] { Weeks.StartOf(today.AddDays(-LeftoversRules.FridgeDays)), Weeks.StartOf(today.AddDays(-1)) }.Distinct())
+        {
+            recent.AddRange((await api.GetWeekAsync(Weeks.ToText(start), ct)).Entries);
+        }
+
+        var pantry = await api.ListPantryItemsAsync(ct);
+        var garden = Shelf.GardenNames(pantry);
+        IReadOnlyList<RecipeMatch> matches = garden.Count == 0 ? [] : await api.MatchRecipesAsync(garden.Take(20), ct);
+        return Shelf.Build(null, today, freezer, recent, pantry, matches, places, []);
+    }
+
+    /// <summary>A nicety for the board's button: any failure hides the count rather than failing the plan.</summary>
+    private static async Task<int?> ToBuyAsync(MiseApiClient api, string weekStart, CancellationToken ct)
+    {
+        try
+        {
+            return (await api.GetShoppingListAsync(weekStart, ct)).Items.Count(i => !i.Checked);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            return null;
+        }
     }
 }

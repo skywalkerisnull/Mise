@@ -12,11 +12,13 @@
     [Parameter] public string? Week { get; set; }
     [Parameter] public string? Error { get; set; }
     [Parameter] public PlanModel? Model { get; set; }
+    /// <summary>The shelf's search (desktop, no JS: /plan/{week}?q=).</summary>
+    [Parameter] public string? ShelfQuery { get; set; }
     [CascadingParameter] public HttpContext HttpContext { get; set; } = null!;
 
     private PlanModel? model;
 
     protected override async Task OnInitializedAsync() =>
         model = Model ?? await PlanLoader.LoadAsync(Api, Week, Weeks.Today(Clock, Configuration), PlanView.IsParent(HttpContext.User), Error,
-            default, SignedIn.Name(HttpContext.User));
+            default, SignedIn.Name(HttpContext.User), ShelfQuery);
 }

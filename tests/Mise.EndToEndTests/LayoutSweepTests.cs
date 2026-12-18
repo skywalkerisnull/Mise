@@ -54,6 +54,21 @@ public class LayoutSweepTests(E2eFixture fixture, LayoutSweepTests.SweepRecipe r
         }
     }
 
+    [Theory]
+    [InlineData("/plan")]
+    [InlineData("/plan/{week}/add?date={today}&slot=3")]
+    public async Task The_planning_board_fits_1280_without_scrolling_sideways(string path)
+    {
+        var page = await fixture.SignInAsync("ashley", width: 1280, height: 800);
+        await OpenAsync(page, path);
+
+        await Expect(page.Locator(".board")).ToBeVisibleAsync();
+        await Expect(page.Locator("aside.d-aside")).ToBeVisibleAsync();
+        await Expect(page.Locator(".board .board__cell")).ToHaveCountAsync(21);
+        var scrollWidth = await page.EvaluateAsync<int>("document.documentElement.scrollWidth");
+        Assert.True(scrollWidth <= 1280, $"{path} scrolls sideways at 1280: {scrollWidth}px wide");
+    }
+
     [Theory, MemberData(nameof(Pages))]
     public async Task Every_page_renders_dark(string path)
     {

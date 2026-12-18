@@ -1,0 +1,25 @@
+@* The desktop shelf, "Add to the week" (parents only): search, then Use soon, From the garden and Our takeaway places.
+   Each item drags onto the board (board.js) or opens the add panel with "+", where the day and slot are chosen. The
+   search is a plain GET of the plan page (?q=); under htmx it re-renders #shelf-results as you type. *@
+<aside class="d-aside shelf" aria-labelledby="shelf-title">
+    <h2 id="shelf-title" class="t-h2">Add to the week</h2>
+    <form class="search-form" method="get" action="/plan/@Model.WeekStart" role="search">
+        <div class="search">
+            <label for="shelf-q" class="sr-only">Search recipes, places and the freezer</label>
+            <Icon Name="IconName.Search" Size="18" />
+            <input id="shelf-q" class="input" type="search" name="q" value="@Shelf.Query" placeholder="Recipes, places, freezer" autocomplete="off"
+                   hx-get="/plan/@Model.WeekStart/_shelf" hx-trigger="input changed delay:300ms, search" hx-target="#shelf-results" hx-swap="innerHTML" />
+        </div>
+        <noscript><Button Variant="ButtonVariant.Secondary">Search</Button></noscript>
+    </form>
+    <p class="t-small muted">Drag onto a day, or press + to choose the day.</p>
+    <div id="shelf-results" class="shelf__results">
+        <ShelfResults WeekStart="@Model.WeekStart" Today="Model.Today" Shelf="Shelf" />
+    </div>
+    <Button Href="/recipes" Variant="ButtonVariant.Secondary" Block="true" class="shelf__browse">Browse all recipes</Button>
+</aside>
+
+@code {
+    [Parameter, EditorRequired] public PlanModel Model { get; set; } = null!;
+    [Parameter, EditorRequired] public ShelfModel Shelf { get; set; } = null!;
+}

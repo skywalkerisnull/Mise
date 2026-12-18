@@ -223,6 +223,16 @@ internal static class WebEndpoints
             return new RazorComponentResult<DayPanel>(new { Model = await DayPanelModel.LoadAsync(api, plan, day, ct), Open = false });
         });
 
+        // The desktop shelf's search as you type (the plain form GETs /plan/{week}?q= instead).
+        app.MapGet("/plan/{week}/_shelf", async (string week, string? q, HttpContext http, MiseApiClient api, CancellationToken ct) =>
+        {
+            var today = Today(http);
+            var start = Weeks.StartOf(Weeks.TryParse(week, out var w) ? w : today);
+            var freezer = await api.ListFreezerBatchesAsync(false, ct);
+            var shelf = await PlanLoader.LoadShelfAsync(api, today, q, freezer, ct);
+            return new RazorComponentResult<ShelfResults>(new { WeekStart = Weeks.ToText(start), Today = today, Shelf = shelf });
+        }).RequireAuthorization(MisePolicies.Parent);
+
         app.MapPost("/plan/entries/{id}/vote", async (string id, [FromForm] DayForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
         {
             return await PlanActionAsync(http, api, form.Date, () => api.VoteForMealEntryAsync(id, ct), ct);

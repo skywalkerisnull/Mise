@@ -1,0 +1,57 @@
+@* One planned meal on the board: the kind's magnet, title, detail line, "Had it" once had, at most one action, and
+   (parents) a menu with the no-JS ways to move it. Parents can drag it to another cell (board.js). *@
+<div class="board__card" draggable="@(Model.IsParent ? "true" : null)" data-entry-id="@(Model.IsParent ? Entry.Id : null)">
+    <div class="board__card-head">
+        <Magnet Kind="MealText.Tone(Entry.Kind)" Icon="MealText.Icon(Entry.Kind)" Size="UiSize.Sm" />
+        @if (Model.IsParent)
+        {
+            <Menu Label="@($"Actions for {Entry.RecipeTitle}")" class="board__menu">
+                <MenuItem Text="Move to…" Href="@PlanLinks.MoveTo(Model.WeekStart, Entry.Id)"
+                          data-panel hx-get="@PlanLinks.MoveToFragment(Model.WeekStart, Entry.Id)" hx-target="#panel-host" hx-swap="innerHTML" />
+                @if (!Entry.Cooked)
+                {
+                    <MenuItem Text="Didn't happen" Href="@PlanLinks.DidntHappen(Model.WeekStart, Entry.Id)"
+                              data-panel hx-get="@PlanLinks.DidntHappenFragment(Model.WeekStart, Entry.Id)" hx-target="#panel-host" hx-swap="innerHTML" />
+                }
+                <PlanForm Action="@($"/plan/entries/{Uri.EscapeDataString(Entry.Id)}/delete")" Date="date">
+                    <MenuItem Text="Remove" Danger="true" />
+                </PlanForm>
+            </Menu>
+        }
+    </div>
+    <span class="board__title">@Entry.RecipeTitle</span>
+    <span class="board__sub">@MealText.Detail(Entry)</span>
+    @if (Entry.Cooked)
+    {
+        <Chip Variant="ChipVariant.Success" Icon="IconName.Check">Had it</Chip>
+    }
+    @if (Entry.Kind == MealKind.Takeaway && TakeawayRules.IsWebLink(Entry.MenuUrl))
+    {
+        <Button Href="@Entry.MenuUrl" Size="UiSize.Sm" target="_blank" rel="noopener noreferrer">Open menu</Button>
+    }
+    else if (Entry.Kind is MealKind.Recipe or MealKind.Unspecified && Entry.RecipeId.Length > 0)
+    {
+        @if (StartPrepping)
+        {
+            <Button Href="@($"/recipes/{Entry.RecipeId}/prep")" Size="UiSize.Sm" Variant="ButtonVariant.Secondary">Start prepping</Button>
+        }
+        else
+        {
+            <Button Href="@($"/recipes/{Entry.RecipeId}")" Size="UiSize.Sm" Variant="ButtonVariant.Secondary">Recipe</Button>
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public PlanModel Model { get; set; } = null!;
+    [Parameter, EditorRequired] public MealEntry Entry { get; set; } = null!;
+
+    private DateOnly date;
+
+    protected override void OnParametersSet() => date = Weeks.TryParse(Entry.Date, out var d) ? d : Model.Start;
+
+    /// <summary>Only tonight's first recipe is known to have a roast guide (PlanModel.TonightHasRoastGuide).</summary>
+    private bool StartPrepping =>
+        Model.TonightHasRoastGuide && date == Model.Today && Entry.Slot == MealSlot.Dinner
+        && Model.Tonight?.Planned(MealSlot.Dinner).FirstOrDefault()?.Id == Entry.Id;
+}

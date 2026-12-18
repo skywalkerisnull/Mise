@@ -1,0 +1,109 @@
+@* The desktop planning board (from 64rem): the week as seven days by breakfast, lunch and dinner. Cells stack
+   their planned meals (BoardCard) and then their options to vote on. Parents drag cards and shelf items onto cells
+   (board.js fills #board-drop and posts it); the no-JS paths are each card's menu and the empty cells' "Add". *@
+<div class="board-main">
+    <div class="toolbar">
+        <h1 class="t-h1">@Model.WeekTitle</h1>
+        <IconButton Icon="IconName.ChevronLeft" Label="Previous week" Href="@Model.WeekUrl(-1)" />
+        <Button Href="@Model.ThisWeekUrl" Variant="ButtonVariant.Ghost" Size="UiSize.Sm" aria-current="@(Model.IsThisWeek ? "date" : null)">This week</Button>
+        <IconButton Icon="IconName.ChevronRight" Label="Next week" Href="@Model.WeekUrl(1)" />
+        <Button Href="@Model.ShoppingUrl" Variant="ButtonVariant.Secondary" Icon="IconName.Cart"><span>Shopping list</span>@ToBuy</Button>
+    </div>
+
+    <div class="board" role="grid" aria-label="Meals for @Model.WeekTitle">
+        @* Rows are display: contents, so the cells sit straight in the board's CSS grid. *@
+        <div class="board__row" role="row">
+            <span class="board__corner" role="presentation"></span>
+            @foreach (var day in Model.Days)
+            {
+                var today = day.Date == Model.Today;
+                <a class="@(today ? "board__day board__day--today" : "board__day")" role="columnheader" href="@Model.DayUrl(day.Date)"
+                   aria-current="@(today ? "date" : null)"
+                   data-panel hx-get="@Model.DayFragmentUrl(day.Date)" hx-target="#panel-host" hx-swap="innerHTML"><span>@(today ? $"{Short(day.Date)}, today" : Short(day.Date))</span><b>@day.Date.Day</b></a>
+            }
+        </div>
+        @foreach (var (slot, name) in PlanView.Slots)
+        {
+            <div class="board__row" role="row">
+                <span class="board__rowlabel" role="rowheader">@name</span>
+                @foreach (var day in Model.Days)
+                {
+                    @Cell(day, slot, name)
+                }
+            </div>
+        }
+    </div>
+
+    @if (Model.IsParent)
+    {
+        @* Filled in and posted by board.js on a drop: to /plan/entries/{id}/move for a card, /plan/{week}/entries for a shelf item. *@
+        <form id="board-drop" method="post" action="/plan/@Model.WeekStart/entries" hidden>
+            <AntiforgeryToken />
+            <input type="hidden" name="date" value="" />
+            <input type="hidden" name="slot" value="" />
+            <input type="hidden" name="week" value="@Model.WeekStart" />
+            <input type="hidden" name="kind" value="" />
+            <input type="hidden" name="pick" value="" />
+            <input type="hidden" name="mode" value="plan" />
+            <input type="hidden" name="note" value="" />
+            <input type="hidden" name="swap" value="false" />
+        </form>
+        <p id="board-live" class="sr-only" aria-live="polite"></p>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public PlanModel Model { get; set; } = null!;
+
+    private static readonly System.Globalization.CultureInfo Au = System.Globalization.CultureInfo.GetCultureInfo("en-AU");
+
+    private RenderFragment ToBuy => __builder =>
+    {
+        if (Model.ToBuy is > 0)
+        {
+            <span class="count"><span class="sr-only">, </span>@Model.ToBuy<span class="sr-only"> to buy</span></span>
+        }
+    };
+
+    private static string Short(DateOnly date) => date.ToString("ddd", Au);
+
+    private RenderFragment Cell(DayPlan day, MealSlot slot, string name) => __builder =>
+    {
+        var planned = day.Planned(slot);
+        var options = day.Options(slot);
+        var skipped = day.Skipped(slot);
+        var empty = planned.Count == 0 && options.Count == 0;
+        var tonight = day.Date == Model.Today && slot == MealSlot.Dinner;
+        var slotWord = name.ToLowerInvariant();
+        var label = $"Drop to plan {MealText.DayName(day.Date)} {slotWord}" + (options.Count > 0 ? ". The vote closes." : "");
+        var css = Css.Join("board__cell", empty ? "board__cell--empty" : null, tonight ? "board__cell--tonight" : null);
+        <div class="@css" role="gridcell" data-date="@day.DateText" data-slot="@((int)slot)" data-drop-label="@label">
+            @foreach (var entry in planned)
+            {
+                <BoardCard Model="Model" Entry="entry" />
+            }
+            @if (options.Count > 0)
+            {
+                <span class="board__vote"><Icon Name="IconName.Vote" Size="16" />Vote</span>
+                <VoteOptions Options="options" Date="day.Date" MyName="@Model.MyName" />
+            }
+            @foreach (var e in skipped)
+            {
+                <span class="t-small muted">Skipped: @e.RecipeTitle</span>
+            }
+            @if (Model.IsParent)
+            {
+                @if (empty)
+                {
+                    <Button Href="@Model.AddUrl(day.Date, slot)" Variant="ButtonVariant.Ghost" Size="UiSize.Sm" Icon="IconName.Plus" class="board__add"
+                            data-panel hx-get="@Model.AddFragmentUrl(day.Date, slot)" hx-target="#panel-host" hx-swap="innerHTML">Add<span class="sr-only">@(" " + slotWord)</span></Button>
+                }
+                else
+                {
+                    <IconButton Icon="IconName.Plus" Small="true" Label="@($"Add to {MealText.DayName(day.Date)} {slotWord}")" Href="@Model.AddUrl(day.Date, slot)"
+                                class="board__more" data-panel hx-get="@Model.AddFragmentUrl(day.Date, slot)" hx-target="#panel-host" hx-swap="innerHTML" />
+                }
+            }
+        </div>
+    };
+}
