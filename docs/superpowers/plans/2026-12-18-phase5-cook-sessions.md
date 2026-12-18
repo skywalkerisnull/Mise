@@ -784,9 +784,50 @@ tests/Mise.EndToEndTests/     CookStartJourneyTests, CookModeJourneyTests, CookL
 - [x] **Step 2: Run to fail** (unit `--filter FullyQualifiedName~CookText|FullyQualifiedName~CookSessionComponent`; e2e `--filter FullyQualifiedName~CookFinish`).
 - [x] **Step 3: Implement** `CookFinish`, the routes, the `CookTimelineView` change and the `CookText` additions.
 - [x] **Step 4: Spec sweep.** Re-read the spec's "Live cooking" bullets and this plan's Calls 1–15, and tick each against what was built. Check every cook screen in the dark theme, through a throwaway Playwright screenshot test as phase 4 Task 7 did (deleted before commit): Cook tab, step, all steps, timer done, desktop board and finished, at 320, 390 and 1280 px. Fix any bright fill. Update `CLAUDE.md`. Record what was checked.
-- [ ] **Step 5: Full tiers, commit.** `dotnet build Mise.slnx`, `buf lint`, `buf breaking`; `scripts/test.sh all`; record every VERDICT block. `git commit -m "Cook sessions: dinner's ready, freeze the extra, roast timeline in cook mode; phase 5 sweep and docs"` (+ trailer).
+- [x] **Step 5: Full tiers, commit.** `dotnet build Mise.slnx`, `buf lint`, `buf breaking`; `scripts/test.sh all`; record every VERDICT block. `git commit -m "Cook sessions: dinner's ready, freeze the extra, roast timeline in cook mode; phase 5 sweep and docs"` (+ trailer).
 
 **Notes (Task 9, as built)**
+
+- Red: the unit tests failed to compile (no `CookText.ReadyHeading`/`FinishedLine`, no `CookSessionModel.IsParent`,
+  `Slot`, `FrozenBatch`, `Recipe`, `Profile`). Green with the same filter plus `CookingComponent`, `CookSessionModel`,
+  `Stylesheet` and then the whole unit project. The e2e tests (`CookFinish`) were written with the code rather than run
+  red first, as in Task 7 (the pages they drive were placeholders), then green with `CookFinish`, `LayoutSweep`,
+  `CookMode`, `CookStart` and `StartCooking`. All diagnostic `dotnet test`, not a verdict.
+- Built differently from the plan:
+  - `CookSessionModel.LoadAsync` takes `isParent` (from the role claim, `PlanView.IsParent`) and loads what the view
+    needs: for Finish or a finished session, the meal entry's slot and the frozen batch; for the timeline, the recipe and
+    its roast profile. Sessions carry no slot (`CookSession` 19+ stays free), so the slot is found by reading the week of
+    the plan's serve time, then the week the session started in. An entry outside both reads "Ready to eat".
+  - "Frozen: 4 portions" reads the batch (`ListFreezerBatches`, empty ones included), falling back to the session's
+    extra. The summary also says "Marked as cooked on the plan" when it was, and the note sits in a
+    `.cook-finish__note` block quote.
+  - `FinishedLine` names whoever did a step, in the order they joined; with no step done it is "0 of 3 steps done.
+    4 to eat." (no "by").
+  - `CookTimelineView` takes `(Recipe, Profile, Plan, BackHref, BackLabel, Now, Zone)`: `BackLabel` was added for
+    "Back to step 4". It no longer renders a `PageHeader` (cook mode's `CookHeader` carries the h1 and the Live chip) or
+    the "Change weight" / "Change" chip, as a session's weight and serve time are fixed once it starts. `RecipePrep` has
+    not used it since Task 6 (`start=1` is "Ready to start"), so the session timeline is its only caller.
+  - The timeline has the single-button "Back to step N" bar, not the render's Previous / All steps / Next.
+  - "Roast timeline" rows: `#roast-timeline` (All steps) and `#d-roast-timeline` (the desktop aside), shown only when
+    `plan.Roast` is set, with "Serve 6:30 pm" as the sub-line.
+  - The e2e checks the freezer's `.item-amount` "4 portions" (what `/freezer` shows), not the plan's "4 left", and the
+    day page's "Had it" chip for "cooked".
+  - The timeline's time column is 76 px and `nowrap` (it was 68 px, so "10:59 am" wrapped).
+- Spec sweep: the spec's "Live cooking" bullets (cook session service, live updates, every screen including finished
+  and roast timeline, wake lock) and Calls 1 to 15 were checked against the code: each is built, with Call 10 (one
+  finish form, the freeze check-row checked by default, the switch only for a meal entry, the heading by slot) and
+  Call 13 (no refresh on the finish page) landing in this task.
+- Dark theme: a throwaway Playwright screenshot test (deleted before commit) shot the Cook tab, step, all steps,
+  ingredients, timer done, desktop board, finish form, finished summary and roast timeline at 320, 390 and 1280 px in
+  the dark theme. No bright fills beyond the design's primary buttons and kind magnets; the timeline's wrapping time
+  column was the only fix.
+- `dotnet build Mise.slnx`: 0 warnings, 0 errors. `buf lint` clean; `buf breaking` against a `git archive main buf.yaml
+  proto` export clean (no proto changed).
+- Verdicts, at commit `7031afa` (`meridian.git.sut-sha`
+  7031afa923514a2573abfe38c3b19c5e54cef36db75492bb3497758e608fdcc4), `scripts/test.sh all`: unit, launch
+  1062328956711290592, `RESULT: NO VERDICT`; integration, launch 4600167793549805306, `RESULT: NO VERDICT`; e2e, launch
+  705882313800380200, `RESULT: NO VERDICT`. The key still has no `mise` Meridian project, so the evidence cannot be
+  read: **no verdict**.
 
 ---
 
