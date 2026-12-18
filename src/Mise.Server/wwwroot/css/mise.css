@@ -305,6 +305,16 @@ label.row--disabled { cursor: not-allowed; }
 .avatar--out { opacity: 0.35; }
 .person-toggle:disabled { cursor: not-allowed; }
 .person-toggle:focus-visible { outline: 3px solid var(--outline); outline-offset: 2px; }
+/* PersonCheck: the same tile around a hidden checkbox (who's eating) */
+.person-check { position: relative; min-width: 0; text-align: center; overflow-wrap: anywhere; }
+.person-check:has(input:checked) { border-color: var(--outline); background: var(--tint); }
+.person-check:not(:has(input:checked)) .avatar { opacity: 0.45; }
+.person-check:has(input:focus-visible) { outline: 3px solid var(--outline); outline-offset: 2px; }
+.person-check:has(input:disabled) { cursor: not-allowed; border-style: dashed; color: var(--muted); }
+.person-check > span:last-child.t-small { font-weight: 500; }
+.eaters__people { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr)); gap: var(--s2); }
+.eaters-line { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.eaters-line__change { margin-left: auto; min-height: 44px; display: inline-flex; align-items: center; font-weight: 700; }
 
 /* Who's home: the day sheet's toggles, the mark-out sheet and the board's cell link */
 .whos-home__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s2); }

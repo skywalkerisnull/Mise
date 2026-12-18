@@ -77,7 +77,7 @@
     var picked = form.querySelector('input[name=pick]:checked');
     var servings = form.querySelector('input[name=servings]');
     if (!alert || !picked || !picked.dataset.day) return;
-    var n = servings && servings.value !== '' ? servings.value : '4';
+    var n = servings && servings.value !== '' ? servings.value : (servings && servings.placeholder) || '4';
     alert.textContent = picked.dataset.day + ' will cook ' + n + " more so there's enough.";
   }
 

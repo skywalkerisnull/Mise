@@ -1,6 +1,8 @@
+using Mise.Contracts.Household.V1;
 using Mise.Contracts.Plans.V1;
 using Mise.Server.Web;
 using Mise.Server.Web.Components.Plan;
+using Mise.UnitTests.Web;
 using static Mise.UnitTests.Ui.UiRenderer;
 
 namespace Mise.UnitTests.Ui;
@@ -101,5 +103,73 @@ public class AddMealPanelTests
 
         var noDay = await RenderAsync(Model(MealKind.Leftovers, []));
         Assert.Contains("Choose a day first.", noDay.TextContent);
+    }
+
+    private static readonly AddChoice[] Fritters = [new AddChoice("r:1", "Zucchini fritters", "Serves 6", Servings: 6)];
+
+    private static AddMealModel WithHousehold(IReadOnlyList<MealEntry>? slot = null, IReadOnlyList<Absence>? absences = null,
+        IReadOnlyList<string>? posted = null) =>
+        Model(MealKind.Recipe, Fritters, Friday, "r:1").WithEaters(PeopleTextTests.Household(), absences ?? [], slot ?? [], posted);
+
+    private static (string? Value, bool Checked, bool Disabled)[] Ticks(AngleSharp.Dom.IElement root) =>
+        root.QuerySelectorAll(".eaters label.person-toggle input[type=checkbox][name=eaters]")
+            .Select(i => (i.GetAttribute("value"), i.HasAttribute("checked"), i.HasAttribute("disabled"))).ToArray();
+
+    [Fact]
+    public async Task Who_is_eating_ticks_everyone_home_by_default()
+    {
+        var root = await RenderAsync(WithHousehold());
+
+        var group = root.QuerySelector("form.add-form .field.eaters[role=group]")!;
+        Assert.Equal("Who's eating", root.QuerySelector("#" + group.GetAttribute("aria-labelledby"))!.TextContent);
+        Assert.Equal([("mum", true, false), ("dad", true, false), ("ella", true, false), ("sam", true, false)], Ticks(root));
+        Assert.Equal(["Mum", "Dad", "Ella", "Sam"], group.QuerySelectorAll("label.person-toggle > span:not(.avatar)").Select(l => l.TextContent));
+        Assert.Equal("mum,dad,ella,sam", root.QuerySelector("input[type=hidden][name=eatersDefault]")!.GetAttribute("value"));
+        Assert.Equal("/plan/2026-12-19/_add", group.GetAttribute("hx-get"));
+        Assert.Equal("closest form", group.GetAttribute("hx-include"));
+        Assert.Equal("closest .panel-body", group.GetAttribute("hx-target"));
+
+        var servings = root.QuerySelector("input#add-servings")!;
+        Assert.Equal("4", servings.GetAttribute("placeholder"));
+        Assert.Null(servings.GetAttribute("value"));
+        Assert.Equal("Leave blank for 4: Mum, Dad, Ella and Sam: 3¼ portions, rounded up to 4.",
+            root.QuerySelector("#add-servings")!.Closest(".field")!.QuerySelector(".field__hint")!.TextContent);
+    }
+
+    [Fact]
+    public async Task A_second_meal_in_a_slot_ticks_only_the_rest()
+    {
+        var curry = new MealEntry { Id = "curry", Date = "2026-12-25", Slot = MealSlot.Dinner, Status = MealEntryStatus.Planned };
+        curry.EaterIds.Add("mum");
+        curry.EaterIds.Add("dad");
+        var root = await RenderAsync(WithHousehold([curry]));
+
+        Assert.Equal([("mum", false, false), ("dad", false, false), ("ella", true, false), ("sam", true, false)], Ticks(root));
+        Assert.Equal("ella,sam", root.QuerySelector("input[name=eatersDefault]")!.GetAttribute("value"));
+        Assert.Equal("2", root.QuerySelector("input#add-servings")!.GetAttribute("placeholder"));
+
+        // A re-render keeps what was ticked.
+        var posted = await RenderAsync(WithHousehold([curry], posted: ["sam"]));
+        Assert.Equal([("mum", false, false), ("dad", false, false), ("ella", false, false), ("sam", true, false)], Ticks(posted));
+        Assert.Equal("1", posted.QuerySelector("input#add-servings")!.GetAttribute("placeholder"));
+    }
+
+    [Fact]
+    public async Task People_out_are_not_ticked()
+    {
+        var root = await RenderAsync(WithHousehold(absences: [HomeTextTests.Out("ella", "Ella", note: "At Nan's")]));
+
+        Assert.Equal([("mum", true, false), ("dad", true, false), ("ella", false, true), ("sam", true, false)], Ticks(root));
+        Assert.Contains("Out", root.QuerySelectorAll(".eaters label.person-toggle")[2].TextContent);
+        Assert.Equal("mum,dad,sam", root.QuerySelector("input[name=eatersDefault]")!.GetAttribute("value"));
+        Assert.Equal("3", root.QuerySelector("input#add-servings")!.GetAttribute("placeholder"));
+    }
+
+    [Fact]
+    public async Task Without_people_there_is_no_who_is_eating()
+    {
+        var root = await RenderAsync(Model(MealKind.Recipe, Fritters, Friday, "r:1"));
+        Assert.Null(root.QuerySelector(".eaters"));
+        Assert.Equal("6", root.QuerySelector("input#add-servings")!.GetAttribute("placeholder"));
     }
 }

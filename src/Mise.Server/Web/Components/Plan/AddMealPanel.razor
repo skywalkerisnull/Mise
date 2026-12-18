@@ -47,17 +47,20 @@
                         </div>
                     </div>
                     @Choices("Recipes", null, Model.Choices, Model.Query is null ? "No recipes yet." : "No recipes match. Try another word.")
+                    @WhoIsEating
                     <InputStepper Id="add-servings" Name="servings" Label="Servings" Value="Model.Servings" Min="1"
-                                  Hint="Leave as is for the recipe's servings" DecreaseLabel="Fewer servings" IncreaseLabel="More servings"
-                                  placeholder="@PickedServings" />
+                                  Hint="@Model.ServingsHint("Leave as is for the recipe's servings")" DecreaseLabel="Fewer servings" IncreaseLabel="More servings"
+                                  placeholder="@BlankServings" />
                     <InputStepper Id="add-extra" Name="extraToFreeze" Label="Extra to freeze" Value="@(Model.ExtraToFreeze ?? 0)"
                                   Hint="Cook more and freeze it" DecreaseLabel="Fewer to freeze" IncreaseLabel="More to freeze" />
                     break;
 
                 case MealKind.Freezer:
                     @Choices("In the freezer", null, Model.Choices, "Nothing in the freezer.")
+                    @WhoIsEating
                     <InputStepper Id="add-servings" Name="servings" Label="Portions" Value="Model.Servings" Min="1"
-                                  Hint="Leave empty for up to 4" DecreaseLabel="Fewer portions" IncreaseLabel="More portions" />
+                                  Hint="@Model.ServingsHint("Leave empty for up to 4")" DecreaseLabel="Fewer portions" IncreaseLabel="More portions"
+                                  placeholder="@(Model.ShowsEaters ? BlankServings : null)" />
                     break;
 
                 case MealKind.Leftovers when Model.Date is null:
@@ -82,11 +85,13 @@
                             </div>
                         }
                     </section>
+                    @WhoIsEating
                     <InputStepper Id="add-servings" Name="servings" Label="Servings" Value="Model.Servings" Min="1"
-                                  DecreaseLabel="Fewer servings" IncreaseLabel="More servings" />
+                                  Hint="@Model.ServingsHint(null)" DecreaseLabel="Fewer servings" IncreaseLabel="More servings"
+                                  placeholder="@(Model.ShowsEaters ? BlankServings : null)" />
                     @if (Model.Picked is { Day: not null } source)
                     {
-                        <Alert Tone="AlertTone.Info" data-leftovers-alert>@source.Day will cook @(Model.Servings ?? LeftoversRules.DefaultServings) more so there's enough.</Alert>
+                        <Alert Tone="AlertTone.Info" data-leftovers-alert>@source.Day will cook @(Model.Servings ?? Model.BlankServings ?? LeftoversRules.DefaultServings) more so there's enough.</Alert>
                     }
                     break;
 
@@ -105,6 +110,7 @@
                             <Button Href="/takeaway/new" Variant="ButtonVariant.Ghost" Size="UiSize.Sm" Icon="IconName.Plus" class="add-new">New place</Button>
                         }
                     </section>
+                    @WhoIsEating
                     <TextField Id="t-note" Name="note" Label="Note (optional)" Value="@Model.Note" maxlength="200" autocomplete="off" />
                     break;
             }
@@ -121,7 +127,30 @@
     [Parameter, EditorRequired] public AddMealModel Model { get; set; } = null!;
     [Parameter] public bool Open { get; set; }
 
-    private string? PickedServings => Model.Picked?.Servings?.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    private string? BlankServings => Model.BlankServings?.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// "Who's eating": a ticked tile per person (out people unticked and disabled), for planning and for the vote. Under htmx a
+    /// tick re-renders the panel body from the form, so the servings hint follows; without JS the ticks simply post.
+    /// </summary>
+    private RenderFragment WhoIsEating => __builder =>
+    {
+        if (!Model.ShowsEaters) return;
+        <div class="field eaters" role="group" aria-labelledby="add-eating"
+             hx-get="@Model.FragmentPath" hx-trigger="change" hx-sync="this:replace" hx-include="closest form" hx-params="not __RequestVerificationToken" hx-target="closest .panel-body" hx-select=".panel-body" hx-swap="outerHTML">
+            <span id="add-eating" class="field__label">Who's eating</span>
+            <input type="hidden" name="eatersDefault" value="@Eaters.Join(Model.EatersDefault)" />
+            <input type="hidden" name="eatersPosted" value="true" />
+            <div class="eaters__people">
+                @foreach (var person in Model.People)
+                {
+                    var away = Model.IsOut(person);
+                    <PersonCheck Name="@person.Name" FieldName="eaters" Value="@person.Id" Colour="person.AvatarColour"
+                                 Checked="@(!away && Model.Eaters.Contains(person.Id))" Disabled="away" Sub="@(away ? "Out" : null)" />
+                }
+            </div>
+        </div>
+    };
 
     private RenderFragment Choices(string? label, string? labelledBy, IReadOnlyList<AddChoice> choices, string empty) => __builder =>
     {
@@ -135,7 +164,7 @@
                 <label class="row add-choice">
                     <input type="radio" name="pick" value="@c.Pick" class="sr-only" checked="@(c == Model.Picked)"
                            data-plan="@MealText.PlanButton(Model.Kind, c.Title, Model.Date)" data-note="@c.Note" data-day="@c.Day"
-                           data-servings="@c.Servings" />
+                           data-servings="@(Model.ShowsEaters ? null : c.Servings)" />
                     @Body(c)
                 </label>
             }

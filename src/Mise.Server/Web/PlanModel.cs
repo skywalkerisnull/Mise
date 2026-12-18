@@ -141,6 +141,10 @@ public static class PlanLinks
 
     public static string DidntHappenFragment(string weekStart, string entryId) => $"/plan/entries/_didnt-happen?id={Uri.EscapeDataString(entryId)}&week={weekStart}";
 
+    public static string Eaters(string weekStart, string entryId) => $"/plan/entries/{Uri.EscapeDataString(entryId)}/eaters?week={weekStart}";
+
+    public static string EatersFragment(string weekStart, string entryId) => $"/plan/entries/_eaters?id={Uri.EscapeDataString(entryId)}&week={weekStart}";
+
     public static string MoveTo(string weekStart, string entryId) => $"/plan/entries/{Uri.EscapeDataString(entryId)}/move-to?week={weekStart}";
 
     public static string MoveToFragment(string weekStart, string entryId) => $"/plan/entries/_move-to?id={Uri.EscapeDataString(entryId)}&week={weekStart}";

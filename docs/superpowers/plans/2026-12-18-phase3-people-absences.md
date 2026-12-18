@@ -565,9 +565,9 @@ Add the mark-out page to `LayoutSweepTests`.
 - Eaters panel: `GET /plan/entries/{id}/eaters?week=` (page) and `/plan/entries/_eaters?id=&week=` (fragment), Parent. Title "Who's eating {title}?", `PersonCheck`s (ticked = `eating_ids`, out people disabled with "Out"), Servings stepper (value only when `servings_fixed`; hint "Leave blank to work it out from who's eating"), "Save". `POST /plan/entries/{id}/eaters` (form `Eaters[]`, `EatersDefault`, `Servings`, `Week`) → `SetMealEntryEatersAsync`; refusal re-renders with the message (htmx) or redirects back with `error` (no JS).
 - Day sheet entries (`m-day`): `EatersLine` = small `avatar-stack` + `EatersText.Line` + "Change" link to the eaters panel (parents). Tiles, Tonight card and board cards: when a slot has more than one planned meal, each line uses `StackLine`.
 
-- [ ] **Step 1: Unit tests** — `EatersTextTests`; `MealText` freezer-short and nobody lines; `AddMealPanelTests`: `Who_is_eating_ticks_everyone_home_by_default`, `A_second_meal_in_a_slot_ticks_only_the_rest`, `People_out_are_not_ticked`; `PlanComponentTests`: stack lines "Pasta · Ella, Sam / Curry · Mum, Dad"; `UiControlComponentTests`: `PersonCheck` renders a checked checkbox inside `label.person-toggle`. Run to fail.
-- [ ] **Step 2: Implement.** PASS.
-- [ ] **Step 3: E2E**
+- [x] **Step 1: Unit tests** — `EatersTextTests`; `MealText` freezer-short and nobody lines; `AddMealPanelTests`: `Who_is_eating_ticks_everyone_home_by_default`, `A_second_meal_in_a_slot_ticks_only_the_rest`, `People_out_are_not_ticked`; `PlanComponentTests`: stack lines "Pasta · Ella, Sam / Curry · Mum, Dad"; `UiControlComponentTests`: `PersonCheck` renders a checked checkbox inside `label.person-toggle`. Run to fail.
+- [x] **Step 2: Implement.** PASS.
+- [x] **Step 3: E2E**
 
 ```csharp
 // EatersJourneyTests (people "Ivo{tag}", "Una{tag}" via the API; far-future Friday)
@@ -575,7 +575,16 @@ Add the mark-out page to `LayoutSweepTests`.
 [Fact] Splitting_dinners_works_without_javascript();    // same through /plan/{week}/add posts
 [Fact] Changing_who_is_eating_updates_the_servings();   // day sheet → Change → untick all but Ivo{tag} → Save → tile "Recipe · serves 1"; typed 6 → "serves 6" (both paths)
 ```
-- [ ] **Step 4: Build, verdicts, commit.** `scripts/test.sh unit`, `scripts/test.sh e2e`. `git commit -m "Who's eating in the add sheet and day sheet; stacked meals name their eaters"` (+ trailer).
+- [x] **Step 4: Build, verdicts, commit.** `scripts/test.sh unit`, `scripts/test.sh e2e`. `git commit -m "Who's eating in the add sheet and day sheet; stacked meals name their eaters"` (+ trailer).
+
+**Notes (Task 8, as built):**
+- The defaults live in a pure `Eaters` class beside `EatersText` (`Web/EatersText.cs`): `Defaults` (everyone home minus the explicit `eater_ids` of the *other* planned meals in the slot, the API's rule), `Of` (an entry's `eating_ids` as people, household order), `ToSend` (posted set equal to `eatersDefault` → empty `eater_ids`, else the posted set) and `NoneTicked`. Unticking everyone when the default has people is refused with "Tick who's eating." (otherwise it would send an empty list, which means "everyone else").
+- `EatersText` also has `Title(entry, mealsInSlot, people)`: tiles, the Tonight card and board cards use `StackLine` only when the slot has several planned meals **and** the household has people (without people the old plain titles stay). An empty stack reads "Curry · nobody". `Line` with nobody eating but people home reads "Nobody's eating".
+- `MealText.Detail(entry, people = 0)`: "{Kind} · nobody's home" needs the household size, since an entry's `servings` of 0 is otherwise ambiguous (old test entries, an empty household).
+- Add sheet: "Who's eating" shows for every kind once a day is chosen and there are people (`AddMealModel.WithEaters`, `People`, `Absences`, `Eaters`, `EatersDefault`, `ShowsEaters`, `BlankServings`, `ServingsHint`). Out people render unticked and disabled ("Out"). The group re-renders `.panel-body` with `hx-get="/plan/{week}/_add" hx-include="closest form" hx-params="not __RequestVerificationToken" hx-sync="this:replace"`; a hidden `eatersPosted=true` tells "nobody ticked" from "use the defaults". `AddMealQuery.Servings`/`ExtraToFreeze` are text (a blank number box sends `servings=`, which an `int?` query parameter refuses with a 400). With people, leftovers no longer pre-fill 4 servings, and the recipe rows drop `data-servings` (panel.js no longer overwrites the worked-out placeholder; its leftovers alert falls back to the placeholder). Hints: "Leave blank for 4: Mum, Dad, Ella and Sam: 3¼ portions, rounded up to 4." / "Tick who's eating.".
+- Eaters panel (`EatersModel` in `Web/EatersModel.cs`, `Plan/EatersPanel.razor`, `Pages/PlanEaters.razor`): `eatersDefault` is computed with the meal itself left out, so saving an untouched panel keeps a defaulted meal following who's home. People named on the meal who are out are kept as hidden `eaters` fields, so saving doesn't drop them for good. Success goes through `PlanActionAsync` (plan, or `PlanBody` under htmx); a refusal comes back into the panel (`HX-Retarget #panel-host`) or, without JS, to the page with `?error=`. `PlanLinks.Eaters`/`EatersFragment`.
+- `PersonCheck` is `label.person-toggle.person-check` (CSS `:has(input:checked)`, `:has(input:focus-visible)`, `:has(input:disabled)` dashed); `.eaters__people` grid, `.eaters-line`.
+- E2E: the plan's `Two_dinners_split_who_is_eating` and `Splitting_dinners_works_without_javascript` are one `[Theory]` (`javaScript` true/false), as is `Changing_who_is_eating_updates_the_servings`. The e2e household holds every sign-in, so the tests untick everyone but the one person by name.
 
 ---
 

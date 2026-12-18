@@ -58,14 +58,19 @@ public static class MealText
 
     /// <summary>
     /// The line under a meal's title: "Recipe · serves 6 + 4 for Monday, 2 extra to freeze", "Leftovers from Sunday",
-    /// "Freezer · frozen 3 October", "Takeaway · Two large, one garlic bread".
+    /// "Freezer · frozen 3 October", "Takeaway · Two large, one garlic bread". A freezer meal the batch ran short for says
+    /// "Freezer · 3 portions for 4"; with people in the household (<paramref name="people"/>), a meal nobody's eating says
+    /// "Recipe · nobody's home".
     /// </summary>
-    public static string Detail(MealEntry entry)
+    public static string Detail(MealEntry entry, int people = 0)
     {
+        if (people > 0 && entry.Servings == 0) return $"{Word(entry.Kind)} · nobody's home";
         switch (entry.Kind)
         {
             case MealKind.Leftovers:
                 return Weeks.TryParse(entry.LeftoversSourceDate, out var source) ? $"Leftovers from {DayName(source)}" : "Leftovers";
+            case MealKind.Freezer when entry.Servings < entry.ServingsNeeded:
+                return $"Freezer · {(entry.Servings == 1 ? "1 portion" : $"{entry.Servings} portions")} for {entry.ServingsNeeded}";
             case MealKind.Freezer:
                 return Weeks.TryParse(entry.FrozenOn, out var frozen) ? $"Freezer · frozen {frozen.ToString("d MMMM", Au)}" : "Freezer";
             case MealKind.Takeaway:

@@ -1,0 +1,46 @@
+@* "Who's eating" for one meal (parents), opened by "Change" on the day sheet. A Panel, rendered Open by
+   /plan/entries/{id}/eaters (no JS) and closed as the /plan/entries/_eaters fragment. Ticking exactly who an empty list
+   would mean (eatersDefault) keeps the meal following who's home; a blank Servings works it out from who's eating. *@
+<Overlay Kind="OverlayKind.Panel" Id="eaters-panel" Title="@Model.Title" Subtitle="@Model.Subtitle" Open="Open">
+    <div class="panel-body">
+        @if (!string.IsNullOrEmpty(Model.Error)) { <Alert Tone="AlertTone.Error">@Model.Error</Alert> }
+        <form method="post" action="@Model.PostUrl" class="form-stack" hx-post="@Model.PostUrl" hx-target="#plan" hx-swap="outerHTML">
+            <AntiforgeryToken />
+            <input type="hidden" name="week" value="@Model.WeekStart" />
+            <input type="hidden" name="eatersDefault" value="@Eaters.Join(Model.Default)" />
+            <input type="hidden" name="eatersPosted" value="true" />
+            @foreach (var id in Model.KeptWhileOut)
+            {
+                <input type="hidden" name="eaters" value="@id" />
+            }
+            <div class="field eaters" role="group" aria-labelledby="eaters-who">
+                <span id="eaters-who" class="field__label">Who's eating</span>
+                <div class="eaters__people">
+                    @foreach (var person in Model.People)
+                    {
+                        var away = Model.IsOut(person);
+                        <PersonCheck Name="@person.Name" FieldName="eaters" Value="@person.Id" Colour="person.AvatarColour"
+                                     Checked="@(!away && Model.Ticked.Contains(person.Id))" Disabled="away" Sub="@(away ? "Out" : null)" />
+                    }
+                </div>
+            </div>
+            <InputStepper Id="eaters-servings" Name="servings" Label="Servings" Value="Model.Servings" Min="1"
+                          Hint="Leave blank to work it out from who's eating" DecreaseLabel="Fewer servings" IncreaseLabel="More servings"
+                          placeholder="@Model.BlankServings.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
+            <Button Size="UiSize.Lg" Block="true">Save</Button>
+        </form>
+        @if (Open)
+        {
+            <Button Href="@Model.PlanUrl" Variant="ButtonVariant.Ghost" Size="UiSize.Lg" Block="true">Cancel</Button>
+        }
+        else
+        {
+            <form method="dialog"><Button Variant="ButtonVariant.Ghost" Size="UiSize.Lg" Block="true">Cancel</Button></form>
+        }
+    </div>
+</Overlay>
+
+@code {
+    [Parameter, EditorRequired] public EatersModel Model { get; set; } = null!;
+    [Parameter] public bool Open { get; set; }
+}

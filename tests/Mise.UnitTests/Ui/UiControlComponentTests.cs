@@ -294,6 +294,25 @@ public class UiControlComponentTests
     }
 
     [Fact]
+    public async Task PersonCheck_is_a_checkbox_inside_a_person_tile()
+    {
+        var root = await RenderAsync<PersonCheck>(P(("Name", "Ella"), ("FieldName", "eaters"), ("Value", "ella"), ("Checked", true), ("Colour", 3)));
+        var label = root.QuerySelector("label.person-toggle")!;
+        var box = label.QuerySelector("input[type=checkbox].sr-only")!;
+        Assert.Equal(("eaters", "ella"), (box.GetAttribute("name"), box.GetAttribute("value")));
+        Assert.True(box.HasAttribute("checked"));
+        Assert.False(box.HasAttribute("disabled"));
+        Assert.NotNull(label.QuerySelector(".avatar.avatar--lg.pc"));
+        Assert.Equal("Ella", label.QuerySelector("span:not(.avatar)")!.TextContent);
+
+        var away = await RenderAsync<PersonCheck>(P(("Name", "Sam"), ("FieldName", "eaters"), ("Value", "sam"), ("Disabled", true), ("Sub", "Out")));
+        var input = away.QuerySelector("label.person-toggle input[type=checkbox]")!;
+        Assert.False(input.HasAttribute("checked"));
+        Assert.True(input.HasAttribute("disabled"));
+        Assert.Equal("Out", away.QuerySelector("label.person-toggle span.t-small.muted")!.TextContent);
+    }
+
+    [Fact]
     public async Task Table_has_a_caption_for_screen_readers()
     {
         var root = await RenderAsync<Table>(P(("Caption", "Roast guides"),

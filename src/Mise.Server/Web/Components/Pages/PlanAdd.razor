@@ -25,6 +25,8 @@
     [SupplyParameterFromQuery] public int? ExtraToFreeze { get; set; }
     [SupplyParameterFromQuery] public string? Note { get; set; }
     [SupplyParameterFromQuery] public string? Error { get; set; }
+    [SupplyParameterFromQuery] public string[]? Eaters { get; set; }
+    [SupplyParameterFromQuery] public bool? EatersPosted { get; set; }
 
     private AddMealModel? model;
 
@@ -33,6 +35,7 @@
         var request = new AddMealRequest
         {
             Date = Date, Slot = Slot, Kind = Kind, Q = Q, Pick = Pick, Servings = Servings, ExtraToFreeze = ExtraToFreeze, Note = Note, Error = Error,
+            Eaters = Eaters, EatersPosted = EatersPosted == true,
         };
         model = await AddMealModel.LoadAsync(Api, Week, request, Weeks.Today(Clock, Configuration), default);
     }

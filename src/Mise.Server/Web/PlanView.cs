@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Security.Claims;
+using Mise.Contracts.Household.V1;
 using Mise.Contracts.Plans.V1;
 using Mise.Contracts.Recipes.V1;
 using Mise.Server.Auth;
@@ -221,6 +222,10 @@ public sealed class AddMealRequest
     public int? ExtraToFreeze { get; set; }
     public string? Note { get; set; }
     public string? Error { get; set; }
+    /// <summary>Who's ticked under "Who's eating", when the form was posted (null: tick the defaults).</summary>
+    public string[]? Eaters { get; set; }
+    /// <summary>The form carried "Who's eating", so no <see cref="Eaters"/> means nobody is ticked (not the defaults).</summary>
+    public bool EatersPosted { get; set; }
 }
 
 /// <summary>Everything the add-meal panel renders. <see cref="LoadAsync"/> asks the API; the rest is pure.</summary>
@@ -240,6 +245,52 @@ public sealed record AddMealModel(
 {
     public IReadOnlyList<DateOnly> Days => Weeks.TryParse(WeekStart, out var start) ? Weeks.Days(start).ToList() : [];
 
+    /// <summary>Everyone in the household, for "Who's eating" (shown once a day is chosen and there are people).</summary>
+    public IReadOnlyList<Person> People { get; init; } = [];
+
+    /// <summary>Who's out on the day, so they show unticked and can't be ticked.</summary>
+    public IReadOnlyList<Absence> Absences { get; init; } = [];
+
+    /// <summary>The ids ticked under "Who's eating".</summary>
+    public IReadOnlyList<string> Eaters { get; init; } = [];
+
+    /// <summary>The ids an empty eater list stands for: posted back so a meal left on the defaults keeps following who's home.</summary>
+    public IReadOnlyList<string> EatersDefault { get; init; } = [];
+
+    public bool ShowsEaters => Date is not null && People.Count > 0;
+
+    /// <summary>Whether <paramref name="person"/> is out for this day and meal.</summary>
+    public bool IsOut(Person person) => Date is { } d && HomeText.AbsenceOf(Absences, person.Id, d, Slot) is not null;
+
+    /// <summary>The ticked people who are home, in the household's order.</summary>
+    public IReadOnlyList<Person> Eating => People.Where(p => Eaters.Contains(p.Id) && !IsOut(p)).ToList();
+
+    /// <summary>
+    /// The servings an empty Servings box works out to: the ticked people's portions rounded up, or with nobody in the
+    /// household the recipe's own servings (null when unknown).
+    /// </summary>
+    public int? BlankServings => ShowsEaters ? HomeText.Serves(Eating) : Picked?.Servings;
+
+    /// <summary>"Leave blank for 4: Mum, Dad, Ella and Sam: 3¼ portions, rounded up to 4."</summary>
+    public string? ServingsHint(string? otherwise)
+    {
+        if (!ShowsEaters) return otherwise;
+        var eating = Eating;
+        return eating.Count == 0 ? "Tick who's eating." : $"Leave blank for {HomeText.Serves(eating)}: {HomeText.PortionsLine(eating)}";
+    }
+
+    /// <summary>
+    /// Sets who's eating: the people, the day's absences, the defaults (everyone home not named on another planned meal in
+    /// <paramref name="entries"/> for this day and slot) and what's ticked: <paramref name="posted"/> when the form sent it, else the defaults.
+    /// </summary>
+    public AddMealModel WithEaters(IReadOnlyList<Person> people, IReadOnlyList<Absence> absences, IEnumerable<MealEntry> entries,
+        IReadOnlyList<string>? posted)
+    {
+        if (Date is not { } date) return this with { People = people, Absences = absences };
+        var defaults = Web.Eaters.Defaults(people, absences, entries, date, Slot);
+        return this with { People = people, Absences = absences, EatersDefault = defaults, Eaters = posted ?? defaults };
+    }
+
     public string SlotWord => PlanView.SlotName(Slot).ToLowerInvariant();
 
     /// <summary>"Friday dinner", or "Add a meal" before a day is chosen.</summary>
@@ -253,6 +304,9 @@ public sealed record AddMealModel(
     public string PageUrl(MealKind kind, bool withQuery = false) => Url($"/plan/{WeekStart}/add", kind, withQuery);
 
     public string FragmentUrl(MealKind kind, bool withQuery = false) => Url($"/plan/{WeekStart}/_add", kind, withQuery);
+
+    /// <summary>The fragment with no query: "Who's eating" sends the whole form with it.</summary>
+    public string FragmentPath => $"/plan/{WeekStart}/_add";
 
     private string Url(string path, MealKind kind, bool withQuery)
     {
@@ -275,6 +329,17 @@ public sealed record AddMealModel(
         IReadOnlyList<AddChoice> unusable = [];
         var servings = request.Servings;
         var note = request.Note;
+        var people = await api.ListPeopleAsync(ct);
+        IReadOnlyList<Absence> absences = [];
+        IReadOnlyList<MealEntry> slotEntries = [];
+        if (date is { } on && people.Count > 0)
+        {
+            var day = Weeks.ToText(on);
+            var absent = api.ListAbsencesAsync(day, day, ct);
+            slotEntries = (await api.GetWeekAsync(Weeks.ToText(start), ct)).Entries.Where(e => e.Date == day && e.Slot == slot).ToList();
+            absences = await absent;
+        }
+
         switch (kind)
         {
             case MealKind.Freezer:
@@ -285,7 +350,8 @@ public sealed record AddMealModel(
                 var earliest = Weeks.StartOf(day.AddDays(-6));
                 if (earliest < start) entries.AddRange((await api.GetWeekAsync(Weeks.ToText(earliest), ct)).Entries);
                 (choices, unusable) = AddMealChoices.Leftovers(day, entries);
-                servings ??= LeftoversRules.DefaultServings;
+                // With people, leftovers serve whoever's eating them unless typed.
+                if (people.Count == 0) servings ??= LeftoversRules.DefaultServings;
                 break;
             case MealKind.Takeaway:
                 choices = AddMealChoices.Takeaway(await api.ListTakeawayPlacesAsync(ct));
@@ -297,6 +363,7 @@ public sealed record AddMealModel(
         }
 
         return new AddMealModel(Weeks.ToText(start), date, slot, kind, query, request.Pick, choices, unusable,
-            servings, request.ExtraToFreeze, note, request.Error);
+            servings, request.ExtraToFreeze, note, request.Error).WithEaters(people, absences, slotEntries,
+                request.Eaters is { Length: > 0 } ticked ? ticked : request.EatersPosted ? [] : null);
     }
 }

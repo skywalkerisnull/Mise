@@ -1,0 +1,34 @@
+@* Who's eating a meal on the day sheet: their faces, "Everyone's eating" or their names, and (parents) "Change", which opens
+   the eaters panel. *@
+<div class="eaters-line">
+    @if (eating.Count > 0)
+    {
+        <span class="avatar-stack" aria-hidden="true">
+            @foreach (var person in eating)
+            {
+                <Avatar Name="@person.Name" Colour="person.AvatarColour" class="avatar--sm" />
+            }
+        </span>
+    }
+    <span class="t-small eaters-line__text">@EatersText.Line(eating, home)</span>
+    @if (Plan.IsParent)
+    {
+        <a class="t-small eaters-line__change" href="@PlanLinks.Eaters(Plan.WeekStart, Entry.Id)" aria-label="@($"Change who's eating {Entry.RecipeTitle}")"
+           data-panel hx-get="@PlanLinks.EatersFragment(Plan.WeekStart, Entry.Id)" hx-target="#panel-host" hx-swap="innerHTML">Change</a>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public PlanModel Plan { get; set; } = null!;
+    [Parameter, EditorRequired] public MealEntry Entry { get; set; } = null!;
+    [Parameter, EditorRequired] public DateOnly Date { get; set; }
+
+    private IReadOnlyList<Person> eating = [];
+    private IReadOnlyList<Person> home = [];
+
+    protected override void OnParametersSet()
+    {
+        eating = Eaters.Of(Entry, Plan.People);
+        home = HomeText.Home(Plan.People, Plan.Absences, Date, Entry.Slot);
+    }
+}

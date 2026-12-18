@@ -1,0 +1,20 @@
+@* A person tile that is a checkbox (who's eating): a visually hidden checkbox inside a label with the large avatar and the
+   name, so it posts with its form and needs no JavaScript. Looks like a pressed PersonToggle while ticked. FieldName
+   sets the checkbox's name ("Name" is the person's). *@
+<label @attributes="RootAttributes"><input type="checkbox" class="sr-only" name="@FieldName" value="@Value" checked="@Checked" disabled="@Disabled" /><Avatar Name="@Name" Colour="Colour" Alert="Alert" Large="true" /><span>@Name</span>@if (Sub is not null){<span class="t-small muted">@Sub</span>}</label>
+
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    /// <summary>The checkbox's form field name.</summary>
+    [Parameter, EditorRequired] public string FieldName { get; set; } = "";
+    /// <summary>What the checkbox posts: the person's id.</summary>
+    [Parameter, EditorRequired] public string Value { get; set; } = "";
+    [Parameter] public bool Checked { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public string? Sub { get; set; }
+    [Parameter] public int? Colour { get; set; }
+    [Parameter] public bool Alert { get; set; }
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private IReadOnlyDictionary<string, object> RootAttributes => Css.Attrs("person-toggle person-check", Attributes);
+}

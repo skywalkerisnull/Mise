@@ -1,7 +1,7 @@
 @* One day on the phone week list. Planned dinner(s): a magnet tile in the first dinner's kind colour that opens the
    day sheet. Dinner options: a vote tile (as well, when a dinner is planned too). Nothing for dinner: "Nothing yet",
    which opens the add sheet for parents (the day sheet when someone's out). Who's out for dinner shows on the line
-   ("3 of 4 home · Ella at Nan's"). Breakfast, lunch and skipped meals are small lines. *@
+   ("3 of 4 home · Ella at Nan's"). Several dinners name who's eating each ("Pasta · Ella, Sam"). Breakfast, lunch and skipped meals are small lines. *@
 @if (dinners.Count > 0)
 {
     var first = dinners[0];
@@ -11,9 +11,9 @@
         <span class="tile__body">
             @foreach (var dinner in dinners)
             {
-                <span class="tile__title">@dinner.RecipeTitle</span>
+                <span class="tile__title">@EatersText.Title(dinner, dinners.Count, Model.People)</span>
             }
-            <span class="tile__sub">@MealText.Detail(first)@(homeLine is null ? "" : " · " + homeCount)</span>
+            <span class="tile__sub">@MealText.Detail(first, Model.People.Count)@(homeLine is null ? "" : " · " + homeCount)</span>
             @Lines
         </span>
         <Icon Name="MealText.Icon(first.Kind)" Size="22" class="tile__icon" />

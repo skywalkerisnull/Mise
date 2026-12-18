@@ -41,6 +41,26 @@ public class MealTextTests
     }
 
     [Fact]
+    public void A_freezer_meal_short_of_portions_says_how_many_for_how_many()
+    {
+        Assert.Equal("Freezer · 3 portions for 4",
+            MealText.Detail(new MealEntry { Kind = MealKind.Freezer, FrozenOn = "2026-10-03", Servings = 3, ServingsNeeded = 4 }, people: 4));
+        Assert.Equal("Freezer · 1 portion for 3", MealText.Detail(new MealEntry { Kind = MealKind.Freezer, Servings = 1, ServingsNeeded = 3 }, people: 4));
+        Assert.Equal("Freezer · frozen 3 October",
+            MealText.Detail(new MealEntry { Kind = MealKind.Freezer, FrozenOn = "2026-10-03", Servings = 4, ServingsNeeded = 4 }, people: 4));
+    }
+
+    [Fact]
+    public void A_meal_nobody_is_home_for_says_so()
+    {
+        Assert.Equal("Recipe · nobody's home", MealText.Detail(new MealEntry { Kind = MealKind.Recipe, Servings = 0 }, people: 4));
+        Assert.Equal("Takeaway · nobody's home", MealText.Detail(new MealEntry { Kind = MealKind.Takeaway, Note = "Two large" }, people: 4));
+        Assert.Equal("Freezer · nobody's home", MealText.Detail(new MealEntry { Kind = MealKind.Freezer, FrozenOn = "2026-10-03" }, people: 4));
+        // With nobody in the household yet, 0 is just an old entry's servings.
+        Assert.Equal("Takeaway", MealText.Detail(new MealEntry { Kind = MealKind.Takeaway }));
+    }
+
+    [Fact]
     public void Every_kind_has_a_word_icon_and_tone()
     {
         Assert.Equal(("Recipe", IconName.Recipe, KindTone.Recipe), (MealText.Word(MealKind.Recipe), MealText.Icon(MealKind.Recipe), MealText.Tone(MealKind.Recipe)));

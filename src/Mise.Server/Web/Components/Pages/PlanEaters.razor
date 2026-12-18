@@ -1,0 +1,30 @@
+@page "/plan/entries/{Id}/eaters"
+@attribute [Authorize(Policy = MisePolicies.Parent)]
+@inject MiseApiClient Api
+@inject TimeProvider Clock
+@inject IConfiguration Configuration
+@inject NavigationManager Nav
+
+@* The no-JS form of "Who's eating": the plan with the panel rendered open in #panel-host. *@
+<PageTitle>@(model?.Title ?? "Who's eating") · Mise</PageTitle>
+
+@if (model is not null)
+{
+    <PlanPage Week="@model.WeekStart" />
+    <div id="panel-host"><EatersPanel Model="model" Open="true" /></div>
+}
+
+@code {
+    [Parameter] public string? Id { get; set; }
+    [SupplyParameterFromQuery] public string? Week { get; set; }
+    [SupplyParameterFromQuery] public string? Error { get; set; }
+
+    private EatersModel? model;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var today = Weeks.Today(Clock, Configuration);
+        model = await EatersModel.LoadAsync(Api, Id ?? "", Week, today, null, null, Error, default);
+        if (model is null) Nav.NavigateTo(PlanPanels.Gone(Week, today));
+    }
+}

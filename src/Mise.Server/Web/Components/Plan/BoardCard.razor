@@ -19,8 +19,8 @@
             </Menu>
         }
     </div>
-    <span class="board__title">@Entry.RecipeTitle</span>
-    <span class="board__sub">@MealText.Detail(Entry)</span>
+    <span class="board__title">@EatersText.Title(Entry, inSlot, Model.People)</span>
+    <span class="board__sub">@MealText.Detail(Entry, Model.People.Count)</span>
     @if (Entry.Cooked)
     {
         <Chip Variant="ChipVariant.Success" Icon="IconName.Check">Had it</Chip>
@@ -48,7 +48,14 @@
 
     private DateOnly date;
 
-    protected override void OnParametersSet() => date = Weeks.TryParse(Entry.Date, out var d) ? d : Model.Start;
+    private int inSlot;
+
+    protected override void OnParametersSet()
+    {
+        date = Weeks.TryParse(Entry.Date, out var d) ? d : Model.Start;
+        // Several planned meals in the cell: each names who's eating it.
+        inSlot = Entry.Status == MealEntryStatus.Planned ? Model.Days.FirstOrDefault(x => x.Date == date)?.Planned(Entry.Slot).Count ?? 1 : 1;
+    }
 
     /// <summary>Only tonight's first recipe is known to have a roast guide (PlanModel.TonightHasRoastGuide).</summary>
     private bool StartPrepping =>

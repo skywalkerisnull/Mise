@@ -92,6 +92,7 @@ internal static class WebEndpoints
                 Status = form.Mode == "vote" ? MealEntryStatus.Candidate : MealEntryStatus.Planned,
             };
             var picked = AddMealChoices.Apply(form.Pick ?? form.Meal, entry);
+            entry.EaterIds.AddRange(Eaters.ToSend(form.Eaters ?? [], form.EatersPosted ? form.EatersDefault ?? "" : null));
             if (entry.Kind != MealKind.Recipe)
             {
                 entry.ExtraToFreeze = 0; // only a recipe you cook can have extra to freeze
@@ -105,7 +106,9 @@ internal static class WebEndpoints
                 }, ct);
             }
 
-            var error = picked ? await TryAsync(() => api.CreateMealEntryAsync(entry, ct)) : "Choose what to plan first.";
+            var error = !picked ? "Choose what to plan first."
+                : form.EatersPosted && Eaters.NoneTicked(form.Eaters, form.EatersDefault) ? NobodyTicked
+                : await TryAsync(() => api.CreateMealEntryAsync(entry, ct));
             if (error is null && Weeks.TryParse(form.Date, out var date))
             {
                 return IsHtmx(http)
@@ -120,7 +123,7 @@ internal static class WebEndpoints
                 var request = new AddMealRequest
                 {
                     Date = form.Date, Slot = form.Slot, Kind = form.Kind, Pick = form.Pick, Servings = form.Servings,
-                    ExtraToFreeze = form.ExtraToFreeze, Note = form.Note, Error = error,
+                    ExtraToFreeze = form.ExtraToFreeze, Note = form.Note, Error = error, Eaters = form.Eaters, EatersPosted = form.EatersPosted,
                 };
                 var model = await AddMealModel.LoadAsync(api, week, request, Today(http), ct);
                 http.Response.Headers["HX-Retarget"] = "#panel-host";
@@ -141,6 +144,8 @@ internal static class WebEndpoints
             Add("servings", form.Servings?.ToString(CultureInfo.InvariantCulture));
             Add("extraToFreeze", form.ExtraToFreeze?.ToString(CultureInfo.InvariantCulture));
             Add("note", form.Note);
+            foreach (var id in form.Eaters ?? []) Add("eaters", id);
+            if (form.EatersPosted) Add("eatersPosted", "true");
             Add("error", error);
             return Results.Redirect($"/plan/{Uri.EscapeDataString(week)}/add?{string.Join('&', back)}");
         }).RequireAuthorization(MisePolicies.Parent);
@@ -179,6 +184,31 @@ internal static class WebEndpoints
         {
             var model = await MoveToModel.LoadAsync(api, id ?? "", week, on, date, slot, Today(http), ct);
             return model is null ? Results.NotFound() : new RazorComponentResult<MoveToPanel>(new { Model = model, Open = false });
+        }).RequireAuthorization(MisePolicies.Parent);
+
+        // Who's eating one meal: the panel as a fragment, then its form.
+        app.MapGet("/plan/entries/_eaters", async Task<IResult> (string? id, string? week, HttpContext http, MiseApiClient api, CancellationToken ct) =>
+        {
+            var model = await EatersModel.LoadAsync(api, id ?? "", week, Today(http), null, null, null, ct);
+            return model is null ? Results.NotFound() : new RazorComponentResult<EatersPanel>(new { Model = model, Open = false });
+        }).RequireAuthorization(MisePolicies.Parent);
+
+        app.MapPost("/plan/entries/{id}/eaters", async Task<IResult> (string id, [FromForm] EatersForm form, HttpContext http, MiseApiClient api,
+            CancellationToken ct) =>
+        {
+            var ticked = form.Eaters ?? [];
+            var error = form.EatersPosted && Eaters.NoneTicked(ticked, form.EatersDefault) ? NobodyTicked
+                : await TryAsync(() => api.SetMealEntryEatersAsync(id, Eaters.ToSend(ticked, form.EatersPosted ? form.EatersDefault ?? "" : null),
+                    form.Servings ?? 0, ct));
+            if (error is null) return await PlanActionAsync(http, api, form.Week, () => Task.CompletedTask, ct);
+
+            if (!IsHtmx(http)) return Results.Redirect($"{PlanLinks.Eaters(form.Week ?? "", id)}&error={Uri.EscapeDataString(error)}");
+            var model = await EatersModel.LoadAsync(api, id, form.Week, Today(http), ticked, form.Servings, error, ct);
+            if (model is null) return await PlanBodyAsync(http, api, form.Week ?? "", NoLongerThere, ct);
+            // Back into the panel, not the plan.
+            http.Response.Headers["HX-Retarget"] = "#panel-host";
+            http.Response.Headers["HX-Reswap"] = "innerHTML";
+            return new RazorComponentResult<EatersPanel>(new { Model = model, Open = false });
         }).RequireAuthorization(MisePolicies.Parent);
 
         // Moves a meal (and its leftovers) to another day and slot; swap trades places with the meals planned there.
@@ -504,6 +534,8 @@ internal static class WebEndpoints
         }).RequireAuthorization(MisePolicies.Parent);
     }
 
+    private const string NobodyTicked = "Tick who's eating.";
+
     private const string NoLongerThere = "That's no longer there: someone else may have changed it.";
 
     /// <summary>The proto fields the person form shows messages under.</summary>
@@ -724,8 +756,22 @@ internal static class WebEndpoints
         [FromQuery] public string? Kind { get; set; }
         [FromQuery] public string? Q { get; set; }
         [FromQuery] public string? Pick { get; set; }
+        // Sent by "Who's eating" re-rendering the panel from the form, so what was typed stays.
+        // Text, as a blank number box sends "servings=" (which an int? refuses with a 400).
+        [FromQuery] public string? Servings { get; set; }
+        [FromQuery] public string? ExtraToFreeze { get; set; }
+        [FromQuery] public string? Note { get; set; }
+        [FromQuery] public string[]? Eaters { get; set; }
+        [FromQuery] public string? EatersPosted { get; set; }
 
-        public AddMealRequest ToRequest() => new() { Date = Date, Slot = Slot, Kind = Kind, Q = Q, Pick = Pick };
+        public AddMealRequest ToRequest() => new()
+        {
+            Date = Date, Slot = Slot, Kind = Kind, Q = Q, Pick = Pick, Servings = Number(Servings), ExtraToFreeze = Number(ExtraToFreeze), Note = Note,
+            Eaters = Eaters, EatersPosted = EatersPosted == "true",
+        };
+
+        private static int? Number(string? text) =>
+            int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : null;
     }
 
     internal sealed class AddEntryForm
@@ -741,6 +787,23 @@ internal static class WebEndpoints
         public int? Servings { get; set; }
         public int? ExtraToFreeze { get; set; }
         public string? Mode { get; set; }
+        /// <summary>Who's ticked under "Who's eating".</summary>
+        public string[]? Eaters { get; set; }
+        /// <summary>The ids the defaults tick (comma-separated): ticking exactly those sends no eaters.</summary>
+        public string? EatersDefault { get; set; }
+        /// <summary>The form showed "Who's eating" (so no <see cref="Eaters"/> means nobody ticked).</summary>
+        public bool EatersPosted { get; set; }
+    }
+
+    internal sealed class EatersForm
+    {
+        /// <summary>The week the panel was opened from.</summary>
+        public string? Week { get; set; }
+        public string[]? Eaters { get; set; }
+        public string? EatersDefault { get; set; }
+        public bool EatersPosted { get; set; }
+        /// <summary>Typed servings; blank works them out from who's eating.</summary>
+        public int? Servings { get; set; }
     }
 
     internal sealed class MarkOutQuery

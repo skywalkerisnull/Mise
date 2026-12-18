@@ -557,4 +557,110 @@ public class PlanComponentTests
         Assert.Equal(7, root.QuerySelectorAll(".week-tiles .tile").Length);
         Assert.Equal("3 of 4 home · Sam's out", root.QuerySelector(".tile[data-date='2027-01-01'] .tile__sub")!.TextContent.Trim());
     }
+
+    /// <summary>Friday dinner split: Pasta for Ella and Sam (named), Curry for the rest (Mum and Dad).</summary>
+    private static PlanModel StackedModel(bool isParent = true, DateOnly? today = null)
+    {
+        var week = new Week { WeekStart = WeekStart };
+        var pasta = Entry("pasta", "2026-12-25", "Pasta", MealKind.Recipe, servings: 2);
+        pasta.RecipeId = "r-pasta";
+        pasta.EaterIds.Add("ella");
+        pasta.EaterIds.Add("sam");
+        pasta.EatingIds.Add("ella");
+        pasta.EatingIds.Add("sam");
+        pasta.CreateTime = Google.Protobuf.WellKnownTypes.Timestamp.FromDateTimeOffset(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
+        var curry = Entry("curry", "2026-12-25", "Curry", MealKind.Recipe, servings: 2);
+        curry.RecipeId = "r-curry";
+        curry.EatingIds.Add("mum");
+        curry.EatingIds.Add("dad");
+        curry.CreateTime = Google.Protobuf.WellKnownTypes.Timestamp.FromDateTimeOffset(new DateTimeOffset(2026, 12, 18, 9, 5, 0, TimeSpan.Zero));
+        week.Entries.Add(curry);
+        week.Entries.Add(pasta);
+        return Model(week, today: today, isParent: isParent) with { People = PeopleTextTests.Household() };
+    }
+
+    [Fact]
+    public async Task Stacked_meals_name_who_is_eating_each()
+    {
+        var root = await RenderAsync(StackedModel());
+        var tile = root.QuerySelector("a.tile[data-date='2026-12-25']")!;
+        Assert.Equal(["Pasta · Ella, Sam", "Curry · Mum, Dad"], tile.QuerySelectorAll(".tile__title").Select(t => t.TextContent));
+
+        var cell = root.QuerySelector(".board__cell[data-date='2026-12-25'][data-slot='3']")!;
+        Assert.Equal(["Pasta · Ella, Sam", "Curry · Mum, Dad"], cell.QuerySelectorAll(".board__title").Select(t => t.TextContent));
+
+        var tonight = (await RenderAsync(StackedModel(today: new DateOnly(2026, 12, 25)))).QuerySelector("section.tonight")!;
+        Assert.Equal("Pasta · Ella, Sam", tonight.QuerySelector("h1")!.TextContent.Trim());
+        Assert.Equal("Curry · Mum, Dad", tonight.QuerySelector("p.t-h3")!.TextContent.Trim());
+
+        // One meal in the slot keeps its plain title.
+        var single = await RenderAsync(Model());
+        Assert.Equal("Rolled rib eye roast", single.QuerySelector("a.tile[data-date='2026-12-20'] .tile__title")!.TextContent);
+    }
+
+    [Fact]
+    public async Task Day_sheet_entries_say_who_is_eating()
+    {
+        var friday = new DateOnly(2026, 12, 25);
+        var root = await RenderDayAsync(DayPanelModel.From(StackedModel(), friday, new Dictionary<string, string>()));
+
+        var lines = root.QuerySelectorAll(".entry.planned .eaters-line");
+        Assert.Equal(2, lines.Length);
+        Assert.Equal(["E", "S"], lines[0].QuerySelectorAll(".avatar-stack .avatar.avatar--sm").Select(a => a.TextContent));
+        Assert.Equal("Ella and Sam", lines[0].QuerySelector(".eaters-line__text")!.TextContent);
+        var change = lines[0].QuerySelector("a")!;
+        Assert.Equal("Change", change.TextContent.Trim());
+        Assert.Equal("Change who's eating Pasta", change.GetAttribute("aria-label"));
+        Assert.Equal("/plan/entries/pasta/eaters?week=2026-12-19", change.GetAttribute("href"));
+        Assert.Equal("/plan/entries/_eaters?id=pasta&week=2026-12-19", change.GetAttribute("hx-get"));
+        Assert.Equal("#panel-host", change.GetAttribute("hx-target"));
+
+        var child = await RenderDayAsync(DayPanelModel.From(StackedModel(isParent: false), friday, new Dictionary<string, string>()));
+        Assert.Equal("Ella and Sam", child.QuerySelector(".eaters-line__text")!.TextContent);
+        Assert.Null(child.QuerySelector(".eaters-line a"));
+
+        var everyone = PlanView.Build(Week(), null, Saturday, true, [], null) with { People = PeopleTextTests.Household() };
+        var roast = everyone.Find("roast")!;
+        foreach (var p in everyone.People) roast.EatingIds.Add(p.Id);
+        var sunday = await RenderDayAsync(DayPanelModel.From(everyone, new DateOnly(2026, 12, 20), new Dictionary<string, string>()));
+        Assert.Equal("Everyone's eating", sunday.QuerySelector(".eaters-line__text")!.TextContent);
+    }
+
+    [Fact]
+    public async Task Eaters_panel_ticks_who_is_eating_and_disables_who_is_out()
+    {
+        var plan = StackedModel();
+        var curry = plan.Find("curry")!;
+        var slot = plan.Days.Single(d => d.Date == new DateOnly(2026, 12, 25)).Entries;
+        var model = EatersModel.Build(plan.WeekStart, curry, plan.People, [HomeTextTests.Out("ella", "Ella")], slot, null, null, null);
+        var root = await UiRenderer.RenderAsync<EatersPanel>(new Dictionary<string, object?> { ["Model"] = model, ["Open"] = true });
+
+        var dialog = root.QuerySelector("dialog#eaters-panel.panel-dialog[open]")!;
+        Assert.Equal("Who's eating Curry?", dialog.QuerySelector("h2")!.TextContent);
+        Assert.Equal("Friday 25 dinner", dialog.QuerySelector(".overlay__title .t-small")!.TextContent);
+        var form = dialog.QuerySelector("form[method=post][action='/plan/entries/curry/eaters']")!;
+        Assert.Equal("/plan/entries/curry/eaters", form.GetAttribute("hx-post"));
+        Assert.Equal("2026-12-19", form.QuerySelector("input[type=hidden][name=week]")!.GetAttribute("value"));
+        // Curry has no named eaters: unchanged, it keeps following who's home (everyone home not on the pasta).
+        Assert.Equal("mum,dad", form.QuerySelector("input[type=hidden][name=eatersDefault]")!.GetAttribute("value"));
+        var ticks = form.QuerySelectorAll("label.person-toggle input[type=checkbox][name=eaters]");
+        Assert.Equal(["mum", "dad", "ella", "sam"], ticks.Select(t => t.GetAttribute("value")));
+        Assert.Equal([true, true, false, false], ticks.Select(t => t.HasAttribute("checked")));
+        Assert.Equal([false, false, true, false], ticks.Select(t => t.HasAttribute("disabled")));
+        Assert.Contains("Out", form.QuerySelectorAll("label.person-toggle")[2].TextContent);
+        var servings = form.QuerySelector("input#eaters-servings[name=servings]")!;
+        Assert.Null(servings.GetAttribute("value"));
+        Assert.Equal("Leave blank to work it out from who's eating", servings.Closest(".field")!.QuerySelector(".field__hint")!.TextContent);
+        Assert.Equal("Save", form.QuerySelector("button[type=submit].btn--primary")!.TextContent.Trim());
+
+        // Typed servings show; an out person named on the meal stays on it.
+        var pasta = plan.Find("pasta")!;
+        pasta.ServingsFixed = true;
+        pasta.Servings = 5;
+        var fixedModel = EatersModel.Build(plan.WeekStart, pasta, plan.People, [HomeTextTests.Out("ella", "Ella")], slot, null, null, "Try again");
+        var fixedRoot = await UiRenderer.RenderAsync<EatersPanel>(new Dictionary<string, object?> { ["Model"] = fixedModel, ["Open"] = false });
+        Assert.Equal("5", fixedRoot.QuerySelector("input#eaters-servings")!.GetAttribute("value"));
+        Assert.Equal("ella", fixedRoot.QuerySelector("input[type=hidden][name=eaters]")!.GetAttribute("value"));
+        Assert.Equal("Try again", fixedRoot.QuerySelector(".alert.alert--error")!.TextContent.Trim());
+    }
 }
