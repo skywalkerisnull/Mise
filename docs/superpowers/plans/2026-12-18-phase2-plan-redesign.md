@@ -391,8 +391,8 @@ Run with all of `MealPlanApiTests`, `LeftoversApiTests` and `MealKindsApiTests`:
 - Handler `MoveMealEntry` (Parent): validates `date`/`slot` (INVALID_ARGUMENT as Create does), `reason` ≤ 200. Inside a transaction it loads `items`, calls `Plan`, and maps `MoveRefusedException` → FAILED_PRECONDITION. Then it applies the relocations, sets `ShoppingWeek = ShoppingWeeks.AfterMove(old, newDate, shopped(old))` on each mover (shopped = a `shopped_weeks` row exists), and sets `MovedFrom` and `Reason` on the main entry. It deletes `ClosedCandidates`, and for a moved CANDIDATE deletes its votes from voters who already have a vote on another candidate in the target slot. Freezer portions are untouched.
 - `MiseApiClient.MoveMealEntryAsync(string id, string date, MealSlot slot, bool swap, string reason, CancellationToken ct = default) -> Task<MealEntry>`.
 
-- [ ] **Step 1: Proto** + `buf lint` and `buf breaking`.
-- [ ] **Step 2: Failing unit tests** (sample week from SCREENS-SPEC: today Mon 2026-12-21 unless stated; roast Sun 20 with leftovers Mon 21; bolognese Tue 22; soup (FREEZER) Wed 23; tacos and fritters CANDIDATEs Thu 24; Fri 25 empty; all dinner)
+- [x] **Step 1: Proto** + `buf lint` and `buf breaking`.
+- [x] **Step 2: Failing unit tests** (sample week from SCREENS-SPEC: today Mon 2026-12-21 unless stated; roast Sun 20 with leftovers Mon 21; bolognese Tue 22; soup (FREEZER) Wed 23; tacos and fritters CANDIDATEs Thu 24; Fri 25 empty; all dinner)
 ```csharp
 [Fact] public void A_plain_move_relocates_only_the_entry();                 // bolognese → Fri 25: Moves == [(bolognese, Fri, Dinner)]
 [Fact] public void Leftovers_follow_their_source_by_the_same_offset();      // roast → Thu 24: roast Thu, rolls Fri 25
@@ -410,8 +410,8 @@ Run with all of `MealPlanApiTests`, `LeftoversApiTests` and `MealKindsApiTests`:
 [Fact] public void Moving_leftovers_outside_the_window_is_refused();         // rolls → Fri 25 (5 days after Sun) → refused
 [Fact] public void Skipped_or_unknown_entries_cannot_move();                 // status 3 → refused
 ```
-- [ ] **Step 3: Run to fail. Implement `MovePlanner`. Run: PASS.**
-- [ ] **Step 4: Handler and client.** Integration tests:
+- [x] **Step 3: Run to fail. Implement `MovePlanner`. Run: PASS.**
+- [x] **Step 4: Handler and client.** Integration tests:
 ```csharp
 // MealPlanMoveApiTests
 [Fact] A_moved_meal_keeps_its_votes_and_records_where_it_was();     // candidate with 2 votes → other day: voterNames intact; movedFrom == old date

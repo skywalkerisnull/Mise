@@ -13,7 +13,7 @@ namespace Mise.Server.Plans;
 
 /// <summary>Hand-written handlers behind the generated <c>MealPlanService</c> base.</summary>
 [Authorize(Policy = MisePolicies.Member)]
-public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock) : MealPlanService.MealPlanServiceBase
+public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IConfiguration configuration) : MealPlanService.MealPlanServiceBase
 {
     private const short Planned = (short)MealEntryStatus.Planned;
     private const short Candidate = (short)MealEntryStatus.Candidate;
@@ -358,6 +358,82 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock) : 
         await tx.CommitAsync(ct);
         return new SkipMealEntryResponse { Entry = await ContractAsync(entry, Caller(context).Subject, ct) };
     }
+
+    [Authorize(Policy = MisePolicies.Parent)]
+    public override async Task<MoveMealEntryResponse> MoveMealEntry(MoveMealEntryRequest request, ServerCallContext context)
+    {
+        var ct = context.CancellationToken;
+        var id = ParseId(request.Id);
+        var errors = new Dictionary<string, string>();
+        if (!Weeks.TryParse(request.Date, out var toDate)) errors["date"] = "Give the day as YYYY-MM-DD.";
+        if (request.Slot is not (MealSlot.Breakfast or MealSlot.Lunch or MealSlot.Dinner)) errors["slot"] = "Choose breakfast, lunch or dinner.";
+        var reason = request.Reason.Trim();
+        if (reason.Length > 200) errors["reason"] = "Keep the reason to 200 characters.";
+        if (errors.Count > 0) throw RpcErrors.Invalid(errors);
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        // Locked so leftovers can't be added to it, or it be removed, while it moves.
+        var locked = await LockAsync(id, ct) ?? throw RpcErrors.NotFound("Meal");
+        var today = Weeks.Today(clock, configuration);
+        var from = Min(Min(locked.Date, toDate), today).AddDays(-LeftoversRules.FridgeDays);
+        var until = Max(Max(locked.Date, toDate), today).AddDays(21);
+        var rows = await db.MealEntries
+            .Where(m => m.Date >= from && m.Date <= until && m.Status != Skipped)
+            .ToListAsync(ct);
+        var items = rows.Select(r => new PlanItem(r.Id, r.Date, (MealSlot)r.Slot, (MealKind)r.Kind, (MealEntryStatus)r.Status, r.LeftoversOfEntryId)).ToList();
+
+        MovePlan plan;
+        try
+        {
+            plan = MovePlanner.Plan(id, toDate, request.Slot, request.Swap, items, today, rows.ToDictionary(r => r.Id, r => r.Title));
+        }
+        catch (MoveRefusedException refused)
+        {
+            throw RpcErrors.FailedPrecondition(refused.Message);
+        }
+
+        if (plan.Moves.Count > 0)
+        {
+            var byId = rows.ToDictionary(r => r.Id);
+            var moving = plan.Moves.Select(m => m.Id).ToList();
+            var oldWeeks = plan.Moves.Select(m => byId[m.Id].ShoppingWeek).Distinct().ToList();
+            var shopped = (await db.ShoppedWeeks.Where(w => oldWeeks.Contains(w.WeekStart)).Select(w => w.WeekStart).ToListAsync(ct)).ToHashSet();
+
+            foreach (var move in plan.Moves)
+            {
+                var row = byId[move.Id];
+                if (row.Status == Candidate)
+                {
+                    // One vote per person per day and slot: a vote already cast on another option there stands.
+                    var slot = (short)move.Slot;
+                    await db.MealVotes
+                        .Where(v => v.EntryId == row.Id && db.MealVotes.Any(o => o.VoterSubject == v.VoterSubject && o.EntryId != row.Id
+                            && db.MealEntries.Any(m => m.Id == o.EntryId && m.Date == move.Date && m.Slot == slot && m.Status == Candidate && !moving.Contains(m.Id))))
+                        .ExecuteDeleteAsync(ct);
+                }
+
+                // A meal stays on the list it was bought on; otherwise it's bought for in its new week.
+                row.ShoppingWeek = ShoppingWeeks.AfterMove(row.ShoppingWeek, move.Date, shopped.Contains(row.ShoppingWeek));
+                row.Date = move.Date;
+                row.Slot = (short)move.Slot;
+            }
+
+            var entry = byId[id];
+            entry.MovedFrom = locked.Date;
+            entry.Reason = reason;
+            // A planned meal landing on an open vote settles it, as choosing would.
+            var closed = plan.ClosedCandidates.ToList();
+            if (closed.Count > 0) await db.MealEntries.Where(m => closed.Contains(m.Id)).ExecuteDeleteAsync(ct);
+            await db.SaveChangesAsync(ct);
+        }
+
+        await tx.CommitAsync(ct);
+        return new MoveMealEntryResponse { Entry = await ContractAsync(await LoadAsync(id, ct), Caller(context).Subject, ct) };
+    }
+
+    private static DateOnly Min(DateOnly a, DateOnly b) => a < b ? a : b;
+
+    private static DateOnly Max(DateOnly a, DateOnly b) => a > b ? a : b;
 
     [Authorize(Policy = MisePolicies.Parent)]
     public override async Task<SetShoppingListShoppedResponse> SetShoppingListShopped(SetShoppingListShoppedRequest request, ServerCallContext context)

@@ -105,6 +105,21 @@ service MealPlanService {
     };
   }
 
+  // Moves a meal (with its votes) to another day and slot. Parents only. Leftovers made from it
+  // move with it by the same number of days. With swap, the target slot's planned meals go to
+  // this meal's old day and slot, or to the next free night if that day has passed. A planned
+  // meal moved into a slot with open options closes that vote. Each moved meal stays on its
+  // shopping list if that week was shopped, otherwise it moves to its new week's list. reason
+  // records why ("Didn't happen"). Refused (FAILED_PRECONDITION) if any leftovers would end up
+  // outside 1 to 3 days after their meal.
+  rpc MoveMealEntry(MoveMealEntryRequest) returns (MoveMealEntryResponse) {
+    option (google.api.http) = {
+      post: "/v1/meal-entries/{id}:move"
+      body: "*"
+      response_body: "entry"
+    };
+  }
+
   // Marks a week's shopping as done (shopped true) or not done yet (false). Once a week is
   // shopped, meals moved out of it stay on its list rather than being bought again in their
   // new week. Safe to repeat: marking a shopped week again keeps when it was shopped and
@@ -379,3 +394,21 @@ message SetShoppingListShoppedRequest {
 }
 
 message SetShoppingListShoppedResponse {}
+
+message MoveMealEntryRequest {
+  // The meal's id: a planned meal or an option up for a vote.
+  string id = 1;
+  // The day to move it to, as YYYY-MM-DD.
+  string date = 2;
+  // The slot to move it to. Required.
+  MealSlot slot = 3;
+  // Why it moved, e.g. "Didn't happen". Optional, at most 200 characters.
+  string reason = 4;
+  // True to swap: the target slot's planned meals take this meal's old place (planned meals only).
+  bool swap = 5;
+}
+
+message MoveMealEntryResponse {
+  // The meal, moved.
+  MealEntry entry = 1;
+}
