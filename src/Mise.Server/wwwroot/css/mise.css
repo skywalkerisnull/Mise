@@ -514,6 +514,45 @@ html.mise body { background: var(--bg); color: var(--ink); }
 }
 .rule { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; padding: 3px 10px; border-radius: var(--r-pill);
   background: var(--tint); color: var(--ink); align-self: flex-start; }
+.rule--add { background: transparent; border: 1.5px dashed var(--border); color: var(--muted); }
+.rule--muted { background: var(--raised); color: var(--muted); }
+/* The recipe editor's steps (m-recipe-edit, d-recipe-edit): rows with a timer picker each */
+.steps-editor { display: flex; flex-direction: column; gap: var(--s2); }
+.steps-editor__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); }
+.steps-editor__head > .t-h2 { margin: 0; }
+.steps-editor__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.steps-editor__row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "num text text" ". rule actions";
+  align-items: center; gap: var(--s2) var(--s3); padding: var(--s3) 0; border-bottom: 1px solid var(--border); }
+.steps-editor__row > .method__num { grid-area: num; }
+.steps-editor__text { grid-area: text; }
+.steps-editor__row > .rule-picker { grid-area: rule; }
+.steps-editor__actions { grid-area: actions; display: flex; gap: var(--s1); justify-content: flex-end; }
+.steps-editor__add { align-self: flex-start; }
+.rule-picker > summary { list-style: none; cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; }
+.rule-picker > summary::-webkit-details-marker { display: none; }
+.rule-picker > summary:focus-visible { outline: 3px solid var(--outline); outline-offset: 2px; border-radius: var(--r-pill); }
+.rule-picker__body { display: flex; flex-direction: column; gap: var(--s4); background: var(--bg); box-shadow: var(--shadow); z-index: 30; }
+.rule-picker__head { display: flex; flex-direction: column; gap: 2px; }
+.rule-picker__head > .t-h3 { margin: 0; }
+.rule-picker .segmented--radios label { font-size: 14px; white-space: nowrap; padding: 0 4px; }
+.rule-picker__fixed, .rule-picker__perkg, .rule-picker__guide { display: none; }
+.rule-picker:has(input[value="Fixed"]:checked) .rule-picker__fixed,
+.rule-picker:has(input[value="PerKg"]:checked) .rule-picker__perkg,
+.rule-picker:has(input[value="RoastGuide"]:checked) .rule-picker__guide { display: flex; flex-direction: column; gap: var(--s3); }
+.rule-picker:has(input[value="PerKg"]:checked) .rule-picker__perkg { display: grid; }
+.rule-picker__perkg > .field__hint { grid-column: 1 / -1; margin: 0; }
+@media (max-width: 63.999rem) {
+  .rule-picker[open] > .rule-picker__body { position: fixed; left: 0; right: 0; bottom: 0; max-height: 85vh; overflow: auto;
+    border-radius: 28px 28px 0 0; padding: var(--s5) var(--s4) var(--s6); }
+  /* The summary's scrim covers the page; tapping it toggles the details shut, with or without JavaScript. */
+  .rule-picker[open] > summary::before { content: ""; position: fixed; inset: 0; background: var(--scrim); z-index: 29; cursor: default; }
+}
+@media (min-width: 64rem) {
+  .steps-editor__row { grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "num text rule actions"; }
+  .rule-picker { position: relative; }
+  .rule-picker[open] > .rule-picker__body { position: absolute; top: 100%; right: 0; width: 24rem; margin-top: var(--s1); padding: var(--s4);
+    border: 1.5px solid var(--border); border-radius: var(--r-md); }
+}
 
 /* Plan, shopping, freezer, pantry, what can we make */
 ul.list { list-style: none; margin: 0; padding: 0; }

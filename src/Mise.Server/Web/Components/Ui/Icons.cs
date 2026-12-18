@@ -41,6 +41,8 @@ internal static class Icons
         IconName.Grip => """<circle cx="3" cy="3" r="1.5"/><circle cx="9" cy="3" r="1.5"/><circle cx="3" cy="9" r="1.5"/><circle cx="9" cy="9" r="1.5"/><circle cx="3" cy="15" r="1.5"/><circle cx="9" cy="15" r="1.5"/>""",
         IconName.Sun => """<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>""",
         IconName.Moon => """<path d="M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z"/>""",
+        IconName.ChevronUp => """<path d="M6 15l6-6 6 6"/>""",
+        IconName.ChevronDown => """<path d="M6 9l6 6 6-6"/>""",
         _ => throw new ArgumentOutOfRangeException(nameof(name), name, null),
     };
 }

@@ -12,6 +12,8 @@
 // - In the add-meal panel, choosing a row (input[name=pick]) updates the "Plan …" button from its data-plan, the
 //   note (#t-note) from its data-note, the servings placeholder from its data-servings, and the leftovers line from
 //   its data-day. All of it is also right without JS after a reload; this only saves one.
+// - A click on [data-close-details] (the step timer's "Set timer") closes its <details>. Opening one step's timer
+//   (details.rule-picker) closes any other that is open. Without JS the summary opens and closes it.
 (function () {
   'use strict';
 
@@ -71,6 +73,25 @@
     input.dispatchEvent(new Event('input', { bubbles: true }));
     input.dispatchEvent(new Event('change', { bubbles: true }));
   });
+
+  document.addEventListener('click', function (event) {
+    var button = event.target instanceof Element ? event.target.closest('[data-close-details]') : null;
+    if (!button) return;
+    var details = button.closest('details');
+    if (!details) return;
+    event.preventDefault();
+    details.open = false;
+    var summary = details.querySelector('summary');
+    if (summary) summary.focus();
+  });
+
+  document.addEventListener('toggle', function (event) {
+    var details = event.target;
+    if (!(details instanceof HTMLDetailsElement) || !details.open || !details.classList.contains('rule-picker')) return;
+    document.querySelectorAll('details.rule-picker[open]').forEach(function (other) {
+      if (other !== details) other.open = false;
+    });
+  }, true);
 
   function leftoversAlert(form) {
     var alert = form.querySelector('[data-leftovers-alert] span');

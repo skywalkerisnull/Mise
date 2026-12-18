@@ -110,7 +110,7 @@ public class LayoutSweepTests(E2eFixture fixture, LayoutSweepTests.SweepRecipe r
             await page.FillAsync("#title", title);
             await page.FillAsync("#servings", "6");
             await page.FillAsync("#ingredients", $"2 kg rolled rib eye{tag}\n1 tbsp olive oil{tag}");
-            await page.FillAsync("#steps", "Season the beef.\nRoast it.");
+            await StepsUi.FillAsync(page, "Season the beef.", "Roast it.");
             await page.FillAsync("#tags", "roast, Sunday");
             await page.Locator("#roast").SelectOptionAsync(new SelectOptionValue { Label = "Beef: rolled rib eye / scotch fillet roast" });
             await page.ClickAsync("button:has-text('Save recipe')");

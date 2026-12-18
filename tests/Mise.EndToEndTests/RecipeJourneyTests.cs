@@ -14,7 +14,7 @@ public class RecipeJourneyTests(E2eFixture fixture)
         await page.FillAsync("#title", title);
         await page.FillAsync("#servings", "4");
         await page.FillAsync("#ingredients", "2 cups plain flour, sifted\n200g butter\n1 pinch salt");
-        await page.FillAsync("#steps", "Rub the butter into the flour.\nBake.");
+        await StepsUi.FillAsync(page, "Rub the butter into the flour.", "Bake.");
         await page.FillAsync("#tags", "baking, Sunday");
         await page.ClickAsync("button:has-text('Save recipe')");
         await Expect(page.Locator("h1")).ToHaveTextAsync(title);

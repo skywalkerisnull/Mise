@@ -1,0 +1,61 @@
+@* The recipe editor's method (m-recipe-edit, d-recipe-edit): one row per step, each with its text, its timer
+   (RulePicker) and Move up / Move down / Delete buttons. Every button is a submit button carrying Form.Command, so it
+   works as a plain form post; htmx re-posts the same form and swaps in only #steps-editor. Rendered inside the
+   recipe EditForm: the fields are named Form.Steps[i].… for its form binding. *@
+<section id="steps-editor" class="steps-editor" aria-labelledby="steps-heading">
+    @if (Error is not null) { <Alert Tone="AlertTone.Error">@Error</Alert> }
+    <div class="steps-editor__head">
+        <h2 class="t-h2" id="steps-heading">Steps</h2>
+        <span class="t-small muted only-phone">Tap a timer to change it</span>
+        <span class="t-small muted only-desktop">Use the arrows to reorder</span>
+    </div>
+    <ol class="steps-editor__list">
+        @for (var i = 0; i < Form.Steps.Count; i++)
+        {
+            var index = i;
+            var row = Form.Steps[index];
+            var n = index + 1;
+            <li class="steps-editor__row">
+                <span class="method__num" aria-hidden="true">@n</span>
+                <div class="steps-editor__text field">
+                    <label class="sr-only" for="@($"step-{n}")">Step @n</label>
+                    <input id="@($"step-{n}")" class="input" type="text" name="@($"Form.Steps[{index}].Text")" value="@row.Text" maxlength="4000" />
+                </div>
+                <RulePicker Index="index" Row="row" Profile="Profile" HasGuide="HasGuide" />
+                <div class="steps-editor__actions">
+                    @if (index > 0)
+                    {
+                        <IconButton Icon="IconName.ChevronUp" Label="@($"Move step {n} up")" Small="true" name="Form.Command" value="@($"up:{index}")" formnovalidate @attributes="Htmx" />
+                    }
+                    @if (index < Form.Steps.Count - 1)
+                    {
+                        <IconButton Icon="IconName.ChevronDown" Label="@($"Move step {n} down")" Small="true" name="Form.Command" value="@($"down:{index}")" formnovalidate @attributes="Htmx" />
+                    }
+                    <IconButton Icon="IconName.Trash" Label="@($"Delete step {n}")" Small="true" name="Form.Command" value="@($"delete:{index}")" formnovalidate @attributes="Htmx" />
+                </div>
+            </li>
+        }
+    </ol>
+    <p class="t-small muted">Timer rules: None; Fixed (a set number of minutes); Per kg (minutes per kg plus extra, from the weight entered at Start cooking); Roast guide (the recipe's roast guide works out every stage).</p>
+    <Button Variant="ButtonVariant.Ghost" Icon="IconName.Plus" name="Form.Command" value="add" formnovalidate class="steps-editor__add" @attributes="Htmx">Add a step</Button>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public RecipeForm Form { get; set; } = new();
+    /// <summary>The recipe's roast guide, if it links one, for the roast guide pills.</summary>
+    [Parameter] public RoastProfile? Profile { get; set; }
+    /// <summary>Whether the recipe links a roast guide (its id is set, even if the guide itself wasn't found).</summary>
+    [Parameter] public bool HasGuide { get; set; }
+    /// <summary>The API's method error ("Step 3: give the timer 1 to 1440 minutes."), shown at the top.</summary>
+    [Parameter] public string? Error { get; set; }
+
+    /// <summary>Re-post the whole form and swap in only this section, so typed text elsewhere is kept.</summary>
+    private static readonly Dictionary<string, object> Htmx = new()
+    {
+        ["hx-post"] = "",
+        ["hx-include"] = "closest form",
+        ["hx-select"] = "#steps-editor",
+        ["hx-target"] = "#steps-editor",
+        ["hx-swap"] = "outerHTML",
+    };
+}

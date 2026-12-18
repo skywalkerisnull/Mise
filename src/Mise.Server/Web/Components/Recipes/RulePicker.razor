@@ -1,0 +1,61 @@
+@* One step's timer (m-recipe-edit's "Step 6 timer" sheet). The summary is the step's .rule pill; the body is the
+   timer sheet, a bottom sheet on phone and a card under the pill on desktop (mise.css .rule-picker). Its fields post
+   with the recipe form: the rule radios pick which fields count, and CSS :has() shows only those. Without JavaScript
+   the details element opens and closes natively; panel.js makes "Set timer" close it. *@
+@using System.Globalization
+<details class="rule-picker">
+    <summary aria-label="@StepTimingText.AriaLabel(Number, Timing, Profile, HasGuide)"><span class="@PillClass"><Icon Name="IconName.Timer" Size="14" />@(Pill ?? "Add timer")</span></summary>
+    <div class="rule-picker__body" role="group" aria-labelledby="@($"{Prefix}-timer")">
+        <div class="rule-picker__head">
+            <h3 class="t-h3" id="@($"{Prefix}-timer")">Step @Number timer</h3>
+            @if (!string.IsNullOrWhiteSpace(Row.Text)) { <span class="t-small muted">@Row.Text</span> }
+        </div>
+        <div class="segmented segmented--radios" role="radiogroup" aria-label="Timer rule">
+            @foreach (var (value, text) in Rules)
+            {
+                <label><input type="radio" name="@($"Form.Steps[{Index}].Rule")" value="@value" checked="@(Row.Rule == value)" />@text</label>
+            }
+        </div>
+        <div class="rule-picker__fixed">
+            <InputStepper Id="@($"{Prefix}-minutes")" Name="@($"Form.Steps[{Index}].Minutes")" Label="Minutes" Value="Row.Minutes" Min="0" Max="1440"
+                          Hint="@MinutesHint" DecreaseLabel="Fewer minutes" IncreaseLabel="More minutes" />
+        </div>
+        <div class="rule-picker__perkg field-row">
+            <TextField Id="@($"{Prefix}-per-kg")" Name="@($"Form.Steps[{Index}].MinutesPerKg")" Label="Minutes per kg" Type="number" Unit="min"
+                       Value="@Row.MinutesPerKg?.ToString("0.##", CultureInfo.InvariantCulture)" min="0" max="600" step="0.01" inputmode="decimal" />
+            <TextField Id="@($"{Prefix}-plus")" Name="@($"Form.Steps[{Index}].PlusMinutes")" Label="Extra minutes" Type="number" Unit="min"
+                       Value="@Row.PlusMinutes?.ToString(CultureInfo.InvariantCulture)" min="0" max="1440" inputmode="numeric" />
+            <p class="field__hint">Worked out from the weight entered at Start cooking.</p>
+        </div>
+        <div class="rule-picker__guide">
+            <SelectField Id="@($"{Prefix}-stage")" Name="@($"Form.Steps[{Index}].Stage")" Label="Roast guide stage" Options="Stages" Value="@Row.Stage.ToString()"
+                         Hint="@(HasGuide ? "The recipe's roast guide works out this stage's time." : "Choose a roast guide for the recipe under Roast timer.")" />
+        </div>
+        <button type="button" class="btn btn--primary btn--lg btn--block" data-close-details>Set timer</button>
+    </div>
+</details>
+
+@code {
+    /// <summary>The row's 0-based position: it names the posted fields (Form.Steps[i].…).</summary>
+    [Parameter, EditorRequired] public int Index { get; set; }
+    [Parameter, EditorRequired] public StepRow Row { get; set; } = new();
+    /// <summary>The recipe's roast guide, for the bench and rest minutes on the pill.</summary>
+    [Parameter] public RoastProfile? Profile { get; set; }
+    [Parameter] public bool HasGuide { get; set; }
+
+    private static readonly (StepTimingKind Value, string Text)[] Rules =
+        [(StepTimingKind.None, "None"), (StepTimingKind.Fixed, "Fixed"), (StepTimingKind.PerKg, "Per kg"), (StepTimingKind.RoastGuide, "Roast guide")];
+
+    private static readonly SelectOption[] Stages =
+        [new(nameof(RoastStage.Bench), "Bench"), new(nameof(RoastStage.Oven), "In the oven"), new(nameof(RoastStage.Rest), "Resting")];
+
+    private int Number => Index + 1;
+    private string Prefix => $"step-{Number}";
+    private StepTiming Timing => Row.ToTiming();
+    private string? Pill => StepTimingText.Pill(Timing, Profile, HasGuide);
+    private string PillClass => Css.Join("rule", Pill is null ? "rule--add" : null, Timing.Kind == StepTimingKind.RoastGuide && !HasGuide ? "rule--muted" : null);
+
+    private string MinutesHint => Row.Minutes is > 0 and var m && Time.Format(m) is var spoken
+        ? $"{StepTimingText.Article(spoken)} {spoken} timer starts when the cook reaches this step."
+        : "The timer starts when the cook reaches this step.";
+}
