@@ -2,7 +2,8 @@
    and a reload keeps every choice: "Update the times" reloads the sheet, "Start cooking" (start=1) opens the timeline.
    Under htmx each change re-renders this whole form (/recipes/{id}/_prep-sheet): the field errors, the servings
    placeholder and hints, "Reset to n" and the doneness hint all depend on the choices, as the preview does. panel.js
-   keeps anything typed into the focused field while the request was out (data-keep-typing). *@
+   keeps anything typed into the focused field while the request was out (data-keep-typing). htmx puts focus back only
+   on an element with an id, so every field, checkbox and radio has a stable one. *@
 <form method="get" action="/recipes/@Model.Recipe.Id/prep" class="start-sheet"
       hx-get="/recipes/@Model.Recipe.Id/_prep-sheet" hx-trigger="change, input[target.id=='kg'] delay:500ms"
       hx-target="this" hx-swap="outerHTML" hx-sync="this:replace" data-keep-typing>
@@ -15,7 +16,7 @@
                 <div class="eaters__people">
                     @foreach (var person in Model.People)
                     {
-                        <PersonCheck Name="@person.Name" FieldName="eater" Value="@person.Id" Colour="person.AvatarColour"
+                        <PersonCheck Name="@person.Name" FieldName="eater" InputId="@($"eater-{person.Id}")" Value="@person.Id" Colour="person.AvatarColour"
                                      Checked="@Model.Choices.Eating.Contains(person.Id)" Sub="@PeopleText.Portion(person.Portion)" />
                     }
                 </div>
@@ -46,7 +47,7 @@
                 <div class="segmented segmented--radios" role="radiogroup" aria-labelledby="start-doneness">
                     @foreach (var timing in profile.Timings)
                     {
-                        <label><input type="radio" name="doneness" value="@timing.Doneness.ToString()" checked="@(timing.Doneness == Model.Choices.Doneness)" />@RoastCalculator.DonenessName(timing.Doneness)</label>
+                        <label><input type="radio" id="doneness-@timing.Doneness" name="doneness" value="@timing.Doneness.ToString()" checked="@(timing.Doneness == Model.Choices.Doneness)" />@RoastCalculator.DonenessName(timing.Doneness)</label>
                     }
                 </div>
                 <span class="field__hint">@CookPlanText.DonenessHint(profile, Model.Choices.Doneness)</span>
@@ -57,8 +58,8 @@
         <div class="field">
             <span class="field__label" id="start-when">When</span>
             <div class="segmented segmented--radios" role="radiogroup" aria-labelledby="start-when">
-                <label><input type="radio" name="when" value="at" checked="@(Model.Choices.When == "at")" />Eat at a set time</label>
-                <label><input type="radio" name="when" value="now" checked="@(Model.Choices.When == "now")" />Start now</label>
+                <label><input type="radio" id="when-at" name="when" value="at" checked="@(Model.Choices.When == "at")" />Eat at a set time</label>
+                <label><input type="radio" id="when-now" name="when" value="now" checked="@(Model.Choices.When == "now")" />Start now</label>
             </div>
             <div class="start-sheet__serve">
                 <label for="serve" class="t-small muted">Serve at</label>

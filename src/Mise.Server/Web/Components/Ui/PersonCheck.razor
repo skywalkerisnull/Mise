@@ -1,7 +1,8 @@
 @* A person tile that is a checkbox (who's eating): a visually hidden checkbox inside a label with the large avatar and the
    name, so it posts with its form and needs no JavaScript. Looks like a pressed PersonToggle while ticked. FieldName
-   sets the checkbox's name ("Name" is the person's). *@
-<label @attributes="RootAttributes"><input type="checkbox" class="sr-only" name="@FieldName" value="@Value" checked="@Checked" disabled="@Disabled" /><Avatar Name="@Name" Colour="Colour" Alert="Alert" Large="true" /><span>@Name</span>@if (Sub is not null){<span class="t-small muted">@Sub</span>}</label>
+   sets the checkbox's name ("Name" is the person's). InputId gives the checkbox an id, which a form that htmx swaps whole
+   needs so focus comes back to it. *@
+<label @attributes="RootAttributes"><input type="checkbox" class="sr-only" id="@InputId" name="@FieldName" value="@Value" checked="@Checked" disabled="@Disabled" /><Avatar Name="@Name" Colour="Colour" Alert="Alert" Large="true" /><span>@Name</span>@if (Sub is not null){<span class="t-small muted">@Sub</span>}</label>
 
 @code {
     [Parameter, EditorRequired] public string Name { get; set; } = "";
@@ -9,6 +10,8 @@
     [Parameter, EditorRequired] public string FieldName { get; set; } = "";
     /// <summary>What the checkbox posts: the person's id.</summary>
     [Parameter, EditorRequired] public string Value { get; set; } = "";
+    /// <summary>The checkbox's id, if any.</summary>
+    [Parameter] public string? InputId { get; set; }
     [Parameter] public bool Checked { get; set; }
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public string? Sub { get; set; }

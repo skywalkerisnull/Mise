@@ -111,6 +111,24 @@ public class CookingComponentTests
     }
 
     [Fact]
+    public async Task Every_choice_has_a_stable_id_so_htmx_keeps_its_focus()
+    {
+        // The whole form is swapped on each change; htmx puts focus back only on an element with an id.
+        var sheet = await UiRenderer.RenderAsync<StartCookingSheet>(new Dictionary<string, object?>
+        {
+            ["Model"] = await Model(roast: true, new StartCookingQuery { Kg = "3", Doneness = "Rare" }),
+        });
+
+        var boxes = sheet.QuerySelectorAll("input[type=checkbox][name=eater]");
+        Assert.NotEmpty(boxes);
+        Assert.All(boxes, b => Assert.Equal($"eater-{b.GetAttribute("value")}", b.Id));
+        var doneness = sheet.QuerySelectorAll("input[type=radio][name=doneness]");
+        Assert.NotEmpty(doneness);
+        Assert.All(doneness, r => Assert.Equal($"doneness-{r.GetAttribute("value")}", r.Id));
+        Assert.Equal(["when-at", "when-now"], sheet.QuerySelectorAll("input[type=radio][name=when]").Select(r => r.Id!).ToArray());
+    }
+
+    [Fact]
     public async Task A_bad_weight_is_shown_on_the_field()
     {
         var root = await Panel(await Model(roast: true, new StartCookingQuery { Kg = "40" }));

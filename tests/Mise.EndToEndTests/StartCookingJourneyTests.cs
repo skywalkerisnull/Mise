@@ -65,6 +65,30 @@ public class StartCookingJourneyTests(E2eFixture fixture)
         return id;
     }
 
+    /// <summary>A parent "Cook {tag}" who eats one portion. Returns the name.</summary>
+    private async Task<string> CreatePersonAsync()
+    {
+        var name = $"Cook {Tag()}";
+        var admin = await fixture.SignInAsync("ashley", javaScript: false, width: 390, height: 844);
+        await admin.GotoAsync(fixture.BaseUrl + "/people/new");
+        var panel = admin.Locator("dialog[open].panel-dialog");
+        await panel.Locator("#p-name").FillAsync(name);
+        await panel.Locator(".segmented--radios label", new() { HasTextRegex = new Regex("^Parent$") }).ClickAsync();
+        await panel.Locator(".segmented--radios label", new() { HasTextRegex = new Regex("^1$") }).ClickAsync();
+        await panel.GetByRole(AriaRole.Button, new() { Name = "Save person" }).ClickAsync();
+        await admin.WaitForURLAsync(fixture.BaseUrl + "/people");
+        await admin.Context.CloseAsync();
+        return name;
+    }
+
+    /// <summary>Presses a key in the start sheet and waits until htmx has swapped the form for its re-render.</summary>
+    private static async Task PressAndAwaitSwapAsync(IPage page, string key)
+    {
+        await page.EvaluateAsync("() => document.querySelector('dialog#start-panel form.start-sheet').dataset.stale = '1'");
+        await page.Keyboard.PressAsync(key);
+        await Expect(Sheet(page).Locator("form.start-sheet:not([data-stale])")).ToHaveCountAsync(1);
+    }
+
     [Fact]
     public async Task The_sheet_opens_over_the_recipe_and_retimes_with_htmx()
     {
@@ -116,16 +140,7 @@ public class StartCookingJourneyTests(E2eFixture fixture)
     public async Task Who_is_eating_scales_the_ingredients()
     {
         var id = await CreateBologneseAsync();
-        var name = $"Cook {Tag()}";
-        var admin = await fixture.SignInAsync("ashley", javaScript: false, width: 390, height: 844);
-        await admin.GotoAsync(fixture.BaseUrl + "/people/new");
-        var panel = admin.Locator("dialog[open].panel-dialog");
-        await panel.Locator("#p-name").FillAsync(name);
-        await panel.Locator(".segmented--radios label", new() { HasTextRegex = new Regex("^Parent$") }).ClickAsync();
-        await panel.Locator(".segmented--radios label", new() { HasTextRegex = new Regex("^1$") }).ClickAsync();
-        await panel.GetByRole(AriaRole.Button, new() { Name = "Save person" }).ClickAsync();
-        await admin.WaitForURLAsync(fixture.BaseUrl + "/people");
-        await admin.Context.CloseAsync();
+        var name = await CreatePersonAsync();
 
         var page = await fixture.SignInAsync("ashley-start-eaters", javaScript: false);
         await page.GotoAsync($"{fixture.BaseUrl}/recipes/{id}/prep?when=now");
@@ -223,5 +238,46 @@ public class StartCookingJourneyTests(E2eFixture fixture)
         var before = (await left.TextContentAsync())!;
         await Expect(left).Not.ToHaveTextAsync(before, new() { Timeout = 2500 });
         await Expect(left).ToHaveTextAsync(new Regex(@"^\d{1,2}:\d{2}(:\d{2})?$"));
+    }
+
+    [Fact]
+    public async Task With_htmx_focus_stays_on_the_choice_changed_from_the_keyboard()
+    {
+        // Each change swaps the whole form: the checkbox or radio that changed must keep focus, or the next arrow key
+        // or Tab inside the modal dialog starts over from the top.
+        var (id, _) = await CreateRoastAsync();
+        var name = await CreatePersonAsync();
+        var page = await fixture.SignInAsync("ashley-start-focus");
+        await page.GotoAsync($"{fixture.BaseUrl}/recipes/{id}");
+        await page.Locator("aside.recipe__aside a", new() { HasTextString = "Start cooking" }).ClickAsync();
+        await Expect(Sheet(page)).ToBeVisibleAsync();
+
+        // Arrow keys move through the group from the checked radio, wrapping round, and check where they land.
+        async Task ArrowThroughAsync(string field)
+        {
+            var group = Sheet(page).Locator($"input[name={field}]");
+            var values = await group.EvaluateAllAsync<string[]>("els => els.map(e => e.value)");
+            var at = Array.IndexOf(values, await Sheet(page).Locator($"input[name={field}]:checked").GetAttributeAsync("value"));
+            await Sheet(page).Locator($"input[name={field}]:checked").FocusAsync();
+            for (var step = 1; step <= Math.Min(2, values.Length - 1); step++)
+            {
+                var next = Sheet(page).Locator($"input[name={field}][value='{values[(at + step) % values.Length]}']");
+                await PressAndAwaitSwapAsync(page, "ArrowRight");
+                await Expect(next).ToBeCheckedAsync();
+                await Expect(next).ToBeFocusedAsync();
+            }
+        }
+        Assert.True(await Sheet(page).Locator("input[name=doneness]").CountAsync() >= 3);
+        await ArrowThroughAsync("doneness");
+        await ArrowThroughAsync("when");
+
+        var personId = await Sheet(page).Locator("label.person-check", new() { Has = page.Locator("span:not(.avatar)", new() { HasTextRegex = new Regex($"^{Regex.Escape(name)}$") }) })
+            .Locator("input[type=checkbox]").GetAttributeAsync("value");
+        var box = Sheet(page).Locator($"input[name=eater][value='{personId}']");
+        var wasChecked = await box.IsCheckedAsync();
+        await box.FocusAsync();
+        await PressAndAwaitSwapAsync(page, "Space");
+        if (wasChecked) await Expect(box).Not.ToBeCheckedAsync(); else await Expect(box).ToBeCheckedAsync();
+        await Expect(box).ToBeFocusedAsync();
     }
 }

@@ -302,6 +302,9 @@ public class UiControlComponentTests
         Assert.Equal(("eaters", "ella"), (box.GetAttribute("name"), box.GetAttribute("value")));
         Assert.True(box.HasAttribute("checked"));
         Assert.False(box.HasAttribute("disabled"));
+        Assert.False(box.HasAttribute("id"));
+        Assert.Equal("eater-ella", (await RenderAsync<PersonCheck>(P(("Name", "Ella"), ("FieldName", "eater"), ("Value", "ella"), ("InputId", "eater-ella"))))
+            .QuerySelector("input[type=checkbox]")!.Id);
         Assert.NotNull(label.QuerySelector(".avatar.avatar--lg.pc"));
         Assert.Equal("Ella", label.QuerySelector("span:not(.avatar)")!.TextContent);
 
