@@ -385,7 +385,14 @@ Run to fail, implement, PASS.
 [Fact] Typed_cooked_and_past_meals_are_left_alone(); // override 3; cooked; yesterday's → absences change nothing in the batch
 [Fact] A_second_meal_in_the_slot_shrinks_the_first(); // freezer dinner empty eaters (A,B and others home); add recipe dinner [A] → freezer servings drop by A's portion, batch up
 ```
-- [ ] **Step 4: Build, verdicts, commit.** `scripts/test.sh unit`, `scripts/test.sh integration`. `git commit -m "Freezer meals give back or take portions as who's eating changes"` (+ trailer).
+- [x] **Step 4: Build, verdicts, commit.** `scripts/test.sh unit`, `scripts/test.sh integration`. `git commit -m "Freezer meals give back or take portions as who's eating changes"` (+ trailer).
+
+**Notes (Task 4, as built):**
+- `FreezerPortions.Adjust` also clamps a negative target or batch to 0 (extra unit tests `An_empty_batch_takes_nothing_more`, `It_never_goes_below_nothing`).
+- `MealServings.ReconcileFreezerAsync` / `ReconcileFreezerFromTodayAsync` load the adjustable meals tracked (so a caller's tracked entry is the same instance), lock each batch row `FOR UPDATE` in id order, then move each meal's difference with a guarded `ExecuteUpdate` (`WHERE portions >= n`, put-backs capped at 100) and save `PortionsTaken`. A batch that has been deleted is left alone. The target is who's eating's `Needed`; with an empty household that is the meal's own `PortionsTaken`, so nothing moves.
+- Call sites: `SetAbsence`/`ClearAbsence` now run in a transaction with the reconcile; Create, Delete, Choose, Skip and `SetMealEntryEaters` reconcile their slot (an explicit freezer change runs first, so its own entry is already at target); Move reconciles every slot a meal left or landed in; `UpdatePerson` (portion changed), `DeletePerson` and `MergePeople` reconcile from today, in a transaction.
+- Extra integration tests: `Removing_someone_puts_their_portion_back`, `A_smaller_portion_puts_some_back`. Dates are far-future weeks from 2041 (today or later); the past meal is in 2020.
+- Verdicts (commit `b4436b1`): `scripts/test.sh unit` launch `633679200709213648`, `scripts/test.sh integration` launch `1857400950744540572`, both `meridian.git.sut-sha` `b4436b1437b9db51d23c5fb07daec237687c4b0ae00f2e79f7c39528117f9df8`, each **RESULT: NO VERDICT** (unattributed: no `mise` Meridian project for the key). Unverified. `dotnet build Mise.slnx` 0 warnings; no proto changes (`buf lint` clean).
 
 ---
 
