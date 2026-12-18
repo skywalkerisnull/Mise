@@ -107,6 +107,9 @@ public sealed class MiseApiClient(HttpClient http)
     public Task<MealEntry> CookMealEntryAsync(string id, CancellationToken ct = default) =>
         SendAsync<MealEntry>(HttpMethod.Post, $"v1/meal-entries/{Uri.EscapeDataString(id)}:cook", new CookMealEntryRequest(), ct);
 
+    public Task<MealEntry> SkipMealEntryAsync(string id, string reason, CancellationToken ct = default) =>
+        SendAsync<MealEntry>(HttpMethod.Post, $"v1/meal-entries/{Uri.EscapeDataString(id)}:skip", new SkipMealEntryRequest { Reason = reason }, ct);
+
     public async Task<IReadOnlyList<FreezerBatch>> ListFreezerBatchesAsync(bool includeEmpty = false, CancellationToken ct = default) =>
         (await SendAsync<ListFreezerBatchesResponse>(HttpMethod.Get, "v1/freezer-batches" + (includeEmpty ? "?includeEmpty=true" : ""), null, ct)).Batches;
 
@@ -200,6 +203,10 @@ public sealed class MiseApiClient(HttpClient http)
     public Task SetShoppingItemCheckedAsync(string weekStart, string key, bool isChecked, CancellationToken ct = default) =>
         SendAsync<SetShoppingItemCheckedResponse>(HttpMethod.Post, $"v1/weeks/{Uri.EscapeDataString(weekStart)}/shopping-list:check",
             new SetShoppingItemCheckedRequest { WeekStart = weekStart, Key = key, Checked = isChecked }, ct);
+
+    public Task SetShoppingListShoppedAsync(string weekStart, bool shopped, CancellationToken ct = default) =>
+        SendAsync<SetShoppingListShoppedResponse>(HttpMethod.Post, $"v1/weeks/{Uri.EscapeDataString(weekStart)}/shopping-list:shopped",
+            new SetShoppingListShoppedRequest { WeekStart = weekStart, Shopped = shopped }, ct);
 
     private async Task<T> SendAsync<T>(HttpMethod method, string url, IMessage? body, CancellationToken ct) where T : IMessage, new()
     {

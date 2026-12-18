@@ -16,7 +16,7 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218122721_MealKindsAndTakeaway";
+    public override string LastMigrationId => "20261218124323_ShoppingWeeksAndSkip";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -123,6 +123,10 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("leftovers_of_entry_id");
 
+                b.Property<DateOnly?>("MovedFrom")
+                    .HasColumnType("date")
+                    .HasColumnName("moved_from");
+
                 b.Property<string>("Note")
                     .IsRequired()
                     .ValueGeneratedOnAdd()
@@ -131,6 +135,14 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     .HasDefaultValue("")
                     .HasColumnName("note");
 
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasDefaultValue("")
+                    .HasColumnName("reason");
+
                 b.Property<Guid?>("RecipeId")
                     .HasColumnType("uuid")
                     .HasColumnName("recipe_id");
@@ -138,6 +150,10 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("Servings")
                     .HasColumnType("integer")
                     .HasColumnName("servings");
+
+                b.Property<DateOnly>("ShoppingWeek")
+                    .HasColumnType("date")
+                    .HasColumnName("shopping_week");
 
                 b.Property<short>("Slot")
                     .HasColumnType("smallint")
@@ -167,6 +183,8 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("RecipeId");
 
+                b.HasIndex("ShoppingWeek");
+
                 b.HasIndex("TakeawayPlaceId");
 
                 b.HasIndex("Date", "Slot");
@@ -185,7 +203,7 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("ck_meal_entries_slot", "slot BETWEEN 1 AND 3");
 
-                        t.HasCheckConstraint("ck_meal_entries_status", "status BETWEEN 1 AND 2");
+                        t.HasCheckConstraint("ck_meal_entries_status", "status BETWEEN 1 AND 3");
                     });
             });
 
@@ -475,6 +493,34 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("ck_roast_timings_doneness", "doneness BETWEEN 1 AND 5");
 
                         t.HasCheckConstraint("ck_roast_timings_values", "minutes_per_kg > 0 AND minutes_per_kg <= 600 AND target_core_c BETWEEN 30 AND 100");
+                    });
+            });
+
+        modelBuilder.Entity("Mise.Server.Data.ShoppedWeekEntity", b =>
+            {
+                b.Property<DateOnly>("WeekStart")
+                    .HasColumnType("date")
+                    .HasColumnName("week_start");
+
+                b.Property<DateTimeOffset>("ShoppedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("shopped_at");
+
+                b.Property<string>("ShoppedBy")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("shopped_by");
+
+                b.Property<short>("Via")
+                    .HasColumnType("smallint")
+                    .HasColumnName("via");
+
+                b.HasKey("WeekStart");
+
+                b.ToTable("shopped_weeks", t =>
+                    {
+                        t.HasCheckConstraint("ck_shopped_weeks_via", "via BETWEEN 1 AND 2");
                     });
             });
 

@@ -313,15 +313,15 @@ Run them together with `MealPlanApiTests`: PASS.
   - `CookMealEntry`: accepts any PLANNED kind. Only RECIPE with extra makes a batch.
   - `MiseApiClient`: `Task<MealEntry> SkipMealEntryAsync(string id, string reason, CancellationToken ct = default)`, `Task SetShoppingListShoppedAsync(string weekStart, bool shopped, CancellationToken ct = default)`.
 
-- [ ] **Step 1: Proto** as above. Run `buf lint` and `buf breaking`.
-- [ ] **Step 2: Failing unit test**
+- [x] **Step 1: Proto** as above. Run `buf lint` and `buf breaking`.
+- [x] **Step 2: Failing unit test**
 ```csharp
 [Fact] public void A_meal_follows_to_its_new_week_unless_its_old_week_was_shopped();
   // AfterMove(2026-12-19, 2026-12-29, false) == 2026-12-26; AfterMove(2026-12-19, 2026-12-29, true) == 2026-12-19;
   // AfterMove(2026-12-19, 2026-12-24, false) == 2026-12-19
 ```
-- [ ] **Step 3: Implement** the entities, mapping, migration (`dotnet ef migrations add ShoppingWeeksAndSkip …`), `ShoppingWeeks`, handlers and client methods. Run the unit tests: PASS.
-- [ ] **Step 4: Integration tests**
+- [x] **Step 3: Implement** the entities, mapping, migration (`dotnet ef migrations add ShoppingWeeksAndSkip …`), `ShoppingWeeks`, handlers and client methods. Run the unit tests: PASS.
+- [x] **Step 4: Integration tests**
 ```csharp
 // ShoppingWeekApiTests
 [Fact] Entries_are_bought_for_in_their_own_week();            // shoppingWeek == FreshWeek Saturday for a Wednesday entry

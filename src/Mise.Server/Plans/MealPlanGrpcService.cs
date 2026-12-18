@@ -17,6 +17,7 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock) : 
 {
     private const short Planned = (short)MealEntryStatus.Planned;
     private const short Candidate = (short)MealEntryStatus.Candidate;
+    private const short Skipped = (short)MealEntryStatus.Skipped;
     private const short RecipeKind = (short)MealKind.Recipe;
     private const short LeftoversKind = (short)MealKind.Leftovers;
     private const int DefaultTakeawayServings = 4;
@@ -40,6 +41,8 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock) : 
         var leftovers = await LeftoversFromAsync(entries.Where(e => e.Kind == RecipeKind).Select(e => e.Id).ToList(), context.CancellationToken);
         var week = new Week { WeekStart = Weeks.ToText(start) };
         week.Entries.AddRange(entries.Select(e => ToContract(e, me, leftovers)));
+        var shopped = await db.ShoppedWeeks.AsNoTracking().FirstOrDefaultAsync(w => w.WeekStart == start, context.CancellationToken);
+        if (shopped is not null) week.ShoppedTime = Timestamp.FromDateTimeOffset(shopped.ShoppedAt);
         return new GetWeekResponse { Week = week };
     }
 
@@ -83,6 +86,7 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock) : 
             Date = date,
             Slot = (short)entry.Slot,
             Status = status,
+            ShoppingWeek = Weeks.StartOf(date),
             Kind = (short)kind,
             Note = entry.Note.Trim(),
             ExtraToFreeze = entry.ExtraToFreeze,
@@ -233,13 +237,14 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock) : 
     {
         var ct = context.CancellationToken;
         var entry = await LoadAsync(ParseId(request.Id), ct);
+        if (entry.Status == Skipped) throw RpcErrors.FailedPrecondition("That meal was skipped.");
         if (entry.Status != Planned) throw RpcErrors.FailedPrecondition("Pick an option before cooking it.");
         if (entry.Cooked) throw RpcErrors.FailedPrecondition("That meal is already marked cooked.");
-        if (entry.FreezerBatchId is not null || entry.RecipeId is null) throw RpcErrors.FailedPrecondition("Freezer meals don't need cooking.");
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         entry.Cooked = true;
-        if (entry.ExtraToFreeze > 0)
+        // Any planned meal can be had; only cooking a recipe with extra makes a freezer batch.
+        if (entry.Kind == RecipeKind && entry.ExtraToFreeze > 0)
         {
             var now = clock.GetUtcNow();
             db.FreezerBatches.Add(new FreezerBatchEntity
@@ -262,9 +267,9 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock) : 
     public override async Task<GetShoppingListResponse> GetShoppingList(GetShoppingListRequest request, ServerCallContext context)
     {
         var start = ParseWeek(request.WeekStart, "week_start");
-        var end = start.AddDays(6);
+        // By the week each meal is bought for, not its date: a meal moved out of a shopped week stays here.
         var planned = await db.MealEntries.AsNoTracking()
-            .Where(m => m.Date >= start && m.Date <= end && m.Status == Planned && m.Kind == RecipeKind && m.RecipeId != null)
+            .Where(m => m.ShoppingWeek == start && m.Status == Planned && m.Kind == RecipeKind && m.RecipeId != null)
             .Include(m => m.Recipe!).ThenInclude(r => r.Ingredients)
             .AsSplitQuery()
             .ToListAsync(context.CancellationToken);
@@ -273,7 +278,7 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock) : 
             .Where(m => m.Status == Planned && m.Kind == LeftoversKind && m.LeftoversOfEntryId != null && plannedIds.Contains(m.LeftoversOfEntryId.Value))
             .ToListAsync(context.CancellationToken);
         var servingsToBuy = ShoppingSources.ServingsToBuy(start, planned.Concat(leftovers).Select(m => new ShoppingCandidate(
-            m.Id, (MealKind)m.Kind, (MealEntryStatus)m.Status, Weeks.StartOf(m.Date), m.LeftoversOfEntryId, m.Servings, m.ExtraToFreeze)));
+            m.Id, (MealKind)m.Kind, (MealEntryStatus)m.Status, m.ShoppingWeek, m.LeftoversOfEntryId, m.Servings, m.ExtraToFreeze)));
         var ticks = await db.ShoppingChecks.AsNoTracking()
             .Where(c => c.WeekStart == start)
             .ToDictionaryAsync(c => c.ItemKey, c => c.Checked, StringComparer.Ordinal, context.CancellationToken);
@@ -288,6 +293,13 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock) : 
         }));
 
         var list = new ShoppingList { WeekStart = Weeks.ToText(start) };
+        var shopped = await db.ShoppedWeeks.AsNoTracking().FirstOrDefaultAsync(w => w.WeekStart == start, context.CancellationToken);
+        if (shopped is not null)
+        {
+            list.ShoppedTime = Timestamp.FromDateTimeOffset(shopped.ShoppedAt);
+            list.ShoppedVia = (ShoppedVia)shopped.Via;
+        }
+
         foreach (var item in items)
         {
             var itemWords = Pantry.IngredientMatch.Words(item.Name);
@@ -314,6 +326,63 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock) : 
             context.CancellationToken);
 
         return new SetShoppingItemCheckedResponse();
+    }
+
+    [Authorize(Policy = MisePolicies.Parent)]
+    public override async Task<SkipMealEntryResponse> SkipMealEntry(SkipMealEntryRequest request, ServerCallContext context)
+    {
+        var ct = context.CancellationToken;
+        var id = ParseId(request.Id);
+        var reason = request.Reason.Trim();
+        if (reason.Length > 200) throw RpcErrors.Invalid("reason", "Keep the reason to 200 characters.");
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        // Locked so leftovers can't be added to it, or it be removed, while it's being skipped.
+        var locked = await LockAsync(id, ct) ?? throw RpcErrors.NotFound("Meal");
+        if (locked.Status != Planned) throw RpcErrors.FailedPrecondition("Only planned meals can be skipped.");
+        var leftoversOn = await db.MealEntries.Where(m => m.LeftoversOfEntryId == id)
+            .OrderBy(m => m.Date).Select(m => (DateOnly?)m.Date).FirstOrDefaultAsync(ct);
+        if (leftoversOn is { } day) throw RpcErrors.FailedPrecondition(LeftoversRules.InUseMessage(day));
+
+        // A freezer meal that wasn't had goes back in the freezer, as it does when removed.
+        if (locked is { Cooked: false, FreezerBatchId: { } batchId })
+        {
+            await db.FreezerBatches.Where(b => b.Id == batchId)
+                .ExecuteUpdateAsync(u => u.SetProperty(b => b.Portions, b => Math.Min(100, b.Portions + locked.Servings)), ct);
+        }
+
+        var entry = await LoadAsync(id, ct);
+        entry.Status = Skipped;
+        entry.Reason = reason;
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return new SkipMealEntryResponse { Entry = await ContractAsync(entry, Caller(context).Subject, ct) };
+    }
+
+    [Authorize(Policy = MisePolicies.Parent)]
+    public override async Task<SetShoppingListShoppedResponse> SetShoppingListShopped(SetShoppingListShoppedRequest request, ServerCallContext context)
+    {
+        var start = ParseWeek(request.WeekStart, "week_start");
+        if (!request.Shopped)
+        {
+            await db.ShoppedWeeks.Where(w => w.WeekStart == start).ExecuteDeleteAsync(context.CancellationToken);
+            return new SetShoppingListShoppedResponse();
+        }
+
+        var via = request.Via switch
+        {
+            ShoppedVia.Unspecified or ShoppedVia.Done => (short)ShoppedVia.Done,
+            ShoppedVia.Coles => (short)ShoppedVia.Coles,
+            _ => throw RpcErrors.Invalid("via", "Say how the shopping was done."),
+        };
+        // Idempotent, and safe if two people press it at once: marking it again keeps when it was first
+        // shopped, and only records how (so the Coles extension can mark a week that was done by hand).
+        var now = clock.GetUtcNow();
+        var by = Caller(context).Subject;
+        await db.Database.ExecuteSqlAsync(
+            $"INSERT INTO shopped_weeks (week_start, via, shopped_by, shopped_at) VALUES ({start}, {via}, {by}, {now}) ON CONFLICT (week_start) DO UPDATE SET via = excluded.via",
+            context.CancellationToken);
+        return new SetShoppingListShoppedResponse();
     }
 
     /// <summary>Takes portions out of a batch, refusing (without a race) if there aren't enough left.</summary>
@@ -382,6 +451,10 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock) : 
             Cooked = e.Cooked,
             Servings = e.Servings,
             Status = (MealEntryStatus)e.Status,
+            ShoppingWeek = Weeks.ToText(e.ShoppingWeek),
+            MovedFrom = e.MovedFrom is { } movedFrom ? Weeks.ToText(movedFrom) : "",
+            Reason = e.Reason,
+            FrozenOn = e.FreezerBatch is { } batch ? Weeks.ToText(batch.FrozenOn) : "",
             VotedByMe = e.Votes.Any(v => v.VoterSubject == me),
             CreateTime = Timestamp.FromDateTimeOffset(e.CreatedAt),
         };

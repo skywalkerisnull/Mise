@@ -22,6 +22,12 @@ public sealed class MealEntryEntity
     public int ExtraToFreeze { get; set; }
     public bool Cooked { get; set; }
     public short Status { get; set; }
+    /// <summary>The Saturday of the week whose shopping list buys for this meal.</summary>
+    public DateOnly ShoppingWeek { get; set; }
+    /// <summary>The date it was on before its last move.</summary>
+    public DateOnly? MovedFrom { get; set; }
+    /// <summary>Why it was moved or skipped.</summary>
+    public string Reason { get; set; } = "";
     public string CreatedBy { get; set; } = "";
     public DateTimeOffset CreatedAt { get; set; }
     public List<MealVoteEntity> Votes { get; set; } = [];
@@ -54,6 +60,16 @@ public sealed class ShoppingCheckEntity
     /// <summary>The household's explicit tick for the week; overrides what's on hand.</summary>
     public bool Checked { get; set; } = true;
     public DateTimeOffset CheckedAt { get; set; }
+}
+
+/// <summary>A week whose shopping is done: meals moved out of it stay on its list.</summary>
+public sealed class ShoppedWeekEntity
+{
+    public DateOnly WeekStart { get; set; }
+    /// <summary>The <c>ShoppedVia</c>: 1 done, 2 Coles.</summary>
+    public short Via { get; set; }
+    public string ShoppedBy { get; set; } = "";
+    public DateTimeOffset ShoppedAt { get; set; }
 }
 
 public sealed class FreezerBatchEntity

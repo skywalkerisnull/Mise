@@ -8,6 +8,7 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
     public DbSet<MealEntryEntity> MealEntries => Set<MealEntryEntity>();
     public DbSet<MealVoteEntity> MealVotes => Set<MealVoteEntity>();
     public DbSet<ShoppingCheckEntity> ShoppingChecks => Set<ShoppingCheckEntity>();
+    public DbSet<ShoppedWeekEntity> ShoppedWeeks => Set<ShoppedWeekEntity>();
     public DbSet<FreezerBatchEntity> FreezerBatches => Set<FreezerBatchEntity>();
     public DbSet<TakeawayPlaceEntity> TakeawayPlaces => Set<TakeawayPlaceEntity>();
     public DbSet<PantryItemEntity> PantryItems => Set<PantryItemEntity>();
@@ -84,14 +85,18 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             e.Property(m => m.LeftoversOfEntryId).HasColumnName("leftovers_of_entry_id");
             e.Property(m => m.TakeawayPlaceId).HasColumnName("takeaway_place_id");
             e.Property(m => m.Note).HasColumnName("note").HasMaxLength(200).IsRequired().HasDefaultValue("");
+            e.Property(m => m.ShoppingWeek).HasColumnName("shopping_week");
+            e.Property(m => m.MovedFrom).HasColumnName("moved_from");
+            e.Property(m => m.Reason).HasColumnName("reason").HasMaxLength(200).IsRequired().HasDefaultValue("");
             e.Property(m => m.CreatedBy).HasColumnName("created_by").HasMaxLength(200).IsRequired();
             e.Property(m => m.CreatedAt).HasColumnName("created_at");
             e.HasIndex(m => new { m.Date, m.Slot });
+            e.HasIndex(m => m.ShoppingWeek);
             e.ToTable(t =>
             {
                 t.HasCheckConstraint("ck_meal_entries_servings", "servings BETWEEN 1 AND 100");
                 t.HasCheckConstraint("ck_meal_entries_slot", "slot BETWEEN 1 AND 3");
-                t.HasCheckConstraint("ck_meal_entries_status", "status BETWEEN 1 AND 2");
+                t.HasCheckConstraint("ck_meal_entries_status", "status BETWEEN 1 AND 3");
                 t.HasCheckConstraint("ck_meal_entries_extra_to_freeze", "extra_to_freeze BETWEEN 0 AND 100");
                 t.HasCheckConstraint("ck_meal_entries_kind", "kind BETWEEN 1 AND 4");
                 // Only the link matching the kind may be set. It may also be null: a deleted recipe,
@@ -213,6 +218,16 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             e.Property(c => c.ItemKey).HasColumnName("item_key").HasMaxLength(200);
             e.Property(c => c.Checked).HasColumnName("checked").HasDefaultValue(true);
             e.Property(c => c.CheckedAt).HasColumnName("checked_at");
+        });
+
+        model.Entity<ShoppedWeekEntity>(e =>
+        {
+            e.ToTable("shopped_weeks", t => t.HasCheckConstraint("ck_shopped_weeks_via", "via BETWEEN 1 AND 2"));
+            e.HasKey(w => w.WeekStart);
+            e.Property(w => w.WeekStart).HasColumnName("week_start");
+            e.Property(w => w.Via).HasColumnName("via");
+            e.Property(w => w.ShoppedBy).HasColumnName("shopped_by").HasMaxLength(200).IsRequired();
+            e.Property(w => w.ShoppedAt).HasColumnName("shopped_at");
         });
     }
 }
