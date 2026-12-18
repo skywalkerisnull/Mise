@@ -1,0 +1,15 @@
+@* The add panel's four kinds as links: each is the page URL with kind= (no JS), and under htmx re-renders the panel
+   body in place, so the day and slot stay put. *@
+<nav class="kind-picker" aria-label="What kind of meal">
+    @foreach (var (kind, label) in AddMealChoices.Kinds)
+    {
+        <a href="@Model.PageUrl(kind)" aria-current="@(kind == Model.Kind ? "true" : null)"
+           hx-get="@Model.FragmentUrl(kind)" hx-target="closest .panel-body" hx-select=".panel-body" hx-swap="outerHTML">
+            <Magnet Kind="MealText.Tone(kind)" Icon="MealText.Icon(kind)" />@label
+        </a>
+    }
+</nav>
+
+@code {
+    [Parameter, EditorRequired] public AddMealModel Model { get; set; } = null!;
+}

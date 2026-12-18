@@ -13,7 +13,7 @@ public class LayoutSweepTests(E2eFixture fixture, LayoutSweepTests.SweepRecipe r
     public static TheoryData<string> Pages =>
     [
         "/plan", "/recipes", "/recipes/new", "/recipes/{id}", "/recipes/{id}/edit", "/recipes/{id}/prep", "/cook",
-        "/pantry", "/freezer", "/takeaway", "/takeaway/new", "/shopping", "/roasts", "/roasts/new", "/more", "/denied", "/not-found",
+        "/pantry", "/freezer", "/takeaway", "/takeaway/new", "/plan/{week}/add?date={today}&slot=3", "/shopping", "/roasts", "/roasts/new", "/more", "/denied", "/not-found",
     ];
 
     private const string TouchTargets = ".btn, .btn-icon, .tabbar a, .chip--tap, .switch-tap";
@@ -66,7 +66,10 @@ public class LayoutSweepTests(E2eFixture fixture, LayoutSweepTests.SweepRecipe r
     }
 
     private async Task OpenAsync(IPage page, string path) =>
-        await page.GotoAsync(fixture.BaseUrl + path.Replace("{id}", recipe.Id, StringComparison.Ordinal));
+        await page.GotoAsync(fixture.BaseUrl + path
+            .Replace("{id}", recipe.Id, StringComparison.Ordinal)
+            .Replace("{week}", PlanUi.WeekOf(PlanUi.Today()), StringComparison.Ordinal)
+            .Replace("{today}", PlanUi.Today(), StringComparison.Ordinal));
 
     /// <summary>One recipe with a roast guide, planned for dinner today, so every page has something on it. Its
     /// ingredients are tagged so no other test's list counts them, and it comes off the plan when the sweep ends
@@ -93,7 +96,7 @@ public class LayoutSweepTests(E2eFixture fixture, LayoutSweepTests.SweepRecipe r
             Id = new Uri(page.Url).AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries)[1];
 
             await page.GotoAsync(fixture.BaseUrl + "/plan");
-            var form = page.Locator($"#d-{TodayInBrisbane()} .slot-dinner form.add-entry");
+            var form = page.Locator($"#d-{PlanUi.Today()} .slot-dinner form.add-entry");
             await form.Locator("select[name=meal]").SelectOptionAsync(new SelectOptionValue { Label = title });
             await form.Locator("button:has-text('Plan')").ClickAsync();
             await Expect(Entry(page)).ToHaveCountAsync(1);
@@ -110,11 +113,5 @@ public class LayoutSweepTests(E2eFixture fixture, LayoutSweepTests.SweepRecipe r
         }
 
         private ILocator Entry(IPage page) => page.Locator(".entry.planned", new() { HasText = title });
-
-        private static string TodayInBrisbane()
-        {
-            var zone = TimeZoneInfo.FindSystemTimeZoneById("Australia/Brisbane");
-            return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, zone).DateTime).ToString("yyyy-MM-dd");
-        }
     }
 }

@@ -1,4 +1,6 @@
+using Mise.Contracts.Plans.V1;
 using Mise.Server.Web;
+using Mise.Server.Web.Components.Ui;
 
 namespace Mise.UnitTests.Web;
 
@@ -10,4 +12,59 @@ public class MealTextTests
     [InlineData(2, "Ordered twice")]
     [InlineData(6, "Ordered 6 times")]
     public void Ordered_counts(int n, string text) => Assert.Equal(text, MealText.Ordered(n));
+
+    [Fact]
+    public void Recipe_detail_counts_leftovers_and_extra()
+    {
+        var roast = new MealEntry { Kind = MealKind.Recipe, Servings = 6 };
+        roast.Leftovers.Add(new LeftoversUse { EntryId = "l1", Date = "2026-12-21", Servings = 4 });
+        Assert.Equal("Recipe · serves 6 + 4 for Monday", MealText.Detail(roast));
+
+        var bolognese = new MealEntry { Kind = MealKind.Recipe, Servings = 5, ExtraToFreeze = 4 };
+        Assert.Equal("Recipe · serves 5, 4 extra to freeze", MealText.Detail(bolognese));
+
+        var both = new MealEntry { Kind = MealKind.Recipe, Servings = 6, ExtraToFreeze = 2 };
+        both.Leftovers.Add(new LeftoversUse { EntryId = "l2", Date = "2026-12-22", Servings = 2 });
+        both.Leftovers.Add(new LeftoversUse { EntryId = "l1", Date = "2026-12-21", Servings = 3 });
+        Assert.Equal("Recipe · serves 6 + 5 for Monday, 2 extra to freeze", MealText.Detail(both));
+    }
+
+    [Fact]
+    public void Leftovers_freezer_and_takeaway_details()
+    {
+        Assert.Equal("Leftovers from Sunday", MealText.Detail(new MealEntry { Kind = MealKind.Leftovers, LeftoversSourceDate = "2026-12-20" }));
+        Assert.Equal("Leftovers", MealText.Detail(new MealEntry { Kind = MealKind.Leftovers }));
+        Assert.Equal("Freezer · frozen 3 October", MealText.Detail(new MealEntry { Kind = MealKind.Freezer, FrozenOn = "2026-10-03" }));
+        Assert.Equal("Freezer", MealText.Detail(new MealEntry { Kind = MealKind.Freezer }));
+        Assert.Equal("Takeaway · Two large, one garlic bread", MealText.Detail(new MealEntry { Kind = MealKind.Takeaway, Note = "Two large, one garlic bread" }));
+        Assert.Equal("Takeaway", MealText.Detail(new MealEntry { Kind = MealKind.Takeaway }));
+    }
+
+    [Fact]
+    public void Every_kind_has_a_word_icon_and_tone()
+    {
+        Assert.Equal(("Recipe", IconName.Recipe, KindTone.Recipe), (MealText.Word(MealKind.Recipe), MealText.Icon(MealKind.Recipe), MealText.Tone(MealKind.Recipe)));
+        Assert.Equal(("Freezer", IconName.Freezer, KindTone.Freezer), (MealText.Word(MealKind.Freezer), MealText.Icon(MealKind.Freezer), MealText.Tone(MealKind.Freezer)));
+        Assert.Equal(("Leftovers", IconName.Leftovers, KindTone.Leftovers), (MealText.Word(MealKind.Leftovers), MealText.Icon(MealKind.Leftovers), MealText.Tone(MealKind.Leftovers)));
+        Assert.Equal(("Takeaway", IconName.Takeaway, KindTone.Takeaway), (MealText.Word(MealKind.Takeaway), MealText.Icon(MealKind.Takeaway), MealText.Tone(MealKind.Takeaway)));
+        Assert.Equal("Recipe", MealText.Word(MealKind.Unspecified));
+    }
+
+    [Fact]
+    public void Days_and_dates()
+    {
+        var friday = new DateOnly(2026, 12, 25);
+        Assert.Equal("Friday", MealText.DayName(friday));
+        Assert.Equal("Friday 25", MealText.DayAndDate(friday));
+        Assert.Equal("Friday 25 December", MealText.LongDate(friday));
+    }
+
+    [Fact]
+    public void Plan_button_names_the_choice_and_day_when_it_knows_them()
+    {
+        var friday = new DateOnly(2026, 12, 25);
+        Assert.Equal("Plan Rosso's Pizza for Friday", MealText.PlanButton(MealKind.Takeaway, "Rosso's Pizza", friday));
+        Assert.Equal("Plan it", MealText.PlanButton(MealKind.Recipe, null, friday));
+        Assert.Equal("Plan it", MealText.PlanButton(MealKind.Recipe, "Zucchini slice", null));
+    }
 }

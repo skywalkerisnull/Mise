@@ -1,0 +1,39 @@
+@page "/plan/{Week}/add"
+@attribute [Authorize(Policy = MisePolicies.Parent)]
+@inject MiseApiClient Api
+@inject TimeProvider Clock
+@inject IConfiguration Configuration
+
+@* The no-JS form of the add-meal panel: the plan with the panel rendered open in #panel-host. With JS, panel.js
+   makes it modal; the kind links and search then update it in place. *@
+<PageTitle>@(model?.Title ?? "Add a meal") · Mise</PageTitle>
+
+@if (model is not null)
+{
+    <WeekPlan Week="@model.WeekStart" />
+    <div id="panel-host"><AddMealPanel Model="model" Open="true" /></div>
+}
+
+@code {
+    [Parameter] public string? Week { get; set; }
+    [SupplyParameterFromQuery] public string? Date { get; set; }
+    [SupplyParameterFromQuery] public int? Slot { get; set; }
+    [SupplyParameterFromQuery] public string? Kind { get; set; }
+    [SupplyParameterFromQuery] public string? Q { get; set; }
+    [SupplyParameterFromQuery] public string? Pick { get; set; }
+    [SupplyParameterFromQuery] public int? Servings { get; set; }
+    [SupplyParameterFromQuery] public int? ExtraToFreeze { get; set; }
+    [SupplyParameterFromQuery] public string? Note { get; set; }
+    [SupplyParameterFromQuery] public string? Error { get; set; }
+
+    private AddMealModel? model;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var request = new AddMealRequest
+        {
+            Date = Date, Slot = Slot, Kind = Kind, Q = Q, Pick = Pick, Servings = Servings, ExtraToFreeze = ExtraToFreeze, Note = Note, Error = Error,
+        };
+        model = await AddMealModel.LoadAsync(Api, Week, request, Weeks.Today(Clock, Configuration), default);
+    }
+}

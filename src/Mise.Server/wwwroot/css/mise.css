@@ -202,6 +202,39 @@ button.row, .check-row { border: 0; font: inherit; text-align: left; width: 100%
 .kind-picker button { height: 84px; border-radius: var(--r-lg); border: 2px solid transparent; background: var(--surface); color: var(--ink);
   font: inherit; font-size: 14px; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
 .kind-picker button[aria-checked="true"] { background: var(--card); border-color: var(--outline); }
+/* The add panel's kind picker is four links (no JS: each is the page with kind=). */
+.kind-picker a { min-height: 84px; border-radius: var(--r-lg); border: 2px solid transparent; background: var(--surface); color: var(--ink);
+  font-size: 14px; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  text-decoration: none; text-align: center; min-width: 0; }
+.kind-picker a[aria-current="true"] { background: var(--card); border-color: var(--outline); }
+/* A number field with -/+ step buttons (InputStepper): label on the left, the stepper on the right. */
+.field--stepper { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--s3); }
+.field__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.stepper input.stepper__value { width: 72px; min-width: 0; min-height: 44px; padding: 0 4px; appearance: textfield; -moz-appearance: textfield; }
+.stepper input.stepper__value::-webkit-inner-spin-button, .stepper input.stepper__value::-webkit-outer-spin-button { appearance: none; margin: 0; }
+/* Choosing one row: a label.row around a visually hidden radio. */
+label.row { cursor: pointer; border: 2px solid transparent; }
+label.row:has(input:checked) { border-color: var(--outline); background: var(--card); }
+label.row:has(input:focus-visible) { outline: 3px solid var(--outline); outline-offset: 2px; }
+.row--disabled { opacity: 0.55; cursor: not-allowed; }
+label.row--disabled { cursor: not-allowed; }
+/* Which night (seven radios) and which meal (radios styled as a segmented control). */
+.night-picker { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.night { position: relative; min-height: 56px; border-radius: var(--r-md); border: 2px solid transparent; background: var(--surface);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; cursor: pointer; }
+.night__day { font-size: 12px; color: var(--muted); } .night b { font-size: 18px; font-weight: 800; }
+.night:has(input:checked) { background: var(--card); border-color: var(--outline); }
+.night:has(input:focus-visible), .segmented--radios label:has(input:focus-visible) { outline: 3px solid var(--outline); outline-offset: 2px; }
+.night input, .segmented--radios input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+.segmented--radios label { position: relative; min-height: 44px; border-radius: var(--r-sm); color: var(--muted); font-weight: 700;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.segmented--radios label:has(input:checked) { background: var(--bg); color: var(--ink); }
+/* The add-meal panel */
+.add-search { display: none; }
+.add-section { display: flex; flex-direction: column; gap: var(--s2); }
+.add-section > h2 { margin: 0; }
+.add-new { align-self: flex-start; }
+.add-actions { display: flex; flex-direction: column; gap: var(--s2); }
 
 /* Tabs */
 .tabs { display: flex; gap: var(--s1); border-bottom: 2px solid var(--border); }

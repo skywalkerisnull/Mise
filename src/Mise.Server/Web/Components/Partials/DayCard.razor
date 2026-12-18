@@ -38,7 +38,7 @@
     private KindTone? DayKind =>
         (planned.FirstOrDefault(e => e.Slot == MealSlot.Dinner) ?? planned.FirstOrDefault()) is { } e ? Kind(e) : null;
 
-    private static KindTone Kind(MealEntry e) => e.FreezerBatchId.Length > 0 ? KindTone.Freezer : KindTone.Recipe;
+    private static KindTone Kind(MealEntry e) => MealText.Tone(e.Kind);
 
     private RenderFragment SlotBody(MealSlot slot) => __builder =>
     {
@@ -56,12 +56,12 @@
                     var isCandidate = e.Status == MealEntryStatus.Candidate;
                     var kind = Kind(e);
                     <li class="@(isCandidate ? "row entry candidate" : "row entry planned")">
-                        <Magnet Icon="@(kind == KindTone.Freezer ? IconName.Freezer : IconName.Recipe)" Kind="kind" Size="UiSize.Sm" />
+                        <Magnet Icon="MealText.Icon(e.Kind)" Kind="kind" Size="UiSize.Sm" />
                         <div class="row__body">
                             <span class="row__title">
                                 @if (e.RecipeId.Length > 0) { <a href="/recipes/@e.RecipeId">@e.RecipeTitle</a> } else { @e.RecipeTitle }
                             </span>
-                            <span class="row__sub">serves @e.Servings@(e.ExtraToFreeze > 0 ? $" · +{e.ExtraToFreeze} to freeze" : "")</span>
+                            <span class="row__sub">@(e.Kind is MealKind.Recipe ? $"serves {e.Servings}{(e.ExtraToFreeze > 0 ? $" · +{e.ExtraToFreeze} to freeze" : "")}" : MealText.Detail(e))</span>
                             @if (isCandidate || e.FreezerBatchId.Length > 0 || e.Cooked)
                             {
                                 <span class="tags">

@@ -95,7 +95,7 @@ public partial class ShellJourneyTests(E2eFixture fixture)
         await page.ClickAsync("button:has-text('Save recipe')");
         await Expect(page.Locator("h1")).ToHaveTextAsync(title);
 
-        var today = TodayInBrisbane();
+        var today = PlanUi.Today();
         await page.GotoAsync(fixture.BaseUrl + "/plan");
         var form = page.Locator($"#d-{today} .slot-dinner form.add-entry");
         await form.Locator("select[name=meal]").SelectOptionAsync(new SelectOptionValue { Label = title });
@@ -190,12 +190,6 @@ public partial class ShellJourneyTests(E2eFixture fixture)
                 Assert.True(box.Height >= 44, $"{path}: a tab is {box.Height}px tall");
             }
         }
-    }
-
-    private static string TodayInBrisbane()
-    {
-        var zone = TimeZoneInfo.FindSystemTimeZoneById("Australia/Brisbane");
-        return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, zone).DateTime).ToString("yyyy-MM-dd");
     }
 
     /// <summary>The count on the sidebar's Shopping item, or 0 when it shows none.</summary>

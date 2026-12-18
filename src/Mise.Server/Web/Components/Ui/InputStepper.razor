@@ -1,0 +1,32 @@
+@* A number field with minus/plus buttons, for a value posted with its form (servings, portions). The input is the
+   value: without JavaScript the buttons do nothing and the number stays editable; panel.js makes them step it within
+   Min and Max. Compare Stepper, whose buttons each post a delta. *@
+<div class="field field--stepper">
+    <div class="field__text">
+        <label class="field__label" for="@Id">@Label</label>
+        @if (Hint is not null)
+        {
+            <span class="field__hint">@Hint</span>
+        }
+    </div>
+    <div class="stepper">
+        <IconButton Icon="IconName.Minus" Label="@DecreaseLabel" Type="button" data-step="-1" />
+        <input id="@Id" class="stepper__value input" type="number" name="@Name" value="@Value" min="@Min" max="@Max" step="1" inputmode="numeric" @attributes="Attributes" />
+        <IconButton Icon="IconName.Plus" Label="@IncreaseLabel" Type="button" data-step="1" />
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    /// <summary>The starting value; null leaves the input empty (e.g. "the recipe's own servings").</summary>
+    [Parameter] public int? Value { get; set; }
+    [Parameter] public int Min { get; set; }
+    [Parameter] public int Max { get; set; } = 100;
+    [Parameter] public string? Hint { get; set; }
+    [Parameter, EditorRequired] public string DecreaseLabel { get; set; } = "";
+    [Parameter, EditorRequired] public string IncreaseLabel { get; set; } = "";
+    /// <summary>Extra attributes for the input, e.g. placeholder.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+}

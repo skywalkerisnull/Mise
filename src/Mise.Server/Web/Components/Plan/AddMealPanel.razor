@@ -1,0 +1,150 @@
+@* Add a meal to a day and slot: Cook / Freezer / Leftovers / Takeaway. A Panel (sheet on phone, drawer on desktop),
+   rendered Open by the /plan/{week}/add page (no JS) and closed as the /plan/{week}/_add fragment that panel.js opens.
+   The kind links and the recipe search re-render parts of it under htmx; everything posts /plan/{week}/entries. *@
+<Overlay Kind="OverlayKind.Panel" Id="add-panel" Title="@Model.Title" Subtitle="@Model.Subtitle" Open="Open">
+    <div class="panel-body">
+        @if (!string.IsNullOrEmpty(Model.Error)) { <Alert Tone="AlertTone.Error">@Model.Error</Alert> }
+        <KindPicker Model="Model" />
+
+        @if (Model.Kind == MealKind.Recipe)
+        {
+            @* The search is its own GET form (no JS); its fields join it through form="add-search". *@
+            <form id="add-search" method="get" action="/plan/@Model.WeekStart/add" class="add-search">
+                @if (Model.Date is { } d) { <input type="hidden" name="date" value="@Weeks.ToText(d)" /> }
+                <input type="hidden" name="slot" value="@((int)Model.Slot)" />
+                <input type="hidden" name="kind" value="recipe" />
+            </form>
+        }
+
+        <form method="post" action="/plan/@Model.WeekStart/entries" class="form-stack add-form">
+            <AntiforgeryToken />
+            <input type="hidden" name="kind" value="@AddMealChoices.KindName(Model.Kind)" />
+            @if (Model.Date is { } date)
+            {
+                <input type="hidden" name="date" value="@Weeks.ToText(date)" />
+                <input type="hidden" name="slot" value="@((int)Model.Slot)" />
+            }
+            else
+            {
+                <NightPicker Days="Model.Days" Slot="Model.Slot" />
+            }
+
+            @switch (Model.Kind)
+            {
+                case MealKind.Recipe:
+                    <div class="field">
+                        <label class="field__label" for="add-q">Find a recipe</label>
+                        <div class="search-form">
+                            <div class="search">
+                                <Icon Name="IconName.Search" Size="18" />
+                                <input id="add-q" class="input" type="search" name="q" value="@Model.Query" form="add-search" autocomplete="off"
+                                       placeholder="@(Model.Query is null && Model.Choices.Count > 0 ? $"Search {Model.Choices.Count} recipes" : "Search recipes")"
+                                       hx-get="@Model.FragmentUrl(MealKind.Recipe)" hx-trigger="input changed delay:300ms, search"
+                                       hx-target="#meal-choices" hx-select="#meal-choices" hx-swap="outerHTML" />
+                            </div>
+                            <Button Variant="ButtonVariant.Secondary" form="add-search">Search</Button>
+                        </div>
+                    </div>
+                    @Choices("Recipes", null, Model.Choices, Model.Query is null ? "No recipes yet." : "No recipes match. Try another word.")
+                    <InputStepper Id="add-servings" Name="servings" Label="Servings" Value="Model.Servings" Min="1"
+                                  Hint="Leave as is for the recipe's servings" DecreaseLabel="Fewer servings" IncreaseLabel="More servings"
+                                  placeholder="@PickedServings" />
+                    <InputStepper Id="add-extra" Name="extraToFreeze" Label="Extra to freeze" Value="@(Model.ExtraToFreeze ?? 0)"
+                                  Hint="Cook more and freeze it" DecreaseLabel="Fewer to freeze" IncreaseLabel="More to freeze" />
+                    break;
+
+                case MealKind.Freezer:
+                    @Choices("In the freezer", null, Model.Choices, "Nothing in the freezer.")
+                    <InputStepper Id="add-servings" Name="servings" Label="Portions" Value="Model.Servings" Min="1"
+                                  Hint="Leave empty for up to 4" DecreaseLabel="Fewer portions" IncreaseLabel="More portions" />
+                    break;
+
+                case MealKind.Leftovers when Model.Date is null:
+                    <p class="muted">Choose a day first.</p>
+                    break;
+
+                case MealKind.Leftovers:
+                    <section class="add-section" aria-labelledby="add-from">
+                        <h2 id="add-from" class="t-h3">Leftovers from</h2>
+                        @Choices(null, "add-from", Model.Choices, "Nothing planned in the 3 days before to use up.")
+                        @if (Model.Unusable.Count > 0)
+                        {
+                            <h3 class="section-title">Can't use these</h3>
+                            <div class="list add-choices--disabled">
+                                @foreach (var c in Model.Unusable)
+                                {
+                                    <label class="row add-choice row--disabled">
+                                        <input type="radio" name="pick" value="@c.Pick" class="sr-only" disabled />
+                                        @Body(c)
+                                    </label>
+                                }
+                            </div>
+                        }
+                    </section>
+                    <InputStepper Id="add-servings" Name="servings" Label="Servings" Value="Model.Servings" Min="1"
+                                  DecreaseLabel="Fewer servings" IncreaseLabel="More servings" />
+                    @if (Model.Picked is { Day: not null } source)
+                    {
+                        <Alert Tone="AlertTone.Info" data-leftovers-alert>@source.Day will cook @(Model.Servings ?? LeftoversRules.DefaultServings) more so there's enough.</Alert>
+                    }
+                    break;
+
+                case MealKind.Takeaway:
+                    <section class="add-section" aria-labelledby="add-places">
+                        <h2 id="add-places" class="t-h3">Our places</h2>
+                        @if (Model.Choices.Count == 0)
+                        {
+                            <EmptyState Title="No takeaway places yet" Icon="IconName.Takeaway">
+                                <Actions><Button Href="/takeaway/new" Icon="IconName.Plus">Add a place</Button></Actions>
+                            </EmptyState>
+                        }
+                        else
+                        {
+                            @Choices(null, "add-places", Model.Choices, "")
+                            <Button Href="/takeaway/new" Variant="ButtonVariant.Ghost" Size="UiSize.Sm" Icon="IconName.Plus" class="add-new">New place</Button>
+                        }
+                    </section>
+                    <TextField Id="t-note" Name="note" Label="Note (optional)" Value="@Model.Note" maxlength="200" autocomplete="off" />
+                    break;
+            }
+
+            <div class="add-actions">
+                <Button Size="UiSize.Lg" Block="true" name="mode" value="plan" data-plan-button>@MealText.PlanButton(Model.Kind, Model.Picked?.Title, Model.Date)</Button>
+                <Button Size="UiSize.Lg" Block="true" Variant="ButtonVariant.Secondary" name="mode" value="vote">Add as an option to vote on</Button>
+            </div>
+        </form>
+    </div>
+</Overlay>
+
+@code {
+    [Parameter, EditorRequired] public AddMealModel Model { get; set; } = null!;
+    [Parameter] public bool Open { get; set; }
+
+    private string? PickedServings => Model.Picked?.Servings?.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    private RenderFragment Choices(string? label, string? labelledBy, IReadOnlyList<AddChoice> choices, string empty) => __builder =>
+    {
+        <div id="meal-choices" class="list meal-choices" role="radiogroup" aria-label="@label" aria-labelledby="@labelledBy">
+            @if (choices.Count == 0 && empty.Length > 0)
+            {
+                <p class="muted">@empty</p>
+            }
+            @foreach (var c in choices)
+            {
+                <label class="row add-choice">
+                    <input type="radio" name="pick" value="@c.Pick" class="sr-only" checked="@(c == Model.Picked)"
+                           data-plan="@MealText.PlanButton(Model.Kind, c.Title, Model.Date)" data-note="@c.Note" data-day="@c.Day"
+                           data-servings="@c.Servings" />
+                    @Body(c)
+                </label>
+            }
+        </div>
+    };
+
+    private RenderFragment Body(AddChoice c) => __builder =>
+    {
+        <Magnet Kind="MealText.Tone(Model.Kind)" Icon="MealText.Icon(Model.Kind)" Size="UiSize.Sm" />
+        <span class="row__body"><span class="row__title">@c.Title</span><span class="row__sub">@c.Sub</span></span>
+        @if (c.Warn is not null) { <Chip Variant="ChipVariant.Warn">@c.Warn</Chip> }
+    };
+}

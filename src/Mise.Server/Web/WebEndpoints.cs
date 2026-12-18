@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
@@ -68,6 +69,14 @@ internal static class WebEndpoints
     /// </summary>
     private static void MapPlanEndpoints(this WebApplication app)
     {
+        app.MapGet("/plan/{week}/_add", async (string week, [AsParameters] AddMealQuery query, HttpContext http, MiseApiClient api, CancellationToken ct) =>
+        {
+            var model = await AddMealModel.LoadAsync(api, week, query.ToRequest(), Today(http), ct);
+            return new RazorComponentResult<AddMealPanel>(new { Model = model, Open = false });
+        }).RequireAuthorization(MisePolicies.Parent);
+
+        // The add panel's form (pick = r:/f:/l:/t: + id), and the legacy meal = r:/f: field that Cook's "Plan for
+        // tonight" and the day cards still post. A refused add from the panel goes back to it with what was typed.
         app.MapPost("/plan/{week}/entries", async Task<IResult> (string week, [FromForm] AddEntryForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
         {
             var entry = new MealEntry
@@ -76,20 +85,44 @@ internal static class WebEndpoints
                 Slot = form.Slot is >= 1 and <= 3 ? (MealSlot)form.Slot : MealSlot.Unspecified,
                 Servings = form.Servings ?? 0,
                 ExtraToFreeze = form.ExtraToFreeze ?? 0,
+                Note = (form.Note ?? "").Trim(),
                 Status = form.Mode == "vote" ? MealEntryStatus.Candidate : MealEntryStatus.Planned,
             };
-            var meal = form.Meal ?? "";
-            if (meal.StartsWith("f:", StringComparison.Ordinal)) entry.FreezerBatchId = meal[2..];
-            else if (meal.StartsWith("r:", StringComparison.Ordinal)) entry.RecipeId = meal[2..];
-            if (entry.FreezerBatchId.Length > 0)
+            var picked = AddMealChoices.Apply(form.Pick ?? form.Meal, entry);
+            if (entry.Kind != MealKind.Recipe)
             {
-                entry.ExtraToFreeze = 0; // a freezer meal is already cooked
+                entry.ExtraToFreeze = 0; // only a recipe you cook can have extra to freeze
             }
 
-            return await DayActionAsync(http, api, form.Date, async () =>
+            if (form.Kind is null || IsHtmx(http))
             {
-                if (entry.RecipeId.Length + entry.FreezerBatchId.Length > 0) await api.CreateMealEntryAsync(entry, ct);
-            }, ct);
+                return await DayActionAsync(http, api, form.Date, async () =>
+                {
+                    if (picked) await api.CreateMealEntryAsync(entry, ct);
+                }, ct);
+            }
+
+            var error = picked ? await TryAsync(() => api.CreateMealEntryAsync(entry, ct)) : "Choose what to plan first.";
+            if (error is null && Weeks.TryParse(form.Date, out var date))
+            {
+                return Results.Redirect($"/plan/{Weeks.ToText(Weeks.StartOf(date))}#d-{Weeks.ToText(date)}");
+            }
+
+            var back = new List<string>();
+            void Add(string key, string? value)
+            {
+                if (!string.IsNullOrEmpty(value)) back.Add(key + "=" + Uri.EscapeDataString(value.Length > 300 ? value[..300] : value));
+            }
+
+            Add("date", form.Date);
+            Add("slot", form.Slot is >= 1 and <= 3 ? form.Slot.ToString(CultureInfo.InvariantCulture) : null);
+            Add("kind", AddMealChoices.KindName(AddMealChoices.Kind(form.Kind, form.Pick)));
+            Add("pick", form.Pick);
+            Add("servings", form.Servings?.ToString(CultureInfo.InvariantCulture));
+            Add("extraToFreeze", form.ExtraToFreeze?.ToString(CultureInfo.InvariantCulture));
+            Add("note", form.Note);
+            Add("error", error ?? "Choose a day first.");
+            return Results.Redirect($"/plan/{Uri.EscapeDataString(week)}/add?{string.Join('&', back)}");
         }).RequireAuthorization(MisePolicies.Parent);
 
         app.MapPost("/plan/entries/{id}/delete", async (string id, [FromForm] DayForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
@@ -324,11 +357,30 @@ internal static class WebEndpoints
 
     private static bool IsHtmx(HttpContext http) => http.Request.Headers.ContainsKey("HX-Request");
 
+    private static DateOnly Today(HttpContext http) =>
+        Weeks.Today(http.RequestServices.GetRequiredService<TimeProvider>(), http.RequestServices.GetRequiredService<IConfiguration>());
+
+    internal sealed class AddMealQuery
+    {
+        [FromQuery] public string? Date { get; set; }
+        [FromQuery] public int? Slot { get; set; }
+        [FromQuery] public string? Kind { get; set; }
+        [FromQuery] public string? Q { get; set; }
+        [FromQuery] public string? Pick { get; set; }
+
+        public AddMealRequest ToRequest() => new() { Date = Date, Slot = Slot, Kind = Kind, Q = Q, Pick = Pick };
+    }
+
     internal sealed class AddEntryForm
     {
         public string? Date { get; set; }
         public int Slot { get; set; }
+        public string? Kind { get; set; }
+        /// <summary>The add panel's choice: r:, f:, l: or t: and an id.</summary>
+        public string? Pick { get; set; }
+        /// <summary>The older r:/f: field (Cook's "Plan for tonight", the day cards).</summary>
         public string? Meal { get; set; }
+        public string? Note { get; set; }
         public int? Servings { get; set; }
         public int? ExtraToFreeze { get; set; }
         public string? Mode { get; set; }

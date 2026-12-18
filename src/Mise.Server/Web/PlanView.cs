@@ -89,3 +89,206 @@ public static class PlanView
 
     private static string QuantityFormatter(double q) => Recipes.QuantityFormatter.Format(q);
 }
+
+/// <summary>One row the add panel offers: <c>Pick</c> is what the form posts (<c>r:</c>, <c>f:</c>, <c>l:</c> or <c>t:</c> + id).</summary>
+/// <param name="Note">A takeaway place's usual order, pre-filled into the entry's note.</param>
+/// <param name="Warn">A warning chip, e.g. "4 months old" for a stale freezer batch.</param>
+/// <param name="Day">For leftovers: the day the source is cooked ("Tuesday").</param>
+/// <param name="Servings">For recipes: what the recipe serves, when the servings are left empty.</param>
+public sealed record AddChoice(string Pick, string Title, string Sub, string? Note = null, string? Warn = null, string? Day = null, int? Servings = null);
+
+/// <summary>What the add-meal panel offers for each kind, and how its form maps onto a <see cref="MealEntry"/>. Pure.</summary>
+public static class AddMealChoices
+{
+    /// <summary>The kinds in picker order, with the picker's word for each ("Cook" for a recipe).</summary>
+    public static readonly (MealKind Kind, string Label)[] Kinds =
+        [(MealKind.Recipe, "Cook"), (MealKind.Freezer, "Freezer"), (MealKind.Leftovers, "Leftovers"), (MealKind.Takeaway, "Takeaway")];
+
+    /// <summary>The kind named in the query (recipe, freezer, leftovers, takeaway), else the pick's, else a recipe.</summary>
+    public static MealKind Kind(string? kind, string? pick)
+    {
+        switch (kind?.Trim().ToLowerInvariant())
+        {
+            case "recipe": return MealKind.Recipe;
+            case "freezer": return MealKind.Freezer;
+            case "leftovers": return MealKind.Leftovers;
+            case "takeaway": return MealKind.Takeaway;
+        }
+
+        var probe = new MealEntry();
+        return Apply(pick, probe) ? probe.Kind : MealKind.Recipe;
+    }
+
+    public static string KindName(MealKind kind) => kind switch
+    {
+        MealKind.Freezer => "freezer",
+        MealKind.Leftovers => "leftovers",
+        MealKind.Takeaway => "takeaway",
+        _ => "recipe",
+    };
+
+    /// <summary>Sets the entry's kind and id from a pick such as <c>t:{placeId}</c>. False when it names nothing.</summary>
+    public static bool Apply(string? pick, MealEntry entry)
+    {
+        if (pick is null || pick.Length < 3 || pick[1] != ':') return false;
+        var id = pick[2..].Trim();
+        if (id.Length == 0) return false;
+        switch (pick[0])
+        {
+            case 'r': entry.Kind = MealKind.Recipe; entry.RecipeId = id; return true;
+            case 'f': entry.Kind = MealKind.Freezer; entry.FreezerBatchId = id; return true;
+            case 'l': entry.Kind = MealKind.Leftovers; entry.LeftoversOfEntryId = id; return true;
+            case 't': entry.Kind = MealKind.Takeaway; entry.TakeawayPlaceId = id; return true;
+            default: return false;
+        }
+    }
+
+    public static IReadOnlyList<AddChoice> Recipes(IEnumerable<Contracts.Recipes.V1.Recipe> recipes) =>
+        recipes.OrderBy(r => r.Title, StringComparer.OrdinalIgnoreCase)
+            .Select(r => new AddChoice("r:" + r.Id, r.Title, $"Serves {r.Servings}", Servings: r.Servings))
+            .ToList();
+
+    /// <summary>Batches with portions left, oldest first: "4 portions left · Frozen 3 October", stale ones flagged with their age.</summary>
+    public static IReadOnlyList<AddChoice> Freezer(IEnumerable<FreezerBatch> batches, DateOnly today) =>
+        batches.Where(b => b.Portions > 0)
+            .OrderBy(b => b.FrozenOn, StringComparer.Ordinal).ThenBy(b => b.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(b => new AddChoice("f:" + b.Id, b.Name, $"{PlanView.Portions(b.Portions)} left · {PlanView.Frozen(b.FrozenOn, today)}",
+                Warn: b.Stale && Weeks.TryParse(b.FrozenOn, out var frozen) ? PlanView.Age(frozen, today) : null))
+            .ToList();
+
+    /// <summary>
+    /// Meals leftovers can come from for <paramref name="date"/>: planned recipe meals 1 to 3 days earlier, latest
+    /// first. The ones that can't (recipe meals 4 to 6 days earlier, and meals that are leftovers already) come back
+    /// separately so the panel can say why.
+    /// </summary>
+    public static (IReadOnlyList<AddChoice> Usable, IReadOnlyList<AddChoice> Unusable) Leftovers(DateOnly date, IEnumerable<MealEntry> entries)
+    {
+        var usable = new List<AddChoice>();
+        var unusable = new List<AddChoice>();
+        var earlier = entries
+            .Where(e => e.Status == MealEntryStatus.Planned)
+            .Select(e => (Entry: e, Date: Weeks.TryParse(e.Date, out var d) ? d : (DateOnly?)null))
+            .Where(x => x.Date is { } d && d < date && date.DayNumber - d.DayNumber <= 6)
+            .OrderByDescending(x => x.Date).ThenBy(x => x.Entry.Slot)
+            .ToList();
+        foreach (var (entry, day) in earlier)
+        {
+            var d = day!.Value;
+            var days = date.DayNumber - d.DayNumber;
+            var when = $"{MealText.DayAndDate(d)} · ";
+            var ago = days == 1 ? "1 day earlier" : $"{days} days earlier";
+            switch (entry.Kind)
+            {
+                case MealKind.Recipe when days <= LeftoversRules.FridgeDays:
+                    usable.Add(new AddChoice("l:" + entry.Id, entry.RecipeTitle, when + ago + ", within the fridge window", Day: MealText.DayName(d)));
+                    break;
+                case MealKind.Recipe:
+                    unusable.Add(new AddChoice("l:" + entry.Id, entry.RecipeTitle, when + ago + ", past the fridge window"));
+                    break;
+                case MealKind.Leftovers:
+                    unusable.Add(new AddChoice("l:" + entry.Id, entry.RecipeTitle, when + "already leftovers"));
+                    break;
+            }
+        }
+
+        return (usable, unusable);
+    }
+
+    /// <summary>Saved places, most ordered first, each carrying its usual order.</summary>
+    public static IReadOnlyList<AddChoice> Takeaway(IEnumerable<TakeawayPlace> places) =>
+        places.OrderByDescending(p => p.OrderCount).ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(p => new AddChoice("t:" + p.Id, p.Name, MealText.Ordered(p.OrderCount), Note: p.Note))
+            .ToList();
+}
+
+/// <summary>The add panel's query (and, after a refused post, the values to put back): <c>/plan/{week}/add?…</c>.</summary>
+public sealed class AddMealRequest
+{
+    public string? Date { get; set; }
+    public int? Slot { get; set; }
+    public string? Kind { get; set; }
+    public string? Q { get; set; }
+    public string? Pick { get; set; }
+    public int? Servings { get; set; }
+    public int? ExtraToFreeze { get; set; }
+    public string? Note { get; set; }
+    public string? Error { get; set; }
+}
+
+/// <summary>Everything the add-meal panel renders. <see cref="LoadAsync"/> asks the API; the rest is pure.</summary>
+public sealed record AddMealModel(
+    string WeekStart,
+    DateOnly? Date,
+    MealSlot Slot,
+    MealKind Kind,
+    string? Query,
+    string? Pick,
+    IReadOnlyList<AddChoice> Choices,
+    IReadOnlyList<AddChoice> Unusable,
+    int? Servings,
+    int? ExtraToFreeze,
+    string? Note,
+    string? Error)
+{
+    public IReadOnlyList<DateOnly> Days => Weeks.TryParse(WeekStart, out var start) ? Weeks.Days(start).ToList() : [];
+
+    public string SlotWord => PlanView.SlotName(Slot).ToLowerInvariant();
+
+    /// <summary>"Friday dinner", or "Add a meal" before a day is chosen.</summary>
+    public string Title => Date is { } d ? $"{MealText.DayName(d)} {SlotWord}" : "Add a meal";
+
+    public string? Subtitle => Date is { } d ? MealText.LongDate(d) : null;
+
+    /// <summary>The picked choice: the one asked for, else (leftovers) the latest meal they can come from.</summary>
+    public AddChoice? Picked => Choices.FirstOrDefault(c => c.Pick == Pick) ?? (Kind == MealKind.Leftovers ? Choices.FirstOrDefault() : null);
+
+    public string PageUrl(MealKind kind, bool withQuery = false) => Url($"/plan/{WeekStart}/add", kind, withQuery);
+
+    public string FragmentUrl(MealKind kind, bool withQuery = false) => Url($"/plan/{WeekStart}/_add", kind, withQuery);
+
+    private string Url(string path, MealKind kind, bool withQuery)
+    {
+        var query = new List<string>();
+        if (Date is { } d) query.Add("date=" + Weeks.ToText(d));
+        query.Add("slot=" + (int)Slot);
+        query.Add("kind=" + AddMealChoices.KindName(kind));
+        if (withQuery && !string.IsNullOrEmpty(Query)) query.Add("q=" + Uri.EscapeDataString(Query));
+        return path + "?" + string.Join('&', query);
+    }
+
+    public static async Task<AddMealModel> LoadAsync(MiseApiClient api, string? week, AddMealRequest request, DateOnly today, CancellationToken ct)
+    {
+        DateOnly? date = Weeks.TryParse(request.Date, out var d) ? d : null;
+        var start = date is { } known ? Weeks.StartOf(known) : Weeks.StartOf(Weeks.TryParse(week, out var w) ? w : today);
+        var slot = request.Slot is >= 1 and <= 3 ? (MealSlot)request.Slot : MealSlot.Dinner;
+        var kind = AddMealChoices.Kind(request.Kind, request.Pick);
+        var query = string.IsNullOrWhiteSpace(request.Q) ? null : request.Q.Trim();
+        IReadOnlyList<AddChoice> choices = [];
+        IReadOnlyList<AddChoice> unusable = [];
+        var servings = request.Servings;
+        var note = request.Note;
+        switch (kind)
+        {
+            case MealKind.Freezer:
+                choices = AddMealChoices.Freezer(await api.ListFreezerBatchesAsync(false, ct), today);
+                break;
+            case MealKind.Leftovers when date is { } day:
+                var entries = new List<MealEntry>((await api.GetWeekAsync(Weeks.ToText(start), ct)).Entries);
+                var earliest = Weeks.StartOf(day.AddDays(-6));
+                if (earliest < start) entries.AddRange((await api.GetWeekAsync(Weeks.ToText(earliest), ct)).Entries);
+                (choices, unusable) = AddMealChoices.Leftovers(day, entries);
+                servings ??= LeftoversRules.DefaultServings;
+                break;
+            case MealKind.Takeaway:
+                choices = AddMealChoices.Takeaway(await api.ListTakeawayPlacesAsync(ct));
+                note ??= choices.FirstOrDefault(c => c.Pick == request.Pick)?.Note;
+                break;
+            case MealKind.Recipe:
+                choices = AddMealChoices.Recipes((await api.ListRecipesAsync(query, ct)).Recipes);
+                break;
+        }
+
+        return new AddMealModel(Weeks.ToText(start), date, slot, kind, query, request.Pick, choices, unusable,
+            servings, request.ExtraToFreeze, note, request.Error);
+    }
+}

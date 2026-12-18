@@ -9,6 +9,9 @@
 // - A panel rendered open inside #panel-host by a page (the no-JS form) becomes modal on load.
 // - Clicks on [data-step] buttons inside .stepper change the sibling input[type=number] by that step, within its
 //   min and max.
+// - In the add-meal panel, choosing a row (input[name=pick]) updates the "Plan …" button from its data-plan, the
+//   note (#t-note) from its data-note, the servings placeholder from its data-servings, and the leftovers line from
+//   its data-day. All of it is also right without JS after a reload; this only saves one.
 (function () {
   'use strict';
 
@@ -25,7 +28,11 @@
   function openIn(host) {
     var dialog = host && host.querySelector('dialog.panel-dialog');
     if (!dialog) return;
-    if (dialog.open && !dialog.matches(':modal')) dialog.close();
+    if (dialog.open && !dialog.matches(':modal')) {
+      // Re-opened as modal at once; the close event this queues must not remove it (see below).
+      dialog.dataset.reopening = 'true';
+      dialog.close();
+    }
     if (!dialog.open) dialog.showModal();
   }
 
@@ -42,7 +49,9 @@
   // A closed panel that was loaded into #panel-host is removed, so its ids never linger.
   document.addEventListener('close', function (event) {
     var dialog = event.target;
-    if (dialog instanceof HTMLDialogElement && dialog.parentElement && dialog.parentElement.id === 'panel-host') {
+    if (dialog instanceof HTMLDialogElement && dialog.dataset.reopening) {
+      delete dialog.dataset.reopening;
+    } else if (dialog instanceof HTMLDialogElement && dialog.parentElement && dialog.parentElement.id === 'panel-host') {
       dialog.remove();
     }
   }, true);
@@ -61,6 +70,32 @@
     input.value = String(Math.min(max, Math.max(min, current + step)));
     input.dispatchEvent(new Event('input', { bubbles: true }));
     input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+
+  function leftoversAlert(form) {
+    var alert = form.querySelector('[data-leftovers-alert] span');
+    var picked = form.querySelector('input[name=pick]:checked');
+    var servings = form.querySelector('input[name=servings]');
+    if (!alert || !picked || !picked.dataset.day) return;
+    var n = servings && servings.value !== '' ? servings.value : '4';
+    alert.textContent = picked.dataset.day + ' will cook ' + n + " more so there's enough.";
+  }
+
+  document.addEventListener('change', function (event) {
+    var input = event.target;
+    if (!(input instanceof HTMLInputElement) || !input.form) return;
+    var form = input.form;
+    if (input.name === 'pick' && input.checked) {
+      var button = form.querySelector('[data-plan-button]');
+      if (button && input.dataset.plan) button.textContent = input.dataset.plan;
+      var note = form.querySelector('#t-note');
+      if (note && input.hasAttribute('data-note')) note.value = input.dataset.note;
+      var servings = form.querySelector('input[name=servings]');
+      if (servings && input.dataset.servings) servings.placeholder = input.dataset.servings;
+      leftoversAlert(form);
+    } else if (input.name === 'servings') {
+      leftoversAlert(form);
+    }
   });
 
   function upgrade() { openIn(panelHost()); }

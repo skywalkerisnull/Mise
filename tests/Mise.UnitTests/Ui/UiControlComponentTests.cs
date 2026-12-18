@@ -294,4 +294,31 @@ public class UiControlComponentTests
             ("Head", Markup("<th>Cut</th>")), ("Body", Markup("<tr><td>Beef</td></tr>"))));
         Assert.DoesNotContain("sr-only", Classes(shown.QuerySelector("caption")!));
     }
+
+    [Fact]
+    public async Task InputStepper_is_a_labelled_number_input_with_step_buttons()
+    {
+        var root = await RenderAsync<InputStepper>(P(("Id", "a-servings"), ("Name", "servings"), ("Label", "Servings"),
+            ("Value", (int?)4), ("Min", 1), ("Hint", "Leave as is for the recipe's servings"),
+            ("DecreaseLabel", "Fewer servings"), ("IncreaseLabel", "More servings")));
+        var field = root.QuerySelector("div.field")!;
+        Assert.Equal("a-servings", field.QuerySelector("label.field__label")!.GetAttribute("for"));
+        Assert.Equal("Servings", field.QuerySelector("label.field__label")!.TextContent);
+        Assert.Equal("Leave as is for the recipe's servings", field.QuerySelector(".field__hint")!.TextContent);
+        var input = field.QuerySelector(".stepper > input.stepper__value#a-servings[type=number][name=servings]")!;
+        Assert.Equal("1", input.GetAttribute("min"));
+        Assert.Equal("100", input.GetAttribute("max"));
+        Assert.Equal("4", input.GetAttribute("value"));
+        var buttons = field.QuerySelectorAll(".stepper > button.btn-icon[type=button][data-step]");
+        Assert.Equal(2, buttons.Length);
+        Assert.Equal(("-1", "Fewer servings"), (buttons[0].GetAttribute("data-step"), buttons[0].GetAttribute("aria-label")));
+        Assert.Equal(("1", "More servings"), (buttons[1].GetAttribute("data-step"), buttons[1].GetAttribute("aria-label")));
+
+        var empty = await RenderAsync<InputStepper>(P(("Id", "x"), ("Name", "extraToFreeze"), ("Label", "Extra to freeze"),
+            ("DecreaseLabel", "Fewer to freeze"), ("IncreaseLabel", "More to freeze")));
+        var blank = empty.QuerySelector("input[type=number]")!;
+        Assert.Equal("", blank.GetAttribute("value") ?? "");
+        Assert.Equal("0", blank.GetAttribute("min"));
+        Assert.Null(empty.QuerySelector(".field__hint"));
+    }
 }

@@ -1,0 +1,50 @@
+@* The week's plan (header, week navigation and day cards), shared by /plan and the pages that open a panel over
+   it (/plan/{week}/add). Task 7 replaces it with PlanBody. *@
+@inject MiseApiClient Api
+@inject TimeProvider Clock
+@inject IConfiguration Configuration
+
+@if (week is not null)
+{
+    <PageHeader Title="@HeaderTitle">
+        <Actions>
+            <nav class="toolbar" aria-label="Weeks">
+                <IconButton Icon="IconName.ChevronLeft" Label="Previous week" Href="@($"/plan/{Weeks.ToText(Start.AddDays(-7))}")" />
+                <Button Href="@($"/plan/{Weeks.ToText(Weeks.StartOf(today))}")" Variant="ButtonVariant.Secondary" Size="UiSize.Sm">This week</Button>
+                <IconButton Icon="IconName.ChevronRight" Label="Next week" Href="@($"/plan/{Weeks.ToText(Start.AddDays(7))}")" />
+                <Button Href="@($"/shopping/{week.WeekStart}")" Icon="IconName.Cart">Shopping list</Button>
+            </nav>
+        </Actions>
+    </PageHeader>
+
+    @if (!string.IsNullOrEmpty(Error)) { <Alert Tone="AlertTone.Error">@Error</Alert> }
+
+    <div class="week">
+        @foreach (var day in days)
+        {
+            <DayCard Day="day" Today="today" />
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public string? Week { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [CascadingParameter] public HttpContext HttpContext { get; set; } = null!;
+
+    private Week? week;
+    private IReadOnlyList<DayModel> days = [];
+    private DateOnly today;
+    private string HeaderTitle => "Week of " + Start.ToString("d MMMM", System.Globalization.CultureInfo.GetCultureInfo("en-AU"));
+    private DateOnly Start => Weeks.TryParse(week?.WeekStart, out var d) ? d : Weeks.StartOf(today);
+
+    protected override async Task OnInitializedAsync()
+    {
+        today = Weeks.Today(Clock, Configuration);
+        var requested = Weeks.TryParse(Week, out var w) ? w : today;
+        var isParent = PlanView.IsParent(HttpContext.User);
+        var loaded = await Api.GetWeekAsync(Weeks.ToText(Weeks.StartOf(requested)));
+        days = PlanView.Days(loaded, await PlanView.ChoicesAsync(Api, isParent, default), isParent);
+        week = loaded;
+    }
+}

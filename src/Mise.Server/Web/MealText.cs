@@ -1,3 +1,8 @@
+using System.Globalization;
+using Mise.Contracts.Plans.V1;
+using Mise.Server.Plans;
+using Mise.Server.Web.Components.Ui;
+
 namespace Mise.Server.Web;
 
 /// <summary>
@@ -5,6 +10,8 @@ namespace Mise.Server.Web;
 /// </summary>
 public static class MealText
 {
+    private static readonly CultureInfo Au = CultureInfo.GetCultureInfo("en-AU");
+
     /// <summary>How often a takeaway place has been ordered from: "Not ordered yet", "Ordered once", "Ordered twice", "Ordered 6 times".</summary>
     public static string Ordered(int count) => count switch
     {
@@ -13,4 +20,74 @@ public static class MealText
         2 => "Ordered twice",
         _ => $"Ordered {count} times",
     };
+
+    /// <summary>The kind's colour. An unspecified kind reads as a recipe (entries made before kinds existed).</summary>
+    public static KindTone Tone(MealKind kind) => kind switch
+    {
+        MealKind.Freezer => KindTone.Freezer,
+        MealKind.Leftovers => KindTone.Leftovers,
+        MealKind.Takeaway => KindTone.Takeaway,
+        _ => KindTone.Recipe,
+    };
+
+    public static IconName Icon(MealKind kind) => kind switch
+    {
+        MealKind.Freezer => IconName.Freezer,
+        MealKind.Leftovers => IconName.Leftovers,
+        MealKind.Takeaway => IconName.Takeaway,
+        _ => IconName.Recipe,
+    };
+
+    /// <summary>"Recipe", "Freezer", "Leftovers" or "Takeaway".</summary>
+    public static string Word(MealKind kind) => kind switch
+    {
+        MealKind.Freezer => "Freezer",
+        MealKind.Leftovers => "Leftovers",
+        MealKind.Takeaway => "Takeaway",
+        _ => "Recipe",
+    };
+
+    /// <summary>"Monday".</summary>
+    public static string DayName(DateOnly date) => date.ToString("dddd", Au);
+
+    /// <summary>"Friday 25".</summary>
+    public static string DayAndDate(DateOnly date) => date.ToString("dddd d", Au);
+
+    /// <summary>"Friday 25 December".</summary>
+    public static string LongDate(DateOnly date) => date.ToString("dddd d MMMM", Au);
+
+    /// <summary>
+    /// The line under a meal's title: "Recipe · serves 6 + 4 for Monday, 2 extra to freeze", "Leftovers from Sunday",
+    /// "Freezer · frozen 3 October", "Takeaway · Two large, one garlic bread".
+    /// </summary>
+    public static string Detail(MealEntry entry)
+    {
+        switch (entry.Kind)
+        {
+            case MealKind.Leftovers:
+                return Weeks.TryParse(entry.LeftoversSourceDate, out var source) ? $"Leftovers from {DayName(source)}" : "Leftovers";
+            case MealKind.Freezer:
+                return Weeks.TryParse(entry.FrozenOn, out var frozen) ? $"Freezer · frozen {frozen.ToString("d MMMM", Au)}" : "Freezer";
+            case MealKind.Takeaway:
+                return entry.Note.Length > 0 ? $"Takeaway · {entry.Note}" : "Takeaway";
+            default:
+                var text = $"Recipe · serves {entry.Servings}";
+                var leftovers = entry.Leftovers.Sum(l => l.Servings);
+                if (leftovers > 0)
+                {
+                    var first = entry.Leftovers
+                        .Select(l => Weeks.TryParse(l.Date, out var d) ? d : (DateOnly?)null)
+                        .Where(d => d is not null)
+                        .Min();
+                    text += first is { } day ? $" + {leftovers} for {DayName(day)}" : $" + {leftovers} for leftovers";
+                }
+
+                if (entry.ExtraToFreeze > 0) text += $", {entry.ExtraToFreeze} extra to freeze";
+                return text;
+        }
+    }
+
+    /// <summary>The add panel's main button: "Plan Rosso's Pizza for Friday" once the choice and day are known, else "Plan it".</summary>
+    public static string PlanButton(MealKind kind, string? choiceTitle, DateOnly? date) =>
+        !string.IsNullOrWhiteSpace(choiceTitle) && date is { } d ? $"Plan {choiceTitle} for {DayName(d)}" : "Plan it";
 }
