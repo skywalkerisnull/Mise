@@ -1,0 +1,74 @@
+@* The person form: name and age, role, portion, allergies and dislikes. Foods are comma-separated text with the
+   current ones shown as chips above (plan Call 12: per-chip remove buttons would need several submit buttons, and
+   Enter would press the first). Posts to /people/save; under htmx the #people list comes back and closes the panel,
+   or this panel again with the field messages. *@
+<form method="post" action="/people/save" hx-post="/people/save" hx-target="#people" hx-swap="outerHTML" class="form-stack person-form">
+    <AntiforgeryToken />
+    <input type="hidden" name="id" value="@Person.Id" />
+    <div class="person-form__name">
+        <TextField Id="p-name" Name="name" Label="Name" Value="@Person.Name" Error="@FieldError("name")" required maxlength="40" autocomplete="off" />
+        <TextField Id="p-age" Name="age" Label="Age" Type="number" Value="@(Person.Age > 0 ? Person.Age.ToString(System.Globalization.CultureInfo.InvariantCulture) : null)"
+                   Error="@FieldError("age")" min="0" max="120" inputmode="numeric" class="t-num" />
+    </div>
+    <fieldset class="fieldset" aria-describedby="p-role-hint">
+        <legend class="field__label" id="p-role">Role</legend>
+        <div class="segmented segmented--radios">
+            <label><input type="radio" name="role" value="2" checked="@(Person.Role == HouseholdRole.Child)" required />Child</label>
+            <label><input type="radio" name="role" value="1" checked="@(Person.Role == HouseholdRole.Parent)" />Parent</label>
+        </div>
+        <p class="field__hint" id="p-role-hint">Describes them and sets their usual portion. What they can change comes from their sign-in.</p>
+        @if (FieldError("role") is { } roleError) { <p class="field__error" id="p-role-error" role="alert">@roleError</p> }
+    </fieldset>
+    <fieldset class="fieldset" aria-describedby="p-portion-hint">
+        <legend class="field__label" id="p-portion">Portion</legend>
+        <div class="segmented segmented--radios">
+            @foreach (var (value, text) in Portions)
+            {
+                <label><input type="radio" name="portion" value="@value.ToString(System.Globalization.CultureInfo.InvariantCulture)" checked="@(Person.Portion == value)" />@text</label>
+            }
+        </div>
+        <p class="field__hint" id="p-portion-hint">@PeopleText.PortionHint(Person.Portion)</p>
+        @if (FieldError("portion") is { } portionError) { <p class="field__error" id="p-portion-error" role="alert">@portionError</p> }
+    </fieldset>
+    @if (Person.Allergies.Count > 0)
+    {
+        <span class="person-foods">@foreach (var food in Person.Allergies) { <Chip Variant="ChipVariant.Danger">@PeopleText.AllergyChip(food)</Chip> }</span>
+    }
+    <TextField Id="p-allergies" Name="allergies" Label="Allergies" Value="@string.Join(", ", Person.Allergies)"
+               Hint="Separate with commas, e.g. peanuts, sesame" Error="@FieldError("allergies")" autocomplete="off" maxlength="900" />
+    @if (Person.Dislikes.Count > 0)
+    {
+        <span class="person-foods">@foreach (var food in Person.Dislikes) { <Chip>@PeopleText.DislikeChip(food)</Chip> }</span>
+    }
+    <TextField Id="p-dislikes" Name="dislikes" Label="Dislikes" Value="@string.Join(", ", Person.Dislikes)"
+               Hint="Separate with commas, e.g. mushrooms, olives" Error="@FieldError("dislikes")" autocomplete="off" maxlength="900" />
+    <Alert>Allergies show as warnings on recipes and plans: "Contains peanuts — Ella is allergic."</Alert>
+    <Button Size="UiSize.Lg" Block="true">@(IsNew ? "Save person" : $"Save {SavedName}")</Button>
+</form>
+@if (Open)
+{
+    <Button Href="/people" Variant="ButtonVariant.Secondary" Size="UiSize.Lg" Block="true">Cancel</Button>
+}
+else
+{
+    <form method="dialog"><Button Variant="ButtonVariant.Secondary" Size="UiSize.Lg" Block="true">Cancel</Button></form>
+}
+
+@code {
+    private static readonly (double Value, string Text)[] Portions = [(0.5, "½"), (0.75, "¾"), (1, "1"), (1.5, "1½")];
+
+    /// <summary>The person being edited, or a new one (empty Id), carrying any unsaved values after an error.</summary>
+    [Parameter, EditorRequired] public Person Person { get; set; } = new();
+    /// <summary>The name as stored, for "Save {name}" while the typed name is refused.</summary>
+    [Parameter] public string? StoredName { get; set; }
+    /// <summary>Field errors keyed by proto field name (name, role, portion, age, allergies, dislikes).</summary>
+    [Parameter] public IReadOnlyDictionary<string, string>? Errors { get; set; }
+    /// <summary>Rendered on the no-JS page: Cancel goes back to /people instead of closing the dialog.</summary>
+    [Parameter] public bool Open { get; set; }
+
+    private bool IsNew => string.IsNullOrEmpty(Person.Id);
+
+    private string SavedName => string.IsNullOrWhiteSpace(StoredName) ? Person.Name : StoredName;
+
+    private string? FieldError(string field) => Errors is not null && Errors.TryGetValue(field, out var e) ? e : null;
+}

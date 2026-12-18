@@ -5,10 +5,13 @@ using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Mise.Contracts.Cooking.V1;
+using Mise.Contracts.Household.V1;
 using Mise.Contracts.Pantry.V1;
 using Mise.Contracts.Plans.V1;
 using Mise.Server.Auth;
+using Mise.Server.Household;
 using Mise.Server.Plans;
+using Mise.Server.Web.Components.Household;
 using Mise.Server.Web.Components.Partials;
 using Mise.Server.Web.Components.Plan;
 
@@ -265,6 +268,7 @@ internal static class WebEndpoints
         }).RequireAuthorization(MisePolicies.Parent);
 
         app.MapTakeawayEndpoints();
+        app.MapPeopleEndpoints();
 
         app.MapPost("/pantry", async ([FromForm] PantryForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
             await PantryActionAsync(http, api, () => api.CreatePantryItemAsync(new PantryItem
@@ -399,6 +403,140 @@ internal static class WebEndpoints
         }).RequireAuthorization(MisePolicies.Parent);
     }
 
+    /// <summary>
+    /// People. The add/edit panel is a page without JS (/people/new, /people/{id}/edit) and a fragment under htmx
+    /// (/people/_edit), as the takeaway places do. Save, remove and merge go back to /people (under htmx: the #people
+    /// list, which closes the panel); unlink and link go back to the person's panel. A refusal comes back in the panel.
+    /// All parent-only; the API re-checks.
+    /// </summary>
+    private static void MapPeopleEndpoints(this WebApplication app)
+    {
+        app.MapGet("/people/_edit", async Task<IResult> (string? id, MiseApiClient api, CancellationToken ct) =>
+        {
+            var people = await api.ListPeopleAsync(ct);
+            var person = string.IsNullOrEmpty(id) ? new Person() : people.FirstOrDefault(p => p.Id == id);
+            if (person is null) return Results.NotFound();
+            return new RazorComponentResult<PersonEditPanel>(new { Person = person, People = people });
+        }).RequireAuthorization(MisePolicies.Parent);
+
+        app.MapPost("/people/save", async Task<IResult> ([FromForm] PersonSaveForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
+        {
+            var person = new Person { Id = form.Id ?? "" };
+            PersonFormValues.Apply(person, form.Name ?? "", form.Role ?? "", form.Portion ?? "", form.Age ?? "", form.Allergies ?? "", form.Dislikes ?? "");
+            var toSave = person.Clone();
+            if (toSave.Portion == 0 && toSave.Role != HouseholdRole.Unspecified)
+            {
+                toSave.Portion = (double)PeopleRules.DefaultPortion(toSave.Role);
+            }
+
+            IReadOnlyDictionary<string, string> fields = new Dictionary<string, string>();
+            string? error = null;
+            try
+            {
+                if (toSave.Id.Length == 0) await api.CreatePersonAsync(toSave, ct);
+                else await api.UpdatePersonAsync(toSave, ct);
+            }
+            catch (ApiValidationException e)
+            {
+                fields = e.Fields;
+                if (!fields.Keys.Any(k => PersonFields.Contains(k))) error = e.Fields.Count > 0 ? string.Join(" ", e.Fields.Values) : e.Message;
+            }
+            catch (MiseApiClient.ApiNotFoundException)
+            {
+                return await PeopleListAsync(http, api, NoLongerThere, ct);
+            }
+
+            if (fields.Count == 0 && error is null) return await PeopleListAsync(http, api, null, ct);
+            if (IsHtmx(http))
+            {
+                var people = await api.ListPeopleAsync(ct);
+                var saved = people.FirstOrDefault(p => p.Id == person.Id);
+                CopyOutputs(saved, person);
+                http.Response.Headers["HX-Retarget"] = "#panel-host";
+                http.Response.Headers["HX-Reswap"] = "innerHTML";
+                return new RazorComponentResult<PersonEditPanel>(new { Person = person, Saved = saved, People = people, Errors = fields, Error = error });
+            }
+
+            var query = new List<string>();
+            void Add(string key, string? value)
+            {
+                if (!string.IsNullOrEmpty(value)) query.Add(key + "=" + Uri.EscapeDataString(value.Length > 500 ? value[..500] : value));
+            }
+
+            Add("name", person.Name);
+            Add("role", person.Role == HouseholdRole.Unspecified ? null : ((int)person.Role).ToString(CultureInfo.InvariantCulture));
+            Add("portion", person.Portion == 0 ? null : person.Portion.ToString(CultureInfo.InvariantCulture));
+            Add("age", form.Age?.Trim());
+            Add("allergies", string.Join(", ", person.Allergies));
+            Add("dislikes", string.Join(", ", person.Dislikes));
+            foreach (var field in PersonFields) Add(field + "Error", fields.GetValueOrDefault(field));
+            Add("error", error);
+            var page = person.Id.Length == 0 ? "/people/new" : $"/people/{Uri.EscapeDataString(person.Id)}/edit";
+            return Results.Redirect(page + "?" + string.Join('&', query));
+        }).RequireAuthorization(MisePolicies.Parent);
+
+        app.MapPost("/people/{id}/delete", async (string id, HttpContext http, MiseApiClient api, CancellationToken ct) =>
+        {
+            var error = await TryAsync(() => api.DeletePersonAsync(id, ct));
+            return error is null ? await PeopleListAsync(http, api, null, ct) : await PersonPanelAsync(http, api, id, error, ct);
+        }).RequireAuthorization(MisePolicies.Parent);
+
+        app.MapPost("/people/{id}/unlink", async (string id, HttpContext http, MiseApiClient api, CancellationToken ct) =>
+            await PersonPanelAsync(http, api, id, await TryAsync(() => api.UnlinkPersonAsync(id, ct)), ct))
+            .RequireAuthorization(MisePolicies.Parent);
+
+        app.MapPost("/people/{id}/link", async (string id, [FromForm] LinkForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
+        {
+            var error = string.IsNullOrEmpty(form.From)
+                ? "Choose who to move the sign-in from."
+                : await TryAsync(() => api.LinkPersonAsync(id, form.From, ct));
+            return await PersonPanelAsync(http, api, id, error, ct);
+        }).RequireAuthorization(MisePolicies.Parent);
+
+        // "Merge into…": the person whose panel this is ({id}) is removed and folded into Other, which is kept.
+        app.MapPost("/people/{id}/merge", async (string id, [FromForm] MergeForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
+        {
+            var error = form.Confirm != "yes" ? "Tick the box to confirm the merge."
+                : string.IsNullOrEmpty(form.Other) ? "Choose who to merge them into."
+                : await TryAsync(() => api.MergePeopleAsync(form.Other, id, ct));
+            return error is null ? await PeopleListAsync(http, api, null, ct) : await PersonPanelAsync(http, api, id, error, ct);
+        }).RequireAuthorization(MisePolicies.Parent);
+    }
+
+    private const string NoLongerThere = "That's no longer there: someone else may have changed it.";
+
+    /// <summary>The proto fields the person form shows messages under.</summary>
+    private static readonly string[] PersonFields = ["name", "role", "portion", "age", "allergies", "dislikes"];
+
+    /// <summary>Carries the output-only fields (sign-in, colour) of the stored person onto the typed one.</summary>
+    private static void CopyOutputs(Person? from, Person to)
+    {
+        if (from is null) return;
+        to.AvatarColour = from.AvatarColour;
+        to.SignedIn = from.SignedIn;
+        to.SignInName = from.SignInName;
+        to.IsMe = from.IsMe;
+        to.ClaimableByName = from.ClaimableByName;
+    }
+
+    private static async Task<IResult> PeopleListAsync(HttpContext http, MiseApiClient api, string? error, CancellationToken ct)
+    {
+        if (!IsHtmx(http)) return Results.Redirect("/people" + ErrorQuery(error));
+        return new RazorComponentResult<PeopleList>(new { People = await api.ListPeopleAsync(ct), IsParent = PlanView.IsParent(http.User), Error = error });
+    }
+
+    /// <summary>Back to a person's panel: the edit page without JS, or the panel fragment (re-read) under htmx.</summary>
+    private static async Task<IResult> PersonPanelAsync(HttpContext http, MiseApiClient api, string id, string? error, CancellationToken ct)
+    {
+        if (!IsHtmx(http)) return Results.Redirect($"/people/{Uri.EscapeDataString(id)}/edit{ErrorQuery(error)}");
+        var people = await api.ListPeopleAsync(ct);
+        var person = people.FirstOrDefault(p => p.Id == id);
+        if (person is null) return await PeopleListAsync(http, api, NoLongerThere, ct);
+        http.Response.Headers["HX-Retarget"] = "#panel-host";
+        http.Response.Headers["HX-Reswap"] = "innerHTML";
+        return new RazorComponentResult<PersonEditPanel>(new { Person = person, People = people, Error = error });
+    }
+
     private static async Task<IResult> TakeawayListAsync(HttpContext http, MiseApiClient api, string? error, CancellationToken ct)
     {
         if (!IsHtmx(http)) return Results.Redirect("/takeaway" + ErrorQuery(error));
@@ -519,6 +657,28 @@ internal static class WebEndpoints
         public string? Name { get; set; }
         public string? MenuUrl { get; set; }
         public string? Note { get; set; }
+    }
+
+    internal sealed class PersonSaveForm
+    {
+        public string? Id { get; set; }
+        public string? Name { get; set; }
+        public string? Role { get; set; }
+        public string? Portion { get; set; }
+        public string? Age { get; set; }
+        public string? Allergies { get; set; }
+        public string? Dislikes { get; set; }
+    }
+
+    internal sealed class LinkForm
+    {
+        public string? From { get; set; }
+    }
+
+    internal sealed class MergeForm
+    {
+        public string? Other { get; set; }
+        public string? Confirm { get; set; }
     }
 
     internal sealed class PantryForm

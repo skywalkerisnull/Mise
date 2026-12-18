@@ -1,0 +1,59 @@
+@* The household as a table (desktop): person, role, portion, allergies, dislikes and, for parents, an Edit button
+   that opens the edit panel. The foot sums the portions. *@
+<Table Caption="People in the household" class="people-table">
+    <Head>
+        <th scope="col">Person</th>
+        <th scope="col">Role</th>
+        <th scope="col">Portion</th>
+        <th scope="col">Allergies</th>
+        <th scope="col">Dislikes</th>
+        @if (IsParent) { <th scope="col"><span class="sr-only">Actions</span></th> }
+    </Head>
+    <Body>
+        @foreach (var p in People)
+        {
+            var editing = p.Id == EditingId;
+            <tr class="@(editing ? "table__row--selected" : null)" aria-current="@(editing ? "true" : null)">
+                <td><span class="person-cell"><Avatar Name="@p.Name" Colour="p.AvatarColour" /><b>@p.Name</b></span></td>
+                <td>@PeopleText.RoleText(p)</td>
+                <td><span class="t-num">@PeopleText.Portion(p.Portion)</span></td>
+                <td>@Foods(p.Allergies, true)</td>
+                <td>@Foods(p.Dislikes, false)</td>
+                @if (IsParent)
+                {
+                    <td class="people-table__actions">
+                        <Button Href="@PeopleList.EditHref(p)" Variant="ButtonVariant.Ghost" Size="UiSize.Sm" aria-label="@($"Edit {p.Name}")"
+                                data-panel hx-get="@PeopleList.FragmentHref(p)" hx-target="#panel-host" hx-swap="innerHTML">Edit</Button>
+                    </td>
+                }
+            </tr>
+        }
+    </Body>
+    <Foot>
+        <tr><td colspan="@(IsParent ? 6 : 5)" class="muted">@PeopleText.Summary(People)</td></tr>
+    </Foot>
+</Table>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<Person> People { get; set; } = [];
+    [Parameter] public bool IsParent { get; set; }
+    [Parameter] public string? EditingId { get; set; }
+
+    private static RenderFragment Foods(IReadOnlyList<string> foods, bool allergy) =>
+        @<text>
+            @if (foods.Count == 0)
+            {
+                <span class="muted">None</span>
+            }
+            else
+            {
+                <span class="person-foods">
+                    @foreach (var food in foods)
+                    {
+                        if (allergy) { <Chip Variant="ChipVariant.Danger">@PeopleText.AllergyChip(food)</Chip> }
+                        else { <Chip>@PeopleText.DislikeChip(food)</Chip> }
+                    }
+                </span>
+            }
+        </text>;
+}

@@ -1,0 +1,31 @@
+@* Add or edit a person: a Panel (sheet on phone, drawer on desktop). Rendered Open inside #panel-host by the
+   /people/new and /people/{id}/edit pages (no JS), and closed as the /people/_edit fragment that panel.js opens.
+   The sign-in section shows for parents on edit only. *@
+<Overlay Kind="OverlayKind.Panel" Id="person-panel" Title="@(IsNew ? "Add person" : $"Edit {Stored.Name}")" Open="Open">
+    <div class="panel-body">
+        @if (Error is not null) { <Alert Tone="AlertTone.Error">@Error</Alert> }
+        <PersonForm Person="Person" StoredName="@Stored.Name" Errors="Errors" Open="Open" />
+        @if (IsParent && !IsNew)
+        {
+            <PersonSignIn Person="Stored" People="People" />
+        }
+    </div>
+</Overlay>
+
+@code {
+    /// <summary>The person with the form's values: as stored, or as typed after a refused save. Empty Id for a new one.</summary>
+    [Parameter, EditorRequired] public Person Person { get; set; } = new();
+    /// <summary>The person as stored, when <see cref="Person"/> carries typed values; defaults to it.</summary>
+    [Parameter] public Person? Saved { get; set; }
+    /// <summary>Everyone in the household, for Link and Merge.</summary>
+    [Parameter] public IReadOnlyList<Person> People { get; set; } = [];
+    [Parameter] public IReadOnlyDictionary<string, string>? Errors { get; set; }
+    /// <summary>An error that belongs to no one field (a refused link, merge or remove).</summary>
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public bool Open { get; set; }
+    [Parameter] public bool IsParent { get; set; } = true;
+
+    private bool IsNew => string.IsNullOrEmpty(Person.Id);
+
+    private Person Stored => Saved ?? Person;
+}

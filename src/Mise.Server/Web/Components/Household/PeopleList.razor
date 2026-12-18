@@ -1,0 +1,63 @@
+@* The household (#people): phone rows and the desktop table in one markup, the fragment htmx swaps in after a save,
+   remove or merge. data-closes-panel: panel.js closes the open panel when this is swapped. Parents get links into
+   the edit panel; children see the same list without them. *@
+<div id="people" class="people" data-closes-panel>
+    @if (Error is not null) { <Alert Tone="AlertTone.Error">@Error</Alert> }
+    @if (People.Count == 0)
+    {
+        <p class="muted only-phone">@PeopleText.Summary(People)</p>
+        <p class="muted only-desktop">@PeopleText.Summary(People)</p>
+    }
+    else
+    {
+        <p class="muted only-phone">Who's eating sets how much we cook. @PeopleText.Summary(People)</p>
+        <p class="muted only-desktop people__intro">Who's eating sets how much we cook. Allergies warn on any recipe or plan that contains them; dislikes are a gentle note.</p>
+        <section class="list only-phone" aria-label="People in the household">
+            @foreach (var p in People)
+            {
+                if (IsParent)
+                {
+                    <a class="row person-row" href="@EditHref(p)" data-panel hx-get="@FragmentHref(p)" hx-target="#panel-host" hx-swap="innerHTML">
+                        @RowContent(p)
+                        <span class="row__chev"><Icon Name="IconName.ChevronRight" /></span>
+                    </a>
+                }
+                else
+                {
+                    <div class="row person-row">@RowContent(p)</div>
+                }
+            }
+        </section>
+        <Card Variant="CardVariant.Plain" Tag="div" class="only-desktop people__table">
+            <PeopleTable People="People" IsParent="IsParent" EditingId="@EditingId" />
+        </Card>
+        <Alert class="only-phone">Allergies show as warnings on recipes and plans. Dislikes show as a gentle note.</Alert>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<Person> People { get; set; } = [];
+    [Parameter] public bool IsParent { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public string? EditingId { get; set; }
+
+    internal static string EditHref(Person p) => $"/people/{Uri.EscapeDataString(p.Id)}/edit";
+
+    internal static string FragmentHref(Person p) => $"/people/_edit?id={Uri.EscapeDataString(p.Id)}";
+
+    private static RenderFragment RowContent(Person p) =>
+        @<text>
+            <Avatar Name="@p.Name" Colour="p.AvatarColour" Large="true" />
+            <span class="row__body">
+                <span class="row__title">@p.Name</span>
+                <span class="row__sub">@PeopleText.RowSub(p)</span>
+                @if (p.Allergies.Count + p.Dislikes.Count > 0)
+                {
+                    <span class="person-foods">
+                        @foreach (var food in p.Allergies) { <Chip Variant="ChipVariant.Danger">@PeopleText.AllergyChip(food)</Chip> }
+                        @foreach (var food in p.Dislikes) { <Chip>@PeopleText.DislikeChip(food)</Chip> }
+                    </span>
+                }
+            </span>
+        </text>;
+}

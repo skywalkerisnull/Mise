@@ -21,7 +21,7 @@ public class AppNavTests
     public void Sidebar_lists_the_pages_that_exist()
     {
         Assert.Equal(
-            ["Plan", "Recipes", "What can we make", "Shopping", "Pantry", "Freezer", "Takeaway places", "Roast guides"],
+            ["Plan", "Recipes", "What can we make", "Shopping", "Pantry", "Freezer", "Takeaway places", "People", "Roast guides"],
             AppNav.Sidebar(isParent: true).Select(i => i.Text));
     }
 
@@ -44,13 +44,32 @@ public class AppNavTests
     }
 
     [Fact]
+    public void People_come_after_takeaway_places_for_everyone()
+    {
+        foreach (var isParent in new[] { true, false })
+        {
+            var sidebar = AppNav.Sidebar(isParent).Select(i => i.Text).ToList();
+            Assert.Equal(sidebar.IndexOf("Takeaway places") + 1, sidebar.IndexOf("People"));
+            var more = AppNav.More(isParent).Select(i => i.Text).ToList();
+            Assert.Equal(more.IndexOf("Takeaway places") + 1, more.IndexOf("People"));
+        }
+
+        var item = AppNav.Sidebar(false).Single(i => i.Text == "People");
+        Assert.Equal("/people", item.Href);
+        Assert.Equal(IconName.People, item.Icon);
+        var moreTab = AppNav.Tabs.Single(t => t.Text == "More");
+        Assert.True(AppNav.IsActive(moreTab, "/people"));
+        Assert.True(AppNav.IsActive(moreTab, "/people/x/edit"));
+    }
+
+    [Fact]
     public void Roast_guides_are_for_parents_only()
     {
         Assert.Contains(AppNav.Sidebar(true), i => i.Text == "Roast guides");
         Assert.DoesNotContain(AppNav.Sidebar(false), i => i.Text == "Roast guides");
         Assert.Contains(AppNav.More(true), i => i.Text == "Roast guides");
         Assert.DoesNotContain(AppNav.More(false), i => i.Text == "Roast guides");
-        Assert.Equal(["Pantry", "Freezer", "Takeaway places"], AppNav.More(false).Select(i => i.Text));
+        Assert.Equal(["Pantry", "Freezer", "Takeaway places", "People"], AppNav.More(false).Select(i => i.Text));
     }
 
     [Theory]

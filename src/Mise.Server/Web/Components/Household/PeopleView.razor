@@ -1,0 +1,26 @@
+@* The /people page body, shared by /people and the /people/new and /people/{id}/edit pages behind the panel: the
+   header (back to More on phone; "Add person" in the toolbar on desktop), the #people list and, on phone, the
+   "Add person" button under it. Children get the list only. *@
+<PageHeader Title="People" BackHref="/more" BackLabel="Back to More">
+    <Actions>
+        @if (IsParent)
+        {
+            <Button Href="/people/new" Icon="IconName.Plus" class="only-desktop"
+                    data-panel hx-get="/people/_edit" hx-target="#panel-host" hx-swap="innerHTML">Add person</Button>
+        }
+    </Actions>
+</PageHeader>
+<PeopleList People="People" IsParent="IsParent" Error="@Error" EditingId="@EditingId" />
+@if (IsParent)
+{
+    <Button Href="/people/new" Size="UiSize.Lg" Block="true" Icon="IconName.Plus" class="only-phone"
+            data-panel hx-get="/people/_edit" hx-target="#panel-host" hx-swap="innerHTML">Add person</Button>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<Person> People { get; set; } = [];
+    [Parameter] public bool IsParent { get; set; }
+    [Parameter] public string? Error { get; set; }
+    /// <summary>The person whose panel is open over the list (highlighted in the desktop table).</summary>
+    [Parameter] public string? EditingId { get; set; }
+}

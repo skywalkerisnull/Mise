@@ -167,6 +167,9 @@ message Person {
   bool is_me = 11;
   // When the person was added. Output only.
   google.protobuf.Timestamp create_time = 12;
+  // Whether, while they have no sign-in, the first sign-in with their first name is linked to them. False once a
+  // parent unlinks them or moves their sign-in to someone else. Output only.
+  bool claimable_by_name = 13;
 }
 
 message ListPeopleRequest {}

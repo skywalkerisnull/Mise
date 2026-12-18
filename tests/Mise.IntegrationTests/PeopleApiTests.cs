@@ -161,10 +161,12 @@ public class PeopleApiTests(MiseFixture fixture)
         var name = $"Ivo{Tag()}";
         var client = await fixture.ApiClientAsync("parent", name);
         var first = await ClaimAsync(client);
+        Assert.True(Flag(first, "claimableByName"));
 
         var unlinked = await ReadAsync(await parent.PostAsJsonAsync($"/v1/people/{Text(first, "id")}:unlink", new { }, Ct));
         Assert.False(Flag(unlinked, "signedIn"));
         Assert.Equal("", Text(unlinked, "signInName"));
+        Assert.False(Flag(unlinked, "claimableByName"));
 
         var second = await ClaimAsync(client);
         Assert.NotEqual(Text(first, "id"), Text(second, "id"));

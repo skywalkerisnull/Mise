@@ -1,0 +1,72 @@
+@* A person's sign-in (parents, edit only): who it is and Unlink, or how they get one (by first name, or moved here
+   from another person with Link); then Merge into another person and Remove. Neither of those last two is offered
+   for your own person: the API refuses it ("You can't remove yourself."). Unlink and Link come back to this panel;
+   Merge and Remove go back to the list. *@
+<section class="person-sign-in form-stack" aria-labelledby="p-sign-in">
+    <h3 class="t-h3" id="p-sign-in">Sign-in</h3>
+    @if (Person.SignedIn)
+    {
+        <p>Signed in as <b>@Person.SignInName</b></p>
+        <form method="post" action="@Action("unlink")" hx-post="@Action("unlink")" hx-target="#panel-host" hx-swap="innerHTML">
+            <AntiforgeryToken />
+            <Button Variant="ButtonVariant.Secondary" Block="true">Unlink sign-in</Button>
+        </form>
+        <p class="t-small muted">They stay in the household. Signing in again won't link them by name: move a sign-in here instead.</p>
+    }
+    else
+    {
+        @if (Person.ClaimableByName)
+        {
+            <p>Not linked yet. Whoever signs in first with the first name <b>@First</b> is linked automatically.</p>
+        }
+        else
+        {
+            <p>Not linked. Signing in as @First won't link them by name now: move a sign-in here instead.</p>
+        }
+        @if (SignedInOthers.Count > 0)
+        {
+            <form method="post" action="@Action("link")" hx-post="@Action("link")" hx-target="#panel-host" hx-swap="innerHTML" class="form-stack">
+                <AntiforgeryToken />
+                <SelectField Id="p-link-from" Name="from" Label="Move a sign-in here from"
+                             Options="@SignedInOthers.Select(p => new SelectOption(p.Id, $"{p.Name} (signed in as {p.SignInName})")).ToList()" />
+                <Button Variant="ButtonVariant.Secondary" Block="true">Link</Button>
+            </form>
+        }
+    }
+    @if (!Person.IsMe && Others.Count > 0)
+    {
+        <form method="post" action="@Action("merge")" hx-post="@Action("merge")" hx-target="#people" hx-swap="outerHTML" class="form-stack">
+            <AntiforgeryToken />
+            <SelectField Id="p-merge-into" Name="other" Label="Merge into…"
+                         Options="@Others.Select(p => new SelectOption(p.Id, p.Name)).ToList()" />
+            <label class="check-label">
+                <input type="checkbox" name="confirm" value="yes" class="sr-only" required />
+                <span class="check" aria-hidden="true"><Icon Name="IconName.Check" Size="16" /></span>
+                @Person.Name will be removed and their meals, absences and votes moved
+            </label>
+            <Button Variant="ButtonVariant.Danger" Block="true">Merge</Button>
+        </form>
+    }
+    @if (!Person.IsMe)
+    {
+        <form method="post" action="@Action("delete")" hx-post="@Action("delete")" hx-target="#people" hx-swap="outerHTML" class="form-stack">
+            <AntiforgeryToken />
+            <Button Variant="ButtonVariant.DangerSecondary" Block="true" Icon="IconName.Trash">Remove @Person.Name</Button>
+        </form>
+    }
+</section>
+
+@code {
+    /// <summary>The person as stored (sign-in fields are output only).</summary>
+    [Parameter, EditorRequired] public Person Person { get; set; } = new();
+    /// <summary>Everyone in the household, for Link and Merge.</summary>
+    [Parameter] public IReadOnlyList<Person> People { get; set; } = [];
+
+    private string First => Mise.Server.Household.PersonClaims.FirstWord(Person.Name);
+
+    private IReadOnlyList<Person> Others => People.Where(p => p.Id != Person.Id).ToList();
+
+    private IReadOnlyList<Person> SignedInOthers => Others.Where(p => p.SignedIn).ToList();
+
+    private string Action(string verb) => $"/people/{Uri.EscapeDataString(Person.Id)}/{verb}";
+}

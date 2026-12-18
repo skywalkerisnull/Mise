@@ -1,12 +1,13 @@
-@* A data table with a caption (screen-reader only unless ShowCaption). Head holds the header cells; Body the rows.
-   Mark a row selected with class="table__row--selected". *@
-<table @attributes="RootAttributes"><caption class="@CaptionClass">@Caption</caption><thead><tr>@Head</tr></thead><tbody>@Body</tbody></table>
+@* A data table with a caption (screen-reader only unless ShowCaption). Head holds the header cells; Body the rows;
+   Foot (optional) the tfoot rows. Mark a row selected with class="table__row--selected". *@
+<table @attributes="RootAttributes"><caption class="@CaptionClass">@Caption</caption><thead><tr>@Head</tr></thead><tbody>@Body</tbody>@if (Foot is not null){<tfoot>@Foot</tfoot>}</table>
 
 @code {
     [Parameter, EditorRequired] public string Caption { get; set; } = "";
     [Parameter] public bool ShowCaption { get; set; }
     [Parameter, EditorRequired] public RenderFragment? Head { get; set; }
     [Parameter, EditorRequired] public RenderFragment? Body { get; set; }
+    [Parameter] public RenderFragment? Foot { get; set; }
     [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
 
     private IReadOnlyDictionary<string, object> RootAttributes => Css.Attrs("table", Attributes);

@@ -1,0 +1,58 @@
+@page "/people/new"
+@page "/people/{Id}/edit"
+@attribute [Authorize(Policy = MisePolicies.Parent)]
+@inject MiseApiClient Api
+@inject NavigationManager Navigation
+
+@* The no-JS form of the add/edit panel: the People page with the panel rendered open in #panel-host. A refused plain
+   post comes back here with the typed values and errors in the query (see WebEndpoints' /people/save). *@
+<PageTitle>@(Id is null ? "Add person" : "Edit person") · Mise</PageTitle>
+
+@if (people is not null && person is not null)
+{
+    <PeopleView People="people" IsParent="true" EditingId="@Id" />
+    <div id="panel-host"><PersonEditPanel Person="person" Saved="saved" People="people" Errors="errors" Error="@Error" Open="true" /></div>
+}
+
+@code {
+    [Parameter] public string? Id { get; set; }
+    [SupplyParameterFromQuery] public string? Error { get; set; }
+    [SupplyParameterFromQuery] public string? Name { get; set; }
+    [SupplyParameterFromQuery] public string? Role { get; set; }
+    [SupplyParameterFromQuery] public string? Portion { get; set; }
+    [SupplyParameterFromQuery] public string? Age { get; set; }
+    [SupplyParameterFromQuery] public string? Allergies { get; set; }
+    [SupplyParameterFromQuery] public string? Dislikes { get; set; }
+    [SupplyParameterFromQuery] public string? NameError { get; set; }
+    [SupplyParameterFromQuery] public string? RoleError { get; set; }
+    [SupplyParameterFromQuery] public string? PortionError { get; set; }
+    [SupplyParameterFromQuery] public string? AgeError { get; set; }
+    [SupplyParameterFromQuery] public string? AllergiesError { get; set; }
+    [SupplyParameterFromQuery] public string? DislikesError { get; set; }
+
+    private IReadOnlyList<Person>? people;
+    private Person? person;
+    private Person? saved;
+    private Dictionary<string, string> errors = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        people = await Api.ListPeopleAsync();
+        saved = Id is null ? null : people.FirstOrDefault(p => p.Id == Id);
+        if (Id is not null && saved is null)
+        {
+            Navigation.NavigateTo("/people?error=" + Uri.EscapeDataString("That's no longer there: someone else may have changed it."));
+            return;
+        }
+
+        var form = saved?.Clone() ?? new Person();
+        PersonFormValues.Apply(form, Name, Role, Portion, Age, Allergies, Dislikes);
+        if (NameError is not null) errors["name"] = NameError;
+        if (RoleError is not null) errors["role"] = RoleError;
+        if (PortionError is not null) errors["portion"] = PortionError;
+        if (AgeError is not null) errors["age"] = AgeError;
+        if (AllergiesError is not null) errors["allergies"] = AllergiesError;
+        if (DislikesError is not null) errors["dislikes"] = DislikesError;
+        person = form;
+    }
+}

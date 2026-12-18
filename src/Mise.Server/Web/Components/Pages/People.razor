@@ -1,0 +1,24 @@
+@page "/people"
+@inject MiseApiClient Api
+
+<PageTitle>People · Mise</PageTitle>
+
+@if (people is not null)
+{
+    <PeopleView People="people" IsParent="isParent" Error="@Error" />
+}
+<div id="panel-host"></div>
+
+@code {
+    [CascadingParameter] public HttpContext HttpContext { get; set; } = null!;
+    [SupplyParameterFromQuery] public string? Error { get; set; }
+
+    private IReadOnlyList<Person>? people;
+    private bool isParent;
+
+    protected override async Task OnInitializedAsync()
+    {
+        isParent = SignedIn.IsParent(HttpContext.User);
+        people = await Api.ListPeopleAsync();
+    }
+}
