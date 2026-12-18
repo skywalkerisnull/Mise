@@ -472,9 +472,9 @@ Run to fail, implement, PASS.
 - Screens (match `m-people`, `m-person-edit`, `d-people`): phone `h1` "People" with back to More; intro `p.muted` from `Summary`; `section.list[aria-label="People in the household"]` of `a.row` (large avatar in the person's colour, title, `RowSub`, food chips, chevron); `Alert Info` "Allergies show as warnings on recipes and plans. Dislikes show as a gentle note."; "Add person" primary button (parents). Desktop: toolbar `h1` + "Add person"; the `Table` with Person / Role / Portion / Allergies / Dislikes / sr-only Actions and "Edit" ghost buttons (`aria-label="Edit {name}"`), `tfoot` with the summary. Edit panel: "Edit {name}" (or "Add person"), Name (+ Age on the same row), Role `Segmented` Child/Parent with hint "Describes them and sets their usual portion. What they can change comes from their sign-in.", Portion `Segmented` ½ ¾ 1 1½ with `PortionHint`, Allergies and Dislikes text fields (hint "Separate with commas, e.g. peanuts, sesame") with the current chips above, `Alert Info` "Allergies show as warnings on recipes and plans: \"Contains peanuts — Ella is allergic.\"", "Save {name}" / Cancel. `PersonSignIn` (edit only): signed in → "Signed in as {sign_in_name}" + "Unlink sign-in"; not → "Not linked yet. Whoever signs in first with the first name {first} is linked automatically." (only while claimable), a `SelectField` "Move a sign-in here from" (people with a sign-in) + "Link"; and "Merge into…" (`SelectField` of others, confirm checkbox "{name} will be removed and their meals, absences and votes moved", danger "Merge"), "Remove {name}" (as the takeaway delete confirms). Children: the list only, no Add/Edit.
 - `AppNav`: `People` (`/people`, `IconName.People`) after Takeaway places in both sidebars and both More lists; the More tab covers `/people`.
 
-- [ ] **Step 1: Unit tests** — `PeopleTextTests` (each string above, including `Summary` for 0, 1, 4 and 12 people and "3¼"), `PeopleComponentTests` (a child's render has no "Add person" and no Edit links; the row sub and chips for the sample household; the edit panel shows the sign-in section only for parents and only on edit), `AppNavTests` (People in sidebar and More for both roles; More active on `/people/x/edit`). Run to fail.
-- [ ] **Step 2: Implement** `PeopleText`, components, pages, endpoints, nav, CSS. PASS.
-- [ ] **Step 3: E2E**
+- [x] **Step 1: Unit tests** — `PeopleTextTests` (each string above, including `Summary` for 0, 1, 4 and 12 people and "3¼"), `PeopleComponentTests` (a child's render has no "Add person" and no Edit links; the row sub and chips for the sample household; the edit panel shows the sign-in section only for parents and only on edit), `AppNavTests` (People in sidebar and More for both roles; More active on `/people/x/edit`). Run to fail.
+- [x] **Step 2: Implement** `PeopleText`, components, pages, endpoints, nav, CSS. PASS.
+- [x] **Step 3: E2E**
 
 ```csharp
 // PeopleJourneyTests
@@ -485,7 +485,19 @@ Run to fail, implement, PASS.
 [Fact] Children_see_people_but_cannot_edit();                      // "kid-…" sees the list, no Add; GET /people/new → Denied
 ```
 Add `/people` and `/people/new` to `LayoutSweepTests` (phone and 1280).
-- [ ] **Step 4: Build, verdicts, commit.** `scripts/test.sh unit`, `scripts/test.sh e2e`. `git commit -m "People screens: list, edit panel, sign-in link, unlink and merge"` (+ trailer).
+- [x] **Step 4: Build, verdicts, commit.** `scripts/test.sh unit`, `scripts/test.sh e2e`. `git commit -m "People screens: list, edit panel, sign-in link, unlink and merge"` (+ trailer).
+
+**Notes (Task 6, as built):**
+- **Correction: `Person.claimable_by_name = 13`** (output only, additive) was added. The panel must say "whoever signs in first with the first name … is linked automatically" only while that is true, and the API had no way to say so after an unlink. So `Person` now uses 1–13; phases 4–5 start at 14. `buf lint` and `buf breaking` (against a `git archive main` export) are clean. `PeopleApiTests.An_unlinked_person_is_not_claimed_by_name_again` pins it.
+- Extra component `Household/PeopleView.razor` (the page body: header, `#people`, the phone "Add person" button), shared by `/people` and the edit pages, as `TakeawayPlaces` is. `PeopleList` renders `#people[data-closes-panel]`: the phone rows (`.only-phone`) and `PeopleTable` in a plain card (`.only-desktop`). `Ui/Table` gained an optional `Foot`.
+- Role and Portion are radios styled as `segmented--radios` (as `DaySlotPicker` does), not the `Segmented` component, which renders submit buttons. A new person starts with neither ticked: leaving the portion unset saves the role's usual portion (`PeopleRules.DefaultPortion`); the hint says so.
+- Form text is parsed by `PersonFormValues` (unit-tested): foods split on commas, semicolons or new lines; an age that is not a number is sent as -1 so the API's age message comes back.
+- Save is "Save {name}" when editing and "Save person" when adding. Cancel is a link to `/people` on the no-JS page and a `method=dialog` form under htmx, outside the save form.
+- Unlink and Link return to the person's panel (re-read), not the list, so the new sign-in state shows at once; Save, Merge and Remove return to the list. A refusal from any of them comes back in the panel.
+- **Merge direction:** "Merge into…" on X's panel keeps the chosen person and removes X (`MergePeople(id = chosen, other_id = X)`), matching the confirmation "X will be removed and their meals, absences and votes moved". Without the confirm tick it says "Tick the box to confirm the merge.". Merge and Remove are not offered on your own person (the API refuses both).
+- The desktop intro copy follows `d-people` ("…Allergies warn on any recipe or plan that contains them; dislikes are a gentle note."); the phone intro is "Who's eating sets how much we cook. " + `Summary`. Desktop's highlighted row (`table__row--selected`, `aria-current`) is the one being edited on the no-JS page.
+- E2E: `A_bad_portion_or_duplicate_name_shows_the_message` runs both paths (theory) and changes a radio's value to 0.6 in the page so the server is the gate tested. The People e2e tests were written after the screens, so they were not seen failing first.
+- Verdicts (commit `623f6a6`): `scripts/test.sh unit` launch `1263380731999900958`, `scripts/test.sh integration` launch `1859566445780556730`, `scripts/test.sh e2e` launch `4365421093179858013`, all `meridian.git.sut-sha` `623f6a6981ff52e7e539dc8159d89cde5c24318001424477f1d1f7d66031f0ad`, each **RESULT: NO VERDICT** (unattributed: no `mise` Meridian project for the key). Unverified. `dotnet build Mise.slnx` 0 warnings.
 
 ---
 
