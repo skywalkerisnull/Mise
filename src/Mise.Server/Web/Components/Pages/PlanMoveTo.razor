@@ -1,0 +1,32 @@
+@page "/plan/entries/{Id}/move-to"
+@attribute [Authorize(Policy = MisePolicies.Parent)]
+@inject MiseApiClient Api
+@inject TimeProvider Clock
+@inject IConfiguration Configuration
+@inject NavigationManager Nav
+
+@* The no-JS form of "Move to…": the plan with the panel rendered open in #panel-host. *@
+<PageTitle>@(model?.Title ?? "Move") · Mise</PageTitle>
+
+@if (model is not null)
+{
+    <PlanPage Week="@model.WeekStart" />
+    <div id="panel-host"><MoveToPanel Model="model" Open="true" /></div>
+}
+
+@code {
+    [Parameter] public string? Id { get; set; }
+    [SupplyParameterFromQuery] public string? Week { get; set; }
+    [SupplyParameterFromQuery] public string? On { get; set; }
+    [SupplyParameterFromQuery] public string? Date { get; set; }
+    [SupplyParameterFromQuery] public int? Slot { get; set; }
+
+    private MoveToModel? model;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var today = Weeks.Today(Clock, Configuration);
+        model = await MoveToModel.LoadAsync(Api, Id ?? "", Week, On, Date, Slot, today, default);
+        if (model is null) Nav.NavigateTo(PlanPanels.Gone(Week, today));
+    }
+}

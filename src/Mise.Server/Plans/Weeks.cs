@@ -18,10 +18,13 @@ public static class Weeks
     public static string ToText(DateOnly date) => date.ToString(Format, CultureInfo.InvariantCulture);
 
     /// <summary>Today in the household's time zone (config Mise:TimeZone, default Australia/Brisbane).</summary>
-    public static DateOnly Today(TimeProvider clock, IConfiguration configuration)
+    public static DateOnly Today(TimeProvider clock, IConfiguration configuration) => LocalDate(clock.GetUtcNow(), configuration);
+
+    /// <summary>The household's date at <paramref name="instant"/> (config Mise:TimeZone, default Australia/Brisbane).</summary>
+    public static DateOnly LocalDate(DateTimeOffset instant, IConfiguration configuration)
     {
         var zoneId = configuration["Mise:TimeZone"] ?? "Australia/Brisbane";
         var zone = TimeZoneInfo.TryFindSystemTimeZoneById(zoneId, out var found) ? found : TimeZoneInfo.Utc;
-        return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), zone).DateTime);
+        return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(instant, zone).DateTime);
     }
 }

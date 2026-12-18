@@ -1,4 +1,5 @@
-@* The morning after (parents): did last night's dinner happen? "Yes, we did" marks it had. *@
+@* The morning after (parents): did last night's dinner happen? "Yes, we did" marks it had; "Didn't happen"
+   opens the panel to move, turn into leftovers or skip it. *@
 <section class="card card--plain morning" aria-labelledby="ask-title">
     <div class="morning__head">
         <Magnet Icon="MealText.Icon(Entry.Kind)" Kind="MealText.Tone(Entry.Kind)" Size="UiSize.Lg" />
@@ -17,6 +18,8 @@
     }
     <PlanForm Action="@($"/plan/entries/{Entry.Id}/had")" Date="Model.Today" class="morning__actions">
         <Button Icon="IconName.Check">Yes, we did</Button>
+        <Button Href="@PlanLinks.DidntHappen(Model.WeekStart, Entry.Id)" Variant="ButtonVariant.Secondary"
+                data-panel hx-get="@PlanLinks.DidntHappenFragment(Model.WeekStart, Entry.Id)" hx-target="#panel-host" hx-swap="innerHTML">Didn't happen</Button>
     </PlanForm>
 </section>
 

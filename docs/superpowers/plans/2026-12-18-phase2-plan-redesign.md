@@ -676,15 +676,15 @@ Update `ShellJourneyTests`, `KitchenJourneyTests` and `LayoutSweepTests.SweepRec
   - `MoveToPanel` (desktop "Move to…" fallback, also linked as "Move" from the day panel): title "Move {title}", a day `NightPicker` covering the whole week of `week` (state from that week), a slot `Segmented` (`slot`), and a "Swap with what's there" `Switch` (`swap`). Submit "Move it". No reason.
   - Shopping (parents): when not shopped, `Button Secondary Block` "Done shopping" in a form posting `shopped=true`, with hint "Meals moved to another week after this stay on this list." When shopped, `Alert Success` "Shopped {dddd d MMMM}." with a `Button Ghost Sm` "Not done yet" (`shopped=false`).
 
-- [ ] **Step 1: Failing unit tests**
+- [x] **Step 1: Failing unit tests**
 ```csharp
 // MoveTextTests (sample week, today Mon 21)
 [Fact] Nights_start_after_the_meal_or_today_and_say_what_is_there(); // roast Sun 20 → Mon "Tonight", Tue "Swap", Wed "Swap", Thu "Vote", Fri "Free", Sat 26 "Free", Sun 27 "Free"
 [Fact] Titles_and_buttons_use_the_short_name();                       // "Sunday's roast didn't happen"; "Move roast to Thursday 24"; "Swap roast and bolognese"
 [Fact] Consequences_cover_leftovers_freshness_shopping_and_votes();   // Thu: leftovers info "Monday's Leftovers: … depend on this meal. They'll move to Friday 25 too.", Warn "That's 4 days later…", "Already on this week's shopping…" when shopped, "Thursday's vote closes."
 ```
-- [ ] **Step 2: Implement** `NightPicker`, `MoveText`, the panels, pages, endpoints, the Shopping changes and the entry points (morning prompt "Didn't happen", day panel "Move" and "Didn't happen"). Run the unit tests: PASS.
-- [ ] **Step 3: E2E** (390×844, far-future weeks; "today" is real, so pick dates in the future week. The nights then start at entry date + 1.)
+- [x] **Step 2: Implement** `NightPicker`, `MoveText`, the panels, pages, endpoints, the Shopping changes and the entry points (morning prompt "Didn't happen", day panel "Move" and "Didn't happen"). Run the unit tests: PASS.
+- [x] **Step 3: E2E** (390×844, far-future weeks; "today" is real, so pick dates in the future week. The nights then start at entry date + 1.)
 ```csharp
 // DidntHappenJourneyTests
 [Fact] Moving_a_meal_that_did_not_happen_with_htmx();               // Sun roast + Mon leftovers; day sheet → Didn't happen → Move, Thu → alerts show; Move roast to Thursday → tiles: Thu roast, Fri leftovers
@@ -695,8 +695,20 @@ Update `ShellJourneyTests`, `KitchenJourneyTests` and `LayoutSweepTests.SweepRec
 [Fact] Done_shopping_keeps_moved_meals_on_the_bought_list();         // Done shopping (htmx) → alert; move a meal to next week via Move to… (JS off) → still on this week's list, not next week's; Not done yet → button back
 [Fact] Children_cannot_open_didnt_happen();                          // child GET /plan/entries/{id}/didnt-happen → denied page; no Move/Didn't happen in the day sheet
 ```
-- [ ] **Step 4: Run** `dotnet test tests/Mise.EndToEndTests --filter "FullyQualifiedName~DidntHappenJourneyTests|FullyQualifiedName~PlanJourneyTests"`: PASS. Add `"/plan/entries/{entry}/didnt-happen"` to the sweep (SweepRecipe exposes its entry id): PASS.
-- [ ] **Step 5: Build, verdicts, commit**: `scripts/test.sh unit` and `scripts/test.sh e2e`. `git commit -m "Didn't happen: move, swap, turn into leftovers, skip; Done shopping"` (+ trailer).
+- [x] **Step 4: Run** `dotnet test tests/Mise.EndToEndTests --filter "FullyQualifiedName~DidntHappenJourneyTests|FullyQualifiedName~PlanJourneyTests"`: PASS. Add `"/plan/entries/{entry}/didnt-happen"` to the sweep (SweepRecipe exposes its entry id): PASS.
+- [x] **Step 5: Build, verdicts, commit**: `scripts/test.sh unit` and `scripts/test.sh e2e`. `git commit -m "Didn't happen: move, swap, turn into leftovers, skip; Done shopping"` (+ trailer).
+
+**Notes (Task 8, as built):**
+- `MoveText.Consequences` takes `(e, to, leftovers, weekShopped, closesVote)`: the planned signature had no way to know whether `to` holds a vote, and `swapWith`/`today` were unused. Only recipe meals are bought, so only they get the freshness warning and the shopping lines (a freezer meal or takeaway has neither). `MoveText.Nights` gains an optional `movingId` so the meal's own leftovers don't make their night a "Swap" (they move along with it), and `MoveText.Week` gives the whole-week nights for "Move to…".
+- The panels' models are `DidntHappenModel` and `MoveToModel` in `Web/MovePanels.cs` (pure `Build`, plus `LoadAsync`). An entry is looked for in `?week=` and then the week before (Saturday's morning prompt asks about Friday). A meal that is gone (or not planned) redirects to the plan with "That meal is no longer planned…".
+- Task 6 already had a `NightPicker` (day + slot for the add panel). It is renamed `DaySlotPicker`; the new `NightPicker` is the one this task specifies. Both sit in `fieldset.night-picker` around a `div.night-grid` (four nights across on a phone, seven from 30rem). Its radios are `required` only in "Move to…", since the didn't-happen GET form can also choose "Skip it".
+- "Show what changes" is inside `<noscript>`: with htmx a change already re-renders the panel body.
+- The swap card names both meals in full (as the render does) and says the other meal goes to "the next night with no dinner" when the old night has passed. The render's "Choose another night for the bolognese" link is not built.
+- "Turn into leftovers" offers only nights up to 3 days after the meal (fridge rule); past that it says it's too late. Leftovers servings are left to the server's default (4). "Skip it" on a meal its leftovers come from shows why it can't ("remove them first") instead of a button.
+- "Move to…": the day sheet's "Move" opens it for the meal's week; "Earlier week" / "Later week" browse (`?on=`). The swap choice is a `check-label` checkbox, not the `Switch` component (that is a submit button for its own form). Changing the slot doesn't refresh the night states (they describe the meal's slot until reloaded).
+- The day sheet shows "Move" for every planned meal and "Didn't happen" for those not yet had; the morning prompt adds "Didn't happen" beside "Yes, we did".
+- Done shopping lives inside `ShoppingListView` (`#shopping-list`) so the htmx post swaps it in place. Children see the "Shopped …" line but no buttons. `Weeks.LocalDate` turns the shopped time into the household's date.
+- Added component tests beyond the plan (`Ui/DidntHappenPanelTests.cs`: move/vote consequences, swap card, leftovers/skip, Move to…, Done shopping) and entry-point assertions in `PlanComponentTests`. The e2e skip test plans a second meal in its week, because a week holding only skipped meals shows the empty state rather than tiles.
 
 ---
 

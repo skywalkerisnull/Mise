@@ -82,6 +82,13 @@
                             <Button Variant="ButtonVariant.Secondary" Icon="IconName.Check">@(e.ExtraToFreeze > 0 ? "Cooked & froze" : "Cooked")</Button>
                         </PlanForm>
                     }
+                    <Button Href="@PlanLinks.MoveTo(Model.WeekStart, e.Id)" Variant="ButtonVariant.Secondary" Icon="IconName.Calendar"
+                            data-panel hx-get="@PlanLinks.MoveToFragment(Model.WeekStart, e.Id)" hx-target="#panel-host" hx-swap="innerHTML">Move</Button>
+                    @if (!e.Cooked)
+                    {
+                        <Button Href="@PlanLinks.DidntHappen(Model.WeekStart, e.Id)" Variant="ButtonVariant.Ghost"
+                                data-panel hx-get="@PlanLinks.DidntHappenFragment(Model.WeekStart, e.Id)" hx-target="#panel-host" hx-swap="innerHTML">Didn't happen</Button>
+                    }
                     <PlanForm Action="@($"/plan/entries/{e.Id}/delete")" Date="Model.Day.Date">
                         <Button Variant="ButtonVariant.Ghost" Icon="IconName.Trash">Remove</Button>
                     </PlanForm>

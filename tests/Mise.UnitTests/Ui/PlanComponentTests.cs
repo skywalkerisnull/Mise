@@ -212,6 +212,10 @@ public class PlanComponentTests
         Assert.Equal("#plan", form.GetAttribute("hx-target"));
         Assert.Equal("2026-12-21", form.QuerySelector("input[name=date]")!.GetAttribute("value"));
         Assert.Equal("Yes, we did", form.QuerySelector("button")!.TextContent.Trim());
+        var didnt = form.QuerySelectorAll("a.btn.btn--secondary").Single(a => a.TextContent.Trim() == "Didn't happen");
+        Assert.Equal("/plan/entries/roast/didnt-happen?week=2026-12-19", didnt.GetAttribute("href"));
+        Assert.Equal("/plan/entries/_didnt-happen?id=roast&week=2026-12-19", didnt.GetAttribute("hx-get"));
+        Assert.Equal("#panel-host", didnt.GetAttribute("hx-target"));
         Assert.Equal("Monday 21", root.QuerySelector(".tonight .tonight__label")!.TextContent.Split(" · ")[1]);
     }
 
@@ -239,6 +243,8 @@ public class PlanComponentTests
         Assert.Equal("2026-12-20", cook.QuerySelector("input[name=date]")!.GetAttribute("value"));
         Assert.Equal("#plan", cook.GetAttribute("hx-target"));
         Assert.Equal("Remove", roast.QuerySelector("form[action='/plan/entries/roast/delete'] button")!.TextContent.Trim());
+        Assert.Equal("Move", roast.QuerySelector("a[href='/plan/entries/roast/move-to?week=2026-12-19']")!.TextContent.Trim());
+        Assert.Equal("Didn't happen", roast.QuerySelector("a[href='/plan/entries/roast/didnt-happen?week=2026-12-19']")!.TextContent.Trim());
 
         Assert.Equal("Monday's leftovers come from this meal: Leftovers: Rolled rib eye roast for 4.", dialog.QuerySelector(".alert.alert--info")!.TextContent.Trim());
         var addLunch = dialog.QuerySelectorAll("a").Single(a => a.TextContent.Trim() == "Add lunch");
@@ -246,6 +252,7 @@ public class PlanComponentTests
 
         var child = await RenderDayAsync(DayPanelModel.From(Model(isParent: false), new DateOnly(2026, 12, 20), new Dictionary<string, string>()));
         Assert.Empty(child.QuerySelectorAll("form[method=post]"));
+        Assert.Empty(child.QuerySelectorAll("a[href*='/move-to'], a[href*='/didnt-happen']"));
         Assert.DoesNotContain(child.QuerySelectorAll("a"), a => a.TextContent.Trim().StartsWith("Add", StringComparison.Ordinal));
     }
 

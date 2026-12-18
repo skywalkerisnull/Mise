@@ -94,6 +94,14 @@ public static class PlanLinks
 
     public static string AddFragment(string weekStart, DateOnly date, MealSlot slot) => $"/plan/{weekStart}/_add?date={Weeks.ToText(date)}&slot={(int)slot}";
 
+    public static string DidntHappen(string weekStart, string entryId) => $"/plan/entries/{Uri.EscapeDataString(entryId)}/didnt-happen?week={weekStart}";
+
+    public static string DidntHappenFragment(string weekStart, string entryId) => $"/plan/entries/_didnt-happen?id={Uri.EscapeDataString(entryId)}&week={weekStart}";
+
+    public static string MoveTo(string weekStart, string entryId) => $"/plan/entries/{Uri.EscapeDataString(entryId)}/move-to?week={weekStart}";
+
+    public static string MoveToFragment(string weekStart, string entryId) => $"/plan/entries/_move-to?id={Uri.EscapeDataString(entryId)}&week={weekStart}";
+
     /// <summary>"Mum, Sam (your vote)": who voted for an option, marking the caller's own vote.</summary>
     public static string Voters(MealEntry option, string? myName)
     {

@@ -1,0 +1,32 @@
+@page "/plan/entries/{Id}/didnt-happen"
+@attribute [Authorize(Policy = MisePolicies.Parent)]
+@inject MiseApiClient Api
+@inject TimeProvider Clock
+@inject IConfiguration Configuration
+@inject NavigationManager Nav
+
+@* The no-JS form of the didn't-happen panel: the plan with the panel rendered open in #panel-host. Its first form
+   GETs this page again with ?what=&to= to show what a move changes. *@
+<PageTitle>@(model?.Title ?? "Didn't happen") · Mise</PageTitle>
+
+@if (model is not null)
+{
+    <PlanPage Week="@model.WeekStart" />
+    <div id="panel-host"><DidntHappenPanel Model="model" Open="true" /></div>
+}
+
+@code {
+    [Parameter] public string? Id { get; set; }
+    [SupplyParameterFromQuery] public string? Week { get; set; }
+    [SupplyParameterFromQuery] public string? What { get; set; }
+    [SupplyParameterFromQuery] public string? To { get; set; }
+
+    private DidntHappenModel? model;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var today = Weeks.Today(Clock, Configuration);
+        model = await DidntHappenModel.LoadAsync(Api, Id ?? "", Week, What, To, today, default);
+        if (model is null) Nav.NavigateTo(PlanPanels.Gone(Week, today));
+    }
+}

@@ -1,0 +1,51 @@
+@* "Move to…" (parents): any day of a week, any meal, and whether to swap with what's there. The no-JS form of dragging
+   a meal on the board, also linked as "Move" from the day sheet. A Panel, rendered Open by
+   /plan/entries/{id}/move-to and closed as the /plan/entries/_move-to fragment. The week links browse other weeks. *@
+<Overlay Kind="OverlayKind.Panel" Id="move-to-panel" Title="@Model.Title" Subtitle="@Model.Subtitle" Open="Open">
+    <div class="panel-body move-to">
+        <nav class="week-head move-to__weeks" aria-label="Weeks">
+            <span class="t-h3">@Model.WeekRange</span>
+            <span class="week-head__nav">
+                <IconButton Icon="IconName.ChevronLeft" Label="Earlier week" Href="@Model.PageUrl(-1)"
+                            data-panel hx-get="@Model.FragmentUrl(-1)" hx-target="#panel-host" hx-swap="innerHTML" />
+                <IconButton Icon="IconName.ChevronRight" Label="Later week" Href="@Model.PageUrl(1)"
+                            data-panel hx-get="@Model.FragmentUrl(1)" hx-target="#panel-host" hx-swap="innerHTML" />
+            </span>
+        </nav>
+        <form method="post" action="@Model.PostUrl" class="form-stack" hx-post="@Model.PostUrl" hx-target="#plan" hx-swap="outerHTML">
+            <AntiforgeryToken />
+            <input type="hidden" name="week" value="@Model.WeekStart" />
+            <NightPicker Name="date" Nights="Model.Nights" Selected="Model.Date" Legend="Which day?" Required="true" />
+            <fieldset class="fieldset">
+                <legend class="field__label">Which meal?</legend>
+                <div class="segmented segmented--radios">
+                    @foreach (var (slot, name) in PlanView.Slots)
+                    {
+                        <label><input type="radio" name="slot" value="@((int)slot)" checked="@(slot == Model.Slot)" />@name</label>
+                    }
+                </div>
+            </fieldset>
+            <label class="check-label">
+                <input type="checkbox" name="swap" value="true" class="sr-only" />
+                <span class="check" aria-hidden="true"><Icon Name="IconName.Check" Size="16" /></span>
+                Swap with what's there
+            </label>
+            <div class="didnt-happen__actions">
+                <Button Size="UiSize.Lg" Block="true">Move it</Button>
+            </div>
+        </form>
+        @if (Open)
+        {
+            <Button Href="@Model.PlanUrl" Variant="ButtonVariant.Ghost" Size="UiSize.Lg" Block="true">Cancel</Button>
+        }
+        else
+        {
+            <form method="dialog"><Button Variant="ButtonVariant.Ghost" Size="UiSize.Lg" Block="true">Cancel</Button></form>
+        }
+    </div>
+</Overlay>
+
+@code {
+    [Parameter, EditorRequired] public MoveToModel Model { get; set; } = null!;
+    [Parameter] public bool Open { get; set; }
+}

@@ -163,7 +163,60 @@ internal static class WebEndpoints
             return await PlanActionAsync(http, api, form.Date, () => api.CookMealEntryAsync(id, ct), ct);
         }).RequireAuthorization(MisePolicies.Parent);
 
-        app.MapGet("/plan/{week}/_day/{date}", async Task<IResult> (string week, string date, HttpContext http, MiseApiClient api, CancellationToken ct) =>
+        // Didn't happen: the panel as a fragment (its GET form re-renders .panel-body from it), then the three actions.
+        app.MapGet("/plan/entries/_didnt-happen", async Task<IResult> (string? id, string? week, string? what, string? to, HttpContext http, MiseApiClient api,
+            CancellationToken ct) =>
+        {
+            var model = await DidntHappenModel.LoadAsync(api, id ?? "", week, what, to, Today(http), ct);
+            return model is null ? Results.NotFound() : new RazorComponentResult<DidntHappenPanel>(new { Model = model, Open = false });
+        }).RequireAuthorization(MisePolicies.Parent);
+
+        app.MapGet("/plan/entries/_move-to", async Task<IResult> (string? id, string? week, string? on, string? date, int? slot, HttpContext http,
+            MiseApiClient api, CancellationToken ct) =>
+        {
+            var model = await MoveToModel.LoadAsync(api, id ?? "", week, on, date, slot, Today(http), ct);
+            return model is null ? Results.NotFound() : new RazorComponentResult<MoveToPanel>(new { Model = model, Open = false });
+        }).RequireAuthorization(MisePolicies.Parent);
+
+        // Moves a meal (and its leftovers) to another day and slot; swap trades places with the meals planned there.
+        app.MapPost("/plan/entries/{id}/move", async (string id, [FromForm] MoveForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
+        {
+            var slot = form.Slot is >= 1 and <= 3 ? (MealSlot)form.Slot : MealSlot.Unspecified;
+            return await PlanActionAsync(http, api, form.Week ?? form.Date,
+                () => api.MoveMealEntryAsync(id, form.Date ?? "", slot, form.Swap, (form.Reason ?? "").Trim(), ct), ct);
+        }).RequireAuthorization(MisePolicies.Parent);
+
+        app.MapPost("/plan/entries/{id}/skip", async (string id, [FromForm] MoveForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
+        {
+            return await PlanActionAsync(http, api, form.Week ?? form.Date, () => api.SkipMealEntryAsync(id, (form.Reason ?? "").Trim(), ct), ct);
+        }).RequireAuthorization(MisePolicies.Parent);
+
+        // Cooked but not eaten: mark it had (unless it already is), then plan its leftovers on the chosen night.
+        app.MapPost("/plan/entries/{id}/leftovers", async (string id, [FromForm] MoveForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
+        {
+            return await PlanActionAsync(http, api, form.Week ?? form.Date, async () =>
+            {
+                try
+                {
+                    await api.CookMealEntryAsync(id, ct);
+                }
+                catch (ApiValidationException)
+                {
+                    // Already marked had: the leftovers can still be planned.
+                }
+
+                await api.CreateMealEntryAsync(new MealEntry
+                {
+                    Kind = MealKind.Leftovers,
+                    LeftoversOfEntryId = id,
+                    Date = form.Date ?? "",
+                    Slot = MealSlot.Dinner,
+                    Servings = form.Servings ?? 0,
+                }, ct);
+            }, ct);
+        }).RequireAuthorization(MisePolicies.Parent);
+
+        app.MapGet("/plan/{week}/_day/{date}",async Task<IResult> (string week, string date, HttpContext http, MiseApiClient api, CancellationToken ct) =>
         {
             if (!Weeks.TryParse(date, out var day)) return Results.NotFound();
             var plan = await PlanLoader.LoadAsync(api, date, Today(http), PlanView.IsParent(http.User), null, ct, SignedIn.Name(http.User));
@@ -250,9 +303,18 @@ internal static class WebEndpoints
             var weekStart = Weeks.ToText(Weeks.StartOf(date));
             await api.SetShoppingItemCheckedAsync(weekStart, form.Key ?? "", form.Checked, ct);
             if (!IsHtmx(http)) return Results.Redirect($"/shopping/{weekStart}");
-            var list = await api.GetShoppingListAsync(weekStart, ct);
-            return new RazorComponentResult<ShoppingListView>(new { WeekStart = weekStart, Items = list.Items });
+            return await ShoppingListAsync(http, api, weekStart, ct);
         });
+
+        // "Done shopping" (shopped=true) and "Not done yet" (false): parents mark the week's list as bought.
+        app.MapPost("/shopping/{week}/shopped", async Task<IResult> (string week, [FromForm] ShoppedForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
+        {
+            if (!Weeks.TryParse(week, out var date)) return Results.NotFound();
+            var weekStart = Weeks.ToText(Weeks.StartOf(date));
+            await api.SetShoppingListShoppedAsync(weekStart, form.Shopped, ct);
+            if (!IsHtmx(http)) return Results.Redirect($"/shopping/{weekStart}");
+            return await ShoppingListAsync(http, api, weekStart, ct);
+        }).RequireAuthorization(MisePolicies.Parent);
     }
 
     /// <summary>
@@ -354,6 +416,19 @@ internal static class WebEndpoints
         return new RazorComponentResult<PlanBody>(new { Model = model });
     }
 
+    private static async Task<IResult> ShoppingListAsync(HttpContext http, MiseApiClient api, string weekStart, CancellationToken ct)
+    {
+        var list = await api.GetShoppingListAsync(weekStart, ct);
+        var configuration = http.RequestServices.GetRequiredService<IConfiguration>();
+        return new RazorComponentResult<ShoppingListView>(new
+        {
+            WeekStart = weekStart,
+            Items = list.Items,
+            IsParent = PlanView.IsParent(http.User),
+            ShoppedOn = list.ShoppedTime is { } t ? Weeks.LocalDate(t.ToDateTimeOffset(), configuration) : (DateOnly?)null,
+        });
+    }
+
     private static async Task<IResult> FreezerActionAsync(HttpContext http, MiseApiClient api, Func<Task> action, CancellationToken ct)
     {
         var error = await TryAsync(action);
@@ -452,6 +527,23 @@ internal static class WebEndpoints
     internal sealed class DayForm
     {
         public string? Date { get; set; }
+    }
+
+    internal sealed class MoveForm
+    {
+        /// <summary>The week to come back to.</summary>
+        public string? Week { get; set; }
+        /// <summary>Where the meal goes (move) or the leftovers night.</summary>
+        public string? Date { get; set; }
+        public int Slot { get; set; }
+        public bool Swap { get; set; }
+        public string? Reason { get; set; }
+        public int? Servings { get; set; }
+    }
+
+    internal sealed class ShoppedForm
+    {
+        public bool Shopped { get; set; }
     }
 
     internal sealed class CheckForm

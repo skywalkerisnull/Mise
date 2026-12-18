@@ -18,11 +18,13 @@
         </Actions>
     </PageHeader>
     <Alert>Tick off what's already in the pantry. Quantities are scaled to the servings you planned.</Alert>
-    <ShoppingListView WeekStart="@list.WeekStart" Items="list.Items" />
+    <ShoppingListView WeekStart="@list.WeekStart" Items="list.Items" IsParent="PlanView.IsParent(HttpContext.User)"
+                      ShoppedOn="@(list.ShoppedTime is { } t ? Weeks.LocalDate(t.ToDateTimeOffset(), Configuration) : null)" />
 }
 
 @code {
     [Parameter] public string? Week { get; set; }
+    [CascadingParameter] public HttpContext HttpContext { get; set; } = null!;
     private ShoppingList? list;
     private DateOnly start;
 

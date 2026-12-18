@@ -23,11 +23,40 @@
             </section>
         }
     }
+    @if (IsParent)
+    {
+        <section class="shopped" aria-label="Done shopping">
+            <form method="post" action="/shopping/@WeekStart/shopped" hx-post="/shopping/@WeekStart/shopped" hx-target="#shopping-list" hx-swap="outerHTML"
+                  class="form-stack">
+                <AntiforgeryToken />
+                @if (ShoppedOn is { } on)
+                {
+                    <input type="hidden" name="shopped" value="false" />
+                    <Alert Tone="AlertTone.Success">Shopped @MealText.LongDate(on).</Alert>
+                    <Button Variant="ButtonVariant.Ghost" Size="UiSize.Sm">Not done yet</Button>
+                }
+                else
+                {
+                    <input type="hidden" name="shopped" value="true" />
+                    <Button Variant="ButtonVariant.Secondary" Block="true" Icon="IconName.Check">Done shopping</Button>
+                    <p class="t-small muted">Meals moved to another week after this stay on this list.</p>
+                }
+            </form>
+        </section>
+    }
+    else if (ShoppedOn is { } on)
+    {
+        <Alert Tone="AlertTone.Success">Shopped @MealText.LongDate(on).</Alert>
+    }
 </div>
 
 @code {
     [Parameter, EditorRequired] public string WeekStart { get; set; } = "";
     [Parameter, EditorRequired] public IReadOnlyList<ShoppingItem> Items { get; set; } = [];
+    /// <summary>Parents can mark the list done ("Done shopping") or not done yet.</summary>
+    [Parameter] public bool IsParent { get; set; }
+    /// <summary>The day the list was marked shopped, in the household's time zone; null if it hasn't been.</summary>
+    [Parameter] public DateOnly? ShoppedOn { get; set; }
 
     private static string Sources(ShoppingItem item) =>
         string.Join(", ", item.RecipeTitles) + (item.OnHand.Length > 0 ? $" · in the {item.OnHand.ToLowerInvariant()}" : "");

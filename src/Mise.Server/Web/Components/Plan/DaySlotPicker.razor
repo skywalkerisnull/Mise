@@ -1,0 +1,31 @@
+@* Which night and which meal, for an add panel opened without a day: seven day radios and a slot segmented control,
+   all posted with the form. *@
+<fieldset class="fieldset night-picker">
+    <legend class="field__label">Which day?</legend>
+    <div class="night-grid">
+        @foreach (var day in Days)
+        {
+            <label class="night">
+                <input type="radio" name="date" value="@Weeks.ToText(day)" checked="@(day == Selected)" required />
+                <span class="night__day">@day.ToString("ddd", Au)</span><b>@day.Day</b>
+            </label>
+        }
+    </div>
+</fieldset>
+<fieldset class="fieldset">
+    <legend class="field__label">Which meal?</legend>
+    <div class="segmented segmented--radios">
+        @foreach (var (slot, name) in PlanView.Slots)
+        {
+            <label><input type="radio" name="slot" value="@((int)slot)" checked="@(slot == Slot)" />@name</label>
+        }
+    </div>
+</fieldset>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<DateOnly> Days { get; set; } = [];
+    [Parameter] public DateOnly? Selected { get; set; }
+    [Parameter] public MealSlot Slot { get; set; } = MealSlot.Dinner;
+
+    private static readonly System.Globalization.CultureInfo Au = System.Globalization.CultureInfo.GetCultureInfo("en-AU");
+}

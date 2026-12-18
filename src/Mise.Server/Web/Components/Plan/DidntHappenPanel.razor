@@ -1,0 +1,104 @@
+@* A meal that didn't happen (parents): move it to another night (or swap), turn it into leftovers, or skip it. A Panel,
+   rendered Open by /plan/entries/{id}/didnt-happen (no JS) and closed as the /plan/entries/_didnt-happen fragment
+   panel.js opens. The first form is a GET: without JS "Show what changes" reloads the page with ?what=&to=; with
+   htmx a change re-renders .panel-body in place. The second form makes the change and swaps #plan. *@
+<Overlay Kind="OverlayKind.Panel" Id="didnt-happen-panel" Title="@Model.Title" Subtitle="@Model.Subtitle" Open="Open">
+    <div class="panel-body didnt-happen">
+        <form method="get" action="@Model.PageUrl" class="form-stack didnt-happen__choose"
+              hx-get="@DidntHappenModel.FragmentUrl" hx-trigger="change, submit" hx-target="closest .panel-body" hx-select=".panel-body" hx-swap="outerHTML">
+            <input type="hidden" name="id" value="@Model.Entry.Id" />
+            <input type="hidden" name="week" value="@Model.WeekStart" />
+            <div class="list" role="radiogroup" aria-label="What happened instead">
+                @Row(DidntHappenModel.Move, IconName.Calendar, null, "Move to another night", "We'll still have it this week")
+                @if (Model.CanTurnIntoLeftovers)
+                {
+                    @Row(DidntHappenModel.TurnIntoLeftovers, IconName.Leftovers, KindTone.Leftovers, "Turn into leftovers", "It was cooked but not eaten")
+                }
+                @Row(DidntHappenModel.Skip, IconName.Close, null, "Skip it", "Kept in history as skipped")
+            </div>
+            @if (Model.What != DidntHappenModel.Skip)
+            {
+                @if (Model.Nights.Count == 0)
+                {
+                    <p class="muted">It's too late for leftovers: they keep @LeftoversRules.FridgeDays days in the fridge.</p>
+                }
+                else
+                {
+                    <NightPicker Name="to" Nights="Model.Nights" Selected="Model.To" />
+                }
+            }
+            <noscript><Button Variant="ButtonVariant.Secondary" Block="true">Show what changes</Button></noscript>
+        </form>
+
+        @if (Model.SwapWith is { } other && Model.To is { } to)
+        {
+            <section class="card card--outline swap-card" aria-labelledby="swap-title">
+                <h2 id="swap-title" class="t-h3">Swap with @other.RecipeTitle?</h2>
+                <div class="list swap-card__lines">
+                    <div class="swap-card__line"><Magnet Icon="MealText.Icon(Model.Entry.Kind)" Kind="MealText.Tone(Model.Entry.Kind)" Size="UiSize.Sm" /><span><b>@Model.Entry.RecipeTitle</b> moves to @MealText.DayAndDate(to)</span></div>
+                    <div class="swap-card__line"><Magnet Icon="MealText.Icon(other.Kind)" Kind="MealText.Tone(other.Kind)" Size="UiSize.Sm" /><span><b>@other.RecipeTitle</b> moves to @Model.SwapBackTo</span></div>
+                </div>
+            </section>
+        }
+
+        @foreach (var (tone, text) in Model.Consequences)
+        {
+            <Alert Tone="tone">@text</Alert>
+        }
+
+        @if (Model.What == DidntHappenModel.Skip)
+        {
+            @foreach (var l in Model.Leftovers)
+            {
+                if (Weeks.TryParse(l.Date, out var day))
+                {
+                    <Alert Tone="AlertTone.Warn">@LeftoversRules.InUseMessage(day)</Alert>
+                }
+            }
+        }
+        else if (Model.To is null && Model.Nights.Count > 0)
+        {
+            <p class="t-small muted">Choose a night to see what changes.</p>
+        }
+
+        <div class="didnt-happen__actions">
+            @if (Model.Ready)
+            {
+                <form method="post" action="@Model.PostUrl" hx-post="@Model.PostUrl" hx-target="#plan" hx-swap="outerHTML">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="week" value="@Model.WeekStart" />
+                    <input type="hidden" name="reason" value="@DidntHappenModel.Reason" />
+                    @if (Model.To is { } date)
+                    {
+                        <input type="hidden" name="date" value="@Weeks.ToText(date)" />
+                        <input type="hidden" name="slot" value="@((int)Model.Entry.Slot)" />
+                        <input type="hidden" name="swap" value="@(Model.SwapWith is null ? "false" : "true")" />
+                    }
+                    <Button Size="UiSize.Lg" Block="true">@Model.Action</Button>
+                </form>
+            }
+            @if (Open)
+            {
+                <Button Href="@Model.PlanUrl" Variant="ButtonVariant.Ghost" Size="UiSize.Lg" Block="true">Cancel</Button>
+            }
+            else
+            {
+                <form method="dialog"><Button Variant="ButtonVariant.Ghost" Size="UiSize.Lg" Block="true">Cancel</Button></form>
+            }
+        </div>
+    </div>
+</Overlay>
+
+@code {
+    [Parameter, EditorRequired] public DidntHappenModel Model { get; set; } = null!;
+    [Parameter] public bool Open { get; set; }
+
+    private RenderFragment Row(string value, IconName icon, KindTone? kind, string title, string sub) => __builder =>
+    {
+        <label class="row didnt-happen__what">
+            <input type="radio" name="what" value="@value" class="sr-only" checked="@(Model.What == value)" />
+            <Magnet Icon="icon" Kind="kind" Size="UiSize.Sm" />
+            <span class="row__body"><span class="row__title">@title</span><span class="row__sub">@sub</span></span>
+        </label>
+    };
+}

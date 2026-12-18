@@ -13,7 +13,8 @@ public class LayoutSweepTests(E2eFixture fixture, LayoutSweepTests.SweepRecipe r
     public static TheoryData<string> Pages =>
     [
         "/plan", "/recipes", "/recipes/new", "/recipes/{id}", "/recipes/{id}/edit", "/recipes/{id}/prep", "/cook",
-        "/pantry", "/freezer", "/takeaway", "/takeaway/new", "/plan/{week}/add?date={today}&slot=3", "/plan/{week}/day/{today}", "/shopping", "/roasts", "/roasts/new", "/more", "/denied", "/not-found",
+        "/pantry", "/freezer", "/takeaway", "/takeaway/new", "/plan/{week}/add?date={today}&slot=3", "/plan/{week}/day/{today}",
+        "/plan/entries/{entry}/didnt-happen?week={week}", "/shopping", "/roasts", "/roasts/new", "/more", "/denied", "/not-found",
     ];
 
     private const string TouchTargets = ".btn, .btn-icon, .tabbar a, .chip--tap, .switch-tap";
@@ -68,6 +69,7 @@ public class LayoutSweepTests(E2eFixture fixture, LayoutSweepTests.SweepRecipe r
     private async Task OpenAsync(IPage page, string path) =>
         await page.GotoAsync(fixture.BaseUrl + path
             .Replace("{id}", recipe.Id, StringComparison.Ordinal)
+            .Replace("{entry}", recipe.EntryId, StringComparison.Ordinal)
             .Replace("{week}", PlanUi.WeekOf(PlanUi.Today()), StringComparison.Ordinal)
             .Replace("{today}", PlanUi.Today(), StringComparison.Ordinal));
 
@@ -77,6 +79,8 @@ public class LayoutSweepTests(E2eFixture fixture, LayoutSweepTests.SweepRecipe r
     public sealed class SweepRecipe(E2eFixture fixture) : IAsyncLifetime
     {
         public string Id { get; private set; } = "";
+        /// <summary>The plan entry of today's dinner.</summary>
+        public string EntryId { get; private set; } = "";
         private string title = "";
 
         public async ValueTask InitializeAsync()
@@ -97,6 +101,9 @@ public class LayoutSweepTests(E2eFixture fixture, LayoutSweepTests.SweepRecipe r
 
             await PlanUi.PlanAsync(page, fixture.BaseUrl, PlanUi.Today(), "recipe", title);
             await Expect(page.Locator(".tonight", new() { HasText = title })).ToHaveCountAsync(1);
+            await page.GotoAsync($"{fixture.BaseUrl}/plan/{PlanUi.WeekOf(PlanUi.Today())}/day/{PlanUi.Today()}");
+            var didnt = PlanUi.DayPanel(page).Locator(".entry.planned", new() { HasTextString = title }).GetByRole(AriaRole.Link, new() { Name = "Didn't happen" });
+            EntryId = new Uri(fixture.BaseUrl + await didnt.GetAttributeAsync("href")).AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries)[2];
             await page.Context.CloseAsync();
         }
 

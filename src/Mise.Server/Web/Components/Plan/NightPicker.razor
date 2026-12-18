@@ -1,31 +1,29 @@
-@* Which night and which meal, for an add panel opened without a day: seven day radios and a slot segmented control,
-   all posted with the form. *@
-<fieldset class="fieldset">
-    <legend class="field__label">Which day?</legend>
-    <div class="night-picker">
-        @foreach (var day in Days)
+@* Which night a meal moves to: one radio tile per night saying what is there now (Tonight, Swap, Vote, Free). Posted
+   with the form around it under Name. HxGet, when given, re-fetches that URL when the choice changes. *@
+<fieldset class="fieldset night-picker" hx-get="@HxGet" hx-trigger="@(HxGet is null ? null : "change")" hx-include="@(HxGet is null ? null : "closest form")">
+    <legend class="field__label">@Legend</legend>
+    <div class="night-grid night-grid--states">
+        @foreach (var night in Nights)
         {
-            <label class="night">
-                <input type="radio" name="date" value="@Weeks.ToText(day)" checked="@(day == Selected)" required />
-                <span class="night__day">@day.ToString("ddd", Au)</span><b>@day.Day</b>
+            <label class="@(night.Date == Selected ? "night night--selected" : "night")">
+                <input type="radio" name="@Name" value="@Weeks.ToText(night.Date)" checked="@(night.Date == Selected)" required="@Required"
+                       aria-label="@($"{night.Date.ToString("ddd d", Au)}, {night.State}")" />
+                <span class="t-small muted">@night.Date.ToString("ddd", Au)</span>
+                <b>@night.Date.Day</b>
+                <span class="night__state">@night.State</span>
             </label>
-        }
-    </div>
-</fieldset>
-<fieldset class="fieldset">
-    <legend class="field__label">Which meal?</legend>
-    <div class="segmented segmented--radios">
-        @foreach (var (slot, name) in PlanView.Slots)
-        {
-            <label><input type="radio" name="slot" value="@((int)slot)" checked="@(slot == Slot)" />@name</label>
         }
     </div>
 </fieldset>
 
 @code {
-    [Parameter, EditorRequired] public IReadOnlyList<DateOnly> Days { get; set; } = [];
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<NightOption> Nights { get; set; } = [];
     [Parameter] public DateOnly? Selected { get; set; }
-    [Parameter] public MealSlot Slot { get; set; } = MealSlot.Dinner;
+    [Parameter] public string? HxGet { get; set; }
+    [Parameter] public string Legend { get; set; } = "Which night?";
+    /// <summary>A night must be chosen before the form submits (not for a form that can also choose to skip).</summary>
+    [Parameter] public bool Required { get; set; }
 
     private static readonly System.Globalization.CultureInfo Au = System.Globalization.CultureInfo.GetCultureInfo("en-AU");
 }

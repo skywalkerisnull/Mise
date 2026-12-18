@@ -1,0 +1,221 @@
+using Mise.Contracts.Plans.V1;
+using Mise.Server.Plans;
+using Mise.Server.Web.Components.Ui;
+
+namespace Mise.Server.Web;
+
+/// <summary>
+/// The weeks a move panel looks at, loaded once each. A panel finds its entry in the week it was opened from
+/// (<c>?week=</c>), or the week before (Saturday morning asks about Friday, which is last week).
+/// </summary>
+internal sealed class WeekCache(MiseApiClient api, DateOnly today, CancellationToken ct)
+{
+    private readonly Dictionary<DateOnly, Week> weeks = [];
+
+    public async Task<Week> GetAsync(DateOnly date)
+    {
+        var start = Weeks.StartOf(date);
+        if (!weeks.TryGetValue(start, out var week))
+        {
+            week = await api.GetWeekAsync(Weeks.ToText(start), ct);
+            weeks[start] = week;
+        }
+
+        return week;
+    }
+
+    /// <summary>The entry, searched in <paramref name="weekStart"/>'s week and then the week before.</summary>
+    public async Task<MealEntry?> FindAsync(string id, DateOnly weekStart)
+    {
+        foreach (var start in new[] { weekStart, weekStart.AddDays(-7) })
+        {
+            var found = (await GetAsync(start)).Entries.FirstOrDefault(e => e.Id == id);
+            if (found is not null) return found;
+        }
+
+        return null;
+    }
+
+    /// <summary>The days of every week loaded so far.</summary>
+    public IReadOnlyList<DayPlan> Days() =>
+        weeks.Values.SelectMany(w => PlanView.Build(w, null, today, true, [], null).Days).OrderBy(d => d.Date).ToList();
+}
+
+/// <summary>
+/// The "didn't happen" panel: move the meal to another night (or swap), turn it into leftovers, or skip it. Built by
+/// <see cref="Build"/> (pure) from the days around the meal; <see cref="LoadAsync"/> fetches them.
+/// </summary>
+public sealed record DidntHappenModel(
+    string WeekStart,
+    MealEntry Entry,
+    string What,
+    DateOnly? To,
+    IReadOnlyList<NightOption> Nights,
+    MealEntry? SwapWith,
+    bool ClosesVote,
+    IReadOnlyList<MealEntry> Leftovers,
+    IReadOnlyList<(AlertTone Tone, string Text)> Consequences,
+    DateOnly Today)
+{
+    public const string Move = "move";
+    public const string TurnIntoLeftovers = "leftovers";
+    public const string Skip = "skip";
+    public const string Reason = "Didn't happen";
+
+    public DateOnly Date => Weeks.TryParse(Entry.Date, out var d) ? d : Today;
+
+    public string Title => MoveText.Title(Entry);
+
+    /// <summary>"Rolled rib eye roast · Sunday 20 dinner".</summary>
+    public string Subtitle => $"{Entry.RecipeTitle} · {MealText.DayAndDate(Date)} {PlanView.SlotName(Entry.Slot).ToLowerInvariant()}";
+
+    /// <summary>Only a recipe meal can be cooked and not eaten.</summary>
+    public bool CanTurnIntoLeftovers => Entry.Kind is MealKind.Recipe or MealKind.Unspecified;
+
+    public string PageUrl => $"/plan/entries/{Uri.EscapeDataString(Entry.Id)}/didnt-happen";
+
+    public const string FragmentUrl = "/plan/entries/_didnt-happen";
+
+    public string PlanUrl => $"/plan/{WeekStart}";
+
+    public string PostUrl => $"/plan/entries/{Uri.EscapeDataString(Entry.Id)}/{(What == Move ? "move" : What == Skip ? "skip" : "leftovers")}";
+
+    public NightOption? Selected => Nights.FirstOrDefault(n => n.Date == To);
+
+    /// <summary>Whether the main button can be pressed: a skip needs nothing, a move or leftovers a night.</summary>
+    public bool Ready => What == Skip ? Leftovers.Count == 0 : To is not null;
+
+    /// <summary>"Move roast to Thursday 24", "Swap roast and bolognese", "Plan leftovers for Monday 21" or "Skip Rolled rib eye roast".</summary>
+    public string Action => What switch
+    {
+        Skip => $"Skip {Entry.RecipeTitle}",
+        TurnIntoLeftovers => To is { } d ? $"Plan leftovers for {MealText.DayAndDate(d)}" : "Plan leftovers",
+        _ => To is { } to ? MoveText.MoveButton(Entry, to, SwapWith) : "Move it",
+    };
+
+    /// <summary>Where the swapped meal goes: the meal's old night, or (once that has passed) the next free one.</summary>
+    public string SwapBackTo => Date >= Today ? MealText.DayAndDate(Date) : "the next night with no dinner";
+
+    public static DidntHappenModel Build(string weekStart, MealEntry entry, IReadOnlyList<DayPlan> days, string? what, DateOnly? to, DateOnly today, bool weekShopped)
+    {
+        var from = Weeks.TryParse(entry.Date, out var d) ? d : today;
+        var canLeftovers = entry.Kind is MealKind.Recipe or MealKind.Unspecified;
+        var chosen = what switch
+        {
+            TurnIntoLeftovers when canLeftovers => TurnIntoLeftovers,
+            Skip => Skip,
+            _ => Move,
+        };
+
+        var nights = MoveText.Nights(days, from, today, entry.Slot, entry.Id);
+        if (chosen == TurnIntoLeftovers)
+        {
+            nights = nights.Where(n => n.Date.DayNumber - from.DayNumber <= LeftoversRules.FridgeDays).ToList();
+        }
+        else if (chosen == Skip)
+        {
+            nights = [];
+        }
+
+        var selected = nights.FirstOrDefault(n => n.Date == to);
+        var leftovers = days.SelectMany(x => x.Entries)
+            .Where(e => e.LeftoversOfEntryId == entry.Id && e.Kind == MealKind.Leftovers && e.Status == MealEntryStatus.Planned)
+            .ToList();
+
+        MealEntry? swapWith = null;
+        var closesVote = false;
+        IReadOnlyList<(AlertTone, string)> consequences = [];
+        if (chosen == Move && selected is not null)
+        {
+            var day = days.FirstOrDefault(x => x.Date == selected.Date);
+            if (selected.State == MoveText.Swap)
+            {
+                swapWith = day?.Planned(entry.Slot).FirstOrDefault(e => e.Id != entry.Id && e.LeftoversOfEntryId != entry.Id);
+            }
+
+            closesVote = day is not null && day.Options(entry.Slot).Count > 0;
+            consequences = MoveText.Consequences(entry, selected.Date, leftovers, weekShopped, closesVote);
+        }
+
+        return new DidntHappenModel(weekStart, entry, chosen, selected?.Date, nights, swapWith, closesVote, leftovers, consequences, today);
+    }
+
+    /// <summary>Null when the entry is not a planned meal in the week of <paramref name="weekText"/> or the one before.</summary>
+    public static async Task<DidntHappenModel?> LoadAsync(MiseApiClient api, string id, string? weekText, string? what, string? toText, DateOnly today,
+        CancellationToken ct)
+    {
+        var weekStart = Weeks.StartOf(Weeks.TryParse(weekText, out var w) ? w : today);
+        var cache = new WeekCache(api, today, ct);
+        var entry = await cache.FindAsync(id, weekStart);
+        if (entry is not { Status: MealEntryStatus.Planned } || !Weeks.TryParse(entry.Date, out var from)) return null;
+
+        // Every day the nights or the meal's leftovers can fall on.
+        var first = from.AddDays(1) > today ? from.AddDays(1) : today;
+        await cache.GetAsync(from);
+        await cache.GetAsync(from.AddDays(LeftoversRules.FridgeDays));
+        await cache.GetAsync(first);
+        await cache.GetAsync(first.AddDays(6));
+        var shopped = Weeks.TryParse(entry.ShoppingWeek, out var shoppingWeek) && (await cache.GetAsync(shoppingWeek)).ShoppedTime is not null;
+
+        return Build(Weeks.ToText(weekStart), entry, cache.Days(), what, Weeks.TryParse(toText, out var to) ? to : null, today, shopped);
+    }
+}
+
+/// <summary>
+/// "Move to…": any day of a week (browsed with <see cref="On"/>), any slot, and whether to swap with what's there.
+/// The no-JS form of dragging a meal on the board.
+/// </summary>
+public sealed record MoveToModel(string WeekStart, MealEntry Entry, DateOnly On, DateOnly? Date, MealSlot Slot, IReadOnlyList<NightOption> Nights, DateOnly Today)
+{
+    public string Title => $"Move {Entry.RecipeTitle}";
+
+    public string Subtitle => Weeks.TryParse(Entry.Date, out var d)
+        ? $"{MealText.DayAndDate(d)} {PlanView.SlotName(Entry.Slot).ToLowerInvariant()}"
+        : Entry.Date;
+
+    public string PostUrl => $"/plan/entries/{Uri.EscapeDataString(Entry.Id)}/move";
+
+    public string PlanUrl => $"/plan/{WeekStart}";
+
+    /// <summary>The week of days shown: "19 – 25 December".</summary>
+    public string WeekRange => PlanView.WeekRange(On);
+
+    public string PageUrl(int weeks) =>
+        $"/plan/entries/{Uri.EscapeDataString(Entry.Id)}/move-to?week={WeekStart}&on={Weeks.ToText(On.AddDays(7 * weeks))}&slot={(int)Slot}";
+
+    public string FragmentUrl(int weeks) =>
+        $"/plan/entries/_move-to?id={Uri.EscapeDataString(Entry.Id)}&week={WeekStart}&on={Weeks.ToText(On.AddDays(7 * weeks))}&slot={(int)Slot}";
+
+    public static MoveToModel Build(string weekStart, MealEntry entry, IReadOnlyList<DayPlan> days, DateOnly? on, DateOnly? date, MealSlot? slot, DateOnly today)
+    {
+        var from = Weeks.TryParse(entry.Date, out var d) ? d : today;
+        var shown = Weeks.StartOf(on ?? date ?? from);
+        var chosenSlot = slot is MealSlot.Breakfast or MealSlot.Lunch or MealSlot.Dinner ? slot.Value : entry.Slot;
+        var selected = date is { } x && x >= shown && x <= shown.AddDays(6) ? x : (DateOnly?)null;
+        return new MoveToModel(weekStart, entry, shown, selected, chosenSlot, MoveText.Week(days, shown, today, chosenSlot, entry.Id), today);
+    }
+
+    /// <summary>Null when the entry is not a planned meal or an option in the week of <paramref name="weekText"/> or the one before.</summary>
+    public static async Task<MoveToModel?> LoadAsync(MiseApiClient api, string id, string? weekText, string? onText, string? dateText, int? slot,
+        DateOnly today, CancellationToken ct)
+    {
+        var weekStart = Weeks.StartOf(Weeks.TryParse(weekText, out var w) ? w : today);
+        var cache = new WeekCache(api, today, ct);
+        var entry = await cache.FindAsync(id, weekStart);
+        if (entry is not { Status: MealEntryStatus.Planned or MealEntryStatus.Candidate } || !Weeks.TryParse(entry.Date, out var from)) return null;
+
+        DateOnly? on = Weeks.TryParse(onText, out var o) ? o : null;
+        DateOnly? date = Weeks.TryParse(dateText, out var t) ? t : null;
+        await cache.GetAsync(on ?? date ?? from);
+        return Build(Weeks.ToText(weekStart), entry, cache.Days(), on, date, slot is >= 1 and <= 3 ? (MealSlot)slot : null, today);
+    }
+}
+
+/// <summary>Where a move panel goes when its meal is no longer there to move.</summary>
+public static class PlanPanels
+{
+    public const string GoneMessage = "That meal is no longer planned: someone else may have changed it.";
+
+    public static string Gone(string? weekText, DateOnly today) =>
+        $"/plan/{Weeks.ToText(Weeks.StartOf(Weeks.TryParse(weekText, out var w) ? w : today))}?error={Uri.EscapeDataString(GoneMessage)}";
+}
