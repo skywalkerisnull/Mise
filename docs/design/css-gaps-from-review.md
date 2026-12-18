@@ -1,0 +1,76 @@
+- Danger secondary button: btn--secondary with inline border-color/color var(--danger) (m-takeaway-edit Delete, m-error Try again). Suggest .btn--danger-secondary.
+- Data table: d-people uses a <table> styled with inline tokens (th muted 13px, 1px var(--border) row rules, selected row var(--tint)). Suggest .table, .table--selected-row.
+- Visually hidden utility: inline clip styles for the search label, table caption and actions header. Suggest .sr-only.
+- Removable chip as a 44px phone touch target: chips set to min-height:44px;padding:0 14px inline, with a close icon (m-person-edit). Suggest .chip--tap / .chip--removable.
+- Sheet-over-page pattern: an inert, absolutely positioned underlay, then .scrim, then .sheet in flow (root justify-content:flex-end) so a tall sheet grows the frame and never overflows the top. Suggest .m-screen--sheet + .m-underlay.
+- Input with a unit suffix and a labelled grid of numeric inputs (doneness → min per kg / probe °C) built with inline grid. Suggest .field-row / .input-unit / .grid-form.
+- Static focus ring for mockups: inline outline:3px solid var(--outline) on one input per desktop screen. Suggest .is-focus mirroring :focus-visible.
+- Steplist used as a time-of-day timeline needs a fixed time column (inline width:72px). Suggest .steplist__time.
+- Dashed 'add' card (d-takeaway) built from .card plus an inline dashed var(--border). Suggest .card--add.
+- Segmented buttons holding an icon and a label need inline display:inline-flex/gap (d-settings). Suggest .segmented button{display:inline-flex;align-items:center;justify-content:center;gap:6px}.
+- Row disclosure chevron is a muted span wrapping the chevron-right icon. Suggest .row__chev.
+- Checkable row as a button: shopping lines are <button class="row" role="checkbox"> and need an inline reset (border:0 plus a border-bottom, font:inherit, text-align:left, width:100%). Suggest adding .row--check to mise.css.
+- Dense desktop row: min-height:44px and padding 6px 4px are set inline on shopping rows and on the By meal and Already have rows. Suggest adding .row--dense.
+- Data table: mise.css has no table class. The desktop freezer table styles th and td inline with tokens (padding, 13px/700 muted header, border colours). Suggest adding .table.
+- Warning chip: the stale age chip is .chip with inline background:var(--warn-bg). Suggest adding .chip--warn.
+- Minus icon: the icon set has no minus, so stepper minus buttons reuse the plus icon's horizontal stroke (M5 12h14). Suggest adding it to the icon set.
+- Small stepper: the desktop table stepper uses .btn-icon--sm with an inline min-width:36px on .stepper__value. Suggest adding .stepper--sm.
+- Compact desktop input: the desktop pantry add fields set min-height:40px inline on .input and on the .btn--sm Add button. Suggest adding .input--sm.
+- Phone touch targets: .btn--sm is 36px tall, so on phone it gets an inline min-height:44px (Show all 21 matches, Plan it this week). .switch is 32px tall inside a 56px row and is not padded to 44px.
+- CSS bug: `.mise a { color: var(--ink) }` (0,1,1) beats `.btn--primary` and `.nav-item--active` (0,1,0). On a link, a primary button's text paints ink on ink and can't be seen. As a workaround I added inline `color:var(--btn-ink)` to every <a> with btn--primary or nav-item--active. Real fix: `:where(.mise) a { color: var(--ink) }` or `.mise a:not([class])`.
+- `.cook-nav` overflows at 390 px with the default `.btn` padding: Previous / All steps / Next run past the right edge. As a workaround I set `padding:0 10px;gap:4px;white-space:nowrap` inline. Suggest `.cook-nav .btn { padding: 0 10px; gap: 4px; white-space: nowrap; }`.
+- Icon SVGs shrink inside flex containers such as `.alert`. Suggest `.mise svg { flex: none; }`. For now each icon carries `style="flex:none"`.
+- `.rule` stretches to full width inside a flex column, for example in `.steplist__text`. Needs `align-self: flex-start` in the class (inline for now).
+- Live indicator: there is no class for the 10 px success dot. It is built inline next to `.claim` + `.avatar-stack`. Suggest `.live` / `.live__dot`.
+- No visually-hidden utility. Claim buttons and the search label use inline clip-path. Suggest `.sr-only`.
+- When `.row` or `.ing` is a `<button role="checkbox">` (checkable ingredients), it needs inline resets: border none, font inherit, width 100%, text-align left. Suggest `.row` reset rules for buttons, or `.check-row`.
+- Person toggles (who's eating / who's cooking) reuse `.kind-picker` with role=checkbox. Suggest a `.person-picker` alias so the meaning is clear.
+- No input-with-unit pattern. The weight field is `.input` at 120 px plus a `kg` text span, laid out inline.
+- Desktop cook mode drops the sidebar. Its three-column grid (340 / 1fr / 340) and top bar are inline layout. Suggest `.d-cook` / `.d-cook__cols`.
+- The done-timer magnet uses inline `background:var(--success);color:var(--success-bg)`. No `.mag--success` variant exists.
+- The icon set has no minus icon. Stepper decrement uses `M5 12h14` (the plus icon without its vertical stroke). Add minus to the icon set.
+- Sidebar: 'What can we make' wraps to two lines at 208 px, in every desktop screen. Widen `.sidebar` to about 224 px or shorten the label.
+- The static focus ring on desktop (Next button in d-cook) is drawn with an inline outline. Real :focus-visible can't show in a static mockup.
+- BUG in mise.css: `.mise a { color: var(--ink) }` (0,1,1) beats `.btn--primary`, `.btn-icon--primary`, `.btn--accent` and `.nav-item--active` (0,1,0), so any <a> styled as a primary button or the active nav item renders ink text on an ink background. I worked around it with inline `color:var(--btn-ink)` on each one. Fix: `.mise a:where(:not([class]))` or `.mise a.btn--primary, .mise a.nav-item--active {color: var(--btn-ink)}`.
+- Sidebar: at 15px, 'What can we make' wraps to two lines in the 208px sidebar. I put inline font-size:14px and white-space:nowrap on .nav. Suggest `.nav-item { font-size: 14px; white-space: nowrap }`.
+- .actionbar (sticky bottom action bar on phone detail screens, sitting above the tabbar): inline position:sticky; bottom:77px; padding; background var(--bg); border-top var(--border).
+- .chip--filter / chip-as-button: a <button class="chip"> needs border:none, font-family:inherit and min-height:44px for the phone target. All of this is inline.
+- .avatar toggle states: inline box-shadow rings for 'is eating' (var(--outline)) and 'allergic' (var(--danger)), with an aria-pressed button wrapper and the name underneath. Needs .avatar-toggle, .avatar--on and .avatar--alert.
+- .sr-only (visually hidden label or input): written inline as position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%). Used for search labels, table headers and the real checkbox behind .check.
+- Checkbox label pattern: hidden native input + .check span + text (desktop filters and pantry picker). Suggest .check-label.
+- .table (desktop data tables): border-collapse, header row with border-bottom 2px var(--border) using .t-label, and body rows with border-bottom 1px var(--border). All inline in d-recipe-edit and d-whatcanwemake.
+- .rule--empty / rule as button: the 'Add timer' state is a dashed var(--border) pill in muted colour, and the rule pill sits inside a transparent button with min-height 44px.
+- Icon set: no minus icon for the steppers. I used path 'M5 12h14' (the horizontal stroke of plus). Please add 'minus' to the set.
+- .segmented on phone: with 4 options, 'Roast guide' wraps at 15px. I used font-size 13px and nowrap inline, and min-height:44px for the phone target (the CSS default is 40px).
+- BUG in mise.css: `.mise a { color: var(--ink) }` (0,1,1) outranks `.btn--primary`, `.btn--accent`, `.btn--danger` and `.nav-item--active` (0,1,0) when they sit on an <a>. The result is ink text on an ink button, so the text disappears: primary link buttons and the active sidebar item rendered blank. Workaround in every PLAN file: inline `color:var(--btn-ink)` on those anchors. Suggested fix: `.mise a:where(:not([class]))`, or raise the specificity of those button and nav classes.
+- Person toggle (who's eating / who's cooking): a button with avatar--lg + name, pressed = 2px var(--outline) border + var(--tint), off = var(--border) + avatar at 0.45 opacity. Built inline from tokens in m-add-cook and d-add. Suggest `.person-toggle` + `[aria-pressed]`.
+- Popover / context menu (`role=menu`): bg var(--bg), 1.5px var(--border), var(--r-md), var(--shadow), menu items as `.row` with transparent bg. Built inline in d-plan-dark. Suggest `.menu` / `.menu__item`.
+- Board cell selected state: drawn as 2px var(--ink) border + var(--raised) bg, so it doesn't look like `board__cell--tonight` (violet outline). Suggest `.board__cell--selected`.
+- Selectable list row as a <button>: `.row` doesn't reset button border, font or width, so each needs inline `border:none;font:inherit;width:100%;text-align:left` (selected rows also need `border:2px solid var(--outline)`, because inline border:none would override `.row--selected`). Suggest `button.row` resets.
+- Desktop recipe result card (2-column grid in the drawer): built inline from tokens. Suggest `.pick-card`.
+- Visually hidden label utility (`.sr-only`) is missing; built inline for the shelf search label.
+- Minus icon isn't in the icon set; used the horizontal stroke of `plus` (`M5 12h14`) for stepper decrement buttons.
+- Vote buttons inside a board cell: `.vote-btn` has flex:1, which stretches them to fill the tall dinner column. Set `flex:none` inline. Suggest `.board__cell .vote-btn { flex: none }`.
+- Visually-hidden utility (.sr-only): m-recipes, m-cook and m-roast-guides each inline position:absolute;width:1px;clip-path:inset(50%) for search labels
+- Person toggle (avatar + name + portion, aria-pressed/aria-checked): three different markups today. m-add-cook uses plain buttons with .avatar--lg, m-recipe uses buttons with aria-label, and m-start-cooking reuses .kind-picker with role=checkbox
+- Header account link (.m-header__account or .avatar-link): the 44px tap wrapper around .avatar is inline style in every file
+- Live indicator dot (.live-dot): the 10px var(--success) circle is inline in every cook-mode header
+- Header title group (.m-header__title: back button + h1): inline flex in every secondary screen, sometimes a span and sometimes a div
+- Sticky bottom action bar above the tabbar (Send to Coles, Add batch, Start cooking on the recipe): inline-styled div in each file
+- Timeline row (time column + title/sub + state) used in m-start-roast and m-roast-timeline: built from .row + inline width on .t-num
+- Roast guide figure strip (Start / Then / Rest columns) in m-recipe-roast: inline grid
+- Make `.nav-item--active` beat `.mise a`, for example with `.mise .nav-item--active { color: var(--btn-ink) }`. Right now every active item needs an inline `color:var(--btn-ink)`.
+- Same fix for buttons that are links. `.mise a { color: var(--ink) }` beats `.btn--primary`, `.btn--danger`, `.btn--accent`, `.btn-icon--primary`, `.chip--selected` and `.chip--accent` when they are on an `<a>`, so the text comes out ink on a navy button and can't be seen. It needs `.mise a.btn--primary` (and the others), or `:where(.mise) a` for the base rule. Phone files likely have the same bug.
+- `.chip--warn`: a background of `var(--warn-bg)` for the stale freezer chip. d-freezer sets it inline.
+- `.menu` / `.menu__item`: the board's 'Actions for Tuesday dinner' popover. d-plan-dark builds it with inline styles.
+- `.table`, with th/td padding, a muted header and row dividers. d-freezer, d-people, d-whatcanwemake and d-recipe-edit each repeat long inline styles for this.
+- `.sr-only`: at least four different inline visually-hidden patterns are in use (clip rect, clip-path inset, and others).
+- `.check-row`: a button with role=checkbox laid out as `.row` or `.ing`. d-shopping and d-cook repeat about 200 characters of inline reset on every line.
+- `.avatar-toggle`: the who's-eating and who's-cooking toggles. d-add uses inline tinted tiles, d-recipe uses a box-shadow ring, and d-start-cooking reuses `.kind-picker`. These are three different treatments of the same control.
+- Minus icon `M5 12h14` (stepper −). Steppers use it everywhere, but the spec's icon set doesn't include it. Add it to the set.
+- Info icon. The `.alert--info` in d-people and d-start-cooking borrow the warning or timer icon because the set has no info glyph.
+- Storyboard pieces have no classes: the thumbnail frame (bordered box, overflow hidden, wrapper scaled 0.5 for phone or 0.3 for desktop), the connector (number + arrow SVG + caption), the dashed 'at the same time' group and the 'Result' node are all inline styles over tokens. Suggest .sb-thumb, .sb-thumb--phone/--desktop, .sb-conn, .sb-group, .sb-result.
+- Sitemap tree: no class for tree nodes or connectors. Used .card / .card--plain / .card--outline / .card with inline border-style:dashed for overlays, and a child container with an inline border-left as the tree line. Suggest .tree, .tree__children, .node--tab/--screen/--overlay/--state.
+- Numbered step badge borrows .method__num, with inline background var(--outline) and color var(--outline-ink). Suggest a .step-num--accent modifier.
+- Bug in the existing CSS: '.mise a { color: var(--ink) }' (0,1,1) beats '.nav-item--active' (0,1,0), so an <a> nav item that is active shows ink-on-ink text (and the same applies to an <a class="btn btn--primary">). The sitemap's sidebar mock works around this with inline color:var(--btn-ink). Fix in mise.css with '.mise a.nav-item--active, .mise a.btn--primary { color: var(--btn-ink) }'.
+- Live dot: inline 10px circle with background var(--success), as SPEC says. No class exists for it.
