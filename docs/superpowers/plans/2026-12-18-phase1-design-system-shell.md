@@ -696,6 +696,7 @@ Specifics (the plan *redesign*, Tonight card, add sheet and kinds are phase 2; h
 - Entries and freezer/pantry rows are hand-written `li.row` markup rather than `ListRow`: they hold forms, and `ListRow`'s body is a `span`. Candidates get a dashed outline via `.entry.candidate` (not `tile--vote`, whose column layout would stack the magnet over the text). Slot headings stay `h3.section-title` (not `span`) to keep the heading outline.
 - Shopping's `h1` is now "Shopping" with the week as its sub line ("Sat 19 – Fri 25 December"), as in `m-shopping`. Pantry's season toggle is a `Switch`; "Ran out"/"Finished" became a trash `IconButton` keeping the aria label "We've run out of {name}". The freezer's "Remove" became `IconButton Trash` "Delete {name}".
 - mise.css gains a "Plan, shopping, freezer, pantry, what can we make" section, plus a marked shim block cancelling site.css's rules on hook classes (`.day`, `.shopping-item(s)`, `.freezer-item`, `.pantry-item`, `.check`, `.chip`, `.match-form`, `.add-entry`) until Task 9 deletes site.css. `.week` uses `minmax(min(19rem, 100%), 1fr)` so the plan fits a 320 px phone; `.page-header__title` gets `flex-basis: 12rem` so page actions wrap under the title on phones instead of squeezing it.
+- `scripts/test.sh unit` (launch 1790738927162950599) and `scripts/test.sh e2e` (launch 1174703381248110465), `meridian.git.sut-sha` 5135ec5d…: both `RESULT: NO VERDICT` (no Meridian project `mise` for the key), so there is no verdict for this task.
 
 ---
 
