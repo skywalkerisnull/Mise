@@ -1,0 +1,49 @@
+@* The recipe page's method (m-recipe, m-recipe-roast, d-recipe): numbered steps, each with its timer rule as a .rule
+   pill. Timers only run in cook mode; here they say what each step will time. *@
+<section class="method-section" aria-labelledby="method-heading">
+    <div class="section-head">
+        <h2 class="t-h2" id="method-heading">Method</h2>
+        @if (Steps.Count > 0)
+        {
+            <span class="t-small muted only-phone">@Count</span>
+            <span class="t-small muted only-desktop">@Count · timers start in cook mode</span>
+        }
+    </div>
+    @if (Steps.Count == 0)
+    {
+        <p class="muted">No method written down.</p>
+    }
+    else
+    {
+        <ol class="method steps">
+            @for (var i = 0; i < Steps.Count; i++)
+            {
+                var step = Steps[i];
+                var pill = StepTimingText.Pill(step.Timing, Profile, HasGuide);
+                <li class="method__step">
+                    <span class="method__num" aria-hidden="true">@(i + 1)</span>
+                    <div class="method__body">
+                        <span>@step.Text</span>
+                        @if (pill is not null)
+                        {
+                            <span class="@PillClass(step)"><Icon Name="IconName.Timer" Size="14" />@pill</span>
+                        }
+                    </div>
+                </li>
+            }
+        </ol>
+    }
+</section>
+
+@code {
+    [Parameter] public IReadOnlyList<RecipeStep> Steps { get; set; } = [];
+    /// <summary>The recipe's roast guide, for the bench and rest minutes on the pills.</summary>
+    [Parameter] public RoastProfile? Profile { get; set; }
+    /// <summary>Whether the recipe links a roast guide at all; without one, roast guide steps are muted.</summary>
+    [Parameter] public bool HasGuide { get; set; }
+
+    private string Count => Steps.Count == 1 ? "1 step" : $"{Steps.Count} steps";
+
+    private string PillClass(RecipeStep step) =>
+        Css.Join("rule", step.Timing?.Kind == StepTimingKind.RoastGuide && !HasGuide ? "rule--muted" : null);
+}

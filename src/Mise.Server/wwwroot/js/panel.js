@@ -14,6 +14,8 @@
 //   its data-day. All of it is also right without JS after a reload; this only saves one.
 // - A click on [data-close-details] (the step timer's "Set timer") closes its <details>. Opening one step's timer
 //   (details.rule-picker) closes any other that is open. Without JS the summary opens and closes it.
+// - A data-panel link whose fragment fails to load (an error status, or no answer) follows its href instead, so the
+//   page it names (the no-JS form of the panel) still opens.
 (function () {
   'use strict';
 
@@ -92,6 +94,14 @@
       if (other !== details) other.open = false;
     });
   }, true);
+
+  function followPanelLink(event) {
+    var link = event.detail && event.detail.elt;
+    if (!(link instanceof HTMLAnchorElement) || !link.hasAttribute('data-panel') || !link.href) return;
+    window.location.assign(link.href);
+  }
+  document.addEventListener('htmx:responseError', followPanelLink);
+  document.addEventListener('htmx:sendError', followPanelLink);
 
   function leftoversAlert(form) {
     var alert = form.querySelector('[data-leftovers-alert] span');

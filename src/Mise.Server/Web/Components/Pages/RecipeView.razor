@@ -1,6 +1,8 @@
 @page "/recipes/{Id}"
 @inject MiseApiClient Api
 @inject NavigationManager Nav
+@inject TimeProvider Clock
+@inject IConfiguration Configuration
 
 @if (recipe is null)
 {
@@ -12,6 +14,7 @@
 else
 {
     <PageTitle>@recipe.Title · Mise</PageTitle>
+    <div class="recipe-page">
     <article class="recipe">
         <PageHeader Title="@recipe.Title" BackHref="/recipes" BackLabel="Back to recipes">
             <Actions>
@@ -51,17 +54,10 @@ else
 
         @if (roast is not null)
         {
-            <Card Variant="CardVariant.Outline" class="prep-card" aria-labelledby="prep-heading">
-                <div class="card__head">
-                    <Magnet Icon="IconName.Timer" Kind="KindTone.Recipe" />
-                    <div class="card__head-text">
-                        <span class="t-small muted">Roast timer</span>
-                        <h2 class="t-h3" id="prep-heading">@roast.Name</h2>
-                    </div>
-                </div>
-                <p class="t-small muted">Weigh the joint, then start prepping for bench, oven and resting times.</p>
-                <StartPrepping Recipe="recipe" Profile="roast" />
-            </Card>
+            <AuthorizeView Policy="@MisePolicies.Parent">
+                <Authorized><RoastGuideCard Profile="roast" EditHref="@($"/recipes/{recipe.Id}/edit")" /></Authorized>
+                <NotAuthorized><RoastGuideCard Profile="roast" /></NotAuthorized>
+            </AuthorizeView>
         }
 
         <div class="recipe__body">
@@ -79,24 +75,33 @@ else
                 </div>
             </section>
 
-            <section class="method-section" aria-labelledby="method-heading">
-                <h2 class="t-h2" id="method-heading">Method</h2>
-                @if (recipe.Steps.Count == 0)
-                {
-                    <p class="muted">No method written down.</p>
-                }
-                else
-                {
-                    <ol class="method steps">
-                        @for (var i = 0; i < recipe.Steps.Count; i++)
-                        {
-                            <li class="method__step"><span class="method__num" aria-hidden="true">@(i + 1)</span><span>@recipe.Steps[i]</span></li>
-                        }
-                    </ol>
-                }
-            </section>
+            <MethodList Steps="recipe.Method" Profile="roast" HasGuide="@(roast is not null)" />
+        </div>
+
+        @* Phone (m-recipe): the sticky action bar above the tabs. *@
+        <div class="actionbar only-phone">
+            <AuthorizeView Policy="@MisePolicies.Parent">
+                <Button Href="@AddToPlanCard.Href(recipe.Id, recipe.Title, today)" Variant="ButtonVariant.Secondary">Add to plan</Button>
+            </AuthorizeView>
+            <Button Href="@PrepHref" Size="UiSize.Lg" Icon="IconName.Flame"
+                    data-panel hx-get="@($"/recipes/{recipe.Id}/_prep")" hx-target="#panel-host" hx-swap="innerHTML">Start cooking</Button>
         </div>
     </article>
+
+    @* Desktop (d-recipe): the aside. *@
+    <aside class="d-aside recipe__aside only-desktop" aria-label="Cook it">
+        <Card Variant="CardVariant.Outline" aria-labelledby="cook-it-heading">
+            <h2 class="t-h2" id="cook-it-heading">Cook it</h2>
+            <p class="t-small muted">Pick who's eating, the servings and a serve time, then cook step by step together.</p>
+            <Button Href="@PrepHref" Size="UiSize.Lg" Block="true" Icon="IconName.Flame"
+                    data-panel hx-get="@($"/recipes/{recipe.Id}/_prep")" hx-target="#panel-host" hx-swap="innerHTML">Start cooking</Button>
+        </Card>
+        <AuthorizeView Policy="@MisePolicies.Parent">
+            <AddToPlanCard RecipeId="@recipe.Id" RecipeTitle="@recipe.Title" Today="today" />
+        </AuthorizeView>
+    </aside>
+    </div>
+    <div id="panel-host"></div>
 }
 
 @code {
@@ -105,6 +110,7 @@ else
     /// <summary>Who's eating ("id,id"; "none" for nobody); absent means everyone in the household.</summary>
     [SupplyParameterFromQuery(Name = "eaters")] public string? Eaters { get; set; }
     private Recipe? recipe;
+    private DateOnly today;
     private RoastProfile? roast;
     private IReadOnlyList<Person> people = [];
     private IReadOnlyList<string> eating = [];
@@ -117,10 +123,12 @@ else
         : recipe is null ? 1
         : people.Count > 0 ? RecipeEatersQuery.Serves(people, eating, recipe.Servings)
         : recipe.Servings;
+    private string PrepHref => $"/recipes/{recipe!.Id}/prep";
     private double Factor => recipe is null || recipe.Servings < 1 ? 1 : (double)ShownServings / recipe.Servings;
 
     protected override async Task OnInitializedAsync()
     {
+        today = Weeks.Today(Clock, Configuration);
         var loaded = await Api.GetRecipeAsync(Id);
         if (loaded is { RoastProfileId.Length: > 0 }) roast = await Api.GetRoastProfileAsync(loaded.RoastProfileId);
         if (loaded is not null)

@@ -1,0 +1,30 @@
+@* The roast guide summary on a roast recipe's page (m-recipe-roast): the guide, its stages at the default doneness,
+   and a note that the times wait for the weight. "Change" is only given to parents (EditHref). *@
+<Card Variant="CardVariant.Plain" class="roast-guide" aria-labelledby="roast-guide-heading">
+    <div class="card__head">
+        <Magnet Icon="IconName.Timer" Kind="KindTone.Recipe" />
+        <div class="card__head-text">
+            <span class="t-small muted">Roast guide</span>
+            <h2 class="t-h3" id="roast-guide-heading">@Profile.Name</h2>
+        </div>
+        @if (EditHref is not null)
+        {
+            <Button Href="@EditHref" Variant="ButtonVariant.Ghost" Size="UiSize.Sm">Change</Button>
+        }
+    </div>
+    <div class="roast-guide__stats">
+        @if (Profile.InitialMinutes > 0)
+        {
+            <div class="stat"><span class="t-small muted">Start</span><span class="t-h3">@RoastGuideText.FirstStageHeat(Profile)</span><span class="t-small">for @Time.Format(Profile.InitialMinutes)</span></div>
+        }
+        <div class="stat"><span class="t-small muted">Then</span><span class="t-h3">@Profile.OvenC °C</span><span class="t-small">@RoastGuideText.PerKg(Profile)</span></div>
+        <div class="stat"><span class="t-small muted">Rest</span><span class="t-h3">@(Profile.RestMinutes > 0 ? Time.Format(Profile.RestMinutes) : "None")</span><span class="t-small">loosely covered</span></div>
+    </div>
+</Card>
+<Alert Tone="AlertTone.Info" Icon="IconName.Timer">Times depend on the weight you enter when you start.</Alert>
+
+@code {
+    [Parameter, EditorRequired] public RoastProfile Profile { get; set; } = new();
+    /// <summary>Where "Change" goes (the recipe editor); null hides it.</summary>
+    [Parameter] public string? EditHref { get; set; }
+}

@@ -1,0 +1,39 @@
+@* Desktop "Add to plan" (d-recipe's aside): a plain GET form that opens the add-meal panel with this recipe picked
+   for the chosen day and meal of this week, where the parent confirms it. Works without JavaScript. *@
+@using System.Globalization
+<Card aria-labelledby="add-to-plan-heading">
+    <h2 class="t-h3" id="add-to-plan-heading">Add to plan</h2>
+    <form method="get" action="/plan/@Weeks.ToText(WeekStart)/add" class="form-stack">
+        <input type="hidden" name="kind" value="@AddMealChoices.KindName(MealKind.Recipe)" />
+        <input type="hidden" name="pick" value="@($"r:{RecipeId}")" />
+        <input type="hidden" name="q" value="@RecipeTitle" />
+        <div class="add-to-plan__fields">
+            <SelectField Id="add-plan-day" Name="date" Label="Day" Options="Days" Value="@Weeks.ToText(Today)" />
+            <SelectField Id="add-plan-meal" Name="slot" Label="Meal" Options="Meals" Value="@(((int)MealSlot.Dinner).ToString(CultureInfo.InvariantCulture))" />
+        </div>
+        <Button Variant="ButtonVariant.Secondary" Block="true">Plan it</Button>
+    </form>
+</Card>
+
+@code {
+    private static readonly CultureInfo Au = CultureInfo.GetCultureInfo("en-AU");
+
+    [Parameter, EditorRequired] public string RecipeId { get; set; } = "";
+    /// <summary>Searched for in the panel, so the recipe is among its rows however many recipes there are.</summary>
+    [Parameter, EditorRequired] public string RecipeTitle { get; set; } = "";
+    /// <summary>Today in the household's zone: its week is offered, and it is chosen.</summary>
+    [Parameter, EditorRequired] public DateOnly Today { get; set; }
+
+    private DateOnly WeekStart => Weeks.StartOf(Today);
+
+    private IReadOnlyList<SelectOption> Days =>
+        Weeks.Days(WeekStart).Select(d => new SelectOption(Weeks.ToText(d), d.ToString("ddd d", Au))).ToList();
+
+    private static readonly IReadOnlyList<SelectOption> Meals =
+        PlanView.Slots.Select(s => new SelectOption(((int)s.Slot).ToString(CultureInfo.InvariantCulture), s.Name)).ToList();
+
+    /// <summary>The phone "Add to plan" link: the add-meal panel for this week with the recipe picked.</summary>
+    public static string Href(string recipeId, string recipeTitle, DateOnly today) =>
+        $"/plan/{Weeks.ToText(Weeks.StartOf(today))}/add?kind={AddMealChoices.KindName(MealKind.Recipe)}" +
+        $"&pick={Uri.EscapeDataString("r:" + recipeId)}&q={Uri.EscapeDataString(recipeTitle)}";
+}

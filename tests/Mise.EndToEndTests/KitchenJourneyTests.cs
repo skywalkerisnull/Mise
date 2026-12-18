@@ -60,6 +60,8 @@ public class KitchenJourneyTests(E2eFixture fixture)
         var title = $"Rib eye {Tag()}";
         await CreateRecipeAsync(page, title, "3 kg rolled rib eye", roastGuide: "Beef: rolled rib eye / scotch fillet roast");
 
+        // The recipe page's prep card is gone (Task 4); the start sheet replaces /prep in Task 5, which rewrites this.
+        await page.GotoAsync(page.Url.TrimEnd('/') + "/prep");
         var prep = page.Locator(".prep-card");
         await prep.Locator("#kg").FillAsync("3");
         await prep.Locator("#doneness").SelectOptionAsync(new SelectOptionValue { Label = "Rare (60°C)" });

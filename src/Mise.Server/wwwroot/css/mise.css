@@ -516,6 +516,23 @@ html.mise body { background: var(--bg); color: var(--ink); }
   background: var(--tint); color: var(--ink); align-self: flex-start; }
 .rule--add { background: transparent; border: 1.5px dashed var(--border); color: var(--muted); }
 .rule--muted { background: var(--raised); color: var(--muted); }
+/* The recipe page (m-recipe, m-recipe-roast, d-recipe): method with timer pills, roast guide card, phone action bar, desktop aside */
+.recipe { display: flex; flex-direction: column; gap: var(--s4); }
+.section-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); }
+.method__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; padding-top: 4px; }
+.roast-guide__stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: var(--s2); }
+.actionbar > .btn { flex: 1; }
+.actionbar > .btn--primary { flex: 1.4; }
+.add-to-plan__fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
+@media (min-width: 64rem) {
+  .recipe-page { display: flex; gap: 20px; align-items: flex-start; }
+  .recipe-page > .recipe { flex: 1; min-width: 0; }
+  .recipe-page > .d-aside { width: 300px; padding: 0 0 0 20px; position: sticky; top: 22px; }
+  .recipe-page .recipe__body { display: flex; flex-direction: column; }
+}
+@media (min-width: 80rem) {
+  .recipe-page .recipe__body { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 32px; align-items: start; }
+}
 /* The recipe editor's steps (m-recipe-edit, d-recipe-edit): rows with a timer picker each */
 .steps-editor { display: flex; flex-direction: column; gap: var(--s2); }
 .steps-editor__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); }

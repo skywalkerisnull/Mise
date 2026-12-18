@@ -126,4 +126,69 @@ public class RecipeJourneyTests(E2eFixture fixture)
         await child.GotoAsync(fixture.BaseUrl + "/recipes/new");
         await Expect(child.Locator("h1")).ToHaveTextAsync("You can't do that");
     }
+    private static string RecipeId(IPage page) => new Uri(page.Url).AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries)[1];
+
+    [Fact]
+    public async Task The_recipe_page_shows_timers_and_start_cooking()
+    {
+        var page = await fixture.SignInAsync("ashley-recipe-phone", width: 390, height: 844);
+        var title = Unique("Soffritto");
+        await page.GotoAsync(fixture.BaseUrl + "/recipes/new");
+        await page.FillAsync("#title", title);
+        await StepsUi.FillAsync(page, "Dice the onion.", "Soften it in the oil.");
+        await StepsUi.Timer(page, 2).ClickAsync();
+        await page.Locator("#steps-editor li.steps-editor__row:nth-child(2) .segmented--radios label", new() { HasTextString = "Fixed" }).ClickAsync();
+        await page.FillAsync("#step-2-minutes", "8");
+        await page.Locator("#steps-editor li.steps-editor__row:nth-child(2) [data-close-details]").ClickAsync();
+        await page.ClickAsync("button:has-text('Save recipe')");
+        await Expect(page.Locator("h1")).ToHaveTextAsync(title);
+        var id = RecipeId(page);
+
+        var steps = page.Locator("ol.method > li.method__step");
+        await Expect(steps).ToHaveCountAsync(2);
+        await Expect(steps.Nth(0).Locator(".rule")).ToHaveCountAsync(0);
+        await Expect(steps.Nth(1).Locator(".rule")).ToHaveTextAsync("8 min");
+        await Expect(page.Locator(".method-section .only-phone")).ToHaveTextAsync("2 steps");
+
+        var start = page.Locator(".actionbar a", new() { HasTextString = "Start cooking" });
+        await Expect(start).ToBeVisibleAsync();
+        await Expect(start).ToHaveAttributeAsync("href", $"/recipes/{id}/prep");
+        await Expect(start).ToHaveAttributeAsync("hx-get", $"/recipes/{id}/_prep");
+        await Expect(page.Locator(".actionbar a", new() { HasTextString = "Add to plan" })).ToBeVisibleAsync();
+        await Expect(page.Locator("aside.recipe__aside")).ToBeHiddenAsync();
+
+        // Until the start sheet's fragment exists, the link still opens the page it names.
+        await start.ClickAsync();
+        await page.WaitForURLAsync(u => new Uri(u).AbsolutePath == $"/recipes/{id}/prep");
+    }
+
+    [Fact]
+    public async Task Add_to_plan_from_the_recipe_works_without_javascript()
+    {
+        var page = await fixture.SignInAsync("ashley-recipe-plan-nojs", javaScript: false);
+        var title = Unique("Lasagne");
+        await CreateRecipeAsync(page, title);
+        var id = RecipeId(page);
+
+        var today = PlanUi.Today();
+        var tomorrow = DateOnly.Parse(today).AddDays(1).ToString("yyyy-MM-dd");
+        var day = PlanUi.WeekOf(tomorrow) == PlanUi.WeekOf(today) ? tomorrow : today; // the card offers this week's days
+
+        var card = page.Locator("aside.recipe__aside");
+        await Expect(card.Locator("a", new() { HasTextString = "Start cooking" })).ToHaveAttributeAsync("href", $"/recipes/{id}/prep");
+        await Expect(page.Locator(".actionbar")).ToBeHiddenAsync();
+        await card.Locator("#add-plan-day").SelectOptionAsync(day);
+        await Expect(card.Locator("#add-plan-meal")).ToHaveValueAsync("3");
+        await card.GetByRole(AriaRole.Button, new() { Name = "Plan it" }).ClickAsync();
+
+        var panel = PlanUi.Panel(page);
+        await Expect(panel).ToBeVisibleAsync();
+        await Expect(panel.Locator($"input[name=pick][value='r:{id}']")).ToBeCheckedAsync();
+        await panel.Locator("button[name=mode][value=plan]").ClickAsync();
+        await page.WaitForURLAsync(u => new Uri(u).AbsolutePath == $"/plan/{PlanUi.WeekOf(day)}");
+
+        await page.GotoAsync($"{fixture.BaseUrl}/plan/{PlanUi.WeekOf(day)}/day/{day}");
+        await Expect(PlanUi.DayPanel(page).Locator(".entry", new() { HasTextString = title })).ToHaveCountAsync(1);
+        await PlanUi.RemoveAsync(page, fixture.BaseUrl, day, title);
+    }
 }
