@@ -228,7 +228,7 @@ tests/Mise.EndToEndTests/     CookStartJourneyTests, CookModeJourneyTests, CookL
 - [x] **Step 2: Run to fail** (`--filter FullyQualifiedName~CookSessionApi`): 404/UNIMPLEMENTED.
 - [x] **Step 3: Implement** the entities, `MiseDbContext` mappings (with the checks and indexes above), and the migration (`dotnet tool restore`, then `dotnet ef migrations add CookSessions …`; read the generated SQL for the partial indexes). Then `CookPlanSource`, `MealCooking`, the `CookMealEntry` change, `CookSessionStore`, and the Start / Get / List / Join handlers. The remaining RPCs stay on the base's UNIMPLEMENTED until Tasks 3–4.
 - [x] **Step 4: Run to pass**: the same filter, plus `--filter FullyQualifiedName~MealPlanApi|FullyQualifiedName~CookPlanApi` for regressions.
-- [ ] **Step 5: Build, verdicts, commit.** `scripts/test.sh integration`, `scripts/test.sh unit`. `git commit -m "Cook sessions: start from a recipe or a planned meal, read, list and join"` (+ trailer).
+- [x] **Step 5: Build, verdicts, commit.** `scripts/test.sh integration`, `scripts/test.sh unit`. `git commit -m "Cook sessions: start from a recipe or a planned meal, read, list and join"` (+ trailer).
 
 **Notes (Task 2, as built)**
 
@@ -255,6 +255,11 @@ tests/Mise.EndToEndTests/     CookStartJourneyTests, CookModeJourneyTests, CookL
 - `CookSessionApiTests` also pins `A_meal_that_is_not_this_recipe_is_a_field_error` and
   `Bad_servings_are_a_field_error`. The generated migration was read: both partial unique indexes carry their
   filters, and the FKs cascade / set null as specified.
+- `dotnet build Mise.slnx`: 0 warnings, 0 errors. No proto changed, so `buf` was not re-run.
+- Verdicts, at commit `b84d3ba` (`meridian.git.sut-sha` b84d3bac01816d23d0228d4ade1f7df96579ddc00a6643fc44992bc90244c543):
+  `scripts/test.sh unit`, launch 771814908878248485, `RESULT: NO VERDICT`; `scripts/test.sh integration`, launch
+  1956630962892841171, `RESULT: NO VERDICT`. As before, the key has no `mise` Meridian project, so the evidence cannot
+  be read: **no verdict**.
 
 ---
 
