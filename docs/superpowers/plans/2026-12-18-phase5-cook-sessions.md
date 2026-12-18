@@ -312,9 +312,33 @@ tests/Mise.EndToEndTests/     CookStartJourneyTests, CookModeJourneyTests, CookL
 - [x] **Step 2: Run to fail** (unit `--filter FullyQualifiedName~CookTimers`, integration `--filter FullyQualifiedName~CookSessionSteps|FullyQualifiedName~CookSessionTimers`).
 - [x] **Step 3: Implement** `CookTimers`, the eight handlers, and the timer and step fields in `ContractAsync`.
 - [x] **Step 4: Run to pass**, the same filters.
-- [ ] **Step 5: Build, verdicts, commit.** `scripts/test.sh unit`, `scripts/test.sh integration`. `git commit -m "Cook sessions: claim, release and complete steps, tick ingredients, shared timers"` (+ trailer).
+- [x] **Step 5: Build, verdicts, commit.** `scripts/test.sh unit`, `scripts/test.sh integration`. `git commit -m "Cook sessions: claim, release and complete steps, tick ingredients, shared timers"` (+ trailer).
 
 **Notes (Task 3, as built)**
+
+- Red: `CookTimersTests` failed to compile (no `CookTimers`); the 17 integration tests failed on the base's
+  UNIMPLEMENTED. Green with the same filters (diagnostic `dotnet test`, not a verdict).
+- Every mutating handler goes through one private `ChangeAsync` in `CookSessionGrpcService`: `EnsureCallerAsync`,
+  then begin, `BumpAsync`, `JoinAsync`, `CookSessionStore.PlanAsync` (new: the plan as it stands, for the step and
+  ingredient range checks), the change, save, commit, `ContractAsync`. A change that throws rolls back the bump too,
+  so a refused action never moves the version. Task 5 adds the notify in that one place.
+- `CookTimers.Pause` keeps `ceil(ends_at - now)`; `RemainingSeconds` is that while running, the kept value while
+  paused, and 0 when stopped or done. A timer row starts with state 0, which `StateAt` reads as STOPPED, so a new
+  timer's first Start runs it from full.
+- `StartCookTimer`: "a free timer" means `label` or `minutes` was sent; giving that alongside `timer_id` or
+  `step_number` (or none of the three) is "Say which timer to start." on `timer_id`. A `step_number` past the plan is
+  "There is no step {n}." on `step_number`; one with no minutes is "Step {n} has no timer.". The label is trimmed
+  before its 1-40 check. A step timer that is stopped or done takes the step's **current** planned minutes (capped at
+  1440, the table's check) when started again, in case the recipe changed; a paused one resumes what it had.
+  `started_by` changes only when Start actually starts it (not on a running timer).
+- Release of an unclaimed step succeeds (and bumps). Ticking an already-ticked ingredient keeps the first ticker.
+- `CookSessionStepsApiTests.Simultaneous_claims_both_land_and_the_last_one_holds` checks version = start + 2: Mum's
+  claim also joins her, but in the same transaction, so it is one bump.
+- `dotnet build Mise.slnx`: 0 warnings, 0 errors. No proto changed, so `buf` was not re-run.
+- Verdicts, at commit `f633a8c` (`meridian.git.sut-sha`
+  f633a8c2833602dacfd89e7ee259bd500a3e4fbc61c3c5ff6cfae36e1e1d1419): `scripts/test.sh unit`, launch
+  34738766676012346, `RESULT: NO VERDICT`; `scripts/test.sh integration`, launch 3552904422752710910,
+  `RESULT: NO VERDICT`. The key still has no `mise` Meridian project, so the evidence cannot be read: **no verdict**.
 
 ---
 
