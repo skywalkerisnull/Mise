@@ -144,9 +144,9 @@ tests/Mise.EndToEndTests/PeopleJourneyTests.cs, WhosHomeJourneyTests.cs, EatersJ
   - `RpcErrors.PermissionDenied(string message)` (StatusCode.PermissionDenied; transcoding renders 403, which `MiseApiClient` already maps to `ApiForbiddenException`).
   - `MiseFixture.ApiClientAsync(string role, string subject)`: a bearer token whose `sub` and `name` are `subject`. Add to `deploy/mock-oidc.json` (the tests already use its scope mappings) a mapping on scope `person` (`roles: ["parent"]`) and `kidperson` (`roles: ["child"]`) with `"sub": "${clientId}", "name": "${clientId}"`, requesting with `client_id = subject` (spaces allowed, form-encoded). Check that mock-oauth2-server 8.1.0 expands `${clientId}`; if it doesn't, add a handful of fixed subjects instead and note it.
 
-- [ ] **Step 1: Proto.** Write `people.proto` as above with full comments; `buf lint`.
+- [x] **Step 1: Proto.** Write `people.proto` as above with full comments; `buf lint`.
 
-- [ ] **Step 2: Write the failing unit tests**
+- [x] **Step 2: Write the failing unit tests**
 
 ```csharp
 // PeopleRulesTests
@@ -166,11 +166,11 @@ public void Portions_are_a_half_three_quarters_one_or_one_and_a_half(double port
 [Fact] public void A_clashing_new_name_gets_a_number();             // taken {"sam","sam 2"} → "Sam 3"
 ```
 
-- [ ] **Step 3: Run to fail** (`dotnet test tests/Mise.UnitTests --filter "FullyQualifiedName~Household"`), then implement `PeopleRules` and `PersonClaims`. PASS.
+- [x] **Step 3: Run to fail** (`dotnet test tests/Mise.UnitTests --filter "FullyQualifiedName~Household"`), then implement `PeopleRules` and `PersonClaims`. PASS.
 
-- [ ] **Step 4: Entities, mapping, migration `People`, `PersonDirectory`, `PeopleGrpcService`, `ClaimOnSignIn`, client methods.** `DeletePerson`/`MergePeople` refuse the caller's own person (FAILED_PRECONDITION "You can't remove yourself."). `LinkPerson`: target must have no sign-in and `from` must have one (FAILED_PRECONDITION otherwise); moves `Subject`/`SubjectName`, leaves `from` unlinked and unclaimable. `UnlinkPerson` clears the sign-in and sets `ClaimableByName = false`. `MergePeople` per Call 4 (this task: sign-in and foods; Tasks 2–4 extend it). `ClaimOnSignIn.HandleAsync(TokenValidatedContext)` resolves `MiseApiClient` from `context.HttpContext.RequestServices` and calls `ClaimMyPersonAsync(context.TokenEndpointResponse?.AccessToken)`, logging (not throwing) any failure except cancellation.
+- [x] **Step 4: Entities, mapping, migration `People`, `PersonDirectory`, `PeopleGrpcService`, `ClaimOnSignIn`, client methods.** `DeletePerson`/`MergePeople` refuse the caller's own person (FAILED_PRECONDITION "You can't remove yourself."). `LinkPerson`: target must have no sign-in and `from` must have one (FAILED_PRECONDITION otherwise); moves `Subject`/`SubjectName`, leaves `from` unlinked and unclaimable. `UnlinkPerson` clears the sign-in and sets `ClaimableByName = false`. `MergePeople` per Call 4 (this task: sign-in and foods; Tasks 2–4 extend it). `ClaimOnSignIn.HandleAsync(TokenValidatedContext)` resolves `MiseApiClient` from `context.HttpContext.RequestServices` and calls `ClaimMyPersonAsync(context.TokenEndpointResponse?.AccessToken)`, logging (not throwing) any failure except cancellation.
 
-- [ ] **Step 5: Integration tests**
+- [x] **Step 5: Integration tests**
 
 ```csharp
 // PeopleApiTests (each test tags its names with a fresh suffix)
@@ -189,7 +189,17 @@ public void Portions_are_a_half_three_quarters_one_or_one_and_a_half(double port
 ```
 Run with the rest of the integration project: PASS.
 
-- [ ] **Step 6: Build, verdicts, commit.** Clean build, `buf lint`, `buf breaking`; `scripts/test.sh unit` and `scripts/test.sh integration`; record verdicts. `git commit -m "People: household members, portions and foods, claimed by sign-in"` (+ trailer).
+- [x] **Step 6: Build, verdicts, commit.** Clean build, `buf lint`, `buf breaking`; `scripts/test.sh unit` and `scripts/test.sh integration`; record verdicts. `git commit -m "People: household members, portions and foods, claimed by sign-in"` (+ trailer).
+
+**Notes (Task 1, as built):**
+- Claiming serialises on a transaction-scoped advisory lock (`pg_advisory_xact_lock`) rather than `SELECT … FOR UPDATE` on candidate rows: row locks can't stop two first sign-ins from both *creating* a person (no rows to lock). A unique violation (a parent saving the same name meanwhile, or another instance linking the subject) clears the tracker and retries, returning the winner if the subject is now linked.
+- `ClaimableByName` has no database default (a `bool` with `HasDefaultValue(true)` makes EF send the default for `false`); the entity defaults it to `true`.
+- Age: `0` means "not given" and is stored as `null`, so an age of 0 can't be recorded; validation allows 0–120 as the plan says.
+- `MergePeople` keeps every allergy and dislike from both, even past 20: dropping an allergy would be the worse failure. Also refuses merging a person into itself, and `LinkPerson` refuses linking from the same person (FAILED_PRECONDITION).
+- `ClaimOnSignIn` skips quietly when the token response has no access token. `AccessTokenHandler` keeps an `Authorization` header already on the request (pinned by `AccessTokenHandlerTests`).
+- mock-oauth2-server 8.1.0 does expand `${clientId}` (checked against the container): `deploy/mock-oidc.json` gains scope mappings `kidperson` (child) and `person` (parent), placed before `child`/`parent`, with `sub` and `name` from the client id. They also exist on the deployed mock, which already hands out any subject via interactive login, so no new exposure behind `home-ipallowlist`.
+- `MiseFixture.ApiClientAsync(role, subject)` uses those scopes; tokens are cached per scope and client id.
+- Verdicts (commit `c0aba27`): `scripts/test.sh unit` launch `4437006176311368432`, `meridian.git.sut-sha` `c0aba273b86619be81db36394d129b438df6f774de299fe618ae06a3f21b5fb4`, **RESULT: NO VERDICT** (no `mise` Meridian project for the key). `scripts/test.sh integration` launch `423204000252843049`, same sut-sha, **RESULT: NO VERDICT** (same reason). Unverified. `dotnet build Mise.slnx` 0 warnings, `buf lint` and `buf breaking` (against `git archive main`) clean.
 
 ---
 
