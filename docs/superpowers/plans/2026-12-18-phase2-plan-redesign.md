@@ -765,7 +765,7 @@ Update `ShellJourneyTests`, `KitchenJourneyTests` and `LayoutSweepTests.SweepRec
 ```
 Extend `LayoutSweepTests` at 1280 to cover `/plan` with the board (every page keeps one visible h1; no horizontal scroll at 1280). Then run the whole e2e project once (diagnostic): `dotnet test tests/Mise.EndToEndTests`. Fix any test that assumed the phone layout at 1280: such tests sign in at 390×844.
 - [x] **Step 4: Run everything and build**: `dotnet build Mise.slnx` clean; `buf lint` and `buf breaking --against '.git#branch=main'` clean; `dotnet test` each test project (diagnostic only).
-- [ ] **Step 5: Verdicts**: run `scripts/test.sh all`. Record each tier's VERDICT block (launch id, `meridian.git.sut-sha`, `results:`, `RESULT:`), or "no verdict". Never substitute a local reading.
+- [x] **Step 5: Verdicts**: run `scripts/test.sh all`. Record each tier's VERDICT block (launch id, `meridian.git.sut-sha`, `results:`, `RESULT:`), or "no verdict". Never substitute a local reading.
 - [x] **Step 6: Commit**: `git commit -m "Desktop planning board: shelf, drag and drop, Move to and add drawers"` (+ trailer).
 
 **Notes (Task 9, as built):**
@@ -777,6 +777,7 @@ Extend `LayoutSweepTests` at 1280 to cover `/plan` with the board (every page ke
 - `board.js` posts `#board-drop` with `htmx.ajax` (values copied from the form, antiforgery token included). A dropped shelf item sends `kind`, so a refusal (e.g. not enough portions) opens the add panel with the reason, as the panel's own form does. Drop hints show through `board__cell--drop::after { content: attr(data-drop-label) }` and `#board-live`.
 - At 1280 the shelf is 250 px (300 px from 90rem) and the board gap 6 px, so no column scrolls sideways; long titles wrap (`hyphens: auto`). `LayoutSweepTests.The_planning_board_fits_1280_without_scrolling_sideways` covers `/plan` and the add page over it.
 - `buf breaking` was run against a `git archive main buf.yaml proto` export (this repo is SHA-256): clean, as was `buf lint`. No proto change in this task. Diagnostic `dotnet test` runs of the three projects were green, which is not a verdict.
+- `scripts/test.sh all` at `meridian.git.sut-sha` c9f8d003…: unit (launch 2632239070503961027, 320 declared), integration (launch 2572369397370627004, 77 declared) and e2e (launch 4195838836991536984, 113 declared) each printed `results: none` and `RESULT: NO VERDICT` (no Meridian project `mise` for the key), so there is no verdict for this task or for phase 2.
 
 ---
 
