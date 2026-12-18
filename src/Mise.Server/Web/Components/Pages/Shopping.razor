@@ -8,15 +8,16 @@
 
 @if (list is not null)
 {
-    <div class="page-head">
-        <h1>Shopping for the week of @start.ToString("d MMMM", System.Globalization.CultureInfo.GetCultureInfo("en-AU"))</h1>
-        <nav class="week-nav" aria-label="Weeks">
-            <a class="button small" href="/shopping/@Weeks.ToText(start.AddDays(-7))">← Prev</a>
-            <a class="button small" href="/shopping/@Weeks.ToText(start.AddDays(7))">Next →</a>
-            <a class="button small" href="/plan/@list.WeekStart">Back to the plan</a>
-        </nav>
-    </div>
-    <p class="muted">Tick off what's already in the pantry. Quantities are scaled to the servings you planned.</p>
+    <PageHeader Title="Shopping" Sub="@PlanView.WeekRange(start)">
+        <Actions>
+            <nav class="toolbar" aria-label="Weeks">
+                <IconButton Icon="IconName.ChevronLeft" Label="Previous week" Href="@($"/shopping/{Weeks.ToText(start.AddDays(-7))}")" />
+                <IconButton Icon="IconName.ChevronRight" Label="Next week" Href="@($"/shopping/{Weeks.ToText(start.AddDays(7))}")" />
+                <Button Href="@($"/plan/{list.WeekStart}")" Variant="ButtonVariant.Secondary" Size="UiSize.Sm" Icon="IconName.Calendar">Back to the plan</Button>
+            </nav>
+        </Actions>
+    </PageHeader>
+    <Alert>Tick off what's already in the pantry. Quantities are scaled to the servings you planned.</Alert>
     <ShoppingListView WeekStart="@list.WeekStart" Items="list.Items" />
 }
 

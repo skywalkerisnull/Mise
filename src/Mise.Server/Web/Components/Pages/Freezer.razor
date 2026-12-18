@@ -5,10 +5,7 @@
 
 <PageTitle>Freezer · Mise</PageTitle>
 
-<div class="page-head">
-    <h1>Freezer</h1>
-</div>
-<p class="muted">Pre-made meals, oldest first. Plan one from a day on the plan: its portions come out of here.</p>
+<PageHeader Title="Freezer" Sub="Pre-made meals, oldest first. Plan one from a day on the plan: its portions come out of here." />
 
 @if (batches is not null)
 {
@@ -16,36 +13,22 @@
 
     @if (isParent)
     {
-        <section class="card">
-            <h2>Put something in the freezer</h2>
-            <form method="post" action="/freezer" class="freezer-form">
+        <Card Variant="CardVariant.Plain">
+            <h2 class="t-h3">Put something in the freezer</h2>
+            <form method="post" action="/freezer" class="form-stack">
                 <AntiforgeryToken />
-                <div class="field">
-                    <label for="fz-recipe">Recipe <span class="muted small">(optional)</span></label>
-                    <select id="fz-recipe" name="recipeId">
-                        <option value="">Not from a recipe</option>
-                        @foreach (var r in recipes) { <option value="@r.Id">@r.Title</option> }
-                    </select>
+                <SelectField Id="fz-recipe" Label="Recipe" Name="recipeId" Hint="Optional" Options="RecipeOptions" />
+                <TextField Id="fz-name" Label="Name" Name="name" Hint="Leave it blank to use the recipe's name." maxlength="200" placeholder="Like Mum's lasagne" />
+                <div class="field-row">
+                    <TextField Id="fz-portions" Label="Portions" Name="portions" Type="number" Value="4" min="1" max="100" required />
+                    <TextField Id="fz-frozen" Label="Frozen on" Name="frozenOn" Type="date" Value="@Weeks.ToText(today)" max="@Weeks.ToText(today)" />
                 </div>
-                <div class="field">
-                    <label for="fz-name">Name <span class="muted small">(defaults to the recipe's)</span></label>
-                    <input id="fz-name" name="name" maxlength="200" placeholder="e.g. Mum's lasagne" />
+                <TextField Id="fz-note" Label="Note" Name="note" maxlength="500" placeholder="Like blue lid, top shelf" />
+                <div class="form-actions">
+                    <Button Icon="IconName.Plus">Add to freezer</Button>
                 </div>
-                <div class="field">
-                    <label for="fz-portions">Portions</label>
-                    <input id="fz-portions" name="portions" type="number" min="1" max="100" required value="4" />
-                </div>
-                <div class="field">
-                    <label for="fz-frozen">Frozen on</label>
-                    <input id="fz-frozen" name="frozenOn" type="date" max="@Weeks.ToText(today)" value="@Weeks.ToText(today)" />
-                </div>
-                <div class="field">
-                    <label for="fz-note">Note</label>
-                    <input id="fz-note" name="note" maxlength="500" placeholder="e.g. blue lid, top shelf" />
-                </div>
-                <button type="submit" class="button primary">Add to freezer</button>
             </form>
-        </section>
+        </Card>
     }
 }
 
@@ -56,6 +39,8 @@
     private IReadOnlyList<FreezerBatch>? batches;
     private IReadOnlyList<RecipeOption> recipes = [];
     private bool isParent;
+    private IReadOnlyList<SelectOption> RecipeOptions =>
+        [new("", "Not from a recipe"), .. recipes.Select(r => new SelectOption(r.Id, r.Title))];
     private DateOnly today;
 
     protected override async Task OnInitializedAsync()

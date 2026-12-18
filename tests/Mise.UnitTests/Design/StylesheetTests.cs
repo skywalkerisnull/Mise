@@ -121,6 +121,19 @@ public partial class StylesheetTests
         AssertNoLegacyClasses(files);
     }
 
+    [Fact]
+    public void Plan_and_kitchen_pages_use_no_legacy_classes()
+    {
+        string[] files =
+        [
+            "Pages/Plan.razor", "Pages/Shopping.razor", "Pages/Freezer.razor", "Pages/Pantry.razor", "Pages/Cook.razor",
+            "Partials/DayCard.razor", "Partials/ShoppingListView.razor", "Partials/FreezerList.razor",
+            "Partials/PantryList.razor",
+        ];
+
+        AssertNoLegacyClasses(files);
+    }
+
     private static void AssertNoLegacyClasses(IEnumerable<string> files)
     {
         var offenders = new List<string>();

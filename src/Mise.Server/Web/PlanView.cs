@@ -62,5 +62,30 @@ public static class PlanView
 
     public static string Portions(int n) => n == 1 ? "1 portion" : $"{n} portions";
 
+    private static readonly CultureInfo Au = CultureInfo.GetCultureInfo("en-AU");
+
+    /// <summary>A Saturday–Friday week as one line: "Sat 19 – Fri 25 December" (both months named when it spans two).</summary>
+    public static string WeekRange(DateOnly weekStart)
+    {
+        var end = weekStart.AddDays(6);
+        var first = weekStart.Month == end.Month ? weekStart.ToString("ddd d", Au) : weekStart.ToString("ddd d MMMM", Au);
+        return $"{first} – {end.ToString("ddd d MMMM", Au)}";
+    }
+
+    /// <summary>How long a batch has been frozen, in whole months: "4 months old".</summary>
+    public static string Age(DateOnly frozenOn, DateOnly today)
+    {
+        var months = (today.Year - frozenOn.Year) * 12 + today.Month - frozenOn.Month;
+        if (today.Day < frozenOn.Day) months--;
+        months = Math.Max(months, 0);
+        return months == 1 ? "1 month old" : $"{months} months old";
+    }
+
+    /// <summary>"Frozen 3 October", with the year only when it isn't this year.</summary>
+    public static string Frozen(string frozenOn, DateOnly today) =>
+        "Frozen " + (Weeks.TryParse(frozenOn, out var d)
+            ? d.ToString(d.Year == today.Year ? "d MMMM" : "d MMMM yyyy", Au)
+            : frozenOn);
+
     private static string QuantityFormatter(double q) => Recipes.QuantityFormatter.Format(q);
 }

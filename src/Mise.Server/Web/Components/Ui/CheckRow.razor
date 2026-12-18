@@ -1,5 +1,5 @@
 @* A tickable row: a submit button announced as a checkbox. The caller wraps it in the form that toggles it. *@
-<button type="submit" aria-label="@AccessibleName" @attributes="Css.Attrs(ClassName, Attributes)" role="checkbox" aria-checked="@State"><span class="@CheckClass">@if (Checked){<Icon Name="IconName.Check" Size="16" />}</span><span class="row__body"><span class="row__title">@Title</span>@if (Sub is not null){<span class="row__sub">@Sub</span>}</span>@Trail</button>
+<button type="submit" aria-label="@AccessibleName" @attributes="Css.Attrs(ClassName, Attributes)" role="checkbox" aria-checked="@State"><span class="@CheckClass">@if (Checked){<Icon Name="IconName.Check" Size="16" />}</span><span class="row__body"><span class="row__title">@Title</span>@if (Sub is not null){<span class="@SubClassName">@Sub</span>}</span>@Trail</button>
 
 @code {
     [Parameter] public bool Checked { get; set; }
@@ -7,6 +7,8 @@
     [Parameter] public bool Auto { get; set; }
     [Parameter, EditorRequired] public string Title { get; set; } = "";
     [Parameter] public string? Sub { get; set; }
+    /// <summary>Extra class on the sub line (a test or htmx hook such as <c>item-sources</c>).</summary>
+    [Parameter] public string? SubClass { get; set; }
     /// <summary>Accessible name while ticked (what pressing it does, e.g. "Need butter after all").</summary>
     [Parameter] public string? CheckedLabel { get; set; }
     /// <summary>Accessible name while unticked (e.g. "Already have butter").</summary>
@@ -19,6 +21,8 @@
     private string? AccessibleName => Checked ? CheckedLabel : UncheckedLabel;
 
     private string ClassName => Css.Join("row", "check-row", Checked ? "row--done" : null, Dense ? "row--dense" : null);
+
+    private string SubClassName => Css.Join("row__sub", SubClass);
 
     private string CheckClass => Css.Join("check", Checked ? (Auto ? "check--auto" : "check--on") : null);
 }

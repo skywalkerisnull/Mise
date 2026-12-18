@@ -61,7 +61,7 @@ public class PlanJourneyTests(E2eFixture fixture)
         await Expect(butter.Locator(".item-sources")).ToContainTextAsync(tart);
 
         // Tick it off as already in the pantry: it moves to "Already have" in place.
-        await butter.Locator("button.tick").ClickAsync();
+        await butter.GetByRole(AriaRole.Checkbox).ClickAsync();
         await Expect(page.Locator(".shopping-items.have .shopping-item", new() { HasText = $"butter-{id}" })).ToHaveCountAsync(1);
         await page.ReloadAsync();
         await Expect(page.Locator(".shopping-items.have .shopping-item", new() { HasText = $"butter-{id}" })).ToHaveCountAsync(1);
@@ -143,7 +143,7 @@ public class PlanJourneyTests(E2eFixture fixture)
         // Next week, eat three of them from the freezer: nothing to buy, one left.
         await page.GotoAsync($"{fixture.BaseUrl}/plan/{nextWeek}");
         await AddAsync(page, nextWeek, $"{goulash} (4 portions left)", "Plan", servings: "3");
-        await Expect(Day(page, nextWeek).Locator(".entry.planned .badge.freezer")).ToHaveTextAsync("Freezer");
+        await Expect(Day(page, nextWeek).Locator(".entry.planned .chip.k-freezer")).ToHaveTextAsync("Freezer");
         await page.GotoAsync($"{fixture.BaseUrl}/freezer");
         await Expect(page.Locator(".freezer-item", new() { HasText = goulash }).Locator(".item-amount")).ToHaveTextAsync("1 portion");
 
@@ -151,7 +151,7 @@ public class PlanJourneyTests(E2eFixture fixture)
         await page.GotoAsync($"{fixture.BaseUrl}/plan/{nextWeek}");
         var sunday = DateOnly.Parse(nextWeek).AddDays(1).ToString("yyyy-MM-dd");
         await AddAsync(page, sunday, $"{goulash} (1 portion left)", "Plan", servings: "2");
-        await Expect(Day(page, sunday).Locator(".form-error")).ToContainTextAsync("Only 1 portion");
+        await Expect(Day(page, sunday).Locator(".alert--error")).ToContainTextAsync("Only 1 portion");
     }
 
     [Fact]
@@ -167,7 +167,7 @@ public class PlanJourneyTests(E2eFixture fixture)
         var row = page.Locator(".freezer-item", new() { HasText = name });
         await Expect(row.Locator(".item-amount")).ToHaveTextAsync("2 portions");
 
-        await row.Locator("button:has-text('−1')").ClickAsync();
+        await row.GetByRole(AriaRole.Button, new() { Name = $"One fewer portion of {name}" }).ClickAsync();
         await Expect(page.Locator(".freezer-item", new() { HasText = name }).Locator(".item-amount")).ToHaveTextAsync("1 portion");
 
         var kid = await fixture.SignInAsync("child-alex");

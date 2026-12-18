@@ -82,6 +82,15 @@ public class UiControlComponentTests
     }
 
     [Fact]
+    public async Task CheckRow_sub_can_carry_a_hook_class()
+    {
+        var root = await RenderAsync<CheckRow>(P(("Title", "butter"), ("Sub", "Pie, Tart"), ("SubClass", "item-sources")));
+        var sub = root.QuerySelector("button .row__sub")!;
+        Assert.Equal(["row__sub", "item-sources"], Classes(sub));
+        Assert.Equal("Pie, Tart", sub.TextContent);
+    }
+
+    [Fact]
     public async Task TextField_labels_and_describes()
     {
         var root = await RenderAsync<TextField>(P(("Id", "title"), ("Label", "Title"), ("Name", "Title"),

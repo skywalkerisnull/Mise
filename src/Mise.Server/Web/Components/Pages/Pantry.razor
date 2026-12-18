@@ -3,38 +3,33 @@
 
 <PageTitle>Pantry · Mise</PageTitle>
 
-<div class="page-head">
-    <h1>What we have</h1>
-    <a class="button primary" href="/cook">What can we make?</a>
-</div>
-<p class="muted">Anything here is ticked off the shopping list for you, and counts when finding recipes. Garden produce counts once it's ready to pick.</p>
+<PageHeader Title="What we have" Sub="Anything here is ticked off the shopping list for you, and counts when finding recipes. Garden produce counts once it's ready to pick.">
+    <Actions>
+        <Button Href="/cook" Variant="ButtonVariant.Secondary" Icon="IconName.Search">What can we make?</Button>
+    </Actions>
+</PageHeader>
 
 @if (items is not null)
 {
-    <section class="card">
-        <h2>We've got…</h2>
-        <form method="post" action="/pantry" class="freezer-form" hx-post="/pantry" hx-target="#pantry-list" hx-swap="outerHTML">
+    <Card Variant="CardVariant.Plain">
+        <h2 class="t-h3">We've got…</h2>
+        <form method="post" action="/pantry" class="form-stack" hx-post="/pantry" hx-target="#pantry-list" hx-swap="outerHTML">
             <AntiforgeryToken />
-            <div class="field">
-                <label for="pt-name">Ingredient</label>
-                <input id="pt-name" name="name" required maxlength="200" placeholder="e.g. zucchini" />
+            <div class="field-row">
+                <TextField Id="pt-name" Label="Ingredient" Name="name" required maxlength="200" placeholder="Like zucchini" />
+                <SelectField Id="pt-where" Label="Where" Name="location" Options="Places" />
             </div>
-            <div class="field">
-                <label for="pt-where">Where</label>
-                <select id="pt-where" name="location">
-                    <option value="1">Pantry</option>
-                    <option value="2">Fridge</option>
-                    <option value="3">Garden</option>
-                </select>
+            <TextField Id="pt-note" Label="Note" Name="note" maxlength="500" placeholder="Like half a bag" />
+            <label class="check-label">
+                <input type="checkbox" name="inSeason" value="true" checked class="sr-only" />
+                <span class="check" aria-hidden="true"><Icon Name="IconName.Check" Size="16" /></span>
+                Ready to pick (garden)
+            </label>
+            <div class="form-actions">
+                <Button Icon="IconName.Plus">Add</Button>
             </div>
-            <div class="field">
-                <label for="pt-note">Note</label>
-                <input id="pt-note" name="note" maxlength="500" placeholder="e.g. half a bag" />
-            </div>
-            <label class="check"><input type="checkbox" name="inSeason" value="true" checked /> Ready to pick (garden)</label>
-            <button type="submit" class="button primary">Add</button>
         </form>
-    </section>
+    </Card>
 
     <PantryList Items="items" Error="@Error" />
 }
@@ -42,6 +37,7 @@
 @code {
     [SupplyParameterFromQuery] public string? Error { get; set; }
     private IReadOnlyList<PantryItem>? items;
+    private static readonly IReadOnlyList<SelectOption> Places = [new("1", "Pantry"), new("2", "Fridge"), new("3", "Garden")];
 
     protected override async Task OnInitializedAsync() => items = await Api.ListPantryItemsAsync();
 }

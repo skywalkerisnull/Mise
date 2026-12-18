@@ -5,52 +5,58 @@
 
 <PageTitle>What can we make · Mise</PageTitle>
 
-<div class="page-head">
-    <h1>What can we make?</h1>
-    <a class="button" href="/pantry">Update the pantry</a>
-</div>
+<PageHeader Title="What can we make?">
+    <Actions>
+        <Button Href="/pantry" Variant="ButtonVariant.Secondary" Icon="IconName.Pantry">Update the pantry</Button>
+    </Actions>
+</PageHeader>
 
 @if (pantry is not null)
 {
-    <form method="get" action="/cook" class="card match-form">
-        <fieldset>
-            <legend>Use up</legend>
-            @if (pantry.Count == 0)
-            {
-                <p class="muted small">Nothing in the pantry yet: type an ingredient below.</p>
-            }
-            <div class="chips">
-                @foreach (var item in pantry)
+    <Card>
+        <form method="get" action="/cook" class="match-form form-stack">
+            <fieldset class="fieldset">
+                <legend class="field__label">Use up</legend>
+                @if (pantry.Count == 0)
                 {
-                    <label class="chip">
-                        <input type="checkbox" name="with" value="@item.Name" checked="@chosen.Contains(item.Name, StringComparer.OrdinalIgnoreCase)" />
-                        @item.Name
-                        @if (item.Location == PantryLocation.Garden) { <span class="muted small">garden</span> }
-                    </label>
+                    <p class="t-small muted">Nothing in the pantry yet: type an ingredient below.</p>
                 }
+                <div class="tags">
+                    @foreach (var item in pantry)
+                    {
+                        <Chip Element="ChipElement.Label" class="check-label">
+                            <input type="checkbox" name="with" value="@item.Name" class="sr-only" checked="@chosen.Contains(item.Name, StringComparer.OrdinalIgnoreCase)" />
+                            <span class="check" aria-hidden="true"><Icon Name="IconName.Check" Size="16" /></span>
+                            @item.Name
+                            @if (item.Location == PantryLocation.Garden) { <span class="t-small muted">garden</span> }
+                        </Chip>
+                    }
+                </div>
+            </fieldset>
+            <TextField Id="also" Label="Something else" Name="with" Value="@extra" placeholder="Like zucchini" />
+            <input type="hidden" name="go" value="1" />
+            <div class="form-actions">
+                <Button Icon="IconName.Search">Find recipes</Button>
             </div>
-        </fieldset>
-        <div class="field">
-            <label for="also">Something else</label>
-            <input id="also" name="with" placeholder="e.g. zucchini" value="@extra" />
-        </div>
-        <input type="hidden" name="go" value="1" />
-        <button type="submit" class="button primary">Find recipes</button>
-    </form>
+        </form>
+    </Card>
 
     @if (chosen.Count > 0)
     {
-        <h2>Using @string.Join(", ", chosen)</h2>
+        <h2 class="t-h2">Using @string.Join(", ", chosen)</h2>
         @if (matches.Count == 0)
         {
-            <section class="empty"><p>No recipes use @(chosen.Count == 1 ? "that" : "any of those") yet.</p></section>
+            <EmptyState Title="No matches" Icon="IconName.Search">No recipes use @(chosen.Count == 1 ? "that" : "any of those") yet.</EmptyState>
         }
-        <ul class="match-list">
+        <ul class="card-list">
             @foreach (var m in matches)
             {
-                <li class="card match">
-                    <div class="match-head">
-                        <h3><a href="/recipes/@m.RecipeId">@m.Title</a></h3>
+                <Card Tag="li" Variant="CardVariant.Plain" class="match">
+                    <div class="card__head">
+                        <div class="card__head-text">
+                            <h3 class="t-h3"><a href="/recipes/@m.RecipeId">@m.Title</a></h3>
+                            <p class="t-small"><strong>Uses:</strong> @string.Join(", ", m.Used)</p>
+                        </div>
                         @if (isParent)
                         {
                             <form method="post" action="/plan/@Weeks.ToText(Weeks.StartOf(today))/entries" class="inline-form">
@@ -59,20 +65,22 @@
                                 <input type="hidden" name="slot" value="3" />
                                 <input type="hidden" name="meal" value="r:@m.RecipeId" />
                                 <input type="hidden" name="mode" value="plan" />
-                                <button type="submit" class="button small">Plan for tonight</button>
+                                <Button Variant="ButtonVariant.Secondary" Size="UiSize.Sm" Icon="IconName.Calendar">Plan for tonight</Button>
                             </form>
                         }
                     </div>
-                    <p class="small"><strong>Uses:</strong> @string.Join(", ", m.Used)</p>
                     @if (m.Missing.Count == 0)
                     {
-                        <p class="small ok">We have everything else.</p>
+                        <Chip Variant="ChipVariant.Success" Icon="IconName.Check">We have everything else</Chip>
                     }
                     else
                     {
-                        <p class="small muted"><strong>Also needs:</strong> @string.Join(", ", m.Missing)</p>
+                        <div class="tags">
+                            <span class="t-small muted">Also needs</span>
+                            @foreach (var missing in m.Missing) { <Chip Variant="ChipVariant.Outline">@missing</Chip> }
+                        </div>
                     }
-                </li>
+                </Card>
             }
         </ul>
     }

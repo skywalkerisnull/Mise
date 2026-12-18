@@ -8,17 +8,18 @@
 
 @if (week is not null)
 {
-    <div class="page-head">
-        <h1>Week of @Start.ToString("d MMMM", System.Globalization.CultureInfo.GetCultureInfo("en-AU"))</h1>
-        <nav class="week-nav" aria-label="Weeks">
-            <a class="button small" href="/plan/@Weeks.ToText(Start.AddDays(-7))" aria-label="Previous week">← Prev</a>
-            <a class="button small" href="/plan/@Weeks.ToText(Weeks.StartOf(today))">This week</a>
-            <a class="button small" href="/plan/@Weeks.ToText(Start.AddDays(7))" aria-label="Next week">Next →</a>
-            <a class="button small primary" href="/shopping/@week.WeekStart">Shopping list</a>
-        </nav>
-    </div>
+    <PageHeader Title="@HeaderTitle">
+        <Actions>
+            <nav class="toolbar" aria-label="Weeks">
+                <IconButton Icon="IconName.ChevronLeft" Label="Previous week" Href="@($"/plan/{Weeks.ToText(Start.AddDays(-7))}")" />
+                <Button Href="@($"/plan/{Weeks.ToText(Weeks.StartOf(today))}")" Variant="ButtonVariant.Secondary" Size="UiSize.Sm">This week</Button>
+                <IconButton Icon="IconName.ChevronRight" Label="Next week" Href="@($"/plan/{Weeks.ToText(Start.AddDays(7))}")" />
+                <Button Href="@($"/shopping/{week.WeekStart}")" Icon="IconName.Cart">Shopping list</Button>
+            </nav>
+        </Actions>
+    </PageHeader>
 
-    @if (!string.IsNullOrEmpty(Error)) { <p class="form-error" role="alert">@Error</p> }
+    @if (!string.IsNullOrEmpty(Error)) { <Alert Tone="AlertTone.Error">@Error</Alert> }
 
     <div class="week">
         @foreach (var day in days)
@@ -36,6 +37,7 @@
     private Week? week;
     private IReadOnlyList<DayModel> days = [];
     private DateOnly today;
+    private string HeaderTitle => "Week of " + Start.ToString("d MMMM", System.Globalization.CultureInfo.GetCultureInfo("en-AU"));
     private DateOnly Start => Weeks.TryParse(week?.WeekStart, out var d) ? d : Weeks.StartOf(today);
 
     protected override async Task OnInitializedAsync()

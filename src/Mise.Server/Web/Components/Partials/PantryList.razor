@@ -1,36 +1,45 @@
 <div id="pantry-list">
-    @if (Error is not null) { <p class="form-error" role="alert">@Error</p> }
+    @if (Error is not null) { <Alert Tone="AlertTone.Error">@Error</Alert> }
     @if (Items.Count == 0)
     {
-        <section class="empty"><p>Nothing recorded yet. Add what's in the pantry, fridge or garden below.</p></section>
+        <EmptyState Title="Nothing recorded yet" Icon="IconName.Pantry">Add what's in the pantry, fridge or garden.</EmptyState>
     }
     @foreach (var group in Items.GroupBy(i => i.Location))
     {
-        <h2>@Where(group.Key) <span class="muted">(@group.Count())</span></h2>
-        <ul class="pantry-items">
-            @foreach (var item in group)
-            {
-                var growing = item.Location == PantryLocation.Garden && !item.InSeason;
-                <li class="pantry-item @(growing ? "growing" : "")">
-                    <div class="item-text">
-                        <span class="item-name">@item.Name
-                            @if (item.Location == PantryLocation.Garden)
+        <section>
+            <h2 class="section-title">@Where(group.Key) <span class="t-num">(@group.Count())</span></h2>
+            <ul class="list">
+                @foreach (var item in group)
+                {
+                    var garden = item.Location == PantryLocation.Garden;
+                    <li class="@(garden && !item.InSeason ? "row pantry-item growing" : "row pantry-item")">
+                        <Magnet Icon="@(garden ? IconName.Leaf : IconName.Pantry)" Size="UiSize.Sm" />
+                        <div class="row__body">
+                            <span class="row__title">@item.Name</span>
+                            @if (item.Note.Length > 0) { <span class="row__sub item-sources">@item.Note</span> }
+                            @if (garden)
                             {
-                                <span class="badge @(item.InSeason ? "done" : "")">@(item.InSeason ? "Ready to pick" : "Growing")</span>
+                                @if (item.InSeason) { <Chip Variant="ChipVariant.Success" Icon="IconName.Leaf">Ready to pick</Chip> }
+                                else { <Chip>Growing</Chip> }
                             }
-                        </span>
-                        @if (item.Note.Length > 0) { <span class="item-sources muted small">@item.Note</span> }
-                    </div>
-                    <div class="entry-actions">
-                        @if (item.Location == PantryLocation.Garden)
-                        {
-                            @Action(item, "season", item.InSeason ? "Not ready" : "Ready now", $"Mark {item.Name} as {(item.InSeason ? "still growing" : "ready to pick")}", "button small")
-                        }
-                        @Action(item, "delete", item.Location == PantryLocation.Garden ? "Finished" : "Ran out", $"We've run out of {item.Name}", "button small subtle")
-                    </div>
-                </li>
-            }
-        </ul>
+                        </div>
+                        <div class="row__trail">
+                            @if (garden)
+                            {
+                                <form method="post" action="/pantry/@item.Id/season" class="inline-form" hx-post="/pantry/@item.Id/season" hx-target="#pantry-list" hx-swap="outerHTML">
+                                    <AntiforgeryToken />
+                                    <Switch On="item.InSeason" Label="@($"{item.Name} in season")" />
+                                </form>
+                            }
+                            <form method="post" action="/pantry/@item.Id/delete" class="inline-form" hx-post="/pantry/@item.Id/delete" hx-target="#pantry-list" hx-swap="outerHTML">
+                                <AntiforgeryToken />
+                                <IconButton Icon="IconName.Trash" Label="@($"We've run out of {item.Name}")" />
+                            </form>
+                        </div>
+                    </li>
+                }
+            </ul>
+        </section>
     }
 </div>
 
@@ -43,13 +52,5 @@
         PantryLocation.Fridge => "Fridge",
         PantryLocation.Garden => "Garden",
         _ => "Pantry",
-    };
-
-    private RenderFragment Action(PantryItem item, string verb, string label, string aria, string css) => __builder =>
-    {
-        <form method="post" action="/pantry/@item.Id/@verb" class="inline-form" hx-post="/pantry/@item.Id/@verb" hx-target="#pantry-list" hx-swap="outerHTML">
-            <AntiforgeryToken />
-            <button type="submit" class="@css" aria-label="@aria">@label</button>
-        </form>
     };
 }

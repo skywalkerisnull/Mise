@@ -683,13 +683,19 @@ Specifics (the plan *redesign*, Tonight card, add sheet and kinds are phase 2; h
 - Pantry / PantryList: add form in `Card Variant=Plain` (`#pt-name` TextField, `#pt-where` SelectField Pantry/Fridge/Garden with values 1/2/3, "Add" `Button`); items grouped as now, each `ListRow Tag="li" class="pantry-item"` with the season toggle as `Switch On=item.InSeason Label="{name} in season"` inside its existing form (garden items) and "Ready to pick" `Chip Variant=Success Icon=Leaf`; delete `IconButton Trash`.
 - Cook (What can we make): the `form.match-form` in a `Card`; each have-item a `Chip Element=Label` wrapping its checkbox in the `.check-label` pattern (keep the `input` inside `.chip` and its `name`/`checked`); "Find recipes" `Button`; each result `Card Variant=Plain class="match"` with missing items as `Chip`s and "Plan for tonight" `Button` in its existing form.
 
-- [ ] **Step 1: Add the failing guard test** `Plan_and_kitchen_pages_use_no_legacy_classes` → run → FAIL.
-- [ ] **Step 2: Update the e2e selectors this markup changes**
+- [x] **Step 1: Add the failing guard test** `Plan_and_kitchen_pages_use_no_legacy_classes` → run → FAIL.
+- [x] **Step 2: Update the e2e selectors this markup changes**
 
 `PlanJourneyTests.cs:64` `butter.Locator("button.tick")` → `butter.GetByRole(AriaRole.Checkbox)`; `:146` `.entry.planned .badge.freezer` → `.entry.planned .chip.k-freezer` (text still "Freezer"); `:154` `.form-error` → `.alert--error`; `:170` `button:has-text('−1')` → `row.GetByRole(AriaRole.Button, new() { Name = $"One fewer portion of {name}" })`. Everything else stays.
-- [ ] **Step 3: Restyle the nine files.**
-- [ ] **Step 4: Run tests and build** — clean build; guard PASS; `dotnet test tests/Mise.EndToEndTests --filter "FullyQualifiedName~PlanJourneyTests|FullyQualifiedName~KitchenJourneyTests"` PASS (covers htmx day/shopping/freezer/pantry swaps and the no-JS planning and freezer flows).
-- [ ] **Step 5: Verdicts and commit** — `scripts/test.sh unit`, `scripts/test.sh e2e`; `git commit -m "Restyle plan, shopping, freezer, pantry and what can we make onto the UI components"` (+ trailer).
+- [x] **Step 3: Restyle the nine files.**
+- [x] **Step 4: Run tests and build** — clean build; guard PASS; `dotnet test tests/Mise.EndToEndTests --filter "FullyQualifiedName~PlanJourneyTests|FullyQualifiedName~KitchenJourneyTests"` PASS (covers htmx day/shopping/freezer/pantry swaps and the no-JS planning and freezer flows).
+- [x] **Step 5: Verdicts and commit** — `scripts/test.sh unit`, `scripts/test.sh e2e`; `git commit -m "Restyle plan, shopping, freezer, pantry and what can we make onto the UI components"` (+ trailer).
+
+**Notes (Task 8, as built):**
+- Small additions to the UI layer: `CheckRow SubClass` (puts the `item-sources` hook on the sub line) and `PlanView.WeekRange` / `Age` / `Frozen` (pure text helpers, unit-tested in `PlanViewTests`). `FreezerList` injects the clock for the age chip ("4 months old"), which replaces the old "Eat soon" badge.
+- Entries and freezer/pantry rows are hand-written `li.row` markup rather than `ListRow`: they hold forms, and `ListRow`'s body is a `span`. Candidates get a dashed outline via `.entry.candidate` (not `tile--vote`, whose column layout would stack the magnet over the text). Slot headings stay `h3.section-title` (not `span`) to keep the heading outline.
+- Shopping's `h1` is now "Shopping" with the week as its sub line ("Sat 19 – Fri 25 December"), as in `m-shopping`. Pantry's season toggle is a `Switch`; "Ran out"/"Finished" became a trash `IconButton` keeping the aria label "We've run out of {name}". The freezer's "Remove" became `IconButton Trash` "Delete {name}".
+- mise.css gains a "Plan, shopping, freezer, pantry, what can we make" section, plus a marked shim block cancelling site.css's rules on hook classes (`.day`, `.shopping-item(s)`, `.freezer-item`, `.pantry-item`, `.check`, `.chip`, `.match-form`, `.add-entry`) until Task 9 deletes site.css. `.week` uses `minmax(min(19rem, 100%), 1fr)` so the plan fits a 320 px phone; `.page-header__title` gets `flex-basis: 12rem` so page actions wrap under the title on phones instead of squeezing it.
 
 ---
 

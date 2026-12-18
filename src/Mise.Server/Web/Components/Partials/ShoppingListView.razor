@@ -1,24 +1,26 @@
-<div id="shopping-list">
+<div id="shopping-list" class="shopping-list">
     @if (Items.Count == 0)
     {
-        <section class="empty">
-            <p>Nothing to buy yet: plan some meals for this week first.</p>
-        </section>
+        <EmptyState Title="Nothing to buy yet" Icon="IconName.Cart">Plan some meals for this week first.</EmptyState>
     }
     else
     {
         var toBuy = Items.Where(i => !i.Checked).ToList();
         var have = Items.Where(i => i.Checked).ToList();
-        <h2>To buy <span class="muted">(@toBuy.Count)</span></h2>
-        <ul class="shopping-items">
-            @foreach (var item in toBuy) { @Row(item) }
-        </ul>
+        <section>
+            <h2 class="section-title">To buy <span class="t-num">(@toBuy.Count)</span></h2>
+            <ul class="shopping-items list list--divided">
+                @foreach (var item in toBuy) { @Row(item) }
+            </ul>
+        </section>
         @if (have.Count > 0)
         {
-            <h2>Already have <span class="muted">(@have.Count)</span></h2>
-            <ul class="shopping-items have">
-                @foreach (var item in have) { @Row(item) }
-            </ul>
+            <section>
+                <h2 class="section-title">Already have <span class="t-num">(@have.Count)</span></h2>
+                <ul class="shopping-items have list list--divided">
+                    @foreach (var item in have) { @Row(item) }
+                </ul>
+            </section>
         }
     }
 </div>
@@ -27,21 +29,22 @@
     [Parameter, EditorRequired] public string WeekStart { get; set; } = "";
     [Parameter, EditorRequired] public IReadOnlyList<ShoppingItem> Items { get; set; } = [];
 
+    private static string Sources(ShoppingItem item) =>
+        string.Join(", ", item.RecipeTitles) + (item.OnHand.Length > 0 ? $" · in the {item.OnHand.ToLowerInvariant()}" : "");
+
     private RenderFragment Row(ShoppingItem item) => __builder =>
     {
-        <li class="shopping-item @(item.Checked ? "checked" : "")">
+        <li class="@(item.Checked ? "shopping-item checked" : "shopping-item")">
             <form method="post" action="/shopping/@WeekStart/check" hx-post="/shopping/@WeekStart/check" hx-target="#shopping-list" hx-swap="outerHTML">
                 <AntiforgeryToken />
                 <input type="hidden" name="key" value="@item.Key" />
                 <input type="hidden" name="checked" value="@(item.Checked ? "false" : "true")" />
-                <button type="submit" class="tick" aria-pressed="@(item.Checked ? "true" : "false")"
-                        aria-label="@(item.Checked ? $"Need {item.Name} after all" : $"Already have {item.Name}")">@(item.Checked ? "✓" : "")</button>
+                <CheckRow Dense="true" Checked="item.Checked" Auto="@(item.OnHand.Length > 0)" Title="@item.Name"
+                          Sub="@Sources(item)" SubClass="item-sources"
+                          CheckedLabel="@($"Need {item.Name} after all")" UncheckedLabel="@($"Already have {item.Name}")">
+                    <Trail><span class="item-amount t-num">@PlanView.FormatAmounts(item)</span></Trail>
+                </CheckRow>
             </form>
-            <div class="item-text">
-                <span class="item-name">@item.Name</span>
-                <span class="item-amount">@PlanView.FormatAmounts(item)</span>
-                <span class="item-sources muted small">@string.Join(", ", item.RecipeTitles)@(item.OnHand.Length > 0 ? $" · in the {item.OnHand.ToLowerInvariant()}" : "")</span>
-            </div>
         </li>
     };
 }

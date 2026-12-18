@@ -1,33 +1,42 @@
+@inject TimeProvider Clock
+@inject IConfiguration Configuration
+
 <div id="freezer-list">
-    @if (Error is not null) { <p class="form-error" role="alert">@Error</p> }
+    @if (Error is not null) { <Alert Tone="AlertTone.Error">@Error</Alert> }
     @if (Batches.Count == 0)
     {
-        <section class="empty"><p>The freezer is empty. Cook extra of a planned meal, or add what's already in there.</p></section>
+        <EmptyState Title="The freezer is empty" Icon="IconName.Freezer">Cook extra of a planned meal, or add what's already in there.</EmptyState>
     }
     else
     {
-        <ul class="freezer-items">
+        <ul class="list">
             @foreach (var b in Batches)
             {
-                <li class="freezer-item @(b.Stale ? "stale" : "")">
-                    <div class="item-text">
-                        <span class="item-name">
+                <li class="row freezer-item">
+                    <Magnet Icon="IconName.Freezer" Kind="KindTone.Freezer" />
+                    <div class="row__body">
+                        <span class="row__title">
                             @if (b.RecipeId.Length > 0) { <a href="/recipes/@b.RecipeId">@b.Name</a> } else { @b.Name }
-                            @if (b.Stale) { <span class="badge warn" title="Frozen more than @FreezerGrpcService.StaleAfterMonths months ago">Eat soon</span> }
                         </span>
-                        <span class="item-amount">@PlanView.Portions(b.Portions)</span>
-                        <span class="item-sources muted small">
-                            Frozen @FrozenText(b.FrozenOn)@(b.Note.Length > 0 ? " · " + b.Note : "")
-                        </span>
+                        <span class="row__sub item-sources">@PlanView.Frozen(b.FrozenOn, today)@(b.Note.Length > 0 ? " · " + b.Note : "")</span>
+                        @if (b.Stale && Weeks.TryParse(b.FrozenOn, out var frozen))
+                        {
+                            <Chip Variant="ChipVariant.Warn" Icon="IconName.Warning" title="@($"Frozen more than {FreezerGrpcService.StaleAfterMonths} months ago: eat soon")">@PlanView.Age(frozen, today)</Chip>
+                        }
                     </div>
-                    @if (IsParent)
-                    {
-                        <div class="entry-actions">
-                            @Action(b, "adjust", "−1", "-1", $"One less {b.Name}", "button small")
-                            @Action(b, "adjust", "+1", "1", $"One more {b.Name}", "button small")
-                            @Action(b, "delete", "Remove", null, $"Remove {b.Name}", "button small subtle")
-                        </div>
-                    }
+                    <div class="row__trail">
+                        <span class="item-amount t-num">@PlanView.Portions(b.Portions)</span>
+                        @if (IsParent)
+                        {
+                            <Stepper Small="true" Label="@($"Portions of {b.Name}")" Value="b.Portions" Min="0" Max="100"
+                                     Action="@($"/freezer/{b.Id}/adjust")" HxTarget="#freezer-list"
+                                     DecreaseLabel="@($"One fewer portion of {b.Name}")" IncreaseLabel="@($"One more portion of {b.Name}")" />
+                            <form method="post" action="/freezer/@b.Id/delete" class="inline-form" hx-post="/freezer/@b.Id/delete" hx-target="#freezer-list" hx-swap="outerHTML">
+                                <AntiforgeryToken />
+                                <IconButton Icon="IconName.Trash" Label="@($"Delete {b.Name}")" />
+                            </form>
+                        }
+                    </div>
                 </li>
             }
         </ul>
@@ -39,15 +48,7 @@
     [Parameter] public bool IsParent { get; set; }
     [Parameter] public string? Error { get; set; }
 
-    private static string FrozenText(string date) =>
-        Weeks.TryParse(date, out var d) ? d.ToString("d MMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-AU")) : date;
+    private DateOnly today;
 
-    private RenderFragment Action(FreezerBatch b, string verb, string label, string? delta, string aria, string css) => __builder =>
-    {
-        <form method="post" action="/freezer/@b.Id/@verb" class="inline-form" hx-post="/freezer/@b.Id/@verb" hx-target="#freezer-list" hx-swap="outerHTML">
-            <AntiforgeryToken />
-            @if (delta is not null) { <input type="hidden" name="delta" value="@delta" /> }
-            <button type="submit" class="@css" aria-label="@aria">@label</button>
-        </form>
-    };
+    protected override void OnInitialized() => today = Weeks.Today(Clock, Configuration);
 }
