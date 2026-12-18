@@ -49,5 +49,8 @@ public sealed record TabItem(string Text, string Href, bool Active);
 /// <summary>One option in a <c>SelectField</c>.</summary>
 public sealed record SelectOption(string Value, string Text);
 
-/// <summary>Which overlay an <c>Overlay</c> renders: bottom sheet (phone), side drawer (desktop) or centred dialog.</summary>
-public enum OverlayKind { Sheet, Drawer, Dialog }
+/// <summary>
+/// Which overlay an <c>Overlay</c> renders: bottom sheet (phone), side drawer (desktop), centred dialog, or a Panel:
+/// one markup that is a bottom sheet below 64rem and a right-hand drawer from 64rem (opened by <c>panel.js</c>).
+/// </summary>
+public enum OverlayKind { Sheet, Drawer, Dialog, Panel }

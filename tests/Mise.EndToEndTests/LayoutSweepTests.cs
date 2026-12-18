@@ -13,7 +13,7 @@ public class LayoutSweepTests(E2eFixture fixture, LayoutSweepTests.SweepRecipe r
     public static TheoryData<string> Pages =>
     [
         "/plan", "/recipes", "/recipes/new", "/recipes/{id}", "/recipes/{id}/edit", "/recipes/{id}/prep", "/cook",
-        "/pantry", "/freezer", "/shopping", "/roasts", "/roasts/new", "/more", "/denied", "/not-found",
+        "/pantry", "/freezer", "/takeaway", "/takeaway/new", "/shopping", "/roasts", "/roasts/new", "/more", "/denied", "/not-found",
     ];
 
     private const string TouchTargets = ".btn, .btn-icon, .tabbar a, .chip--tap, .switch-tap";

@@ -459,7 +459,7 @@ Run them with all of the plan integration tests: PASS.
   - `AppNav`: `Takeaway = new("Takeaway places", "/takeaway", IconName.Takeaway, ["/takeaway"])`, placed after Freezer in the sidebar (both roles) and in More (both roles). The More tab's `Covers` gains `/takeaway`.
 - Markup (`m-takeaway`, `m-takeaway-edit`, `d-takeaway`): page `h1` "Takeaway places", intro "Pick one of these when you add a takeaway night to the plan." A `ul#places.list` of rows `li.row.takeaway-place`: `Magnet Kind=Takeaway Icon=Takeaway`; title (for parents a link to edit); sub `MealText.Ordered(count)` ("Ordered 6 times", "Ordered twice", "Ordered once", "Not ordered yet"), with ", no menu link" when there is none; "Usual order: …" as `t-small muted` when set. Trailing `IconButton Icon=Link Label="Open {name} menu"` with `href=menu_url target=_blank rel="noopener noreferrer"`, only when there is a link. Then the kind chip "Takeaway" + "This colour and bag mark takeaway nights on the plan.", and a parent `Button Lg Block` "Add place". Panel title "Add place" / "Edit place"; fields `#t-name` "Name", `#t-menu` "Menu link" (type url, hint "Must start with https://"), `#t-note` "Usual order" (textarea, hint "Shows on the plan when you choose this place."); "Save place" (primary, Lg, Block). In edit mode, a delete form with `Button Variant=Secondary` "Delete {name}" and the note "Nights already planned keep the name."
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 ```csharp
 // UiOverlayComponentTests
 [Fact] public async Task Panel_renders_a_sheet_that_becomes_a_drawer_with_a_subtitle();
@@ -472,9 +472,22 @@ Run them with all of the plan integration tests: PASS.
 [Fact] A_bad_menu_link_is_explained();                              // "javascript:alert(1)" → error text "Give a web link starting https:// or http://." and the name kept in the field
 [Fact] Children_see_places_but_no_controls();                       // child-…: no "Add place", no edit links; GET /takeaway/new → denied page
 ```
-- [ ] **Step 2: Run to fail; implement** the Panel overlay, CSS, panel.js, client methods, endpoints, pages, form and nav.
-- [ ] **Step 3: Run** the unit filter and `dotnet test tests/Mise.EndToEndTests --filter "FullyQualifiedName~TakeawayJourneyTests|FullyQualifiedName~ShellJourneyTests"`: PASS. Then add `"/takeaway"` and `"/takeaway/new"` to `LayoutSweepTests.Pages` and run the sweep for them: PASS.
+- [x] **Step 2: Run to fail; implement** the Panel overlay, CSS, panel.js, client methods, endpoints, pages, form and nav.
+- [x] **Step 3: Run** the unit filter and `dotnet test tests/Mise.EndToEndTests --filter "FullyQualifiedName~TakeawayJourneyTests|FullyQualifiedName~ShellJourneyTests"`: PASS. Then add `"/takeaway"` and `"/takeaway/new"` to `LayoutSweepTests.Pages` and run the sweep for them: PASS.
 - [ ] **Step 4: Build, verdicts, commit**: `scripts/test.sh unit` and `scripts/test.sh e2e`. `git commit -m "Takeaway places screens, the Panel overlay and panel.js"` (+ trailer).
+
+**Notes (Task 5, as built):**
+- `MealText` is created here with only `Ordered` (and `MealTextTests.Ordered_counts`), because the places list needs it; Task 6 adds the rest.
+- `#places` is a `div.places[data-closes-panel]` wrapping `ul.list` (not `ul#places.list`), so the empty state ("No takeaway places yet") swaps in too after the last delete. The list is `Plan/TakeawayPlaceList.razor`; the page body shared by `/takeaway` and the edit pages is `Plan/TakeawayPlaces.razor` (two files beyond the plan).
+- The page form of the panel (`/takeaway/new`, `/takeaway/{id}/edit`) renders it `Open` *inside* `#panel-host`, so a refused htmx save (`HX-Retarget: #panel-host`, plus `HX-Reswap: innerHTML`) replaces it rather than leaving two dialogs. With JS on, `panel.js` turns that open page panel into a modal one on load. Closing a panel loaded into `#panel-host` removes it.
+- A refused plain post redirects back to the page with the typed values and errors in the query (`name`, `menuUrl`, `note`, `nameError`, `menuUrlError`, `noteError`, `error`); a missing place redirects to `/takeaway?error=`.
+- Menu links render only when `TakeawayRules.IsWebLink` passes, whatever is stored (unit-tested with `javascript:alert(1)`).
+- Delete uses `ButtonVariant.DangerSecondary` (the render's red outline, `css-gaps-from-review.md`) rather than plain Secondary.
+- Desktop keeps the one markup: at 64rem the list becomes a grid of cards and "Add place" sits under it. The render's dashed "Add a place" card and toolbar button are not reproduced.
+- `A_bad_menu_link_is_explained` is a Theory (JS on and off); it flips `#t-menu` to `type=text` so the browser's own url check does not stop the post. The child test checks the hidden controls and the denied page; the endpoints carry `RequireAuthorization(MisePolicies.Parent)` (a raw child POST is also stopped by antiforgery, so e2e cannot isolate the policy).
+- The More page gives Takeaway places the takeaway magnet and the line "Places we order from".
+- `panel.js` already carries the stepper handler from the contract (Task 6 only needs the markup).
+- Added component tests beyond the plan: `tests/Mise.UnitTests/Ui/TakeawayComponentTests.cs` (list, safe menu links, child view, empty state, new and edit forms).
 
 ---
 

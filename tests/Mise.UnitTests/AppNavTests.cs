@@ -21,8 +21,26 @@ public class AppNavTests
     public void Sidebar_lists_the_pages_that_exist()
     {
         Assert.Equal(
-            ["Plan", "Recipes", "What can we make", "Shopping", "Pantry", "Freezer", "Roast guides"],
+            ["Plan", "Recipes", "What can we make", "Shopping", "Pantry", "Freezer", "Takeaway places", "Roast guides"],
             AppNav.Sidebar(isParent: true).Select(i => i.Text));
+    }
+
+    [Fact]
+    public void Takeaway_places_are_in_the_sidebar_and_more_for_everyone()
+    {
+        foreach (var isParent in new[] { true, false })
+        {
+            var sidebar = AppNav.Sidebar(isParent).Select(i => i.Text).ToList();
+            Assert.Equal(sidebar.IndexOf("Freezer") + 1, sidebar.IndexOf("Takeaway places"));
+            var more = AppNav.More(isParent).Select(i => i.Text).ToList();
+            Assert.Equal(more.IndexOf("Freezer") + 1, more.IndexOf("Takeaway places"));
+        }
+
+        var item = AppNav.Sidebar(false).Single(i => i.Text == "Takeaway places");
+        Assert.Equal("/takeaway", item.Href);
+        Assert.Equal(IconName.Takeaway, item.Icon);
+        var moreTab = AppNav.Tabs.Single(t => t.Text == "More");
+        Assert.True(AppNav.IsActive(moreTab, "/takeaway/new"));
     }
 
     [Fact]
@@ -32,7 +50,7 @@ public class AppNavTests
         Assert.DoesNotContain(AppNav.Sidebar(false), i => i.Text == "Roast guides");
         Assert.Contains(AppNav.More(true), i => i.Text == "Roast guides");
         Assert.DoesNotContain(AppNav.More(false), i => i.Text == "Roast guides");
-        Assert.Equal(["Pantry", "Freezer"], AppNav.More(false).Select(i => i.Text));
+        Assert.Equal(["Pantry", "Freezer", "Takeaway places"], AppNav.More(false).Select(i => i.Text));
     }
 
     [Theory]

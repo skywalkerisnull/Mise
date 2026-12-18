@@ -1,0 +1,38 @@
+@* Add or edit a takeaway place: a Panel (sheet on phone, drawer on desktop). Rendered Open inside #panel-host by the
+   /takeaway/new and /takeaway/{id}/edit pages (no JS), and closed as the /takeaway/_edit fragment that panel.js opens.
+   Saving under htmx swaps #places (which closes the panel); a refused save comes back here with its errors. *@
+<Overlay Kind="OverlayKind.Panel" Id="place-panel" Title="@(IsNew ? "Add place" : "Edit place")" Open="Open">
+    <div class="panel-body">
+        @if (Error is not null) { <Alert Tone="AlertTone.Error">@Error</Alert> }
+        <form method="post" action="/takeaway/save" hx-post="/takeaway/save" hx-target="#places" hx-swap="outerHTML" class="form-stack">
+            <AntiforgeryToken />
+            <input type="hidden" name="id" value="@Place.Id" />
+            <TextField Id="t-name" Name="name" Label="Name" Value="@Place.Name" Error="@FieldError("name")" required maxlength="80" autocomplete="off" />
+            <TextField Id="t-menu" Name="menuUrl" Label="Menu link" Type="url" Value="@Place.MenuUrl" Hint="Must start with https://" Error="@FieldError("menu_url")" inputmode="url" maxlength="500" />
+            <TextField Id="t-note" Name="note" Label="Usual order" Multiline="true" Rows="3" Value="@Place.Note" Hint="Shows on the plan when you choose this place." Error="@FieldError("note")" maxlength="200" />
+            <Button Size="UiSize.Lg" Block="true">Save place</Button>
+        </form>
+        @if (!IsNew)
+        {
+            <form method="post" action="/takeaway/@Uri.EscapeDataString(Place.Id)/delete" hx-post="/takeaway/@Uri.EscapeDataString(Place.Id)/delete" hx-target="#places" hx-swap="outerHTML" class="form-stack">
+                <AntiforgeryToken />
+                <Button Variant="ButtonVariant.DangerSecondary" Block="true" Icon="IconName.Trash">Delete @Place.Name</Button>
+                <p class="t-small muted panel-note">Nights already planned keep the name.</p>
+            </form>
+        }
+    </div>
+</Overlay>
+
+@code {
+    /// <summary>The place being edited, or a new one (empty Id). Unsaved values are carried back in it after an error.</summary>
+    [Parameter, EditorRequired] public TakeawayPlace Place { get; set; } = new();
+    /// <summary>Field errors keyed by proto field name (name, menu_url, note).</summary>
+    [Parameter] public IReadOnlyDictionary<string, string>? Errors { get; set; }
+    /// <summary>An error that belongs to no one field.</summary>
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public bool Open { get; set; }
+
+    private bool IsNew => string.IsNullOrEmpty(Place.Id);
+
+    private string? FieldError(string field) => Errors is not null && Errors.TryGetValue(field, out var e) ? e : null;
+}

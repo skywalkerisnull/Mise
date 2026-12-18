@@ -9,7 +9,7 @@
         @foreach (var item in AppNav.More(parent))
         {
             <ListRow Href="@item.Href" Title="@item.Text" Sub="@Subtitle(item)" Chevron="true">
-                <Lead><Magnet Icon="item.Icon" Kind="@(item.Href == "/freezer" ? KindTone.Freezer : null)" /></Lead>
+                <Lead><Magnet Icon="item.Icon" Kind="@Tone(item)" /></Lead>
             </ListRow>
         }
     </section>
@@ -54,10 +54,18 @@
         returnUrl = HttpContext.Request.Path.StartsWithSegments("/settings") ? "/settings" : "/more";
     }
 
+    private static KindTone? Tone(NavItem item) => item.Href switch
+    {
+        "/freezer" => KindTone.Freezer,
+        "/takeaway" => KindTone.Takeaway,
+        _ => null,
+    };
+
     private static string Subtitle(NavItem item) => item.Href switch
     {
         "/pantry" => "What we have at home",
         "/freezer" => "Meals we've made ahead",
+        "/takeaway" => "Places we order from",
         "/roasts" => "Times and temperatures for roasts",
         _ => "",
     };

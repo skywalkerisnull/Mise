@@ -1,13 +1,21 @@
-@* Shared markup for BottomSheet, Drawer and Dialog: a native <dialog> labelled by its h2. The close button is a
-   <form method="dialog">, so it closes without JavaScript; Open renders it already open (the no-JS page form). *@
+@* Shared markup for BottomSheet, Drawer, Dialog and Panel: a native <dialog> labelled by its h2. The close button is a
+   <form method="dialog">, so it closes without JavaScript; Open renders it already open (the no-JS page form).
+   A Panel is a sheet on phone and a drawer on desktop, in the same markup (see mise.css and panel.js). *@
 <dialog id="@Id" aria-labelledby="@TitleId" open="@Open" @attributes="Css.Attrs(DialogClass, Attributes)">
     <div class="@PanelClass">
-        @if (Kind == OverlayKind.Sheet)
+        @if (Kind is OverlayKind.Sheet or OverlayKind.Panel)
         {
             <span class="sheet__handle" aria-hidden="true"></span>
         }
         <div class="overlay__head">
-            <h2 class="t-h2" id="@TitleId">@Title</h2>
+            @if (Subtitle is null)
+            {
+                <h2 class="t-h2" id="@TitleId">@Title</h2>
+            }
+            else
+            {
+                <div class="overlay__title"><h2 class="t-h2" id="@TitleId">@Title</h2><span class="t-small muted">@Subtitle</span></div>
+            }
             <form method="dialog"><button type="submit" class="btn-icon" aria-label="Close"><Icon Name="IconName.Close" Size="20" /></button></form>
         </div>
         @ChildContent
@@ -23,6 +31,8 @@
     [Parameter, EditorRequired] public string Id { get; set; } = "";
     [Parameter] public string Title { get; set; } = "";
     [Parameter] public bool Open { get; set; }
+    /// <summary>A line under the title, e.g. the date of the day a panel is about.</summary>
+    [Parameter] public string? Subtitle { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
     [Parameter] public RenderFragment? Actions { get; set; }
     [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
@@ -34,6 +44,7 @@
         OverlayKind.Sheet => "sheet-dialog",
         OverlayKind.Drawer => "drawer-dialog",
         OverlayKind.Dialog => "dialog-modal",
+        OverlayKind.Panel => "panel-dialog",
         _ => throw new ArgumentOutOfRangeException(nameof(Kind), Kind, null),
     };
 
@@ -41,6 +52,7 @@
     {
         OverlayKind.Sheet => "sheet",
         OverlayKind.Drawer => "drawer",
+        OverlayKind.Panel => "sheet panel",
         _ => "dialog",
     };
 

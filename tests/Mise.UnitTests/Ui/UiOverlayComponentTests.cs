@@ -35,6 +35,32 @@ public class UiOverlayComponentTests
     }
 
     [Fact]
+    public async Task Panel_renders_a_sheet_that_becomes_a_drawer_with_a_subtitle()
+    {
+        var root = await RenderAsync<Overlay>(P(("Kind", OverlayKind.Panel), ("Id", "x"), ("Title", "Friday dinner"),
+            ("Subtitle", "Friday 25 December"), ("ChildContent", Text("Body text"))));
+        var dialog = root.QuerySelector("dialog#x")!;
+        Assert.NotNull(dialog);
+        Assert.Equal(["panel-dialog"], Classes(dialog));
+        Assert.False(dialog.HasAttribute("open"));
+        Assert.Equal("x-title", dialog.GetAttribute("aria-labelledby"));
+        var panel = dialog.QuerySelector(":scope > div.sheet.panel")!;
+        Assert.NotNull(panel);
+        Assert.NotNull(panel.QuerySelector(".sheet__handle[aria-hidden=true]"));
+        Assert.Equal("Friday dinner", panel.QuerySelector("h2#x-title")!.TextContent);
+        Assert.Equal("Friday 25 December", panel.QuerySelector("h2#x-title + span.t-small.muted")!.TextContent);
+        Assert.NotNull(panel.QuerySelector("form[method=dialog] button[aria-label=Close]"));
+        Assert.Contains("Body text", panel.TextContent);
+    }
+
+    [Fact]
+    public async Task Overlays_without_a_subtitle_render_none()
+    {
+        var root = await RenderOverlay<BottomSheet>("a", open: true);
+        Assert.Null(root.QuerySelector(".overlay__head span.t-small"));
+    }
+
+    [Fact]
     public async Task Closed_overlay_has_no_open_attribute()
     {
         foreach (var root in new[]

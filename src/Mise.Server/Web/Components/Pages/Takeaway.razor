@@ -1,0 +1,24 @@
+@page "/takeaway"
+@inject MiseApiClient Api
+
+<PageTitle>Takeaway places · Mise</PageTitle>
+
+@if (places is not null)
+{
+    <TakeawayPlaces Places="places" IsParent="isParent" Error="@Error" />
+}
+<div id="panel-host"></div>
+
+@code {
+    [CascadingParameter] public HttpContext HttpContext { get; set; } = null!;
+    [SupplyParameterFromQuery] public string? Error { get; set; }
+
+    private IReadOnlyList<TakeawayPlace>? places;
+    private bool isParent;
+
+    protected override async Task OnInitializedAsync()
+    {
+        isParent = SignedIn.IsParent(HttpContext.User);
+        places = await Api.ListTakeawayPlacesAsync();
+    }
+}

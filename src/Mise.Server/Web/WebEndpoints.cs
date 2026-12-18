@@ -9,6 +9,7 @@ using Mise.Contracts.Plans.V1;
 using Mise.Server.Auth;
 using Mise.Server.Plans;
 using Mise.Server.Web.Components.Partials;
+using Mise.Server.Web.Components.Plan;
 
 namespace Mise.Server.Web;
 
@@ -137,6 +138,8 @@ internal static class WebEndpoints
             return await FreezerActionAsync(http, api, () => api.DeleteFreezerBatchAsync(id, ct), ct);
         }).RequireAuthorization(MisePolicies.Parent);
 
+        app.MapTakeawayEndpoints();
+
         app.MapPost("/pantry", async ([FromForm] PantryForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
             await PantryActionAsync(http, api, () => api.CreatePantryItemAsync(new PantryItem
             {
@@ -187,6 +190,84 @@ internal static class WebEndpoints
             var list = await api.GetShoppingListAsync(weekStart, ct);
             return new RazorComponentResult<ShoppingListView>(new { WeekStart = weekStart, Items = list.Items });
         });
+    }
+
+    /// <summary>
+    /// Takeaway places. The add/edit panel is a page without JS (/takeaway/new, /takeaway/{id}/edit) and a fragment
+    /// under htmx (/takeaway/_edit), opened by panel.js. A save or delete redirects to /takeaway, or under htmx returns
+    /// the #places list, which closes the panel. A refused save goes back to the form with the typed values and errors.
+    /// </summary>
+    private static void MapTakeawayEndpoints(this WebApplication app)
+    {
+        app.MapGet("/takeaway/_edit", async Task<IResult> (string? id, MiseApiClient api, CancellationToken ct) =>
+        {
+            var place = string.IsNullOrEmpty(id) ? new TakeawayPlace() : (await api.ListTakeawayPlacesAsync(ct)).FirstOrDefault(p => p.Id == id);
+            if (place is null) return Results.NotFound();
+            return new RazorComponentResult<TakeawayPlaceForm>(new { Place = place });
+        }).RequireAuthorization(MisePolicies.Parent);
+
+        app.MapPost("/takeaway/save", async Task<IResult> ([FromForm] TakeawayForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
+        {
+            var place = new TakeawayPlace
+            {
+                Id = form.Id ?? "",
+                Name = (form.Name ?? "").Trim(),
+                MenuUrl = (form.MenuUrl ?? "").Trim(),
+                Note = (form.Note ?? "").Trim(),
+            };
+            IReadOnlyDictionary<string, string> fields = new Dictionary<string, string>();
+            string? error = null;
+            try
+            {
+                if (place.Id.Length == 0) await api.CreateTakeawayPlaceAsync(place, ct);
+                else await api.UpdateTakeawayPlaceAsync(place, ct);
+            }
+            catch (ApiValidationException e)
+            {
+                fields = e.Fields;
+                if (!fields.Keys.Any(k => k is "name" or "menu_url" or "note")) error = e.Fields.Count > 0 ? string.Join(" ", e.Fields.Values) : e.Message;
+            }
+            catch (MiseApiClient.ApiNotFoundException)
+            {
+                return await TakeawayListAsync(http, api, "That's no longer there: someone else may have changed it.", ct);
+            }
+
+            if (fields.Count == 0 && error is null) return await TakeawayListAsync(http, api, null, ct);
+            if (IsHtmx(http))
+            {
+                http.Response.Headers["HX-Retarget"] = "#panel-host";
+                http.Response.Headers["HX-Reswap"] = "innerHTML";
+                return new RazorComponentResult<TakeawayPlaceForm>(new { Place = place, Errors = fields, Error = error });
+            }
+
+            var query = new List<string>();
+            void Add(string key, string? value)
+            {
+                if (!string.IsNullOrEmpty(value)) query.Add(key + "=" + Uri.EscapeDataString(value.Length > 500 ? value[..500] : value));
+            }
+
+            Add("name", place.Name);
+            Add("menuUrl", place.MenuUrl);
+            Add("note", place.Note);
+            Add("nameError", fields.GetValueOrDefault("name"));
+            Add("menuUrlError", fields.GetValueOrDefault("menu_url"));
+            Add("noteError", fields.GetValueOrDefault("note"));
+            Add("error", error);
+            var page = place.Id.Length == 0 ? "/takeaway/new" : $"/takeaway/{Uri.EscapeDataString(place.Id)}/edit";
+            return Results.Redirect(page + "?" + string.Join('&', query));
+        }).RequireAuthorization(MisePolicies.Parent);
+
+        app.MapPost("/takeaway/{id}/delete", async (string id, HttpContext http, MiseApiClient api, CancellationToken ct) =>
+        {
+            await api.DeleteTakeawayPlaceAsync(id, ct);
+            return await TakeawayListAsync(http, api, null, ct);
+        }).RequireAuthorization(MisePolicies.Parent);
+    }
+
+    private static async Task<IResult> TakeawayListAsync(HttpContext http, MiseApiClient api, string? error, CancellationToken ct)
+    {
+        if (!IsHtmx(http)) return Results.Redirect("/takeaway" + ErrorQuery(error));
+        return new RazorComponentResult<TakeawayPlaceList>(new { Places = await api.ListTakeawayPlacesAsync(ct), IsParent = PlanView.IsParent(http.User), Error = error });
     }
 
     /// <summary>
@@ -259,6 +340,14 @@ internal static class WebEndpoints
         public string? RecipeId { get; set; }
         public int? Portions { get; set; }
         public string? FrozenOn { get; set; }
+        public string? Note { get; set; }
+    }
+
+    internal sealed class TakeawayForm
+    {
+        public string? Id { get; set; }
+        public string? Name { get; set; }
+        public string? MenuUrl { get; set; }
         public string? Note { get; set; }
     }
 

@@ -1,0 +1,51 @@
+@* The saved takeaway places (#places): the list on /takeaway and the fragment htmx swaps in after a save or delete.
+   data-closes-panel: panel.js closes the open panel when this is swapped. Menu links render only when they are
+   plain web links (TakeawayRules.IsWebLink), whatever is stored. *@
+<div id="places" class="places" data-closes-panel>
+    @if (Error is not null) { <Alert Tone="AlertTone.Error">@Error</Alert> }
+    @if (Places.Count == 0)
+    {
+        <EmptyState Title="No takeaway places yet" Icon="IconName.Takeaway">Save the places you order from, then plan a takeaway night in one tap.</EmptyState>
+    }
+    else
+    {
+        <ul class="list" aria-label="Takeaway places">
+            @foreach (var p in Places)
+            {
+                var hasMenu = TakeawayRules.IsWebLink(p.MenuUrl);
+                <li class="row takeaway-place">
+                    <Magnet Kind="KindTone.Takeaway" Icon="IconName.Takeaway" />
+                    <div class="row__body">
+                        <span class="row__title">
+                            @if (IsParent)
+                            {
+                                <a href="/takeaway/@Uri.EscapeDataString(p.Id)/edit" data-panel hx-get="/takeaway/_edit?id=@Uri.EscapeDataString(p.Id)" hx-target="#panel-host" hx-swap="innerHTML">@p.Name</a>
+                            }
+                            else
+                            {
+                                @p.Name
+                            }
+                        </span>
+                        <span class="row__sub">@MealText.Ordered(p.OrderCount)@(hasMenu ? "" : ", no menu link")</span>
+                        @if (p.Note.Length > 0)
+                        {
+                            <p class="t-small muted">Usual order: @p.Note</p>
+                        }
+                    </div>
+                    @if (hasMenu)
+                    {
+                        <div class="row__trail">
+                            <IconButton Icon="IconName.Link" Label="@($"Open {p.Name} menu")" Href="@p.MenuUrl" target="_blank" rel="noopener noreferrer" />
+                        </div>
+                    }
+                </li>
+            }
+        </ul>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<TakeawayPlace> Places { get; set; } = [];
+    [Parameter] public bool IsParent { get; set; }
+    [Parameter] public string? Error { get; set; }
+}

@@ -135,6 +135,27 @@ public sealed class MiseApiClient(HttpClient http)
         }
     }
 
+    public async Task<IReadOnlyList<TakeawayPlace>> ListTakeawayPlacesAsync(CancellationToken ct = default) =>
+        (await SendAsync<ListTakeawayPlacesResponse>(HttpMethod.Get, "v1/takeaway-places", null, ct)).Places;
+
+    public Task<TakeawayPlace> CreateTakeawayPlaceAsync(TakeawayPlace place, CancellationToken ct = default) =>
+        SendAsync<TakeawayPlace>(HttpMethod.Post, "v1/takeaway-places", place, ct);
+
+    public Task<TakeawayPlace> UpdateTakeawayPlaceAsync(TakeawayPlace place, CancellationToken ct = default) =>
+        SendAsync<TakeawayPlace>(HttpMethod.Put, $"v1/takeaway-places/{Uri.EscapeDataString(place.Id)}", place, ct);
+
+    public async Task DeleteTakeawayPlaceAsync(string id, CancellationToken ct = default)
+    {
+        try
+        {
+            await SendAsync<DeleteTakeawayPlaceResponse>(HttpMethod.Delete, $"v1/takeaway-places/{Uri.EscapeDataString(id)}", null, ct);
+        }
+        catch (ApiNotFoundException)
+        {
+            // Already gone.
+        }
+    }
+
     public async Task<IReadOnlyList<PantryItem>> ListPantryItemsAsync(CancellationToken ct = default) =>
         (await SendAsync<ListPantryItemsResponse>(HttpMethod.Get, "v1/pantry-items", null, ct)).Items;
 

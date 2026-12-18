@@ -1,0 +1,49 @@
+@page "/takeaway/new"
+@page "/takeaway/{Id}/edit"
+@attribute [Authorize(Policy = MisePolicies.Parent)]
+@inject MiseApiClient Api
+@inject NavigationManager Navigation
+
+@* The no-JS form of the add/edit panel: the places page with the panel rendered open in #panel-host. A refused plain
+   post comes back here with the typed values and errors in the query (see WebEndpoints' /takeaway/save). *@
+<PageTitle>@(Id is null ? "Add place" : "Edit place") · Mise</PageTitle>
+
+@if (places is not null && place is not null)
+{
+    <TakeawayPlaces Places="places" IsParent="true" />
+    <div id="panel-host"><TakeawayPlaceForm Place="place" Errors="errors" Error="@Error" Open="true" /></div>
+}
+
+@code {
+    [Parameter] public string? Id { get; set; }
+    [SupplyParameterFromQuery] public string? Error { get; set; }
+    [SupplyParameterFromQuery] public string? Name { get; set; }
+    [SupplyParameterFromQuery] public string? MenuUrl { get; set; }
+    [SupplyParameterFromQuery] public string? Note { get; set; }
+    [SupplyParameterFromQuery] public string? NameError { get; set; }
+    [SupplyParameterFromQuery] public string? MenuUrlError { get; set; }
+    [SupplyParameterFromQuery] public string? NoteError { get; set; }
+
+    private IReadOnlyList<TakeawayPlace>? places;
+    private TakeawayPlace? place;
+    private Dictionary<string, string> errors = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        places = await Api.ListTakeawayPlacesAsync();
+        var found = Id is null ? new TakeawayPlace() : places.FirstOrDefault(p => p.Id == Id)?.Clone();
+        if (found is null)
+        {
+            Navigation.NavigateTo("/takeaway?error=" + Uri.EscapeDataString("That's no longer there: someone else may have changed it."));
+            return;
+        }
+
+        if (Name is not null) found.Name = Name;
+        if (MenuUrl is not null) found.MenuUrl = MenuUrl;
+        if (Note is not null) found.Note = Note;
+        if (NameError is not null) errors["name"] = NameError;
+        if (MenuUrlError is not null) errors["menu_url"] = MenuUrlError;
+        if (NoteError is not null) errors["note"] = NoteError;
+        place = found;
+    }
+}

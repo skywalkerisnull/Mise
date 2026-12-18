@@ -1,0 +1,19 @@
+@* The /takeaway page body, shared by /takeaway and the /takeaway/new and /takeaway/{id}/edit pages behind the panel. *@
+<PageHeader Title="Takeaway places" BackHref="/more" BackLabel="Back to More" />
+<p class="muted">Pick one of these when you add a takeaway night to the plan.</p>
+<TakeawayPlaceList Places="Places" IsParent="IsParent" Error="@Error" />
+<div class="kind-key">
+    <Chip Kind="KindTone.Takeaway" Icon="IconName.Takeaway">Takeaway</Chip>
+    <p class="t-small muted">This colour and bag mark takeaway nights on the plan.</p>
+</div>
+@if (IsParent)
+{
+    <Button Href="/takeaway/new" Size="UiSize.Lg" Block="true" Icon="IconName.Plus" class="places__add"
+            data-panel hx-get="/takeaway/_edit" hx-target="#panel-host" hx-swap="innerHTML">Add place</Button>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<TakeawayPlace> Places { get; set; } = [];
+    [Parameter] public bool IsParent { get; set; }
+    [Parameter] public string? Error { get; set; }
+}

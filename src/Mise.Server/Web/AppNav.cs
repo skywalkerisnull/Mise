@@ -18,11 +18,12 @@ public static class AppNav
     private static readonly NavItem Shopping = new("Shopping", "/shopping", IconName.Cart, ["/shopping"]);
     private static readonly NavItem Pantry = new("Pantry", "/pantry", IconName.Pantry, ["/pantry"]);
     private static readonly NavItem Freezer = new("Freezer", "/freezer", IconName.Freezer, ["/freezer"]);
+    private static readonly NavItem Takeaway = new("Takeaway places", "/takeaway", IconName.Takeaway, ["/takeaway"]);
     private static readonly NavItem RoastGuides = new("Roast guides", "/roasts", IconName.Timer, ["/roasts"]);
 
     private static readonly NavItem[] ParentSidebar =
     [
-        Plan, Recipes, new("What can we make", "/cook", IconName.Search, ["/cook"]), Shopping, Pantry, Freezer, RoastGuides,
+        Plan, Recipes, new("What can we make", "/cook", IconName.Search, ["/cook"]), Shopping, Pantry, Freezer, Takeaway, RoastGuides,
     ];
 
     private static readonly NavItem[] ChildSidebar = [.. ParentSidebar.Where(i => i != RoastGuides)];
@@ -33,11 +34,11 @@ public static class AppNav
         Recipes,
         new("Cook", "/cook", IconName.Flame, ["/cook"]),
         Shopping,
-        new("More", "/more", IconName.Menu, ["/more", "/settings", "/pantry", "/freezer", "/roasts"]),
+        new("More", "/more", IconName.Menu, ["/more", "/settings", "/pantry", "/freezer", "/takeaway", "/roasts"]),
     ];
 
-    private static readonly NavItem[] ParentMore = [Pantry, Freezer, RoastGuides];
-    private static readonly NavItem[] ChildMore = [Pantry, Freezer];
+    private static readonly NavItem[] ParentMore = [Pantry, Freezer, Takeaway, RoastGuides];
+    private static readonly NavItem[] ChildMore = [Pantry, Freezer, Takeaway];
 
     public static IReadOnlyList<NavItem> Sidebar(bool isParent) => isParent ? ParentSidebar : ChildSidebar;
 
