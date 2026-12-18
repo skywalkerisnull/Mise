@@ -443,7 +443,7 @@ Update any existing e2e that used `.prep-card` on the recipe page; `KitchenJourn
 - `CookTimeline` (`[Parameter] IReadOnlyList<TimelineRow> Rows`, `DateTimeOffset? Now`, `bool Live`) renders `ol.list.list--divided.cook-timeline > li.row`, each with `span.t-num` time and `.row__body` title/sub. With `Now` it marks `row--done` for rows whose end is past (with a `check--on` "Done" icon) and `row--selected` plus `chip--accent` "Next" for the first row starting after now. `Live` adds `data-start` (ISO) and `data-minutes` per row (used in Task 6).
 - Endpoints: `GET /recipes/{id}/_prep` → `StartCookingPanel` (Open false); `GET /recipes/{id}/_prep-preview` → `StartCookingPreview`; 404 when the recipe is missing. `RecipePrep.razor` without `start=1` renders an `m-header` (back to the recipe, the title) plus `<div id="panel-host"><StartCookingPanel Open="true"/></div>`. A recipe that isn't found shows the existing EmptyState "Recipe not found".
 
-- [ ] **Step 1: Write the failing unit tests**
+- [x] **Step 1: Write the failing unit tests**
 
 ```csharp
 // StartCookingQueryTests (people: Mum 1, Dad 1, Ella 0.75, Sam 0.5; zone Australia/Brisbane; now 2026-12-20 14:00 local)
@@ -468,9 +468,9 @@ Update any existing e2e that used `.prep-card` on the recipe page; `KitchenJourn
 [Fact] public void The_timeline_marks_done_and_next();                     // Now between rows 1 and 2 → li:nth-child(1).row--done, li:nth-child(2).row--selected with "Next"
 ```
 
-- [ ] **Step 2: Run to fail, implement** `StartCookingModel`, `CookPlanText`, the three components, the endpoints, the page and the CSS; delete `StartPrepping`. PASS.
+- [x] **Step 2: Run to fail, implement** `StartCookingModel`, `CookPlanText`, the three components, the endpoints, the page and the CSS; delete `StartPrepping`. PASS.
 
-- [ ] **Step 3: E2E tests**
+- [x] **Step 3: E2E tests**
 
 ```csharp
 // StartCookingJourneyTests (parent; a recipe "Roast {tag}" linked to the seeded rib eye guide with steps BENCH / none / OVEN / REST; and "Bolognese {tag}" serves 4 with FIXED steps)
@@ -480,7 +480,22 @@ Update any existing e2e that used `.prep-card` on the recipe page; `KitchenJourn
 [Fact] A_bad_weight_is_shown_on_the_field();                      // no-JS; kg "40" → "Weigh it between 0.1 and 15 kg." and no "Your timeline"
 ```
 
-- [ ] **Step 4: Build, verdicts, commit.** `scripts/test.sh unit`, `scripts/test.sh e2e`. `git commit -m "Start cooking sheet: who's eating, servings, weight, doneness and serve time with a live timeline"` (+ trailer).
+- [x] **Step 4: Build, verdicts, commit.** `scripts/test.sh unit`, `scripts/test.sh e2e`. `git commit -m "Start cooking sheet: who's eating, servings, weight, doneness and serve time with a live timeline"` (+ trailer).
+
+**Notes (Task 5, as built)**
+- Code commit `dac413c`. `dotnet build Mise.slnx` 0 warnings, 0 errors. No proto change, so `buf` was not re-run.
+- Verdicts (`scripts/test.sh`, run on the committed tree): unit launch `2267065081957191221`, `meridian.git.sut-sha: dac413c2ad5b0d4276a33a88993e9b446f6e422068d7b6bf042f658eff12acb9`, `RESULT: NO VERDICT` (unattributed: no `mise` Meridian project for the key). E2E launch `3782049704399964056`, same sut-sha, `RESULT: NO VERDICT` (same reason). **No verdict.** Filtered `dotnet test` runs were used only for red/green: the unit tests were red (no `StartCookingQuery`, `StartCookingModel`, `CookPlanText`, `Components.Cooking`) then green; the e2e tests were written after the sheet, so they were only seen green (local diagnostics, not verdicts).
+- **Corrections to the plan:**
+  - `Resolve` returns a `StartCookingChoices` record (eating, auto/typed servings, kg text, doneness, when, serve, started, needs weight, the `CookRequest` or null, field errors, `PinStarted`) rather than a tuple, so the model and `Url` use the same reading. `StartCookingModel` is `(Recipe, Profile, People, Choices, Plan, Errors, Now, Zone)`.
+  - `StartCookingQuery` is a class of strings (plus `int? Start`), bound by `[FromQuery(Name = …)]` / `[SupplyParameterFromQuery(Name = …)]`: a blank stepper sends `servings=` and the hidden field sends `eaters_posted=1`, which `int?`/`bool?` binding would refuse with a 400. Query keys: `eater`, `eaters_posted`, `servings`, `kg`, `doneness`, `when`, `serve`, `started`, `start`.
+  - `Url` gained `when:` ("Start now instead") and `resetServings:` ("Reset to 4"). Everyone eating is left out of the address.
+  - The INITIAL row's sub follows the render, "20 min to brown" (the note's leading heat dropped); a note not led by its heat reads "20 min · {note}". The PREHEAT row is kept (the plan lists it; the renders don't draw it). All rows, roast and step, are in clock order.
+  - The late warning replaces the scale alert only for "Eat at a set time". A serve time that won't parse is the field error "Choose a time to eat, or start now." The servings hint with nobody ticked reads "The recipe serves {n}.".
+  - Cancel is `button formmethod="dialog"` (a nested `form method=dialog` is invalid inside the sheet's GET form).
+  - The phone header is the existing `PageHeader` (one `h1`, back link on phone), not a bare `m-header`.
+  - `start=1` already redirects to pin `started=` (Task 6's rule). Until Task 6, `start=1` shows the earlier roast timeline markup (`.roast-summary`, `.timeline`, old `roast-timer.js` contract) built from `CookPlan.roast`, or for a plain recipe the summary alert and a `CookTimeline` with `Now`. So `KitchenJourneyTests`' roast test only changed its form-filling part (the sheet's `#kg`, "Rare", "Eat at a set time", `#serve`, Start cooking).
+- New: `Weeks.Zone(IConfiguration)` (the household zone, used by `LocalDate`, the endpoints and the page). `CookPlanText.OvenLine` for the desktop hint ("Oven time 77 min: 20 min at 220 °C, then 22 min per kg × 2.6 kg at 180 °C."). CSS: `.start-sheet*`, `.panel--wide` (min(56rem, 100vw), form | preview from 64rem), `.cook-timeline`; `.start-prepping` removed.
+- Tests beyond the plan: `StartCookingQueryTests.A_blank_or_wild_serving_is_the_automatic_one`, `…Ticked_people_are_the_ones_eating`, `…No_weight_yet_is_no_plan_and_no_error`, `…A_recipe_without_a_weighed_step_ignores_the_weight`, `…Doneness_defaults_to_medium_rare_and_follows_the_choice`, `…A_serve_time_still_to_come_is_today`, `…The_address_keeps_every_choice`; `CookPlanTextTests.The_clock_is_lower_case_in_the_household_zone`, `…The_doneness_hint_names_the_probe_temperature`, `…A_guide_without_a_first_stage_goes_straight_in`, `…The_oven_line_spells_out_the_oven_time`; `CookingComponentTests.The_preview_summarises_the_scale_and_times`, `…A_roast_preview_lists_the_timeline`, `…A_bad_weight_is_shown_on_the_field`. `RecipeJourneyTests.The_recipe_page_shows_timers_and_start_cooking` now expects the sheet to open over the page. `Who_is_eating_scales_the_ingredients` adds its own portion-1 person and uses "Start now" so a late hour can't swap the scale alert for the late warning.
 
 ---
 
