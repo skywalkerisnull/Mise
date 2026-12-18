@@ -139,9 +139,9 @@ Integration tests follow `MealPlanApiTests`: each test plans in its own far-futu
   - `order_count` / `last_ordered`: the count and latest date of PLANNED TAKEAWAY entries for the place with `date <= Weeks.Today(clock, configuration)`. List order is `order_count` descending, then name (ordinal, ignoring case).
   - Create a TAKEAWAY entry: the place must exist (else INVALID_ARGUMENT `takeaway_place_id` "That place doesn't exist."). Title = the place name. Servings = the request's or 4. Freezer and recipe creation is unchanged apart from setting `Kind`.
 
-- [ ] **Step 1: Write the proto changes** as above, with description comments. Update the `CreateMealEntry` and `MealEntry.recipe_id` comments to mention kinds. Run `buf lint` (clean) and `buf breaking --against '.git#branch=main'` (clean).
+- [x] **Step 1: Write the proto changes** as above, with description comments. Update the `CreateMealEntry` and `MealEntry.recipe_id` comments to mention kinds. Run `buf lint` (clean) and `buf breaking --against '.git#branch=main'` (clean).
 
-- [ ] **Step 2: Write the failing unit tests**
+- [x] **Step 2: Write the failing unit tests**
 
 ```csharp
 // MealKindsTests
@@ -162,13 +162,13 @@ public void Menu_url_must_be_absolute_http_or_https(string url); // Validate(...
 [Fact] public void NameKey_ignores_case_and_spacing(); // NameKey("  Rosso's   PIZZA ") == "rosso's pizza"
 ```
 
-- [ ] **Step 3: Run them to see them fail**: `dotnet test tests/Mise.UnitTests --filter "FullyQualifiedName~MealKindsTests|FullyQualifiedName~TakeawayRulesTests"`. Expect FAIL (types missing).
+- [x] **Step 3: Run them to see them fail**: `dotnet test tests/Mise.UnitTests --filter "FullyQualifiedName~MealKindsTests|FullyQualifiedName~TakeawayRulesTests"`. Expect FAIL (types missing).
 
-- [ ] **Step 4: Implement** `MealKinds`, `TakeawayRules`, the entities, the mappings and the migration (`dotnet ef migrations add MealKindsAndTakeaway …`; add the `kind` back-fill with `migrationBuilder.Sql` between adding the column and adding the constraints). Then `TakeawayGrpcService` (Member; Create/Update/Delete need Parent; duplicate `name_key` → INVALID_ARGUMENT `name` "You already have a place called {name}."; Delete of a missing id → NOT_FOUND "Takeaway place") and the CreateMealEntry/ToContract changes (`kind`, `takeaway_place_id`, `note`, `menu_url` from the included place; `RecipeTitle` falls back to the `Title` snapshot). Map the service in `Program.cs`.
+- [x] **Step 4: Implement** `MealKinds`, `TakeawayRules`, the entities, the mappings and the migration (`dotnet ef migrations add MealKindsAndTakeaway …`; add the `kind` back-fill with `migrationBuilder.Sql` between adding the column and adding the constraints). Then `TakeawayGrpcService` (Member; Create/Update/Delete need Parent; duplicate `name_key` → INVALID_ARGUMENT `name` "You already have a place called {name}."; Delete of a missing id → NOT_FOUND "Takeaway place") and the CreateMealEntry/ToContract changes (`kind`, `takeaway_place_id`, `note`, `menu_url` from the included place; `RecipeTitle` falls back to the `Title` snapshot). Map the service in `Program.cs`.
 
-- [ ] **Step 5: Run the unit tests**: PASS.
+- [x] **Step 5: Run the unit tests**: PASS.
 
-- [ ] **Step 6: Write the integration tests** (Testcontainers, as `MealPlanApiTests`)
+- [x] **Step 6: Write the integration tests** (Testcontainers, as `MealPlanApiTests`)
 
 ```csharp
 // MealKindsApiTests
@@ -187,13 +187,22 @@ public void Menu_url_must_be_absolute_http_or_https(string url); // Validate(...
 [Fact] A_javascript_menu_link_is_rejected();               // 400 field "menu_url"
 ```
 
-- [ ] **Step 7: Run them**: `dotnet test tests/Mise.IntegrationTests --filter "FullyQualifiedName~MealKindsApiTests|FullyQualifiedName~TakeawayApiTests|FullyQualifiedName~MealPlanApiTests"`. Expect PASS (the existing plan tests still pass).
+- [x] **Step 7: Run them**: `dotnet test tests/Mise.IntegrationTests --filter "FullyQualifiedName~MealKindsApiTests|FullyQualifiedName~TakeawayApiTests|FullyQualifiedName~MealPlanApiTests"`. Expect PASS (the existing plan tests still pass).
 
-- [ ] **Step 8: Build, verdicts, commit**: `dotnet build Mise.slnx` clean, `buf lint` clean. Run `scripts/test.sh unit` and `scripts/test.sh integration` and record the VERDICT blocks or "no verdict". Then:
+- [x] **Step 8: Build, verdicts, commit**: `dotnet build Mise.slnx` clean, `buf lint` clean. Run `scripts/test.sh unit` and `scripts/test.sh integration` and record the VERDICT blocks or "no verdict". Then:
 ```bash
 git add proto src/Mise.Server tests
 git commit -m "Meal kinds and takeaway places: proto, storage and API" -m "<trailer lines>"
 ```
+
+**Notes (Task 1, as built):**
+- `buf breaking --against '.git#branch=main'` cannot clone this repo (it is SHA-256; buf's git client is SHA-1). It was run against a `git archive main buf.yaml proto` export instead: clean. Later tasks should do the same.
+- Migration back-fill corrected: the plan's `CASE WHEN freezer_batch_id IS NOT NULL THEN 2 ELSE 1 END` would make a freezer meal whose batch was deleted (FK SET NULL) a recipe with no recipe. Recipe meals cascade-delete with their recipe, so a null `recipe_id` always means a freezer meal: the back-fill is `CASE WHEN freezer_batch_id IS NOT NULL OR recipe_id IS NULL THEN 2 ELSE 1 END`.
+- The "choose one meal" error moved from field `recipe_id` to `kind` (`MealKinds.OneMeal`); nothing in the web layer keyed on the old field. A freezer meal with extra to freeze now gets "Only a recipe you cook can have extra to freeze." under `extra_to_freeze`.
+- A TAKEAWAY entry's `recipe_title` is the place's current name while the place exists, then the snapshot, as for recipes and freezer batches. The shopping list now selects `kind = RECIPE` explicitly.
+- `TakeawayRules.IsWebLink` is public so the UI can reuse it (Task 5) before rendering a menu link. A lost race on the unique `name_key` index maps to the same `name` error as the pre-check.
+- Extra tests beyond the plan: kind matching its id is kept; notes over 200 on places; "https://" alone is rejected; takeaway to a missing place (`takeaway_place_id`); takeaway with extra to freeze over the API; rename to a different case of the same name is allowed; anonymous list is 401.
+- `scripts/test.sh unit` (launch 4173347657302056451) and `scripts/test.sh integration` (launch 836454350691205798), `meridian.git.sut-sha` 184d53b1…: both `RESULT: NO VERDICT` (no Meridian project `mise` for the key), so there is no verdict for this task.
 
 ---
 
