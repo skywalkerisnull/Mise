@@ -474,7 +474,7 @@ Run them with all of the plan integration tests: PASS.
 ```
 - [x] **Step 2: Run to fail; implement** the Panel overlay, CSS, panel.js, client methods, endpoints, pages, form and nav.
 - [x] **Step 3: Run** the unit filter and `dotnet test tests/Mise.EndToEndTests --filter "FullyQualifiedName~TakeawayJourneyTests|FullyQualifiedName~ShellJourneyTests"`: PASS. Then add `"/takeaway"` and `"/takeaway/new"` to `LayoutSweepTests.Pages` and run the sweep for them: PASS.
-- [ ] **Step 4: Build, verdicts, commit**: `scripts/test.sh unit` and `scripts/test.sh e2e`. `git commit -m "Takeaway places screens, the Panel overlay and panel.js"` (+ trailer).
+- [x] **Step 4: Build, verdicts, commit**: `scripts/test.sh unit` and `scripts/test.sh e2e`. `git commit -m "Takeaway places screens, the Panel overlay and panel.js"` (+ trailer).
 
 **Notes (Task 5, as built):**
 - `MealText` is created here with only `Ordered` (and `MealTextTests.Ordered_counts`), because the places list needs it; Task 6 adds the rest.
@@ -488,6 +488,7 @@ Run them with all of the plan integration tests: PASS.
 - The More page gives Takeaway places the takeaway magnet and the line "Places we order from".
 - `panel.js` already carries the stepper handler from the contract (Task 6 only needs the markup).
 - Added component tests beyond the plan: `tests/Mise.UnitTests/Ui/TakeawayComponentTests.cs` (list, safe menu links, child view, empty state, new and edit forms).
+- `dotnet build Mise.slnx`: 0 warnings, 0 errors; no proto change, so `buf lint` was not affected. `scripts/test.sh unit` (launch 2557678654793146331) and `scripts/test.sh e2e` (launch 1013839687628260509), `meridian.git.sut-sha` 2d1c246e…: both `RESULT: NO VERDICT` (no Meridian project `mise` for the key), so there is no verdict for this task.
 
 ---
 
