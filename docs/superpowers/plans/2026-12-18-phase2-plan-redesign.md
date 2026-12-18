@@ -227,9 +227,9 @@ git commit -m "Meal kinds and takeaway places: proto, storage and API" -m "<trai
   - GetShoppingList: load entries where `Status == Planned && Kind == Recipe && date in week` plus PLANNED LEFTOVERS with `LeftoversOfEntryId` in that set. Call `ShoppingSources.ServingsToBuy` and pass each entry's total as `PlannedServings` to the unchanged `ShoppingListBuilder.Build`.
   - ToContract: fill `leftovers` (load with a separate query per GetWeek: PLANNED leftovers whose source is in the week, any date) and `leftovers_source_date`.
 
-- [ ] **Step 1: Proto fields 22–23 + `LeftoversUse`**. Update the comments on `GetShoppingList` ("…plus servings for planned leftovers made from them") and `DeleteMealEntry` ("Refused while leftovers come from it"). Run `buf lint`.
+- [x] **Step 1: Proto fields 22–23 + `LeftoversUse`**. Update the comments on `GetShoppingList` ("…plus servings for planned leftovers made from them") and `DeleteMealEntry` ("Refused while leftovers come from it"). Run `buf lint`.
 
-- [ ] **Step 2: Write the failing unit tests**
+- [x] **Step 2: Write the failing unit tests**
 
 ```csharp
 // LeftoversRulesTests
@@ -245,11 +245,11 @@ public void The_fridge_window_is_one_to_three_days_after(int daysAfter, bool all
 [Fact] public void Leftovers_in_the_next_week_still_count_for_the_source(); // source in week, leftovers (ShoppingWeek next week) → added
 ```
 
-- [ ] **Step 3: Run to fail**, then **implement** `LeftoversRules` and `ShoppingSources`. Note that `MealEntryStatus.Skipped` doesn't exist until Task 3: build the test's skipped candidate with `(MealEntryStatus)3`.
+- [x] **Step 3: Run to fail**, then **implement** `LeftoversRules` and `ShoppingSources`. Note that `MealEntryStatus.Skipped` doesn't exist until Task 3: build the test's skipped candidate with `(MealEntryStatus)3`.
 
-- [ ] **Step 4: Wire the handler** as described. Run the unit tests: PASS.
+- [x] **Step 4: Wire the handler** as described. Run the unit tests: PASS.
 
-- [ ] **Step 5: Integration tests**
+- [x] **Step 5: Integration tests**
 
 ```csharp
 // LeftoversApiTests
@@ -264,7 +264,7 @@ public void The_fridge_window_is_one_to_three_days_after(int daysAfter, bool all
 ```
 Run them together with `MealPlanApiTests`: PASS.
 
-- [ ] **Step 6: Build, verdicts, commit**: clean build, `buf lint`; `scripts/test.sh unit` and `scripts/test.sh integration`; record the verdicts. `git commit -m "Leftovers: linked to a planned recipe, within 3 days, bought for with the source"` (+ trailer).
+- [x] **Step 6: Build, verdicts, commit**: clean build, `buf lint`; `scripts/test.sh unit` and `scripts/test.sh integration`; record the verdicts. `git commit -m "Leftovers: linked to a planned recipe, within 3 days, bought for with the source"` (+ trailer).
 
 ---
 

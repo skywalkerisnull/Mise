@@ -35,7 +35,8 @@ service MealPlanService {
   }
 
   // Removes a planned meal or a candidate, with its votes. A planned freezer meal's
-  // portions go back into its batch.
+  // portions go back into its batch. Refused while leftovers come from it
+  // (FAILED_PRECONDITION): remove the leftovers first.
   rpc DeleteMealEntry(DeleteMealEntryRequest) returns (DeleteMealEntryResponse) {
     option (google.api.http) = {delete: "/v1/meal-entries/{id}"};
   }
@@ -53,6 +54,7 @@ service MealPlanService {
 
   // Settles a vote: the chosen candidate becomes planned and the other candidates
   // for that day and slot are removed. A freezer meal's portions are taken from its batch.
+  // Leftovers are re-checked against their meal (FAILED_PRECONDITION if no longer allowed).
   rpc ChooseMealEntry(ChooseMealEntryRequest) returns (ChooseMealEntryResponse) {
     option (google.api.http) = {
       post: "/v1/meal-entries/{id}:choose"
@@ -72,8 +74,9 @@ service MealPlanService {
   }
 
   // The week's planned meals as one shopping list: each recipe scaled to its
-  // planned servings plus any extra to freeze, like ingredients combined.
-  // Candidates and freezer meals are not included.
+  // planned servings plus any extra to freeze, plus servings for planned leftovers
+  // made from them (whatever week the leftovers fall in), like ingredients combined.
+  // Candidates, freezer meals, takeaway and the leftovers entries themselves are not included.
   rpc GetShoppingList(GetShoppingListRequest) returns (GetShoppingListResponse) {
     option (google.api.http) = {
       get: "/v1/weeks/{week_start}/shopping-list"
@@ -163,15 +166,31 @@ message MealEntry {
   // What sort of meal this is. Unspecified on create means "infer it from the one id set";
   // always set on output.
   MealKind kind = 14;
-  // The planned meal these are the leftovers of, for a LEFTOVERS meal.
+  // The planned meal these are the leftovers of, for a LEFTOVERS meal. It must be a PLANNED
+  // RECIPE meal 1 to 3 days earlier (fridge safety), in any week. A leftovers meal's servings
+  // (default 4) are added to that meal's on the shopping list once the leftovers are planned.
   string leftovers_of_entry_id = 15;
   // The saved takeaway place, for a TAKEAWAY meal. Empty once the place is deleted.
   string takeaway_place_id = 16;
   // Free text for any kind of meal, at most 200 characters, e.g. "Two large, one garlic bread".
   string note = 17;
   // 18 is reserved for eater_ids (phase 3); do not use it.
+  // The planned leftovers made from this meal, by date. Output only.
+  repeated LeftoversUse leftovers = 22;
+  // For a LEFTOVERS meal, the date of the meal they come from, as YYYY-MM-DD. Output only.
+  string leftovers_source_date = 23;
   // The takeaway place's menu link, for a TAKEAWAY meal. Output only.
   string menu_url = 25;
+}
+
+// A planned leftovers meal made from a cooked meal.
+message LeftoversUse {
+  // The leftovers entry's id.
+  string entry_id = 1;
+  // The day the leftovers are eaten, as YYYY-MM-DD.
+  string date = 2;
+  // How many the leftovers serve; bought for with the meal they come from.
+  int32 servings = 3;
 }
 
 // One line of the shopping list: an ingredient, combined across the week's meals.
