@@ -147,6 +147,16 @@ internal static class CookSamples
         return session;
     }
 
+    /// <summary>m-cook-finished: every step done (Mum, Ella, Mum, Dad, Mum, Dad, Ella, Ella, Mum), no claims or timers.</summary>
+    public static CookSession AllDoneSession()
+    {
+        var session = FlowSession();
+        session.Timers.Clear();
+        var by = new[] { "mum", "ella", "mum", "dad", "mum", "dad", "ella", "ella", "mum" };
+        for (var n = 1; n <= 9; n++) Done(session.Plan, n, by[n - 1]);
+        return session;
+    }
+
     private static void Done(CookPlan plan, int number, string by)
     {
         var step = plan.Steps[number - 1];

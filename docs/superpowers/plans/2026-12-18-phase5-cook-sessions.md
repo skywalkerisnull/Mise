@@ -772,7 +772,7 @@ tests/Mise.EndToEndTests/     CookStartJourneyTests, CookModeJourneyTests, CookL
   - Other cooks' screens, on the `changed` that follows, render the finished summary (`CookLive` with `data-state=finished`; `cook-live.js` stops watching).
 - Session timeline (`m-roast-timeline` inside cook mode): `/cook/sessions/{id}/timeline` → `CookTimelineView` from the session's plan, with `LiveChip`. It is linked as a `.row` "Roast timeline" from All steps and the desktop aside when `plan.Roast` is set.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `CookTextTests`: `ReadyHeading` for each slot and for none; `FinishedLine` (all done / some done / no extra).
   - `CookSessionComponentTests`: `Finish_matches_m_cook_finished_for_a_parent`; `A_child_sees_no_cooked_or_freeze_controls`; `No_freezer_card_without_extra`; `A_finished_session_is_a_read_only_summary`.
   - `CookFinishJourneyTests` (e2e, `[Theory]` over `js`):
@@ -781,9 +781,9 @@ tests/Mise.EndToEndTests/     CookStartJourneyTests, CookModeJourneyTests, CookL
     - `A_child_finishes_without_freezing`.
     - `The_roast_timeline_opens_from_all_steps`.
   - `LayoutSweepTests`: the finish and timeline pages added.
-- [ ] **Step 2: Run to fail** (unit `--filter FullyQualifiedName~CookText|FullyQualifiedName~CookSessionComponent`; e2e `--filter FullyQualifiedName~CookFinish`).
-- [ ] **Step 3: Implement** `CookFinish`, the routes, the `CookTimelineView` change and the `CookText` additions.
-- [ ] **Step 4: Spec sweep.** Re-read the spec's "Live cooking" bullets and this plan's Calls 1–15, and tick each against what was built. Check every cook screen in the dark theme, through a throwaway Playwright screenshot test as phase 4 Task 7 did (deleted before commit): Cook tab, step, all steps, timer done, desktop board and finished, at 320, 390 and 1280 px. Fix any bright fill. Update `CLAUDE.md`. Record what was checked.
+- [x] **Step 2: Run to fail** (unit `--filter FullyQualifiedName~CookText|FullyQualifiedName~CookSessionComponent`; e2e `--filter FullyQualifiedName~CookFinish`).
+- [x] **Step 3: Implement** `CookFinish`, the routes, the `CookTimelineView` change and the `CookText` additions.
+- [x] **Step 4: Spec sweep.** Re-read the spec's "Live cooking" bullets and this plan's Calls 1–15, and tick each against what was built. Check every cook screen in the dark theme, through a throwaway Playwright screenshot test as phase 4 Task 7 did (deleted before commit): Cook tab, step, all steps, timer done, desktop board and finished, at 320, 390 and 1280 px. Fix any bright fill. Update `CLAUDE.md`. Record what was checked.
 - [ ] **Step 5: Full tiers, commit.** `dotnet build Mise.slnx`, `buf lint`, `buf breaking`; `scripts/test.sh all`; record every VERDICT block. `git commit -m "Cook sessions: dinner's ready, freeze the extra, roast timeline in cook mode; phase 5 sweep and docs"` (+ trailer).
 
 **Notes (Task 9, as built)**

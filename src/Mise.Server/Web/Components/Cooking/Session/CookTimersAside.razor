@@ -1,5 +1,5 @@
 @* d-cook's right column: the session's timers (running, paused, done) with their controls, "Add a timer" (a details
-   holding a plain form), the cooks and what each is on, and the live note. *@
+   holding a plain form), a roast's timeline, the cooks and what each is on, and the live note. *@
 @{
     var timers = Model.Session.Timers.Where(t => Model.StateOf(t) is CookTimerState.Running or CookTimerState.Paused or CookTimerState.Done).ToList();
 }
@@ -43,6 +43,14 @@
         <Button id="d-timer-add">Start timer</Button>
     </CookForm>
 </details>
+@if (Model.HasRoast)
+{
+    <a href="@Model.TimelineUrl" class="row" id="d-roast-timeline">
+        <span class="mag mag--sm k-recipe"><Icon Name="IconName.Timer" Size="18" /></span>
+        <span class="row__body"><span class="row__title">Roast timeline</span><span class="row__sub">Serve @CookPlanText.Clock(Model.Plan.ServeTime.ToDateTimeOffset(), Model.Zone)</span></span>
+        <span class="row__chev"><Icon Name="IconName.ChevronRight" /></span>
+    </a>
+}
 <h2 class="t-h2">Cooks</h2>
 <ul class="list cook-cooks">
     @foreach (var cook in Model.Cooks)

@@ -1,5 +1,6 @@
 using AngleSharp.Dom;
 using Mise.Contracts.Cooking.V1;
+using Mise.Contracts.Plans.V1;
 using Mise.Server.Web;
 using Mise.Server.Web.Components.Cooking.Session;
 using static Mise.UnitTests.Web.CookSamples;
@@ -251,7 +252,7 @@ public class CookSessionComponentTests
         finished.State = CookSessionState.Finished;
         var done = await Render(finished, error: "This cook session has finished.");
         Assert.Equal("finished", done.QuerySelector("#cook-live")!.GetAttribute("data-state"));
-        Assert.Contains("This cook session has finished.", done.TextContent);
+        Assert.Contains("Ready to eat", done.TextContent);
         Assert.Equal("/cook", done.QuerySelector("a#back-to-cook")!.GetAttribute("href"));
         Assert.Null(done.QuerySelector("form"));
         Assert.Null(done.QuerySelector(".alert--error"));
@@ -261,6 +262,7 @@ public class CookSessionComponentTests
     [InlineData(CookView.Step)]
     [InlineData(CookView.Steps)]
     [InlineData(CookView.Ingredients)]
+    [InlineData(CookView.Finish)]
     public async Task Every_control_in_cook_live_has_an_id(CookView view)
     {
         foreach (var session in new[] { FlowSession(), AlarmSession() })
@@ -278,6 +280,7 @@ public class CookSessionComponentTests
     [InlineData(CookView.Step)]
     [InlineData(CookView.Steps)]
     [InlineData(CookView.Ingredients)]
+    [InlineData(CookView.Finish)]
     public async Task No_inline_styles(CookView view)
     {
         foreach (var session in new[] { FlowSession(), AlarmSession() })
@@ -285,5 +288,174 @@ public class CookSessionComponentTests
             var root = await Render(session, view);
             Assert.Empty(root.QuerySelectorAll("[style]"));
         }
+    }
+
+    private static Task<IElement> RenderModel(CookSessionModel model) =>
+        UiRenderer.RenderAsync<CookLive>(new Dictionary<string, object?> { ["Model"] = model });
+
+    private static CookSessionModel FinishModel(CookSession session, bool parent = true, MealSlot? slot = MealSlot.Dinner) =>
+        CookSessionModel.Create(session, FlowPeople(), CookView.Finish, null, FlowNow, Zone) with { IsParent = parent, Slot = slot };
+
+    [Fact]
+    public async Task Finish_matches_m_cook_finished_for_a_parent()
+    {
+        var root = await RenderModel(FinishModel(AllDoneSession()));
+
+        Assert.Equal("active", root.QuerySelector("#cook-live")!.GetAttribute("data-state"));
+        Assert.Equal(9, root.QuerySelectorAll(".progress span.is-done").Length);
+        Assert.Equal("All 9 steps done", root.QuerySelector(".progress")!.GetAttribute("aria-label"));
+        Assert.Equal("Dinner's ready", root.QuerySelector("h2.t-display")!.TextContent.Trim());
+        Assert.Equal("All 9 steps done by Mum, Dad and Ella. 5 to eat, 4 portions to freeze.", root.QuerySelector(".cook-finish__head p.muted")!.TextContent.Trim());
+
+        var form = root.QuerySelector("form.cook-finish")!;
+        Assert.Equal("post", form.GetAttribute("method"));
+        Assert.Equal("/cook/sessions/s1/finish", form.GetAttribute("action"));
+        Assert.Equal("/cook/sessions/s1/finish", form.GetAttribute("hx-post"));
+        Assert.Equal("#cook-live", form.GetAttribute("hx-target"));
+        Assert.NotNull(form.QuerySelector("input[name=__RequestVerificationToken]"));
+
+        var cooked = form.QuerySelector(".row:has(input[name=cooked])")!;
+        Assert.Contains("Mark as cooked", Text(cooked));
+        Assert.Contains("Ticks it off on the plan", Text(cooked));
+        var toggle = cooked.QuerySelector("input[name=cooked][role=switch]")!;
+        Assert.Equal("on", toggle.GetAttribute("value"));
+        Assert.True(toggle.HasAttribute("checked"));
+
+        var freezer = form.QuerySelector("section.card.card--plain.k-freezer")!;
+        Assert.Equal("4 extra portions to the freezer", freezer.QuerySelector("h3")!.TextContent.Trim());
+        Assert.Contains("New batch: Spaghetti bolognese, frozen today", Text(freezer));
+        var freeze = freezer.QuerySelector(".check-row input[type=checkbox][name=freeze]")!;
+        Assert.Equal("4", freeze.GetAttribute("value"));
+        Assert.True(freeze.HasAttribute("checked"));
+        Assert.Contains("Freeze 4 portions", Text(freeze.Closest(".check-row")!));
+
+        var label = form.QuerySelector(".field label[for=note]")!;
+        Assert.Equal("How was it? Optional", Text(label));
+        Assert.Equal("Optional", label.QuerySelector("span.muted")!.TextContent.Trim());
+        var note = form.QuerySelector("textarea#note[name=note]")!;
+        Assert.Equal("500", note.GetAttribute("maxlength"));
+        Assert.Equal("Sam asked for seconds", note.GetAttribute("placeholder"));
+        var done = form.QuerySelector("button.btn--primary.btn--lg.btn--block")!;
+        Assert.Equal("Done", done.TextContent.Trim());
+        Assert.Null(root.QuerySelector("textarea[style], [style]"));
+    }
+
+    [Fact]
+    public async Task A_child_sees_no_cooked_or_freeze_controls()
+    {
+        var root = await RenderModel(FinishModel(AllDoneSession(), parent: false));
+
+        Assert.Null(root.QuerySelector("input[name=cooked]"));
+        Assert.Null(root.QuerySelector("input[name=freeze]"));
+        Assert.Null(root.QuerySelector(".k-freezer"));
+        Assert.Contains("Ask a parent to mark it cooked.", root.QuerySelector("form.cook-finish p.muted")!.TextContent);
+        Assert.NotNull(root.QuerySelector("textarea#note"));
+        Assert.Equal("Done", root.QuerySelector("form.cook-finish button.btn--primary")!.TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task No_freezer_card_without_extra()
+    {
+        var session = AllDoneSession();
+        session.ExtraToFreeze = 0;
+        var root = await RenderModel(FinishModel(session));
+        Assert.Null(root.QuerySelector(".k-freezer"));
+        Assert.Null(root.QuerySelector("input[name=freeze]"));
+        Assert.NotNull(root.QuerySelector("input[name=cooked]"));
+        Assert.Equal("All 9 steps done by Mum, Dad and Ella. 5 to eat.", root.QuerySelector(".cook-finish__head p.muted")!.TextContent.Trim());
+
+        // Started from a recipe alone: nothing to mark cooked, and the heading can't name the meal.
+        var loose = AllDoneSession();
+        loose.MealEntryId = "";
+        var plain = await RenderModel(FinishModel(loose, slot: null));
+        Assert.Null(plain.QuerySelector("input[name=cooked]"));
+        Assert.NotNull(plain.QuerySelector("input[name=freeze]"));
+        Assert.Equal("Ready to eat", plain.QuerySelector("h2.t-display")!.TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task A_finished_session_is_a_read_only_summary()
+    {
+        var session = AllDoneSession();
+        session.State = CookSessionState.Finished;
+        session.MarkedCooked = true;
+        session.FrozenBatchId = "b1";
+        session.Note = "Sam asked for seconds";
+        var model = FinishModel(session) with { FrozenBatch = new FreezerBatch { Id = "b1", Name = "Spaghetti bolognese", Portions = 4 } };
+
+        var root = await RenderModel(model);
+
+        Assert.Equal("finished", root.QuerySelector("#cook-live")!.GetAttribute("data-state"));
+        Assert.Null(root.QuerySelector("form"));
+        Assert.Equal("Dinner's ready", root.QuerySelector("h2.t-display")!.TextContent.Trim());
+        Assert.Contains("All 9 steps done by Mum, Dad and Ella.", Text(root));
+        Assert.Contains("Frozen: 4 portions", Text(root));
+        Assert.Contains("Sam asked for seconds", root.QuerySelector(".cook-finish__note")!.TextContent);
+        var done = root.QuerySelector("a#back-to-cook")!;
+        Assert.Equal("Done", done.TextContent.Trim());
+        Assert.Equal("/cook", done.GetAttribute("href"));
+        Assert.Empty(root.QuerySelectorAll("[style]"));
+
+        // The same summary whichever view a cook was on when it finished.
+        var onStep = await RenderModel(model with { View = CookView.Step });
+        Assert.Equal("Dinner's ready", onStep.QuerySelector("h2.t-display")!.TextContent.Trim());
+        Assert.Null(onStep.QuerySelector("form"));
+    }
+
+    private static CookSession RoastSession()
+    {
+        var session = FlowSession();
+        session.RecipeId = "r2";
+        session.Title = "Rolled rib eye roast";
+        session.Plan = RibEyePlan();
+        session.Servings = 6;
+        session.ExtraToFreeze = 0;
+        session.TickedIngredients.Clear();
+        session.Timers.Clear();
+        return session;
+    }
+
+    [Fact]
+    public async Task All_steps_links_the_roast_timeline_only_for_a_roast()
+    {
+        var roast = await Render(RoastSession(), CookView.Steps);
+        var row = roast.QuerySelector("a.row#roast-timeline")!;
+        Assert.Equal("/cook/sessions/s1/timeline", row.GetAttribute("href"));
+        Assert.Equal("Roast timeline", row.QuerySelector(".row__title")!.TextContent.Trim());
+
+        var board = await Render(RoastSession());
+        Assert.Equal("/cook/sessions/s1/timeline", board.QuerySelector(".cook-board a#d-roast-timeline")!.GetAttribute("href"));
+
+        Assert.Null((await Render(FlowSession(), CookView.Steps)).QuerySelector("#roast-timeline"));
+        Assert.Null((await Render(FlowSession())).QuerySelector("#d-roast-timeline"));
+    }
+
+    [Fact]
+    public async Task The_session_timeline_matches_m_roast_timeline()
+    {
+        var model = CookSessionModel.Create(RoastSession(), FlowPeople(), CookView.Timeline, null, At(16, 40), Zone)
+            with { Recipe = RibEye(), Profile = RibEyeProfile() };
+
+        var root = await RenderModel(model);
+
+        Assert.Equal("Rolled rib eye roast", root.QuerySelector("header h1")!.TextContent.Trim());
+        Assert.Single(root.QuerySelectorAll("h1"));
+        Assert.NotNull(root.QuerySelector("header .live[role=status]"));
+        var timer = root.QuerySelector("section.timer.timer--running[data-cook-timeline]")!;
+        Assert.Equal("Next, at 4:53 pm", timer.QuerySelector(".timer__label")!.TextContent.Trim());
+        Assert.Equal("Into the oven at 220 °C", timer.QuerySelector("h2")!.TextContent.Trim());
+        var chips = root.QuerySelectorAll(".cook-view__chips .chip").Select(c => c.TextContent.Trim()).ToList();
+        Assert.Contains("Probe 54 °C", chips);
+        Assert.Contains("2.6 kg · medium rare", chips);
+        Assert.Null(root.QuerySelector("a.chip"));
+        Assert.Contains("Timeline · serve 6:30 pm", root.TextContent);
+        Assert.Equal("Into the oven at 220 °C", root.QuerySelector("li.row--selected .row__title")!.TextContent.Trim());
+        Assert.Contains("Screen stays on while you cook.", root.QuerySelector(".alert")!.TextContent);
+        Assert.Equal("/cook/sessions/s1?step=1", root.QuerySelector(".cook-nav a#back-to-step")!.GetAttribute("href"));
+        Assert.Equal("/cook/sessions/s1/_live?view=timeline&step=1", root.QuerySelector("#cook-live")!.GetAttribute("data-live-url"));
+
+        var controls = root.QuerySelectorAll("#cook-live a, #cook-live button");
+        Assert.All(controls, c => Assert.False(string.IsNullOrEmpty(c.Id), $"<{c.LocalName}> \"{c.TextContent.Trim()}\" has no id"));
+        Assert.Empty(root.QuerySelectorAll("[style]"));
     }
 }

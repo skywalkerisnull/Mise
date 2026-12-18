@@ -265,7 +265,11 @@ public class CookingComponentTests
         Assert.Equal("45", live.QuerySelector("li:nth-child(2)")!.GetAttribute("data-minutes"));
     }
     private static async Task<IElement> Timeline(StartCookingModel model, DateTimeOffset now) =>
-        await UiRenderer.RenderAsync<CookTimelineView>(new Dictionary<string, object?> { ["Model"] = model, ["Now"] = now, ["Zone"] = Zone });
+        await UiRenderer.RenderAsync<CookTimelineView>(new Dictionary<string, object?>
+        {
+            ["Recipe"] = model.Recipe, ["Profile"] = model.Profile, ["Plan"] = model.Plan, ["BackHref"] = "/cook/sessions/s1?step=2",
+            ["BackLabel"] = "Back to step 2", ["Now"] = now, ["Zone"] = Zone,
+        });
 
     [Fact]
     public async Task The_roast_timeline_names_the_next_step()
@@ -274,8 +278,10 @@ public class CookingComponentTests
 
         var root = await Timeline(model, At(16, 40));
 
-        Assert.Equal("Back to the recipe", root.QuerySelector("a[href='/recipes/r2']")!.GetAttribute("aria-label"));
-        Assert.Equal("Rolled rib eye roast", root.QuerySelector("h1")!.TextContent.Trim());
+        var back = root.QuerySelector(".cook-nav a#back-to-step")!;
+        Assert.Equal("Back to step 2", back.TextContent.Trim());
+        Assert.Equal("/cook/sessions/s1?step=2", back.GetAttribute("href"));
+        Assert.Null(root.QuerySelector("h1"));
         var timer = root.QuerySelector("section.timer.timer--running[role=timer][data-cook-timeline]")!;
         Assert.Equal("Next, at 4:53 pm", timer.QuerySelector(".timer__label")!.TextContent.Trim());
         Assert.Equal("Into the oven at 220 °C", timer.QuerySelector("h2.t-h1")!.TextContent.Trim());
@@ -284,10 +290,7 @@ public class CookingComponentTests
         var chips = root.QuerySelectorAll(".cook-view__chips .chip").Select(c => c.TextContent.Trim()).ToList();
         Assert.Contains("Probe 54 °C", chips);
         Assert.Contains("2.6 kg · medium rare", chips);
-        var change = root.QuerySelector("a.chip")!;
-        Assert.Equal("Change weight", change.TextContent.Trim());
-        Assert.StartsWith("/recipes/r2/prep?", change.GetAttribute("href"));
-        Assert.DoesNotContain("start=1", change.GetAttribute("href"));
+        Assert.Null(root.QuerySelector("a.chip")); // the session's weight is fixed once it starts
         Assert.Contains("Timeline · serve 6:30 pm", root.TextContent);
         var rows = root.QuerySelectorAll("ol.cook-timeline > li[data-start][data-minutes]");
         Assert.Equal(CookPlanText.Rows(model.Plan!, model.Profile, Zone).Count, rows.Length);
@@ -318,7 +321,7 @@ public class CookingComponentTests
         var chips = root.QuerySelectorAll(".cook-view__chips .chip").Select(c => c.TextContent.Trim()).ToList();
         Assert.Contains("Serves 5", chips);
         Assert.Contains("Ingredients scaled ×1.25", chips);
-        Assert.Equal("Change", root.QuerySelector("a.chip")!.TextContent.Trim());
+        Assert.Null(root.QuerySelector("a.chip"));
         var mince = root.QuerySelectorAll(".ingredient-list li").First(l => l.TextContent.Contains("beef mince"));
         Assert.Equal("625 g", mince.QuerySelector(".ing__qty")!.TextContent.Trim());
         var step6 = root.QuerySelectorAll("ol.method > li")[5];

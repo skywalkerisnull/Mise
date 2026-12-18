@@ -1,14 +1,12 @@
 @* The single swap target of cook mode: the page renders it, every action's htmx answer replaces it, and cook-live.js
    (Task 8) re-fetches it from data-live-url when the hub says the session changed. It carries the header and the
-   view's body. A finished session shows only that it has finished (Task 9 makes that the summary). *@
+   view's body. A finished session shows its read-only summary whichever view asked (data-state=finished stops
+   cook-live.js watching). *@
 <div id="cook-live" class="cook-live" data-session="@Model.Session.Id" data-version="@Model.Session.Version" data-live-url="@Model.LiveUrl" data-state="@(Model.Finished ? "finished" : "active")">
     @if (Model.Finished)
     {
         <CookHeader Model="Model" />
-        <div class="cook-body">
-            <p>This cook session has finished.</p>
-            <Button Href="/cook" Size="UiSize.Lg" Block="true" id="back-to-cook">Back to the Cook tab</Button>
-        </div>
+        <CookFinish Model="Model" />
     }
     else
     {
@@ -27,12 +25,19 @@
                 <CookBackBar Model="Model" />
                 break;
             case CookView.Finish:
+                <CookFinish Model="Model" />
+                break;
             case CookView.Timeline:
-                @* Task 9 fills these in. *@
-                <div class="cook-body">
-                    <span class="t-label">@CookText.DoneCount(Model.Session)</span>
-                    <Button Href="@($"{Model.Base}/steps?step={Model.Step}")" Variant="ButtonVariant.Secondary" id="to-steps">All steps</Button>
-                </div>
+                @if (Model.Recipe is not null && Model.Session.Plan is not null)
+                {
+                    <CookTimelineView Recipe="Model.Recipe" Profile="Model.Profile" Plan="Model.Session.Plan" BackHref="@Model.StepUrl(Model.Step)"
+                                      BackLabel="@($"Back to step {Model.Step}")" Now="Model.Now" Zone="Model.Zone" />
+                }
+                else
+                {
+                    <div class="cook-body"><p class="muted">The recipe has gone, so there is no timeline to show.</p></div>
+                    <CookBackBar Model="Model" />
+                }
                 break;
             default:
                 <CookStepView Model="Model" />

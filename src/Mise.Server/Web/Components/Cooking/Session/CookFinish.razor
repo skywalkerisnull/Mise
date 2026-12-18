@@ -1,0 +1,74 @@
+@* Finishing (m-cook-finished): how far it got and who did it, then one form (Call 10). A parent may mark the meal cooked
+   (a meal entry's session only) and freeze the extra as a new batch; a child is told to ask a parent (the API
+   re-checks both). "Done" finishes the session whatever is ticked. Once the session has finished it is a read-only
+   summary, which is what every other cook's screen swaps to. No refresh here, so a half-typed note is never lost. *@
+@{
+    var heading = CookText.ReadyHeading(Model.Slot);
+    var extra = Model.Session.ExtraToFreeze;
+}
+<div class="cook-body cook-finish-body">
+    <StepProgress Session="Model.Session" Current="Model.Step" People="Model.People" MeId="@Model.MeId" />
+    <section class="cook-finish__head" aria-labelledby="finish-h">
+        <h2 class="t-display" id="finish-h">@heading</h2>
+        <p class="muted">@CookText.FinishedLine(Model.Session, Model.People)</p>
+    </section>
+    @if (Model.Finished)
+    {
+        @if (Model.Session.MarkedCooked)
+        {
+            <p class="cook-finish__fact"><Icon Name="IconName.Check" Size="18" />Marked as cooked on the plan</p>
+        }
+        @if (Model.Session.FrozenBatchId.Length > 0)
+        {
+            var portions = Model.FrozenBatch?.Portions ?? extra;
+            <p class="cook-finish__fact"><Icon Name="IconName.Freezer" Size="18" />Frozen: @portions @(portions == 1 ? "portion" : "portions")</p>
+        }
+        @if (Model.Session.Note.Length > 0)
+        {
+            <blockquote class="cook-finish__note">@Model.Session.Note</blockquote>
+        }
+        <Button Href="/cook" Size="UiSize.Lg" Block="true" id="back-to-cook">Done</Button>
+    }
+    else
+    {
+        <CookForm Action="@($"{Model.Base}/finish")" Back="@Model.BackUrl" Block="true" Class="cook-finish">
+            @if (Model.IsParent)
+            {
+                @if (Model.Session.MealEntryId.Length > 0)
+                {
+                    <div class="row">
+                        <span class="row__body"><span class="row__title" id="cooked-l">Mark as cooked</span><span class="row__sub">Ticks it off on the plan</span></span>
+                        <Switch FieldName="cooked" Value="on" On="true" Label="Mark as cooked" id="cooked" aria-labelledby="cooked-l" />
+                    </div>
+                }
+                @if (extra > 0)
+                {
+                    <section class="card card--plain k-freezer cook-freezer" aria-labelledby="freezer-h">
+                        <div class="cook-freezer__head">
+                            <Magnet Icon="IconName.Freezer" Size="UiSize.Lg" />
+                            <span class="cook-freezer__title"><h3 class="t-h3" id="freezer-h">@extra extra @(extra == 1 ? "portion" : "portions") to the freezer</h3><span class="t-small muted">New batch: @Model.Session.Title, frozen today</span></span>
+                        </div>
+                        <label class="row check-row check-label cook-freeze" for="freeze">
+                            <input type="checkbox" id="freeze" name="freeze" value="@extra" checked class="sr-only" />
+                            <span class="check" aria-hidden="true"><Icon Name="IconName.Check" Size="16" /></span>
+                            <span class="row__body"><span class="row__title">Freeze @extra @(extra == 1 ? "portion" : "portions")</span></span>
+                        </label>
+                    </section>
+                }
+            }
+            else
+            {
+                <p class="muted">Ask a parent to mark it cooked.</p>
+            }
+            <div class="field">
+                <label class="field__label" for="note">How was it? <span class="muted">Optional</span></label>
+                <textarea class="textarea cook-finish__textarea" id="note" name="note" maxlength="500" rows="3" placeholder="Sam asked for seconds"></textarea>
+            </div>
+            <Button Size="UiSize.Lg" Block="true" id="finish">Done</Button>
+        </CookForm>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public CookSessionModel Model { get; set; } = null!;
+}

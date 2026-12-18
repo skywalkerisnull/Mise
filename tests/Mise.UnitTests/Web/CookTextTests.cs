@@ -1,4 +1,5 @@
 using Mise.Contracts.Cooking.V1;
+using Mise.Contracts.Plans.V1;
 using Mise.Contracts.Recipes.V1;
 using Mise.Server.Web;
 using static Mise.UnitTests.Web.CookSamples;
@@ -171,5 +172,34 @@ public class CookTextTests
         Assert.Equal("Free · claim a step", CookText.Doing(session, people[0]));
         Assert.Equal("Step 4 · add the mince", CookText.Doing(session, people[1]));
         Assert.Equal("Step 8 · grate the parmesan", CookText.Doing(session, people[2]));
+    }
+
+    [Theory]
+    [InlineData(MealSlot.Breakfast, "Breakfast's ready")]
+    [InlineData(MealSlot.Lunch, "Lunch's ready")]
+    [InlineData(MealSlot.Dinner, "Dinner's ready")]
+    [InlineData(MealSlot.Unspecified, "Ready to eat")]
+    public void Ready_heading_follows_the_slot(MealSlot slot, string expected) => Assert.Equal(expected, CookText.ReadyHeading(slot));
+
+    [Fact]
+    public void Ready_heading_without_a_meal_is_ready_to_eat() => Assert.Equal("Ready to eat", CookText.ReadyHeading(null));
+
+    [Fact]
+    public void Finished_line_says_who_did_what_and_what_it_makes()
+    {
+        var people = FlowPeople();
+        Assert.Equal("All 9 steps done by Mum, Dad and Ella. 5 to eat, 4 portions to freeze.", CookText.FinishedLine(AllDoneSession(), people));
+
+        var some = FlowSession();
+        Assert.Equal("3 of 9 steps done by Mum and Ella. 5 to eat, 4 portions to freeze.", CookText.FinishedLine(some, people));
+
+        var noExtra = AllDoneSession();
+        noExtra.ExtraToFreeze = 0;
+        Assert.Equal("All 9 steps done by Mum, Dad and Ella. 5 to eat.", CookText.FinishedLine(noExtra, people));
+
+        var one = FlowSession();
+        one.ExtraToFreeze = 1;
+        foreach (var s in one.Plan.Steps) { s.DoneByPersonId = ""; s.ClaimedByPersonId = ""; }
+        Assert.Equal("0 of 9 steps done. 5 to eat, 1 portion to freeze.", CookText.FinishedLine(one, people));
     }
 }

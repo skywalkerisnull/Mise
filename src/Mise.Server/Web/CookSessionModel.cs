@@ -1,9 +1,12 @@
 using Mise.Contracts.Cooking.V1;
 using Mise.Contracts.Household.V1;
+using Mise.Contracts.Plans.V1;
+using Mise.Contracts.Recipes.V1;
+using Mise.Server.Plans;
 
 namespace Mise.Server.Web;
 
-/// <summary>Which cook mode screen: one step, all steps, the ingredients, finishing (Task 9) or a roast's timeline (Task 9).</summary>
+/// <summary>Which cook mode screen: one step, all steps, the ingredients, finishing or a roast's timeline.</summary>
 public enum CookView { Step, Steps, Ingredients, Finish, Timeline }
 
 /// <summary>
@@ -17,7 +20,26 @@ public sealed record CookSessionModel(CookSession Session, IReadOnlyList<Person>
     /// <summary>A refused action's message, shown in an alert at the top of <c>#cook-live</c>.</summary>
     public string? Error { get; init; }
 
+    /// <summary>The viewer is a parent: only parents mark the meal cooked or freeze portions on Finish (the API re-checks).</summary>
+    public bool IsParent { get; init; }
+
+    /// <summary>The meal entry's slot, for "Dinner's ready"; null with no entry (or one no longer on the plan).</summary>
+    public MealSlot? Slot { get; init; }
+
+    /// <summary>The batch Finish froze, for the finished summary's "Frozen: 4 portions".</summary>
+    public FreezerBatch? FrozenBatch { get; init; }
+
+    /// <summary>The recipe and its roast profile, loaded for the timeline view only.</summary>
+    public Recipe? Recipe { get; init; }
+
+    public RoastProfile? Profile { get; init; }
+
     public string MeId => Me?.Id ?? "";
+
+    /// <summary>A roast: the timeline view has something to show.</summary>
+    public bool HasRoast => Plan.Roast is not null;
+
+    public string TimelineUrl => $"{Base}/timeline";
 
     public CookPlan Plan => Session.Plan ?? new CookPlan();
 
@@ -116,14 +138,51 @@ public sealed record CookSessionModel(CookSession Session, IReadOnlyList<Person>
         return new CookSessionModel(session, people, me, view, CurrentStep(session, me?.Id, step), now, zone);
     }
 
-    /// <summary>Reads the session and the household; null when there is no such session.</summary>
+    /// <summary>Reads the session and the household, plus what the view needs: the meal's slot and the frozen batch to
+    /// finish, the recipe and roast profile for the timeline. Null when there is no such session.</summary>
     public static async Task<CookSessionModel?> LoadAsync(MiseApiClient api, string id, CookView view, int? step, DateTimeOffset now,
-        TimeZoneInfo zone, CancellationToken ct)
+        TimeZoneInfo zone, bool isParent, CancellationToken ct)
     {
         var session = await api.GetCookSessionAsync(id, ct);
         if (session is null) return null;
         var people = await api.ListPeopleAsync(ct);
-        return Create(session, people, view, step, now, zone);
+        var model = Create(session, people, view, step, now, zone) with { IsParent = isParent };
+
+        if (model.Finished || view == CookView.Finish)
+        {
+            model = model with
+            {
+                Slot = await SlotAsync(api, session, zone, ct),
+                FrozenBatch = model.Finished && session.FrozenBatchId.Length > 0
+                    ? (await api.ListFreezerBatchesAsync(includeEmpty: true, ct)).FirstOrDefault(b => b.Id == session.FrozenBatchId)
+                    : null,
+            };
+        }
+        else if (view == CookView.Timeline)
+        {
+            var recipe = await api.GetRecipeAsync(session.RecipeId, ct);
+            var profile = recipe is { RoastProfileId.Length: > 0 } ? await api.GetRoastProfileAsync(recipe.RoastProfileId, ct) : null;
+            model = model with { Recipe = recipe, Profile = profile };
+        }
+
+        return model;
+    }
+
+    /// <summary>The meal entry's slot: looked up in the week of the plan's serve time, then the week it started in. Sessions
+    /// carry no slot (CookSession 19+ stays free), and a meal is nearly always cooked in its own week.</summary>
+    private static async Task<MealSlot?> SlotAsync(MiseApiClient api, CookSession session, TimeZoneInfo zone, CancellationToken ct)
+    {
+        if (session.MealEntryId.Length == 0) return null;
+        var instants = new List<DateTimeOffset>();
+        if (session.Plan?.ServeTime is { } serve) instants.Add(serve.ToDateTimeOffset());
+        if (session.CreateTime is { } created) instants.Add(created.ToDateTimeOffset());
+        foreach (var week in instants.Select(i => Weeks.StartOf(DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(i, zone).DateTime))).Distinct())
+        {
+            var entries = (await api.GetWeekAsync(Weeks.ToText(week), ct)).Entries;
+            if (entries.FirstOrDefault(e => e.Id == session.MealEntryId) is { } entry) return entry.Slot;
+        }
+
+        return null;
     }
 
     /// <summary>A form's <c>back</c>, kept to an address inside this session (anything else is the session's step page),

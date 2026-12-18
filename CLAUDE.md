@@ -69,8 +69,20 @@ One ASP.NET Core host (`src/Mise.Server`) holds both halves; `src/Mise.AppHost` 
   `PantryAndRoasting` migration. A recipe links one via `roast_profile_id`. `/recipes/{id}/prep` is the start sheet
   (who's eating, servings, weight, doneness, serve time), opened by "Start cooking" on the recipe and the plan;
   `GetCookPlan` (`CookPlanner`) times each step from its rule and `RoastCalculator`, worked back from the serve time
-  (or forward from now); `start=1` shows the timeline. `wwwroot/js/roast-timer.js` only adds countdowns and chimes;
-  bench time is capped at 2 hours (FSANZ).
+  (or forward from now); `start=1` is "Ready to start", a POST that starts a cook session. `wwwroot/js/roast-timer.js`
+  only adds countdowns and chimes (shared with cook mode through `cook-sound.js`); bench time is capped at 2 hours (FSANZ).
+- **Cook sessions** — `CookSessionGrpcService` (`cook_sessions.proto`, `/v1/cook-sessions`): several members cook one
+  recipe together, claiming steps, ticking ingredients and running shared timers. A session stores its **inputs**, not a
+  plan (recipe, optional meal entry, servings + extra to freeze, weight, doneness, serve/start time) plus per-person state
+  in native tables; every read re-plans through `CookPlanner`. Each mutation is one transaction that first bumps
+  `cook_sessions.version` (the row lock that serialises concurrent cooks), then `CookSessionNotifier` sends
+  `changed(id, version)` to the hub. `/hubs/cook` (`CookHub`, ADR-0004) is **notify-only**: one client method, `Watch`,
+  never a state change and never a circuit. Cook mode (`/cook/sessions/{id}`, `/steps`, `/ingredients`, `/finish`,
+  `/timeline`; `CookLayout`) is one `#cook-live` region; every action is a form post (`Web/CookEndpoints.cs`) that htmx
+  swaps in, and `wwwroot/js/cook-live.js` re-fetches it when a newer version arrives and counts timers down from
+  server end times. Finish goes through `Plans/MealCooking`, the same code as `:cook`: marking cooked and freezing the
+  extra are parent-only. The Cook tab is `/cook` (tonight, cooking now, join); "What can we make?" is
+  `/what-can-we-make`.
 - **Step timing rules** — `Recipe.method` (`RecipeStep` + `StepTiming`) stored as `recipe_steps.timing_*`: none /
   fixed / per kg / roast guide stage (bench, oven, rest). `steps` stays a read/write text mirror for old clients.
 - **Import** — `RecipeImporter` reads schema.org Recipe JSON-LD. Outbound fetches go through `SafeHttp`, which

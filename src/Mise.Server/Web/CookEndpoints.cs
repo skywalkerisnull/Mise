@@ -105,13 +105,24 @@ internal static class CookEndpoints
         app.MapPost("/cook/sessions/{id}/timers/{t}/stop", (string id, string t, IFormCollection form, HttpContext http) =>
             ActAsync(http, id, form, (api, ct) => api.StopCookTimerAsync(id, t, ct))).CookAction();
 
+        // Finish (m-cook-finished): "Mark as cooked" and "Freeze 4 portions" are parent-only, which the API re-checks; the
+        // answer is the finished summary at /finish.
+        app.MapPost("/cook/sessions/{id}/finish", (string id, IFormCollection form, HttpContext http) =>
+        {
+            var cooked = form["cooked"].FirstOrDefault() == "on";
+            var freeze = int.TryParse(form["freeze"].FirstOrDefault(), out var f) ? f : 0;
+            var note = form["note"].FirstOrDefault() ?? "";
+            return ActAsync(http, id, form, (api, ct) => api.FinishCookSessionAsync(id, cooked, freeze, note, ct),
+                session => ($"/cook/sessions/{Uri.EscapeDataString(session.Id)}/finish", CookView.Finish, null));
+        }).CookAction();
+
         // The live fragment: this view at this step, re-fetched by cook-live.js (Task 8).
         app.MapGet("/cook/sessions/{id}/_live", async Task<IResult> (string id, string? view, string? step, HttpContext http, MiseApiClient api,
             TimeProvider clock, IConfiguration configuration, CancellationToken ct) =>
         {
             var v = Enum.TryParse<CookView>(view, ignoreCase: true, out var parsed) && Enum.IsDefined(parsed) ? parsed : CookView.Step;
             int? n = int.TryParse(step, out var s) && s > 0 ? s : null;
-            var model = await CookSessionModel.LoadAsync(api, id, v, n, clock.GetUtcNow(), Weeks.Zone(configuration), ct);
+            var model = await CookSessionModel.LoadAsync(api, id, v, n, clock.GetUtcNow(), Weeks.Zone(configuration), PlanView.IsParent(http.User), ct);
             return model is null ? Results.NotFound() : new RazorComponentResult<CookLive>(new { Model = model });
         }).RequireAuthorization(MisePolicies.Member);
     }
@@ -161,7 +172,7 @@ internal static class CookEndpoints
         }
 
         var model = await CookSessionModel.LoadAsync(api, id, target.View, target.Step, services.GetRequiredService<TimeProvider>().GetUtcNow(),
-            Weeks.Zone(services.GetRequiredService<IConfiguration>()), ct);
+            Weeks.Zone(services.GetRequiredService<IConfiguration>()), PlanView.IsParent(http.User), ct);
         if (model is null) return Results.NotFound();
         if (target.Url != back.Url) http.Response.Headers["HX-Replace-Url"] = target.Url;
         return new RazorComponentResult<CookLive>(new { Model = model with { Error = error } });

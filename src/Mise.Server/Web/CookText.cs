@@ -1,6 +1,7 @@
 using System.Globalization;
 using Mise.Contracts.Cooking.V1;
 using Mise.Contracts.Household.V1;
+using Mise.Contracts.Plans.V1;
 using Mise.Contracts.Recipes.V1;
 using Mise.Server.Recipes;
 
@@ -214,6 +215,32 @@ public static class CookText
         var step = session.Plan?.Steps.OrderBy(s => s.Number)
             .FirstOrDefault(s => s.ClaimedByPersonId == person.Id && s.DoneByPersonId.Length == 0);
         return step is null ? "Free · claim a step" : $"Step {step.Number} · {LowerClause(step.Text)}";
+    }
+
+    /// <summary>The finish screen's heading (m-cook-finished): "Dinner's ready" after the meal entry's slot, "Ready to eat"
+    /// with no meal (Call 10).</summary>
+    public static string ReadyHeading(MealSlot? slot) => slot switch
+    {
+        MealSlot.Breakfast => "Breakfast's ready",
+        MealSlot.Lunch => "Lunch's ready",
+        MealSlot.Dinner => "Dinner's ready",
+        _ => "Ready to eat",
+    };
+
+    /// <summary>"All 9 steps done by Mum, Dad and Ella. 5 to eat, 4 portions to freeze."; "7 of 9 steps done by Mum and Dad.
+    /// 5 to eat." Whoever did a step is named in the order they joined.</summary>
+    public static string FinishedLine(CookSession session, IReadOnlyList<Person> people)
+    {
+        var steps = session.Plan?.Steps ?? [];
+        var done = steps.Where(s => s.DoneByPersonId.Length > 0).ToList();
+        var joined = session.Cooks.Select(c => c.PersonId).ToList();
+        var doers = done.Select(s => s.DoneByPersonId).Distinct()
+            .OrderBy(id => joined.IndexOf(id) is >= 0 and var i ? i : int.MaxValue)
+            .Select(id => NameOf(id, people)).ToList();
+        var count = done.Count == steps.Count && steps.Count > 0 ? $"All {Plural(steps.Count, "step")} done" : $"{done.Count} of {steps.Count} steps done";
+        var by = doers.Count > 0 ? $" by {Names(doers)}" : "";
+        var freeze = session.ExtraToFreeze > 0 ? $", {Plural(session.ExtraToFreeze, "portion")} to freeze" : "";
+        return $"{count}{by}. {session.Servings} to eat{freeze}.";
     }
 
     private static string StepText(CookPlan plan, int n) => plan.Steps.FirstOrDefault(s => s.Number == n)?.Text ?? "";

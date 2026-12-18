@@ -1,18 +1,13 @@
-@* The timeline after "Start cooking" (m-roast-timeline, without phase 5's Live chip and cook-nav): the next thing to do
-   with a countdown, the plan's chips, the clock and, for a plain recipe, the scaled ingredients and the timed method.
-   Server-rendered for Now; roast-timer.js keeps the countdown, the done and next rows ticking and chimes. *@
+@* A session's timeline (m-roast-timeline, inside cook mode: CookHeader brings the title and the Live chip): the next
+   thing to do with a countdown, the plan's chips, the clock and, for a plain recipe, the scaled ingredients and the timed
+   method, then the way back. Server-rendered for Now; roast-timer.js keeps the countdown, the done and next rows ticking
+   and chimes. The session's weight and serve time are fixed once it starts, so there is no "Change weight" here. *@
 @{
-    var plan = Model.Plan!;
-    var rows = CookPlanText.Rows(plan, Model.Profile, Zone);
+    var plan = Plan;
+    var rows = CookPlanText.Rows(plan, Profile, Zone);
     var next = rows.FirstOrDefault(r => r.Start > Now);
-    var roast = plan.Roast is not null && Model.Profile is not null;
+    var roast = plan.Roast is not null && Profile is not null;
 }
-<PageHeader Title="@Model.Recipe.Title" BackHref="@($"/recipes/{Uri.EscapeDataString(Model.Recipe.Id)}")" BackLabel="Back to the recipe">
-    <Actions>
-        <Button Href="@($"/recipes/{Uri.EscapeDataString(Model.Recipe.Id)}")" Variant="ButtonVariant.Secondary" class="only-desktop">Back to the recipe</Button>
-    </Actions>
-</PageHeader>
-
 <div class="cook-view">
     @if (next is not null)
     {
@@ -35,13 +30,11 @@
         {
             <Chip Icon="IconName.Timer">Probe @plan.Roast!.TargetCoreC °C</Chip>
             <Chip>@Kg(plan.WeightGrams) kg · @RoastCalculator.DonenessName(plan.Doneness).ToLowerInvariant()</Chip>
-            <Chip Element="ChipElement.Link" Href="@Model.Url(start: false)" Icon="IconName.Edit">Change weight</Chip>
         }
         else
         {
             <Chip>Serves @plan.Servings</Chip>
             <Chip>@CookPlanText.Scale(plan)</Chip>
-            <Chip Element="ChipElement.Link" Href="@Model.Url(start: false)" Icon="IconName.Edit">Change</Chip>
         }
     </div>
 
@@ -56,14 +49,20 @@
             <h2 class="t-h2" id="ingredients-heading">Ingredients</h2>
             <IngredientList Ingredients="plan.Ingredients" />
         </section>
-        <MethodList Steps="Model.Recipe.Method" Times="StepTimes(plan)" />
+        <MethodList Steps="Recipe.Method" Times="StepTimes(plan)" />
     }
 
     <Alert Icon="IconName.Flame">@(roast ? "Screen stays on while you cook. Times are a guide: trust the probe." : "Screen stays on while you cook.")</Alert>
 </div>
+<div class="cook-nav cook-nav--single"><Button Href="@BackHref" Size="UiSize.Lg" Block="true" id="back-to-step">@BackLabel</Button></div>
 
 @code {
-    [Parameter, EditorRequired] public StartCookingModel Model { get; set; } = default!;
+    [Parameter, EditorRequired] public Recipe Recipe { get; set; } = default!;
+    [Parameter] public RoastProfile? Profile { get; set; }
+    [Parameter, EditorRequired] public CookPlan Plan { get; set; } = default!;
+    /// <summary>Where the bottom bar goes back to (the viewer's step), and what it says ("Back to step 4").</summary>
+    [Parameter, EditorRequired] public string BackHref { get; set; } = "";
+    [Parameter] public string BackLabel { get; set; } = "Back";
     [Parameter] public DateTimeOffset Now { get; set; }
     [Parameter, EditorRequired] public TimeZoneInfo Zone { get; set; } = TimeZoneInfo.Utc;
 

@@ -1,5 +1,5 @@
 @* All steps (m-cook-all): how far along, every step with its state, who did it or is on it, and Claim; the scaled
-   ingredients; and back to the viewer's step. *@
+   ingredients; a roast's timeline; and back to the viewer's step. *@
 <div class="cook-body cook-all">
     <div class="cook-all__head">
         <span class="t-label">@CookText.DoneCount(Model.Session)</span>
@@ -11,6 +11,14 @@
         <span class="row__body"><span class="row__title">All ingredients (scaled)</span><span class="row__sub">@CookText.TickedCount(Model.Session)</span></span>
         <span class="row__chev"><Icon Name="IconName.ChevronRight" /></span>
     </a>
+    @if (Model.HasRoast)
+    {
+        <a href="@Model.TimelineUrl" class="row" id="roast-timeline">
+            <span class="mag mag--sm k-recipe"><Icon Name="IconName.Timer" Size="18" /></span>
+            <span class="row__body"><span class="row__title">Roast timeline</span><span class="row__sub">Serve @CookPlanText.Clock(Model.Plan.ServeTime.ToDateTimeOffset(), Model.Zone)</span></span>
+            <span class="row__chev"><Icon Name="IconName.ChevronRight" /></span>
+        </a>
+    }
 </div>
 <CookBackBar Model="Model" />
 
