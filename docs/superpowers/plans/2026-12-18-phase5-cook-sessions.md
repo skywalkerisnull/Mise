@@ -740,6 +740,11 @@ tests/Mise.EndToEndTests/     CookStartJourneyTests, CookModeJourneyTests, CookL
   runs and passed on the other three; that page loads no cook mode script (only `cook-sound.js` via `roast-timer.js`),
   so it looks like an existing flake. Recorded here for the phase sweep.
 - `dotnet build Mise.slnx`: 0 warnings, 0 errors. No proto changed, so `buf` was not re-run.
+- Verdicts, at commit `baeafa5` (`meridian.git.sut-sha`
+  baeafa5d3b679bd6bfee21726fdc1d35cbdcc85ce7dd665c5f42af21dcd4aaba): `scripts/test.sh integration`, launch
+  1834015459250962287, `RESULT: NO VERDICT`; `scripts/test.sh e2e`, launch 4554381820083491564, `RESULT: NO VERDICT`;
+  `scripts/test.sh unit`, launch 817765070693500084, `RESULT: NO VERDICT`. The key still has no `mise` Meridian
+  project, so the evidence cannot be read: **no verdict**.
 
 ---
 
