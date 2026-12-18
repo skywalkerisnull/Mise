@@ -1,0 +1,54 @@
+@* Shared markup for BottomSheet, Drawer and Dialog: a native <dialog> labelled by its h2. The close button is a
+   <form method="dialog">, so it closes without JavaScript; Open renders it already open (the no-JS page form). *@
+<dialog id="@Id" aria-labelledby="@TitleId" open="@Open" @attributes="Css.Attrs(DialogClass, Attributes)">
+    <div class="@PanelClass">
+        @if (Kind == OverlayKind.Sheet)
+        {
+            <span class="sheet__handle" aria-hidden="true"></span>
+        }
+        <div class="overlay__head">
+            <h2 class="t-h2" id="@TitleId">@Title</h2>
+            <form method="dialog"><button type="submit" class="btn-icon" aria-label="Close"><Icon Name="IconName.Close" Size="20" /></button></form>
+        </div>
+        @ChildContent
+        @if (Actions is not null)
+        {
+            <div class="toolbar">@Actions</div>
+        }
+    </div>
+</dialog>
+
+@code {
+    [Parameter, EditorRequired] public OverlayKind Kind { get; set; }
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public bool Open { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public RenderFragment? Actions { get; set; }
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private string TitleId => $"{Id}-title";
+
+    private string DialogClass => Kind switch
+    {
+        OverlayKind.Sheet => "sheet-dialog",
+        OverlayKind.Drawer => "drawer-dialog",
+        OverlayKind.Dialog => "dialog-modal",
+        _ => throw new ArgumentOutOfRangeException(nameof(Kind), Kind, null),
+    };
+
+    private string PanelClass => Kind switch
+    {
+        OverlayKind.Sheet => "sheet",
+        OverlayKind.Drawer => "drawer",
+        _ => "dialog",
+    };
+
+    protected override void OnParametersSet()
+    {
+        if (string.IsNullOrWhiteSpace(Id))
+        {
+            throw new InvalidOperationException($"{nameof(Overlay)} needs an {nameof(Id)}: it names the dialog and its title.");
+        }
+    }
+}

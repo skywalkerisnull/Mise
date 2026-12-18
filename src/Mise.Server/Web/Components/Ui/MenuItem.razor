@@ -1,0 +1,19 @@
+@* One entry in a Menu: a link when Href is set, otherwise a submit button (the caller wraps it in its form or adds hx-*). *@
+@if (Href is not null)
+{
+    <a href="@Href" @attributes="Css.Attrs(ClassName, Attributes)">@if (Icon is { } icon){<Icon Name="icon" Size="18" />}<span>@Text</span></a>
+}
+else
+{
+    <button type="submit" @attributes="Css.Attrs(ClassName, Attributes)">@if (Icon is { } icon){<Icon Name="icon" Size="18" />}<span>@Text</span></button>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Text { get; set; } = "";
+    [Parameter] public IconName? Icon { get; set; }
+    [Parameter] public string? Href { get; set; }
+    [Parameter] public bool Danger { get; set; }
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private string ClassName => Css.Join("menu__item", Danger ? "menu__item--danger" : null);
+}

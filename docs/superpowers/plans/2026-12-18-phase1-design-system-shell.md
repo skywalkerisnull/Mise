@@ -451,7 +451,7 @@ Run: `dotnet test tests/Mise.UnitTests --filter "FullyQualifiedName~UiDisplayCom
   - `Menu`: `string Label` (required), `IconName Icon = Menu`, `RenderFragment ChildContent` → `<details class="menu-wrap"><summary class="btn-icon"><Icon/><span class="sr-only">Label</span></summary><div class="menu">…</div></details>`. No `role="menu"` (it is a disclosure of plain links/buttons; ARIA menus need arrow-key scripting we don't ship).
   - `MenuItem`: `string Text`, `IconName? Icon`, `string? Href`, `bool Danger`, captured attributes → `a.menu__item` or `button.menu__item[type=submit]` (+ `menu__item--danger`).
 
-- [ ] **Step 1: Write the failing tests** (`UiOverlayComponentTests`)
+- [x] **Step 1: Write the failing tests** (`UiOverlayComponentTests`)
 
 ```csharp
 [Fact] BottomSheet_is_a_labelled_dialog()   // Id "add", Title "Add dinner", Open → dialog#add.sheet-dialog[open][aria-labelledby=add-title]; h2#add-title "Add dinner"; .sheet__handle
@@ -462,10 +462,16 @@ Run: `dotnet test tests/Mise.UnitTests --filter "FullyQualifiedName~UiDisplayCom
 [Fact] MenuItem_link_or_button()            // Href → a.menu__item[href]; no Href + Danger → button[type=submit].menu__item.menu__item--danger
 ```
 
-- [ ] **Step 2: Run to see them fail** — filter `UiOverlayComponentTests` → FAIL.
-- [ ] **Step 3: Implement** per Interfaces.
-- [ ] **Step 4: Run tests and build** — PASS; clean build.
-- [ ] **Step 5: Verdict and commit** — `scripts/test.sh unit`; `git commit -m "UI components: bottom sheet, drawer, dialog and menu"` (+ trailer).
+- [x] **Step 2: Run to see them fail** — filter `UiOverlayComponentTests` → FAIL.
+- [x] **Step 3: Implement** per Interfaces.
+- [x] **Step 4: Run tests and build** — PASS; clean build.
+- [x] **Step 5: Verdict and commit** — `scripts/test.sh unit`; `git commit -m "UI components: bottom sheet, drawer, dialog and menu"` (+ trailer).
+
+**Builder notes (Task 5, done):**
+- The overlay header row is `div.overlay__head` (title left, close form right), a new rule in `mise.css` replacing the renders' inline flex styles; `.overlay__head > form` has no margin. The actions `div.toolbar` renders only when `Actions` is set.
+- `Overlay` throws on an empty `Id` (it names the dialog and its title); `Menu` throws on an empty `Label`. Captured attributes (extra `class`, `hx-*`) pass through the wrappers to the `<dialog>` / `<details>`.
+- Extra test: `Overlay_passes_extra_attributes_and_needs_an_id`.
+- Verdict: `scripts/test.sh unit` reached Meridian (launch 2827405297526034826) but returned `RESULT: NO VERDICT` (no `mise` project to attribute the run to), so no verdict.
 
 ---
 

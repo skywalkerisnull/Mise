@@ -1,0 +1,23 @@
+@* A disclosure menu: <details> with an icon-only summary and a panel of MenuItems. Deliberately not role="menu":
+   ARIA menus need arrow-key scripting we don't ship; this is a plain list of links and buttons. *@
+<details @attributes="RootAttributes">
+    <summary class="btn-icon"><Icon Name="Icon" Size="18" /><span class="sr-only">@Label</span></summary>
+    <div class="menu">@ChildContent</div>
+</details>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public IconName Icon { get; set; } = IconName.Menu;
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private IReadOnlyDictionary<string, object> RootAttributes => Css.Attrs("menu-wrap", Attributes);
+
+    protected override void OnParametersSet()
+    {
+        if (string.IsNullOrWhiteSpace(Label))
+        {
+            throw new InvalidOperationException($"{nameof(Menu)} needs a {nameof(Label)} for its accessible name.");
+        }
+    }
+}
