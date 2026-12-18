@@ -1,0 +1,12 @@
+@* A strip of links between sibling pages. Links, not ARIA tabs: each one navigates. *@
+<nav aria-label="@Label" @attributes="RootAttributes">@foreach (var item in Items){<a href="@item.Href" class="@TabClass(item)" aria-current="@Current(item)">@item.Text</a>}</nav>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public IReadOnlyList<TabItem> Items { get; set; } = [];
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private IReadOnlyDictionary<string, object> RootAttributes => Css.Attrs("tabs", Attributes);
+    private static string TabClass(TabItem item) => Css.Join("tab", item.Active ? "tab--active" : null);
+    private static string? Current(TabItem item) => item.Active ? "page" : null;
+}

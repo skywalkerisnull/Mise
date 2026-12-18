@@ -1,0 +1,11 @@
+@* An on/off switch: a submit button announced as a switch. The caller wraps it in the form that flips it. *@
+<span class="switch-tap"><button type="submit" aria-label="@Label" @attributes="RootAttributes" role="switch" aria-checked="@State"></button></span>
+
+@code {
+    [Parameter] public bool On { get; set; }
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private IReadOnlyDictionary<string, object> RootAttributes => Css.Attrs("switch", Attributes);
+    private string State => On ? "true" : "false";
+}

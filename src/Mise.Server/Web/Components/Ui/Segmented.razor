@@ -1,0 +1,13 @@
+@* A radio group of submit buttons (name=Name, value=option). The caller wraps it in the form it submits. *@
+<div role="radiogroup" aria-label="@Label" @attributes="RootAttributes">@foreach (var option in Options){<button type="submit" name="@Name" value="@option.Value" role="radio" aria-checked="@Checked(option)">@if (option.Icon is { } icon){<Icon Name="icon" Size="18" />}@option.Text</button>}</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter] public IReadOnlyList<SegmentedOption> Options { get; set; } = [];
+    [Parameter] public string? Selected { get; set; }
+    private IReadOnlyDictionary<string, object> RootAttributes => Css.Attrs("segmented", Attributes);
+    private string Checked(SegmentedOption option) => option.Value == Selected ? "true" : "false";
+
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+}

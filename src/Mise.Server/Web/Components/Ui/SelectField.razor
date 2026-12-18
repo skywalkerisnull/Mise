@@ -1,0 +1,25 @@
+@* A labelled select with hint and error. ChildContent replaces the generated select (e.g. InputSelect). *@
+<div class="field"><label class="@LabelClass" for="@Id">@Label</label>@if (ChildContent is not null){@ChildContent}else{<select id="@Id" name="@Name" aria-describedby="@DescribedBy" aria-invalid="@Invalid" @attributes="SelectAttributes">@foreach (var option in Options){<option value="@option.Value" selected="@(option.Value == Value)">@option.Text</option>}</select>}@if (Hint is not null){<p class="field__hint" id="@HintId">@Hint</p>}@if (Error is not null){<p class="field__error" id="@ErrorId" role="alert">@Error</p>}</div>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public string? Name { get; set; }
+    [Parameter] public IReadOnlyList<SelectOption> Options { get; set; } = [];
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public string? Hint { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public bool HideLabel { get; set; }
+    /// <summary>A bound select rendered instead of the generated one; give it <c>id=Id</c> and <c>class="select"</c>.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    /// <summary>Extra attributes for the generated select (required, hx-*, …).</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private string HintId => $"{Id}-hint";
+    private string ErrorId => $"{Id}-error";
+    private string LabelClass => Css.Join("field__label", HideLabel ? "sr-only" : null);
+    private string? Invalid => Error is null ? null : "true";
+    private IReadOnlyDictionary<string, object> SelectAttributes =>
+        Css.Attrs(Css.Join("select", Error is null ? null : "input--invalid"), Attributes);
+    private string? DescribedBy => Field.DescribedBy(Hint is null ? null : HintId, Error is null ? null : ErrorId);
+}

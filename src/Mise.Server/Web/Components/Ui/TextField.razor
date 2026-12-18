@@ -1,0 +1,38 @@
+@* A labelled text input or textarea with hint and error. ChildContent replaces the generated control (e.g. InputText). *@
+<div class="field"><label class="@LabelClass" for="@Id">@Label</label>@if (Unit is not null){<span class="input-unit">@Control<span class="muted">@Unit</span></span>}else{@Control}@if (Hint is not null){<p class="field__hint" id="@HintId">@Hint</p>}@if (Error is not null){<p class="field__error" id="@ErrorId" role="alert">@Error</p>}</div>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public string? Name { get; set; }
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public string Type { get; set; } = "text";
+    [Parameter] public string? Hint { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public bool Multiline { get; set; }
+    [Parameter] public int Rows { get; set; } = 4;
+    [Parameter] public bool Small { get; set; }
+    /// <summary>A unit shown after the control, e.g. "kg".</summary>
+    [Parameter] public string? Unit { get; set; }
+    [Parameter] public bool HideLabel { get; set; }
+    /// <summary>A bound control rendered instead of the generated one; give it <c>id=Id</c> and <c>class="input"</c>.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    /// <summary>Extra attributes for the generated control (maxlength, required, hx-*, …).</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private string HintId => $"{Id}-hint";
+    private string ErrorId => $"{Id}-error";
+    private string LabelClass => Css.Join("field__label", HideLabel ? "sr-only" : null);
+    private string? DescribedBy => Field.DescribedBy(Hint is null ? null : HintId, Error is null ? null : ErrorId);
+    private string? Invalid => Error is null ? null : "true";
+    private string? InvalidClass => Error is null ? null : "input--invalid";
+    private IReadOnlyDictionary<string, object> InputAttributes =>
+        Css.Attrs(Css.Join("input", Small ? "input--sm" : null, InvalidClass), Attributes);
+    private IReadOnlyDictionary<string, object> TextareaAttributes => Css.Attrs(Css.Join("textarea", InvalidClass), Attributes);
+
+    private RenderFragment Control => ChildContent ?? (Multiline ? Textarea : Input);
+
+    private RenderFragment Input => @<input id="@Id" name="@Name" type="@Type" value="@Value" aria-describedby="@DescribedBy" aria-invalid="@Invalid" @attributes="InputAttributes" />;
+
+    private RenderFragment Textarea => @<textarea id="@Id" name="@Name" rows="@Rows" aria-describedby="@DescribedBy" aria-invalid="@Invalid" @attributes="TextareaAttributes">@Value</textarea>;
+}

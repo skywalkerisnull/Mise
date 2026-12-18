@@ -1,0 +1,27 @@
+@* A count with minus/plus buttons. Each button is its own form posting delta=-1 or 1, so it works without JavaScript;
+   with HxTarget the forms also carry hx-post/hx-target/hx-swap. *@
+<div role="group" aria-label="@Label" @attributes="RootAttributes">@StepForm((-1, IconName.Minus, DecreaseLabel, Value <= Min))<span class="stepper__value">@Value</span>@if (Unit is not null){<span class="t-small muted">@Unit</span>}@StepForm((1, IconName.Plus, IncreaseLabel, Value >= Max))</div>
+
+@code {
+    /// <summary>The group's accessible name, e.g. "Portions".</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public int Value { get; set; }
+    [Parameter] public string? Unit { get; set; }
+    /// <summary>Where both forms post.</summary>
+    [Parameter, EditorRequired] public string Action { get; set; } = "";
+    [Parameter] public string? HxTarget { get; set; }
+    [Parameter] public string HxSwap { get; set; } = "outerHTML";
+    [Parameter] public int Min { get; set; }
+    [Parameter] public int Max { get; set; } = 100;
+    [Parameter, EditorRequired] public string DecreaseLabel { get; set; } = "";
+    [Parameter, EditorRequired] public string IncreaseLabel { get; set; } = "";
+    [Parameter] public bool Small { get; set; }
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private IReadOnlyDictionary<string, object> RootAttributes => Css.Attrs(Css.Join("stepper", Small ? "stepper--sm" : null), Attributes);
+    private string? HxPost => HxTarget is null ? null : Action;
+    private string? HxSwapValue => HxTarget is null ? null : HxSwap;
+
+    private RenderFragment<(int Delta, IconName Icon, string ButtonLabel, bool Disabled)> StepForm => step =>
+        @<form method="post" action="@Action" hx-post="@HxPost" hx-target="@HxTarget" hx-swap="@HxSwapValue"><AntiforgeryToken /><input type="hidden" name="delta" value="@step.Delta" /><IconButton Icon="step.Icon" Label="@step.ButtonLabel" Small="Small" disabled="@step.Disabled" /></form>;
+}

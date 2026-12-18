@@ -1,0 +1,14 @@
+@* A data table with a caption (screen-reader only unless ShowCaption). Head holds the header cells; Body the rows.
+   Mark a row selected with class="table__row--selected". *@
+<table @attributes="RootAttributes"><caption class="@CaptionClass">@Caption</caption><thead><tr>@Head</tr></thead><tbody>@Body</tbody></table>
+
+@code {
+    [Parameter, EditorRequired] public string Caption { get; set; } = "";
+    [Parameter] public bool ShowCaption { get; set; }
+    [Parameter, EditorRequired] public RenderFragment? Head { get; set; }
+    [Parameter, EditorRequired] public RenderFragment? Body { get; set; }
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private IReadOnlyDictionary<string, object> RootAttributes => Css.Attrs("table", Attributes);
+    private string? CaptionClass => ShowCaption ? null : "sr-only";
+}

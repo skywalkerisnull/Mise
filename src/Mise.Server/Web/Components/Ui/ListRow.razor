@@ -1,0 +1,78 @@
+@using Microsoft.AspNetCore.Components.Rendering
+@* A list row (.row): lead, body (title + sub, or ChildContent), trail and an optional chevron. Href makes it a link. *@
+@RenderRow
+
+@code {
+    private static readonly HashSet<string> AllowedTags = new(StringComparer.Ordinal) { "div", "li", "article" };
+
+    [Parameter] public string Tag { get; set; } = "div";
+    [Parameter] public string? Href { get; set; }
+    [Parameter] public string? Title { get; set; }
+    [Parameter] public string? Sub { get; set; }
+    [Parameter] public RenderFragment? Lead { get; set; }
+    [Parameter] public RenderFragment? Trail { get; set; }
+    /// <summary>Body content, in place of Title and Sub.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public bool Chevron { get; set; }
+    [Parameter] public bool Selected { get; set; }
+    [Parameter] public bool Done { get; set; }
+    [Parameter] public bool Dense { get; set; }
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private string ClassName => Css.Join(
+        "row", Selected ? "row--selected" : null, Done ? "row--done" : null, Dense ? "row--dense" : null);
+
+    protected override void OnParametersSet()
+    {
+        if (!AllowedTags.Contains(Tag))
+        {
+            throw new ArgumentException($"ListRow Tag must be one of: {string.Join(", ", AllowedTags)}.", nameof(Tag));
+        }
+    }
+
+    private void RenderRow(RenderTreeBuilder builder)
+    {
+        builder.OpenElement(0, Href is null ? Tag : "a");
+        if (Href is not null)
+        {
+            builder.AddAttribute(1, "href", Href);
+        }
+        builder.AddMultipleAttributes(2, Css.Attrs(ClassName, Attributes));
+        builder.AddContent(3, Lead);
+        builder.OpenElement(4, "span");
+        builder.AddAttribute(5, "class", "row__body");
+        if (ChildContent is not null)
+        {
+            builder.AddContent(6, ChildContent);
+        }
+        else
+        {
+            if (Title is not null)
+            {
+                builder.OpenElement(7, "span");
+                builder.AddAttribute(8, "class", "row__title");
+                builder.AddContent(9, Title);
+                builder.CloseElement();
+            }
+            if (Sub is not null)
+            {
+                builder.OpenElement(10, "span");
+                builder.AddAttribute(11, "class", "row__sub");
+                builder.AddContent(12, Sub);
+                builder.CloseElement();
+            }
+        }
+        builder.CloseElement();
+        builder.AddContent(13, Trail);
+        if (Chevron)
+        {
+            builder.OpenElement(14, "span");
+            builder.AddAttribute(15, "class", "row__chev");
+            builder.OpenComponent<Icon>(16);
+            builder.AddComponentParameter(17, nameof(Icon.Name), IconName.ChevronRight);
+            builder.CloseComponent();
+            builder.CloseElement();
+        }
+        builder.CloseElement();
+    }
+}

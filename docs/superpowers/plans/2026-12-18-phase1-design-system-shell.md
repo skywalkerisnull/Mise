@@ -398,7 +398,7 @@ Run: `dotnet test tests/Mise.UnitTests --filter "FullyQualifiedName~UiDisplayCom
   | `PersonToggle` | `string Name`, `bool Pressed`, `string? Sub`, `int? Colour`, `bool Alert` | `button.person-toggle[type=submit][aria-pressed]` > `Avatar Large` + `span` name + optional `span.t-small.muted` |
   | `Table` | `string Caption`, `bool ShowCaption`, `RenderFragment Head`, `RenderFragment Body` | `table.table > caption[.sr-only] + thead > tr (Head) + tbody (Body)`; callers mark a row `class="table__row--selected"` |
 
-- [ ] **Step 1: Write the failing tests** (`UiControlComponentTests`)
+- [x] **Step 1: Write the failing tests** (`UiControlComponentTests`)
 
 ```csharp
 [Fact] ListRow_link_with_chevron()        // Href "/pantry", Title "Pantry", Sub "What we have", Chevron → a.row[href] .row__title "Pantry", .row__sub, .row__chev svg
@@ -418,13 +418,21 @@ Run: `dotnet test tests/Mise.UnitTests --filter "FullyQualifiedName~UiDisplayCom
 [Fact] Table_has_a_caption_for_screen_readers() // Caption "Roast guides" → table.table caption.sr-only; Head/Body fragments inside thead/tbody
 ```
 
-- [ ] **Step 2: Run to see them fail** — `dotnet test tests/Mise.UnitTests --filter "FullyQualifiedName~UiControlComponentTests"` → FAIL.
+- [x] **Step 2: Run to see them fail** — `dotnet test tests/Mise.UnitTests --filter "FullyQualifiedName~UiControlComponentTests"` → FAIL.
 
-- [ ] **Step 3: Implement the components** per the table.
+- [x] **Step 3: Implement the components** per the table.
 
-- [ ] **Step 4: Run tests and build** — PASS; `dotnet build Mise.slnx` clean.
+- [x] **Step 4: Run tests and build** — PASS; `dotnet build Mise.slnx` clean.
 
-- [ ] **Step 5: Verdict and commit** — `scripts/test.sh unit`; `git commit -m "UI components: rows, check rows, fields, stepper, segmented, switch, tabs, person toggle, table"` (+ trailer).
+- [x] **Step 5: Verdict and commit** — `scripts/test.sh unit`; `git commit -m "UI components: rows, check rows, fields, stepper, segmented, switch, tabs, person toggle, table"` (+ trailer).
+
+**Builder notes (Task 4, done):**
+- `PersonToggle` gets an extra `string? FieldName` parameter for the button's form `name`: Blazor binds parameters case-insensitively, so a captured `name` attribute would land on the `Name` (person) parameter. Pass `value` as a captured attribute.
+- `Stepper` writes `hx-post`/`hx-target`/`hx-swap` only when `HxTarget` is set; without it the forms are plain posts.
+- `CheckRow` with `Checked && Auto` renders `check--auto` *instead of* `check--on` (they are alternative fills). `Dense` adds `row--dense`.
+- `ListRow` throws on a `Tag` outside div/li/article (as `Card` does); the body is a `span.row__body` so it is valid inside an `<a>`.
+- `TextField`/`SelectField` omit `aria-describedby` and `aria-invalid` when there is no hint/error; `SelectField` also takes captured attributes for the generated select. Shared `Field.DescribedBy` helper in `Ui/Field.cs`.
+- `Table` caption gets `sr-only` unless `ShowCaption`.
 
 ---
 

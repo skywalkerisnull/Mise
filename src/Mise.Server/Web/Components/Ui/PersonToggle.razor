@@ -1,0 +1,17 @@
+@* A pressable person tile (avatar + name). A submit button with aria-pressed; the caller wraps it in its form.
+   FieldName sets the button's form field name ("name" would bind to the Name parameter). *@
+<button type="submit" name="@FieldName" @attributes="RootAttributes" aria-pressed="@State"><Avatar Name="@Name" Colour="Colour" Alert="Alert" Large="true" /><span>@Name</span>@if (Sub is not null){<span class="t-small muted">@Sub</span>}</button>
+
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter] public bool Pressed { get; set; }
+    [Parameter] public string? Sub { get; set; }
+    [Parameter] public int? Colour { get; set; }
+    [Parameter] public bool Alert { get; set; }
+    /// <summary>The submitted field name (pair with a captured <c>value</c>).</summary>
+    [Parameter] public string? FieldName { get; set; }
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private IReadOnlyDictionary<string, object> RootAttributes => Css.Attrs("person-toggle", Attributes);
+    private string State => Pressed ? "true" : "false";
+}

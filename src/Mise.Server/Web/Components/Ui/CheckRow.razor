@@ -1,0 +1,24 @@
+@* A tickable row: a submit button announced as a checkbox. The caller wraps it in the form that toggles it. *@
+<button type="submit" aria-label="@AccessibleName" @attributes="Css.Attrs(ClassName, Attributes)" role="checkbox" aria-checked="@State"><span class="@CheckClass">@if (Checked){<Icon Name="IconName.Check" Size="16" />}</span><span class="row__body"><span class="row__title">@Title</span>@if (Sub is not null){<span class="row__sub">@Sub</span>}</span>@Trail</button>
+
+@code {
+    [Parameter] public bool Checked { get; set; }
+    /// <summary>Ticked because it is already on hand (pantry match), not by a person.</summary>
+    [Parameter] public bool Auto { get; set; }
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? Sub { get; set; }
+    /// <summary>Accessible name while ticked (what pressing it does, e.g. "Need butter after all").</summary>
+    [Parameter] public string? CheckedLabel { get; set; }
+    /// <summary>Accessible name while unticked (e.g. "Already have butter").</summary>
+    [Parameter] public string? UncheckedLabel { get; set; }
+    [Parameter] public RenderFragment? Trail { get; set; }
+    [Parameter] public bool Dense { get; set; }
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private string State => Checked ? "true" : "false";
+    private string? AccessibleName => Checked ? CheckedLabel : UncheckedLabel;
+
+    private string ClassName => Css.Join("row", "check-row", Checked ? "row--done" : null, Dense ? "row--dense" : null);
+
+    private string CheckClass => Css.Join("check", Checked ? (Auto ? "check--auto" : "check--on") : null);
+}

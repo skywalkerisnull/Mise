@@ -39,3 +39,12 @@ public static class Ui
 
     internal static string? KindClass(KindTone? kind) => kind is { } k ? KindClass(k) : null;
 }
+
+/// <summary>One choice in a <c>Segmented</c> control: the submitted value, its label and an optional icon.</summary>
+public sealed record SegmentedOption(string Value, string Text, IconName? Icon = null);
+
+/// <summary>One link in a <c>Tabs</c> strip. Active marks the current page.</summary>
+public sealed record TabItem(string Text, string Href, bool Active);
+
+/// <summary>One option in a <c>SelectField</c>.</summary>
+public sealed record SelectOption(string Value, string Text);
