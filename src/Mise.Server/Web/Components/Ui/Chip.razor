@@ -1,0 +1,44 @@
+@* A pill (.chip). Kind implies chip--kind with the kind colour: pair it with an icon and a word. *@
+@switch (Element)
+{
+    case ChipElement.Link:
+        <a href="@Href" @attributes="Css.Attrs(ClassName, Attributes)">@Body</a>
+        break;
+    case ChipElement.Button:
+        <button type="submit" @attributes="Css.Attrs(ClassName, Attributes)">@Body</button>
+        break;
+    case ChipElement.Label:
+        <label @attributes="Css.Attrs(ClassName, Attributes)">@Body</label>
+        break;
+    default:
+        <span @attributes="Css.Attrs(ClassName, Attributes)">@Body</span>
+        break;
+}
+
+@code {
+    [Parameter] public ChipVariant Variant { get; set; }
+    [Parameter] public KindTone? Kind { get; set; }
+    [Parameter] public IconName? Icon { get; set; }
+    [Parameter] public ChipElement Element { get; set; } = ChipElement.Span;
+    [Parameter] public string? Href { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private RenderFragment Body => @<text>@if (Icon is { } icon){<Icon Name="icon" Size="14" />}@ChildContent</text>;
+
+    private string ClassName => Css.Join(
+        "chip",
+        Kind is not null || Variant == ChipVariant.Kind ? "chip--kind" : null,
+        Ui.KindClass(Kind),
+        Variant switch
+        {
+            ChipVariant.Accent => "chip--accent",
+            ChipVariant.Outline => "chip--outline",
+            ChipVariant.Selected => "chip--selected",
+            ChipVariant.Danger => "chip--danger",
+            ChipVariant.Success => "chip--success",
+            ChipVariant.Warn => "chip--warn",
+            _ => null,
+        },
+        Element is ChipElement.Button or ChipElement.Label ? "chip--tap" : null);
+}

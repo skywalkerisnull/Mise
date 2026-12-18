@@ -1,0 +1,46 @@
+@* A person's initial in their colour. Decorative: put the name in text or an aria-label nearby. *@
+<span @attributes="Css.Attrs(ClassName, Attributes)" aria-hidden="true">@Initial</span>
+
+@code {
+    private static readonly string[] ColourClasses = ["pa", "pb", "pc", "pd", "pe"];
+
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    /// <summary>1–5 (p1..p5). Defaults to a stable colour derived from the name.</summary>
+    [Parameter] public int? Colour { get; set; }
+    [Parameter] public bool Large { get; set; }
+    [Parameter] public bool Alert { get; set; }
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private string Initial
+    {
+        get
+        {
+            var trimmed = (Name ?? "").Trim();
+            if (trimmed.Length == 0)
+            {
+                return "?";
+            }
+            var first = System.Globalization.StringInfo.GetNextTextElement(trimmed, 0);
+            return first.ToUpperInvariant();
+        }
+    }
+
+    internal static int DefaultColour(string? name)
+    {
+        var sum = 0;
+        foreach (var c in (name ?? "").ToUpperInvariant())
+        {
+            sum += c;
+        }
+        return 1 + sum % 5;
+    }
+
+    private string ClassName
+    {
+        get
+        {
+            var colour = Colour is >= 1 and <= 5 ? Colour.Value : DefaultColour(Name);
+            return Css.Join("avatar", ColourClasses[colour - 1], Large ? "avatar--lg" : null, Alert ? "avatar--alert" : null);
+        }
+    }
+}

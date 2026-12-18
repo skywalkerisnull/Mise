@@ -1,0 +1,10 @@
+@* A short confirmation (.toast), announced politely. *@
+<div @attributes="RootAttributes" role="status">@if (Icon is { } icon){<Icon Name="icon" Size="18" />}<span>@ChildContent</span></div>
+
+@code {
+    private IReadOnlyDictionary<string, object> RootAttributes => Css.Attrs("toast", Attributes);
+
+    [Parameter] public IconName? Icon { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+}

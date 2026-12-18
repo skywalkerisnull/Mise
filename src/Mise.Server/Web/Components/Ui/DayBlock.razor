@@ -1,0 +1,16 @@
+@* The day tile on a plan row: short day name over the date, coloured by the planned meal's kind. *@
+<span @attributes="Css.Attrs(ClassName, Attributes)"><span>@Date.ToString("ddd", AuCulture)</span><b>@Date.Day.ToString(AuCulture)</b></span>
+
+@code {
+    private static readonly System.Globalization.CultureInfo AuCulture = System.Globalization.CultureInfo.GetCultureInfo("en-AU");
+
+    [Parameter, EditorRequired] public DateOnly Date { get; set; }
+    [Parameter] public KindTone? Kind { get; set; }
+    [Parameter] public DayBlockState State { get; set; } = DayBlockState.Filled;
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private string ClassName => Css.Join(
+        "dayblock",
+        State switch { DayBlockState.Empty => "dayblock--empty", DayBlockState.Vote => "dayblock--vote", _ => null },
+        State == DayBlockState.Filled ? Ui.KindClass(Kind) : null);
+}

@@ -1,0 +1,25 @@
+@* An inline message (.alert). Errors are announced (role=alert); the rest are polite (role=status). *@
+<div @attributes="Css.Attrs(ClassName, Attributes)" role="@(Tone == AlertTone.Error ? "alert" : "status")"><Icon Name="ToneIcon" /><span>@ChildContent</span></div>
+
+@code {
+    [Parameter] public AlertTone Tone { get; set; } = AlertTone.Info;
+    /// <summary>Overrides the tone's default icon.</summary>
+    [Parameter] public IconName? Icon { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private IconName ToneIcon => Icon ?? Tone switch
+    {
+        AlertTone.Success => IconName.Check,
+        AlertTone.Warn or AlertTone.Error => IconName.Warning,
+        _ => IconName.Info,
+    };
+
+    private string ClassName => Css.Join("alert", Tone switch
+    {
+        AlertTone.Success => "alert--success",
+        AlertTone.Warn => "alert--warn",
+        AlertTone.Error => "alert--error",
+        _ => "alert--info",
+    });
+}

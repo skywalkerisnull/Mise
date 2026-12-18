@@ -325,11 +325,11 @@ internal sealed class ThemeForm { public string? Theme { get; set; } public stri
 
   `Icons.Markup(IconName)` returns the exact SCREENS-SPEC path strings, plus `Minus` = `<path d="M5 12h14"/>` and `Info` = `<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h0"/>`; rendered via `MarkupString` (constants only, never user input).
 
-- [ ] **Step 1: Write the test helper**
+- [x] **Step 1: Write the test helper**
 
 `UiRenderer.RenderAsync<TComponent>(object? parameters = null) : Task<AngleSharp.Dom.IElement>`: builds a `ServiceCollection` with `AddLogging()` and `AddRazorComponents()`, a `HtmlRenderer`, renders inside `Dispatcher.InvokeAsync`, parses `ToHtmlString()` with `HtmlParser.ParseFragment` into a wrapper `<div>` and returns that wrapper. `RenderFragment` parameters are passed as `(RenderFragment)(b => b.AddContent(0, "text"))`. If `AntiforgeryToken` cannot resolve `AntiforgeryStateProvider`, register a test subclass returning `new AntiforgeryRequestToken("t", "__RequestVerificationToken")`.
 
-- [ ] **Step 2: Write the failing tests** (`UiDisplayComponentTests`)
+- [x] **Step 2: Write the failing tests** (`UiDisplayComponentTests`)
 
 ```csharp
 [Fact] Every_icon_is_decorative_and_stroked()   // for each IconName: one svg, aria-hidden="true", focusable="false";
@@ -351,17 +351,23 @@ internal sealed class ThemeForm { public string? Theme { get; set; } public stri
 [Fact] PageHeader_renders_one_h1_and_a_phone_back_link() // exactly one h1; BackHref "/more", BackLabel "Back to More" → a.only-phone[aria-label="Back to More"][href="/more"]
 ```
 
-- [ ] **Step 3: Run to see them fail**
+- [x] **Step 3: Run to see them fail**
 
 Run: `dotnet test tests/Mise.UnitTests --filter "FullyQualifiedName~UiDisplayComponentTests"` → FAIL (components missing).
 
-- [ ] **Step 4: Implement the components** per the Interfaces table. No `@rendermode`, no `@onclick`.
+- [x] **Step 4: Implement the components** per the Interfaces table. No `@rendermode`, no `@onclick`.
 
-- [ ] **Step 5: Run tests and build** — filter PASS; `dotnet build Mise.slnx` clean.
+- [x] **Step 5: Run tests and build** — filter PASS; `dotnet build Mise.slnx` clean.
 
-- [ ] **Step 6: Verdict and commit**
+- [x] **Step 6: Verdict and commit**
 
 `scripts/test.sh unit` → VERDICT or "no verdict". `git commit -m "UI components: icons, buttons, chips, magnets, day blocks, cards, avatars, alerts, empty states"` (+ trailer).
+
+**Builder notes (Task 3, done):**
+- `UiRenderer` registers only `AddLogging()` (plus the test `AntiforgeryStateProvider`), not `AddRazorComponents()`: the latter needs `IConfiguration` and `IWebHostEnvironment` and `HtmlRenderer` does not need it. Parameters are an `IDictionary<string, object?>` (so captured attributes like `hx-post` can be passed) rather than an `object`.
+- Two layout rules added to `mise.css` for the component markup: `.page-header__title` (the title/sub wrapper takes `flex: 1`, as `.toolbar > .t-h1` did) and `.empty__actions` (stacked full-width actions, as in `m-plan-empty`).
+- Small additions beyond the table: `Alert` takes an optional `Icon` override (renders use the timer icon on an info alert); `Card` throws on a `Tag` outside section/div/article/li; `IconButton` throws on an empty `Label`. Extra tests: `Toast_is_a_status`, `Css_join_and_attrs_merge_classes`.
+- Icon sizes follow the renders: button 18 (sm 16), icon button 18 (sm 16), chip 14, magnet 15/18/24, toast 18, alert 20. Fixed attributes (`aria-hidden`, `role`) are written after the splat so callers can't remove them; `type`/`aria-label` come before it so callers can override.
 
 ---
 

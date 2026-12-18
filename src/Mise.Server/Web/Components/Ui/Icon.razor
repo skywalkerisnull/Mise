@@ -1,0 +1,17 @@
+@* One icon from the SCREENS-SPEC set. Always decorative: give the control around it an accessible name. *@
+@if (Name == IconName.Grip)
+{
+    <svg @attributes="RootAttributes" width="@(Size * 2 / 3)" height="@Size" viewBox="0 0 12 18" fill="currentColor" stroke="none" aria-hidden="true" focusable="false">@((MarkupString)Icons.Markup(Name))</svg>
+}
+else
+{
+    <svg @attributes="RootAttributes" width="@Size" height="@Size" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">@((MarkupString)Icons.Markup(Name))</svg>
+}
+
+@code {
+    private IReadOnlyDictionary<string, object> RootAttributes => Css.Attrs("icon", Attributes);
+
+    [Parameter, EditorRequired] public IconName Name { get; set; }
+    [Parameter] public int Size { get; set; } = 20;
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+}

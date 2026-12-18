@@ -1,0 +1,18 @@
+@* A coloured square holding an icon (.mag): the "fridge magnet" for a meal kind. Decorative. *@
+<span @attributes="Css.Attrs(ClassName, Attributes)" aria-hidden="true"><Icon Name="Icon" Size="IconSize" /></span>
+
+@code {
+    [Parameter, EditorRequired] public IconName Icon { get; set; }
+    [Parameter] public KindTone? Kind { get; set; }
+    [Parameter] public UiSize Size { get; set; } = UiSize.Md;
+    [Parameter] public bool Success { get; set; }
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private int IconSize => Size switch { UiSize.Sm => 15, UiSize.Lg => 24, _ => 18 };
+
+    private string ClassName => Css.Join(
+        "mag",
+        Size switch { UiSize.Sm => "mag--sm", UiSize.Lg => "mag--lg", _ => null },
+        Ui.KindClass(Kind),
+        Success ? "mag--success" : null);
+}

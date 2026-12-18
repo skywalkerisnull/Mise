@@ -1,0 +1,35 @@
+@* Nothing to show yet: a large magnet, a heading, a line of help and the next action. *@
+<section @attributes="RootAttributes">
+    @if (Icon is { } icon)
+    {
+        <Magnet Icon="icon" Size="UiSize.Lg" />
+    }
+    @if (IsPageTitle)
+    {
+        <h1 class="t-h1">@Title</h1>
+    }
+    else
+    {
+        <h2 class="t-h2">@Title</h2>
+    }
+    @if (ChildContent is not null)
+    {
+        <p class="muted">@ChildContent</p>
+    }
+    @if (Actions is not null)
+    {
+        <div class="empty__actions">@Actions</div>
+    }
+</section>
+
+@code {
+    private IReadOnlyDictionary<string, object> RootAttributes => Css.Attrs("empty", Attributes);
+
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public IconName? Icon { get; set; }
+    /// <summary>Render the title as the page's h1 (for pages that are only an empty state, like Not found).</summary>
+    [Parameter] public bool IsPageTitle { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public RenderFragment? Actions { get; set; }
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+}

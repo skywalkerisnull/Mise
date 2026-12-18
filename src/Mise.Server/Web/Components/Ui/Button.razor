@@ -1,0 +1,37 @@
+@* A text button (.btn). With Href it is a link; otherwise a <button> (submit by default). *@
+@if (Href is not null)
+{
+    <a href="@Href" @attributes="Css.Attrs(ClassName, Attributes)">@if (Icon is { } icon){<Icon Name="icon" Size="IconSize" />}@ChildContent</a>
+}
+else
+{
+    <button type="@Type" @attributes="Css.Attrs(ClassName, Attributes)">@if (Icon is { } icon){<Icon Name="icon" Size="IconSize" />}@ChildContent</button>
+}
+
+@code {
+    [Parameter] public ButtonVariant Variant { get; set; } = ButtonVariant.Primary;
+    [Parameter] public UiSize Size { get; set; } = UiSize.Md;
+    [Parameter] public bool Block { get; set; }
+    [Parameter] public string? Href { get; set; }
+    [Parameter] public string Type { get; set; } = "submit";
+    [Parameter] public IconName? Icon { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private int IconSize => Size == UiSize.Sm ? 16 : 18;
+
+    private string ClassName => Css.Join(
+        "btn",
+        Variant switch
+        {
+            ButtonVariant.Primary => "btn--primary",
+            ButtonVariant.Secondary => "btn--secondary",
+            ButtonVariant.Ghost => "btn--ghost",
+            ButtonVariant.Danger => "btn--danger",
+            ButtonVariant.DangerSecondary => "btn--danger-secondary",
+            ButtonVariant.Accent => "btn--accent",
+            _ => null,
+        },
+        Size switch { UiSize.Sm => "btn--sm", UiSize.Lg => "btn--lg", _ => null },
+        Block ? "btn--block" : null);
+}

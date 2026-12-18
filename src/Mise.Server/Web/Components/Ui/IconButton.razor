@@ -1,0 +1,31 @@
+@* An icon-only round button (.btn-icon). Label is required: it becomes the aria-label. *@
+@if (Href is not null)
+{
+    <a href="@Href" aria-label="@Label" @attributes="Css.Attrs(ClassName, Attributes)"><Icon Name="Icon" Size="IconSize" /></a>
+}
+else
+{
+    <button type="@Type" aria-label="@Label" @attributes="Css.Attrs(ClassName, Attributes)"><Icon Name="Icon" Size="IconSize" /></button>
+}
+
+@code {
+    [Parameter, EditorRequired] public IconName Icon { get; set; }
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public bool Primary { get; set; }
+    [Parameter] public bool Small { get; set; }
+    [Parameter] public string? Href { get; set; }
+    [Parameter] public string Type { get; set; } = "submit";
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private int IconSize => Small ? 16 : 18;
+
+    private string ClassName => Css.Join("btn-icon", Primary ? "btn-icon--primary" : null, Small ? "btn-icon--sm" : null);
+
+    protected override void OnParametersSet()
+    {
+        if (string.IsNullOrWhiteSpace(Label))
+        {
+            throw new InvalidOperationException($"{nameof(IconButton)} needs a {nameof(Label)} for its accessible name.");
+        }
+    }
+}

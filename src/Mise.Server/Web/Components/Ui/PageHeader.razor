@@ -1,0 +1,28 @@
+@* The page's one h1, with an optional subtitle, page actions and (on phone) a back link. *@
+<div @attributes="RootAttributes">
+    @if (BackHref is not null)
+    {
+        <IconButton Icon="IconName.ChevronLeft" Label="@BackLabel" Href="@BackHref" class="only-phone" />
+    }
+    <div class="page-header__title">
+        <h1 class="t-h1">@if (TitleContent is not null){@TitleContent}else{@Title}</h1>
+        @if (!string.IsNullOrEmpty(Sub))
+        {
+            <p class="t-small muted">@Sub</p>
+        }
+    </div>
+    @Actions
+</div>
+
+@code {
+    private IReadOnlyDictionary<string, object> RootAttributes => Css.Attrs("toolbar page-header", Attributes);
+
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public string? Sub { get; set; }
+    [Parameter] public string? BackHref { get; set; }
+    [Parameter] public string BackLabel { get; set; } = "Back";
+    [Parameter] public RenderFragment? Actions { get; set; }
+    /// <summary>Replaces the Title text inside the h1 (for example, phone and desktop wordings).</summary>
+    [Parameter] public RenderFragment? TitleContent { get; set; }
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+}
