@@ -661,6 +661,11 @@ tests/Mise.EndToEndTests/     CookStartJourneyTests, CookModeJourneyTests, CookL
 - The sweep's `SweepRecipe` starts a session on its roast (2 kg, now) and sweeps `/cook/sessions/{id}`, `/steps` and
   `/ingredients`.
 - `dotnet build Mise.slnx`: 0 warnings, 0 errors. No proto changed, so `buf` was not re-run.
+- Verdicts, at commit `040cb89` (`meridian.git.sut-sha`
+  040cb894a1e02604d1a4db6bb1ed754f403bcf16624bbba3fa32afac75118d9b): `scripts/test.sh unit`, launch
+  273924659549180155, `RESULT: NO VERDICT`; `scripts/test.sh e2e`, launch 3894361746819636304, `RESULT: NO VERDICT`.
+  The key still has no `mise` Meridian project, so the evidence cannot be read: **no verdict**. No API code changed,
+  so the integration tier was not re-run.
 
 ---
 
