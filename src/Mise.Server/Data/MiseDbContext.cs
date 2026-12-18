@@ -14,6 +14,7 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
     public DbSet<PantryItemEntity> PantryItems => Set<PantryItemEntity>();
     public DbSet<RoastProfileEntity> RoastProfiles => Set<RoastProfileEntity>();
     public DbSet<PersonEntity> People => Set<PersonEntity>();
+    public DbSet<AbsenceEntity> Absences => Set<AbsenceEntity>();
 
     /// <summary>PostgreSQL's array_to_string, so tag search can run in the database.</summary>
     public static string ArrayToString(string[] array, string separator) => throw new NotSupportedException("Database-only function.");
@@ -140,7 +141,9 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             e.Property(v => v.EntryId).HasColumnName("entry_id");
             e.Property(v => v.VoterSubject).HasColumnName("voter_subject").HasMaxLength(200);
             e.Property(v => v.VoterName).HasColumnName("voter_name").HasMaxLength(200).IsRequired();
+            e.Property(v => v.PersonId).HasColumnName("person_id");
             e.Property(v => v.CreatedAt).HasColumnName("created_at");
+            e.HasOne(v => v.Person).WithMany().HasForeignKey(v => v.PersonId).OnDelete(DeleteBehavior.SetNull);
         });
 
         model.Entity<FreezerBatchEntity>(e =>
@@ -247,6 +250,20 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             e.Property(p => p.UpdatedAt).HasColumnName("updated_at");
             e.HasIndex(p => p.NameKey).IsUnique();
             e.HasIndex(p => p.Subject).IsUnique().HasFilter("subject IS NOT NULL");
+        });
+
+        model.Entity<AbsenceEntity>(e =>
+        {
+            e.ToTable("absences", t => t.HasCheckConstraint("ck_absences_slot", "slot BETWEEN 1 AND 3"));
+            e.HasKey(a => new { a.PersonId, a.Date, a.Slot });
+            e.Property(a => a.PersonId).HasColumnName("person_id");
+            e.Property(a => a.Date).HasColumnName("date");
+            e.Property(a => a.Slot).HasColumnName("slot");
+            e.Property(a => a.Note).HasColumnName("note").HasMaxLength(80).IsRequired();
+            e.Property(a => a.CreatedBy).HasColumnName("created_by").HasMaxLength(200).IsRequired();
+            e.Property(a => a.CreatedAt).HasColumnName("created_at");
+            e.HasOne(a => a.Person).WithMany().HasForeignKey(a => a.PersonId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(a => new { a.Date, a.Slot });
         });
 
         model.Entity<ShoppedWeekEntity>(e =>

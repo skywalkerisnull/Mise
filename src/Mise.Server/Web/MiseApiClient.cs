@@ -280,6 +280,16 @@ public sealed class MiseApiClient(HttpClient http)
     public Task<Person> MergePeopleAsync(string id, string otherId, CancellationToken ct = default) =>
         SendAsync<Person>(HttpMethod.Post, $"v1/people/{Uri.EscapeDataString(id)}:merge", new MergePeopleRequest { OtherId = otherId }, ct);
 
+    public Task<Absence> SetAbsenceAsync(Absence absence, CancellationToken ct = default) =>
+        SendAsync<Absence>(HttpMethod.Post, "v1/absences", absence, ct);
+
+    public Task ClearAbsenceAsync(string personId, string date, MealSlot slot, CancellationToken ct = default) =>
+        SendAsync<ClearAbsenceResponse>(HttpMethod.Post, "v1/absences:clear", new ClearAbsenceRequest { PersonId = personId, Date = date, Slot = slot }, ct);
+
+    public async Task<IReadOnlyList<Absence>> ListAbsencesAsync(string start, string end, CancellationToken ct = default) =>
+        (await SendAsync<ListAbsencesResponse>(HttpMethod.Get,
+            $"v1/absences?startDate={Uri.EscapeDataString(start)}&endDate={Uri.EscapeDataString(end)}", null, ct)).Absences;
+
     private async Task<T> SendAsync<T>(HttpMethod method, string url, IMessage? body, CancellationToken ct, string? accessToken = null) where T : IMessage, new()
     {
         using var request = new HttpRequestMessage(method, url);

@@ -203,7 +203,8 @@ message MealEntry {
   int32 servings = 6;
   // Planned or candidate. Unspecified on create means planned.
   MealEntryStatus status = 7;
-  // Who has voted for this candidate. Output only; empty for planned meals.
+  // Who has voted for this candidate: the linked person's current name, else the name the
+  // vote was cast under. Output only; empty for planned meals.
   repeated string voter_names = 8;
   // Whether the caller has voted for this candidate. Output only.
   bool voted_by_me = 9;
@@ -244,6 +245,9 @@ message MealEntry {
   string frozen_on = 24;
   // The takeaway place's menu link, for a TAKEAWAY meal. Output only.
   string menu_url = 25;
+  // The person behind each of voter_names, in the same order; empty for a vote no person is
+  // linked to. Output only.
+  repeated string voter_ids = 28;
 }
 
 // A planned leftovers meal made from a cooked meal.

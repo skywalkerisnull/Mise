@@ -3,9 +3,11 @@ using Grpc.Core;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Mise.Contracts.Household.V1;
+using Mise.Contracts.Plans.V1;
 using Mise.Server.Auth;
 using Mise.Server.Data;
 using Mise.Server.Infrastructure;
+using Mise.Server.Plans;
 using Npgsql;
 
 namespace Mise.Server.Household;
@@ -108,6 +110,8 @@ public sealed class PeopleGrpcService(MiseDbContext db, PersonDirectory director
         target.SubjectName = subjectName;
         target.UpdatedAt = now;
         await db.SaveChangesAsync(ct);
+        // The sign-in's votes go with it.
+        await db.MealVotes.Where(v => v.VoterSubject == subject).ExecuteUpdateAsync(u => u.SetProperty(v => v.PersonId, target.Id), ct);
         await transaction.CommitAsync(ct);
         return new LinkPersonResponse { Person = ToContract(target, Me(context)) };
     }
@@ -124,6 +128,14 @@ public sealed class PeopleGrpcService(MiseDbContext db, PersonDirectory director
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var (subject, subjectName) = (other.Subject, other.SubjectName);
+        // Their absences move across, except meals the kept person is already out for (those go with the other).
+        await db.Database.ExecuteSqlAsync(
+            $"""
+            UPDATE absences AS a SET person_id = {target.Id}
+            WHERE a.person_id = {other.Id}
+              AND NOT EXISTS (SELECT 1 FROM absences t WHERE t.person_id = {target.Id} AND t.date = a.date AND t.slot = a.slot)
+            """, ct);
+        await db.MealVotes.Where(v => v.PersonId == other.Id).ExecuteUpdateAsync(u => u.SetProperty(v => v.PersonId, target.Id), ct);
         // Remove the other first: its sign-in and name are unique, and may be about to move.
         db.People.Remove(other);
         await db.SaveChangesAsync(ct);
@@ -141,6 +153,88 @@ public sealed class PeopleGrpcService(MiseDbContext db, PersonDirectory director
         await transaction.CommitAsync(ct);
         return new MergePeopleResponse { Person = ToContract(target, Me(context)) };
     }
+
+    public override async Task<SetAbsenceResponse> SetAbsence(SetAbsenceRequest request, ServerCallContext context)
+    {
+        var ct = context.CancellationToken;
+        var input = request.Absence ?? throw RpcErrors.Invalid("absence", "An absence is required.");
+        var errors = PeopleRules.ValidateAbsence(input);
+        if (errors.Count > 0) throw RpcErrors.Invalid(errors);
+
+        var (personId, date, slot) = (Guid.Parse(input.PersonId), Day(input.Date), (short)input.Slot);
+        await CheckMayMarkAsync(personId, context);
+        var note = input.Note.Trim();
+        var by = Me(context) ?? "";
+        var now = clock.GetUtcNow();
+        // Marking someone out again for the same meal replaces the note and keeps when they were first marked out.
+        await db.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO absences (person_id, date, slot, note, created_by, created_at) VALUES ({personId}, {date}, {slot}, {note}, {by}, {now})
+            ON CONFLICT (person_id, date, slot) DO UPDATE SET note = excluded.note
+            """, ct);
+        var stored = await db.Absences.AsNoTracking().Include(a => a.Person)
+            .FirstAsync(a => a.PersonId == personId && a.Date == date && a.Slot == slot, ct);
+        return new SetAbsenceResponse { Absence = ToContract(stored) };
+    }
+
+    public override async Task<ClearAbsenceResponse> ClearAbsence(ClearAbsenceRequest request, ServerCallContext context)
+    {
+        var ct = context.CancellationToken;
+        var errors = PeopleRules.AbsenceKeyErrors(request.PersonId, request.Date, request.Slot);
+        if (errors.Count > 0) throw RpcErrors.Invalid(errors);
+
+        var (personId, date, slot) = (Guid.Parse(request.PersonId), Day(request.Date), (short)request.Slot);
+        await CheckMayMarkAsync(personId, context);
+        await db.Absences.Where(a => a.PersonId == personId && a.Date == date && a.Slot == slot).ExecuteDeleteAsync(ct);
+        return new ClearAbsenceResponse();
+    }
+
+    public override async Task<ListAbsencesResponse> ListAbsences(ListAbsencesRequest request, ServerCallContext context)
+    {
+        var errors = new Dictionary<string, string>();
+        if (!Weeks.TryParse(request.StartDate, out var start)) errors["start_date"] = "Give the date as YYYY-MM-DD.";
+        if (!Weeks.TryParse(request.EndDate, out var end)) errors["end_date"] = "Give the date as YYYY-MM-DD.";
+        else if (errors.Count == 0 && PeopleRules.ValidateRange(start, end) is { } range) errors["end_date"] = range;
+        if (errors.Count > 0) throw RpcErrors.Invalid(errors);
+
+        var absences = await db.Absences.AsNoTracking().Include(a => a.Person)
+            .Where(a => a.Date >= start && a.Date <= end)
+            .OrderBy(a => a.Date).ThenBy(a => a.Slot).ThenBy(a => a.Person!.Role).ThenBy(a => a.Person!.CreatedAt).ThenBy(a => a.PersonId)
+            .ToListAsync(context.CancellationToken);
+        var response = new ListAbsencesResponse();
+        response.Absences.AddRange(absences.Select(ToContract));
+        return response;
+    }
+
+    /// <summary>
+    /// A parent may mark anyone out or back in; anyone else only their own person. The person must be in the household.
+    /// </summary>
+    private async Task CheckMayMarkAsync(Guid personId, ServerCallContext context)
+    {
+        var ct = context.CancellationToken;
+        var user = context.GetHttpContext().User;
+        if (!user.HasClaim(MiseRoles.ClaimType, MiseRoles.Parent))
+        {
+            var me = await directory.EnsureCallerAsync(user, ct);
+            if (me.Id != personId) throw RpcErrors.PermissionDenied("You can only mark yourself out.");
+            return;
+        }
+
+        if (!await db.People.AnyAsync(p => p.Id == personId, ct)) throw RpcErrors.Invalid("person_id", PeopleRules.NotInHousehold);
+    }
+
+    /// <summary>A date already validated as YYYY-MM-DD.</summary>
+    private static DateOnly Day(string text) => Weeks.TryParse(text, out var date) ? date : throw RpcErrors.Invalid("date", "Give the date as YYYY-MM-DD.");
+
+    private static Absence ToContract(AbsenceEntity a) => new()
+    {
+        PersonId = a.PersonId.ToString(),
+        Date = Weeks.ToText(a.Date),
+        Slot = (MealSlot)a.Slot,
+        Note = a.Note,
+        PersonName = a.Person?.Name ?? "",
+        CreateTime = Timestamp.FromDateTimeOffset(a.CreatedAt),
+    };
 
     private async Task ApplyAsync(PersonEntity entity, Person input, CancellationToken ct)
     {

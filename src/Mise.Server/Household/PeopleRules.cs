@@ -1,4 +1,6 @@
 using Mise.Contracts.Household.V1;
+using Mise.Contracts.Plans.V1;
+using Mise.Server.Plans;
 
 namespace Mise.Server.Household;
 
@@ -6,6 +8,14 @@ namespace Mise.Server.Household;
 public static class PeopleRules
 {
     public const int NameMax = 40, FoodMax = 40, FoodsMax = 20, AgeMax = 120, Colours = 5;
+
+    /// <summary>The longest note on an absence, e.g. "At Nan's".</summary>
+    public const int NoteMax = 80;
+
+    /// <summary>The most days, inclusive, that one list of absences covers.</summary>
+    public const int MaxAbsenceRange = 62;
+
+    public const string NotInHousehold = "That person isn't in the household.";
 
     /// <summary>The portions a person can eat, in adult portions.</summary>
     public static readonly decimal[] Portions = [0.5m, 0.75m, 1m, 1.5m];
@@ -26,6 +36,30 @@ public static class PeopleRules
         if (p.AvatarColour is < 0 or > Colours) errors["avatar_colour"] = "Choose a colour from 1 to 5.";
         return errors;
     }
+
+    /// <summary>Problems with an absence, keyed by proto field name; empty when it's fine. Whether the person exists is the handler's check.</summary>
+    public static Dictionary<string, string> ValidateAbsence(Absence a)
+    {
+        var errors = AbsenceKeyErrors(a.PersonId, a.Date, a.Slot);
+        if (a.Note.Trim().Length > NoteMax) errors["note"] = "Keep the note to 80 characters.";
+        return errors;
+    }
+
+    /// <summary>Problems with the person, date and slot that name one absence.</summary>
+    public static Dictionary<string, string> AbsenceKeyErrors(string personId, string date, MealSlot slot)
+    {
+        var errors = new Dictionary<string, string>();
+        if (!Guid.TryParse(personId, out _)) errors["person_id"] = NotInHousehold;
+        if (!Weeks.TryParse(date, out _)) errors["date"] = "Give the date as YYYY-MM-DD.";
+        if (slot is not (MealSlot.Breakfast or MealSlot.Lunch or MealSlot.Dinner)) errors["slot"] = "Choose breakfast, lunch or dinner.";
+        return errors;
+    }
+
+    /// <summary>Why a range of absences can't be listed, or null when it can.</summary>
+    public static string? ValidateRange(DateOnly start, DateOnly end) =>
+        end < start ? "End the range on or after its start."
+        : end.DayNumber - start.DayNumber + 1 > MaxAbsenceRange ? "Give a range of at most 62 days."
+        : null;
 
     /// <summary>The portion as stored, or null when it isn't one of the four.</summary>
     public static decimal? ToPortion(double portion) =>

@@ -228,10 +228,10 @@ Run with the rest of the integration project: PASS.
   - `VoteForMealEntry` sets `PersonId` from `EnsureCallerAsync`. `ToContract` shows the linked person's current name in `voter_names` (else the stored name) and fills `voter_ids`.
   - Claiming (in `PersonDirectory`, on link or create) runs `UPDATE meal_votes SET person_id = @p WHERE voter_subject = @sub AND person_id IS NULL`; `LinkPerson` re-points the moved subject's votes; `MergePeople` moves absences (skipping ones the target already has) and votes.
 
-- [ ] **Step 1: Proto** additions; `buf lint` (no import cycle: `plans.proto` must not import `people.proto`).
-- [ ] **Step 2: Unit tests** — `[Fact] Absence_notes_are_capped_at_80()`, `[Fact] Absence_ranges_are_at_most_62_days()` (`PeopleRules.ValidateAbsence(Absence)` / `ValidateRange(DateOnly, DateOnly)`). Run to fail, implement, PASS.
-- [ ] **Step 3: Entities, migration `AbsencesAndVoters`, handlers, client.**
-- [ ] **Step 4: Integration tests**
+- [x] **Step 1: Proto** additions; `buf lint` (no import cycle: `plans.proto` must not import `people.proto`).
+- [x] **Step 2: Unit tests** — `[Fact] Absence_notes_are_capped_at_80()`, `[Fact] Absence_ranges_are_at_most_62_days()` (`PeopleRules.ValidateAbsence(Absence)` / `ValidateRange(DateOnly, DateOnly)`). Run to fail, implement, PASS.
+- [x] **Step 3: Entities, migration `AbsencesAndVoters`, handlers, client.**
+- [x] **Step 4: Integration tests**
 
 ```csharp
 // AbsencesApiTests

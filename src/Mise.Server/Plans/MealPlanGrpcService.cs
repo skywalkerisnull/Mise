@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Mise.Contracts.Plans.V1;
 using Mise.Server.Auth;
 using Mise.Server.Data;
+using Mise.Server.Household;
 using Mise.Server.Infrastructure;
 using Mise.Server.Recipes;
 
@@ -13,7 +14,7 @@ namespace Mise.Server.Plans;
 
 /// <summary>Hand-written handlers behind the generated <c>MealPlanService</c> base.</summary>
 [Authorize(Policy = MisePolicies.Member)]
-public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IConfiguration configuration) : MealPlanService.MealPlanServiceBase
+public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IConfiguration configuration, PersonDirectory people) : MealPlanService.MealPlanServiceBase
 {
     private const short Planned = (short)MealEntryStatus.Planned;
     private const short Candidate = (short)MealEntryStatus.Candidate;
@@ -32,7 +33,7 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
             .Include(m => m.FreezerBatch)
             .Include(m => m.TakeawayPlace)
             .Include(m => m.LeftoversOf)
-            .Include(m => m.Votes)
+            .Include(m => m.Votes).ThenInclude(v => v.Person)
             .Where(m => m.Date >= start && m.Date <= end)
             .OrderBy(m => m.Date).ThenBy(m => m.Slot).ThenBy(m => m.CreatedAt)
             .AsSplitQuery()
@@ -177,6 +178,8 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
     public override async Task<VoteForMealEntryResponse> VoteForMealEntry(VoteForMealEntryRequest request, ServerCallContext context)
     {
         var caller = Caller(context);
+        // Find (or link) the voter's person first: claiming may reset the change tracker.
+        var person = await people.EnsureCallerAsync(context.GetHttpContext().User, context.CancellationToken);
         var entry = await LoadAsync(ParseId(request.Id), context.CancellationToken);
         if (entry.Status != Candidate) throw RpcErrors.FailedPrecondition("Only options up for a vote can be voted on.");
 
@@ -193,7 +196,7 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
                 .Where(v => v.VoterSubject == caller.Subject
                     && db.MealEntries.Any(m => m.Id == v.EntryId && m.Id != entry.Id && m.Date == entry.Date && m.Slot == entry.Slot && m.Status == Candidate))
                 .ExecuteDeleteAsync(context.CancellationToken);
-            entry.Votes.Add(new MealVoteEntity { VoterSubject = caller.Subject, VoterName = caller.Name, CreatedAt = clock.GetUtcNow() });
+            entry.Votes.Add(new MealVoteEntity { VoterSubject = caller.Subject, VoterName = caller.Name, PersonId = person.Id, Person = person, CreatedAt = clock.GetUtcNow() });
         }
 
         await db.SaveChangesAsync(context.CancellationToken);
@@ -484,7 +487,7 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
     private const string NoSuchMeal = "That meal doesn't exist.";
 
     private async Task<MealEntryEntity> LoadAsync(Guid id, CancellationToken ct) =>
-        await db.MealEntries.Include(m => m.Recipe).Include(m => m.FreezerBatch).Include(m => m.TakeawayPlace).Include(m => m.LeftoversOf).Include(m => m.Votes)
+        await db.MealEntries.Include(m => m.Recipe).Include(m => m.FreezerBatch).Include(m => m.TakeawayPlace).Include(m => m.LeftoversOf).Include(m => m.Votes).ThenInclude(v => v.Person)
             .AsSplitQuery()
             .FirstOrDefaultAsync(m => m.Id == id, ct)
         ?? throw RpcErrors.NotFound("Meal");
@@ -537,7 +540,9 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
             VotedByMe = e.Votes.Any(v => v.VoterSubject == me),
             CreateTime = Timestamp.FromDateTimeOffset(e.CreatedAt),
         };
-        entry.VoterNames.AddRange(e.Votes.OrderBy(v => v.CreatedAt).Select(v => v.VoterName));
+        var votes = e.Votes.OrderBy(v => v.CreatedAt).ToList();
+        entry.VoterNames.AddRange(votes.Select(v => v.Person?.Name ?? v.VoterName));
+        entry.VoterIds.AddRange(votes.Select(v => v.PersonId?.ToString() ?? ""));
         if (leftovers is not null) entry.Leftovers.AddRange(leftovers[e.Id]);
         return entry;
     }

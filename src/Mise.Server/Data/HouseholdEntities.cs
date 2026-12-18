@@ -23,3 +23,18 @@ public sealed class PersonEntity
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 }
+
+/// <summary>A person who is out for one meal (date and slot), so it isn't made for them.</summary>
+public sealed class AbsenceEntity
+{
+    public Guid PersonId { get; set; }
+    public PersonEntity? Person { get; set; }
+    public DateOnly Date { get; set; }
+    /// <summary>MealSlot: 1 breakfast, 2 lunch, 3 dinner.</summary>
+    public short Slot { get; set; }
+    /// <summary>Where they are, e.g. "At Nan's"; empty when not given.</summary>
+    public string Note { get; set; } = "";
+    /// <summary>The OIDC subject of whoever marked them out.</summary>
+    public string CreatedBy { get; set; } = "";
+    public DateTimeOffset CreatedAt { get; set; }
+}

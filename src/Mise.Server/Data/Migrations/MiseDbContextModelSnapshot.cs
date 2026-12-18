@@ -16,7 +16,7 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218150514_People";
+    public override string LastMigrationId => "20261218151600_AbsencesAndVoters";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -26,6 +26,46 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("Mise.Server.Data.AbsenceEntity", b =>
+            {
+                b.Property<Guid>("PersonId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("person_id");
+
+                b.Property<DateOnly>("Date")
+                    .HasColumnType("date")
+                    .HasColumnName("date");
+
+                b.Property<short>("Slot")
+                    .HasColumnType("smallint")
+                    .HasColumnName("slot");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("created_by");
+
+                b.Property<string>("Note")
+                    .IsRequired()
+                    .HasMaxLength(80)
+                    .HasColumnType("character varying(80)")
+                    .HasColumnName("note");
+
+                b.HasKey("PersonId", "Date", "Slot");
+
+                b.HasIndex("Date", "Slot");
+
+                b.ToTable("absences", t =>
+                    {
+                        t.HasCheckConstraint("ck_absences_slot", "slot BETWEEN 1 AND 3");
+                    });
+            });
 
         modelBuilder.Entity("Mise.Server.Data.FreezerBatchEntity", b =>
             {
@@ -222,6 +262,10 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
 
+                b.Property<Guid?>("PersonId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("person_id");
+
                 b.Property<string>("VoterName")
                     .IsRequired()
                     .HasMaxLength(200)
@@ -229,6 +273,8 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     .HasColumnName("voter_name");
 
                 b.HasKey("EntryId", "VoterSubject");
+
+                b.HasIndex("PersonId");
 
                 b.ToTable("meal_votes");
             });
@@ -686,6 +732,17 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("takeaway_places");
             });
 
+        modelBuilder.Entity("Mise.Server.Data.AbsenceEntity", b =>
+            {
+                b.HasOne("Mise.Server.Data.PersonEntity", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Person");
+            });
+
         modelBuilder.Entity("Mise.Server.Data.FreezerBatchEntity", b =>
             {
                 b.HasOne("Mise.Server.Data.RecipeEntity", null)
@@ -732,6 +789,13 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("EntryId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+
+                b.HasOne("Mise.Server.Data.PersonEntity", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.Navigation("Person");
             });
 
         modelBuilder.Entity("Mise.Server.Data.RecipeEntity", b =>

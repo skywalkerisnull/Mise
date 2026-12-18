@@ -77,6 +77,9 @@ public sealed class PersonDirectory(MiseDbContext db, TimeProvider clock)
         person.SubjectName = signIn.DisplayName.Length > 200 ? signIn.DisplayName[..200] : signIn.DisplayName;
         person.UpdatedAt = now;
         await db.SaveChangesAsync(ct);
+        // Votes this sign-in cast before it had a person now count as theirs.
+        await db.MealVotes.Where(v => v.VoterSubject == signIn.Subject && v.PersonId == null)
+            .ExecuteUpdateAsync(u => u.SetProperty(v => v.PersonId, person.Id), ct);
         await transaction.CommitAsync(ct);
         return person;
     }

@@ -50,6 +50,9 @@ public sealed class MealVoteEntity
     public Guid EntryId { get; set; }
     public required string VoterSubject { get; set; }
     public string VoterName { get; set; } = "";
+    /// <summary>The person who cast the vote; null for a vote from before people, until its sign-in is claimed.</summary>
+    public Guid? PersonId { get; set; }
+    public PersonEntity? Person { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 }
 

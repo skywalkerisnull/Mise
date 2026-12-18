@@ -94,4 +94,38 @@ public class PeopleRulesTests
 
     [Fact]
     public void Name_keys_ignore_case_and_spacing() => Assert.Equal("ella mae", PeopleRules.NameKey("  Ella   MAE "));
+
+    private static Absence ValidAbsence(Action<Absence>? change = null)
+    {
+        var absence = new Absence { PersonId = Guid.NewGuid().ToString(), Date = "2026-12-25", Slot = Mise.Contracts.Plans.V1.MealSlot.Dinner, Note = "At Nan's" };
+        change?.Invoke(absence);
+        return absence;
+    }
+
+    [Fact]
+    public void Absence_notes_are_capped_at_80()
+    {
+        Assert.Empty(PeopleRules.ValidateAbsence(ValidAbsence()));
+        Assert.Empty(PeopleRules.ValidateAbsence(ValidAbsence(a => a.Note = new string('a', 80))));
+        Assert.Equal("Keep the note to 80 characters.", PeopleRules.ValidateAbsence(ValidAbsence(a => a.Note = new string('a', 81)))["note"]);
+    }
+
+    [Fact]
+    public void An_absence_needs_a_person_a_date_and_a_slot()
+    {
+        var errors = PeopleRules.ValidateAbsence(new Absence { PersonId = "nobody", Date = "25/12/2026" });
+        Assert.Equal("That person isn't in the household.", errors["person_id"]);
+        Assert.Equal("Give the date as YYYY-MM-DD.", errors["date"]);
+        Assert.Equal("Choose breakfast, lunch or dinner.", errors["slot"]);
+    }
+
+    [Fact]
+    public void Absence_ranges_are_at_most_62_days()
+    {
+        var start = new DateOnly(2026, 12, 19);
+        Assert.Null(PeopleRules.ValidateRange(start, start));
+        Assert.Null(PeopleRules.ValidateRange(start, start.AddDays(61)));
+        Assert.Equal("Give a range of at most 62 days.", PeopleRules.ValidateRange(start, start.AddDays(62)));
+        Assert.Equal("End the range on or after its start.", PeopleRules.ValidateRange(start, start.AddDays(-1)));
+    }
 }

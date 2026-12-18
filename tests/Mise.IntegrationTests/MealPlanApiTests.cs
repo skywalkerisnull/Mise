@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Mise.IntegrationTests;
 
@@ -67,7 +68,8 @@ public class MealPlanApiTests(MiseFixture fixture)
         Assert.Equal(HttpStatusCode.Forbidden, (await child.DeleteAsync($"/v1/meal-entries/{id}", Ct)).StatusCode);
 
         var voted = await ReadAsync(await child.PostAsJsonAsync($"/v1/meal-entries/{id}:vote", new { }, Ct));
-        Assert.Equal(["Test Child"], voted["voterNames"]!.AsArray().Select(v => v!.GetValue<string>()));
+        var childName = (await ReadAsync(await child.PostAsJsonAsync("/v1/people:claim", new { }, Ct)))["name"]!.GetValue<string>();
+        Assert.Equal([childName], voted["voterNames"]!.AsArray().Select(v => v!.GetValue<string>()));
         Assert.True(voted["votedByMe"]!.GetValue<bool>());
     }
 
@@ -93,7 +95,8 @@ public class MealPlanApiTests(MiseFixture fixture)
         Assert.Equal(1, Votes(otherDay)); // a different day keeps its own vote
 
         var withdrawn = await ReadAsync(await child.PostAsJsonAsync($"/v1/meal-entries/{b}:vote", new { }, Ct));
-        Assert.Equal(["Test Parent"], withdrawn["voterNames"]!.AsArray().Select(v => v!.GetValue<string>()));
+        var parentName = (await ReadAsync(await parent.PostAsJsonAsync("/v1/people:claim", new { }, Ct)))["name"]!.GetValue<string>();
+        Assert.Equal([parentName], withdrawn["voterNames"]!.AsArray().Select(v => v!.GetValue<string>()));
     }
 
     [Fact]
@@ -305,5 +308,52 @@ public class MealPlanApiTests(MiseFixture fixture)
         var body = (await bad.Content.ReadAsStringAsync(Ct)).Replace(" ", "");
         Assert.Contains("\"field\":\"name\"", body);
         Assert.Contains("\"field\":\"portions\"", body);
+    }
+
+    private static List<string> Strings(JsonNode node, string name) =>
+        node[name]?.AsArray().Select(v => v!.GetValue<string>()).ToList() ?? [];
+
+    [Fact]
+    public async Task A_vote_records_who_voted_as_a_person()
+    {
+        var parent = await fixture.ApiClientAsync("parent");
+        var child = await fixture.ApiClientAsync("child", $"Kid{Guid.NewGuid():N}"[..11]);
+        var (saturday, _) = FreshWeek();
+        var id = (await AddAsync(parent, saturday, "MEAL_SLOT_DINNER", await CreateRecipeAsync(parent, "Laksa", 4), status: "MEAL_ENTRY_STATUS_CANDIDATE"))["id"]!.GetValue<string>();
+
+        var voted = await ReadAsync(await child.PostAsJsonAsync($"/v1/meal-entries/{id}:vote", new { }, Ct));
+        var me = await ReadAsync(await child.PostAsJsonAsync("/v1/people:claim", new { }, Ct));
+        var personId = me["id"]!.GetValue<string>();
+        Assert.Equal([personId], Strings(voted, "voterIds"));
+        Assert.Equal([me["name"]!.GetValue<string>()], Strings(voted, "voterNames"));
+
+        var renamed = $"Ren{Guid.NewGuid():N}"[..11];
+        await ReadAsync(await parent.PutAsJsonAsync($"/v1/people/{personId}", new { name = renamed, role = "HOUSEHOLD_ROLE_CHILD", portion = 0.75 }, Ct));
+        var week = await ReadAsync(await parent.GetAsync($"/v1/weeks/{saturday}", Ct));
+        var entry = week["entries"]!.AsArray().Single(e => e!["id"]!.GetValue<string>() == id)!;
+        Assert.Equal([renamed], Strings(entry, "voterNames"));
+        Assert.Equal([personId], Strings(entry, "voterIds"));
+    }
+
+    [Fact]
+    public async Task Earlier_votes_link_when_their_sign_in_is_claimed()
+    {
+        var parent = await fixture.ApiClientAsync("parent");
+        var (saturday, _) = FreshWeek();
+        var id = (await AddAsync(parent, saturday, "MEAL_SLOT_DINNER", await CreateRecipeAsync(parent, "Dal", 4), status: "MEAL_ENTRY_STATUS_CANDIDATE"))["id"]!.GetValue<string>();
+        var subject = $"Old{Guid.NewGuid():N}"[..11];
+        using (var scope = fixture.Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<Mise.Server.Data.MiseDbContext>();
+            db.MealVotes.Add(new Mise.Server.Data.MealVoteEntity { EntryId = Guid.Parse(id), VoterSubject = subject, VoterName = subject, CreatedAt = DateTimeOffset.UtcNow });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var before = (await ReadAsync(await parent.GetAsync($"/v1/weeks/{saturday}", Ct)))["entries"]!.AsArray().Single(e => e!["id"]!.GetValue<string>() == id)!;
+        Assert.Equal([""], Strings(before, "voterIds"));
+
+        var claimed = await ReadAsync(await (await fixture.ApiClientAsync("parent", subject)).PostAsJsonAsync("/v1/people:claim", new { }, Ct));
+        var after = (await ReadAsync(await parent.GetAsync($"/v1/weeks/{saturday}", Ct)))["entries"]!.AsArray().Single(e => e!["id"]!.GetValue<string>() == id)!;
+        Assert.Equal([claimed["id"]!.GetValue<string>()], Strings(after, "voterIds"));
     }
 }
