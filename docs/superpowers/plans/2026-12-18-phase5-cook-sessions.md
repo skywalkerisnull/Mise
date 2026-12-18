@@ -358,7 +358,7 @@ tests/Mise.EndToEndTests/     CookStartJourneyTests, CookModeJourneyTests, CookL
   - State → FINISHED, `finished_at` = now, note trimmed. All of this happens in one transaction behind `BumpAsync`.
   - `today` = `Weeks.Today(clock, configuration)`.
 
-- [ ] **Step 1: Write the failing tests** (`CookSessionFinishApiTests`):
+- [x] **Step 1: Write the failing tests** (`CookSessionFinishApiTests`):
   - `Finishing_a_planned_meal_marks_it_cooked_and_freezes_the_extra`: the entry `cooked`, `GET /v1/freezer-batches` has "{title}" with 4 portions, linked to the recipe and frozen today; the session FINISHED with `frozenBatchId` set.
   - `Finishing_from_a_recipe_freezes_only_when_asked`.
   - `A_child_can_finish_but_not_mark_cooked_or_freeze` (finish {} → 200; with `markCooked` → 403).
@@ -367,12 +367,29 @@ tests/Mise.EndToEndTests/     CookStartJourneyTests, CookModeJourneyTests, CookL
   - `Finishing_after_the_meal_was_deleted_still_finishes` (`mealEntryId` empty).
   - `A_finished_session_frees_its_meal_for_a_new_one`: Start again on the same entry is refused only because it is now cooked, not by the unique index.
   - `The_note_is_kept`.
-- [ ] **Step 2: Run to fail** (`--filter FullyQualifiedName~CookSessionFinish`).
-- [ ] **Step 3: Implement** `FinishCookSession`.
-- [ ] **Step 4: Run to pass**, plus `--filter FullyQualifiedName~MealPlanApi`.
-- [ ] **Step 5: Build, verdicts, commit.** `scripts/test.sh integration`. `git commit -m "Cook sessions: finish marks the meal cooked and freezes the extra, through the :cook code"` (+ trailer).
+- [x] **Step 2: Run to fail** (`--filter FullyQualifiedName~CookSessionFinish`).
+- [x] **Step 3: Implement** `FinishCookSession`.
+- [x] **Step 4: Run to pass**, plus `--filter FullyQualifiedName~MealPlanApi`.
+- [x] **Step 5: Build, verdicts, commit.** `scripts/test.sh integration`. `git commit -m "Cook sessions: finish marks the meal cooked and freezes the extra, through the :cook code"` (+ trailer).
 
 **Notes (Task 4, as built)**
+
+- Red: all 9 `CookSessionFinishApiTests` failed on the base's UNIMPLEMENTED; green with the same filter plus
+  `MealPlanApi` and the other `CookSession*` classes (diagnostic `dotnet test`, not a verdict).
+- `FinishCookSession` goes through the same `ChangeAsync` as Task 3's handlers, so finishing also joins the caller
+  (Call 5) and a refused finish never moves the version. Field checks (`freeze_portions` 0–100, the trimmed `note`
+  at most 500) come first, then the parent check, then the transaction: a child's refused finish leaves the session
+  active.
+- The parent check is on the request, not the session: `mark_cooked` or `freeze_portions > 0` from a child is
+  PERMISSION_DENIED (403) even on a recipe-only session where `mark_cooked` would be ignored.
+- `mark_cooked` uses `MealCooking.MarkCookedAsync` only while the entry is still PLANNED. An entry that has since
+  become a candidate or been skipped is treated like a deleted one: no mark, and `freeze_portions` still freezes
+  through `FreezeAsync`. An entry already cooked from the plan sets `marked_cooked` and freezes nothing more.
+- Batches are frozen on `Weeks.Today` (household zone), named after the recipe's current title and linked to it,
+  for both paths.
+- Extra test beyond the plan: `Finish_checks_the_portions_and_the_note` (field errors, the session stays active).
+  `Nothing_changes_a_finished_session` also covers complete, pause, join and a second finish.
+- `dotnet build Mise.slnx`: 0 warnings, 0 errors. No proto changed, so `buf` was not re-run.
 
 ---
 

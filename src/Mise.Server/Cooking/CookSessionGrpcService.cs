@@ -14,13 +14,15 @@ namespace Mise.Server.Cooking;
 
 /// <summary>
 /// Hand-written handlers behind the generated <c>CookSessionService</c> base. Any member may start, join and act on
-/// a session (acting on one joins you); marking the meal cooked and freezing on finish are re-checked as parent-only (Task 4).
+/// a session (acting on one joins you); marking the meal cooked and freezing on finish are re-checked as parent-only.
 /// </summary>
 [Authorize(Policy = MisePolicies.Member)]
 public sealed class CookSessionGrpcService(MiseDbContext db, CookSessionStore store, PersonDirectory people, MealServings servings,
-    TimeProvider clock) : CookSessionService.CookSessionServiceBase
+    MealCooking cooking, IConfiguration configuration, TimeProvider clock) : CookSessionService.CookSessionServiceBase
 {
     private const int MaxCooks = 20;
+    private const int MaxFreezePortions = 100;
+    private const int MaxNote = 500;
     private const int MaxTimerLabel = 40;
     private const int MaxTimerMinutes = 1440;
     private const string ActiveEntryIndex = "ux_cook_sessions_active_entry";
@@ -270,6 +272,49 @@ public sealed class CookSessionGrpcService(MiseDbContext db, CookSessionStore st
             Session = await ChangeAsync(request.SessionId, context, async (id, _, _, ct) =>
                 CookTimers.Stop(await TimerAsync(id, request.TimerId, ct))),
         };
+
+    public override async Task<FinishCookSessionResponse> FinishCookSession(FinishCookSessionRequest request, ServerCallContext context)
+    {
+        var note = request.Note.Trim();
+        var errors = new Dictionary<string, string>();
+        if (request.FreezePortions is < 0 or > MaxFreezePortions) errors["freeze_portions"] = $"Freeze between 0 and {MaxFreezePortions} portions.";
+        if (note.Length > MaxNote) errors["note"] = $"Keep the note under {MaxNote} characters.";
+        if (errors.Count > 0) throw RpcErrors.Invalid(errors);
+
+        // Any member may finish; marking the meal cooked and freezing are a parent's, whatever the page showed.
+        if ((request.MarkCooked || request.FreezePortions > 0) && !context.GetHttpContext().User.HasClaim(MiseRoles.ClaimType, MiseRoles.Parent))
+            throw RpcErrors.PermissionDenied("Ask a parent to mark it cooked.");
+
+        return new()
+        {
+            Session = await ChangeAsync(request.Id, context, async (id, _, _, ct) =>
+            {
+                var session = await db.CookSessions.FirstAsync(s => s.Id == id, ct);
+                var entry = session.MealEntryId is { } entryId
+                    ? await db.MealEntries.Include(m => m.Recipe).FirstOrDefaultAsync(m => m.Id == entryId, ct)
+                    : null;
+                var today = Weeks.Today(clock, configuration);
+
+                FreezerBatchEntity? batch = null;
+                if (request.MarkCooked && entry is { Status: (short)MealEntryStatus.Planned })
+                {
+                    // The same code as CookMealEntry. A meal the plan already marked cooked is left alone: nothing more frozen.
+                    batch = await cooking.MarkCookedAsync(entry, request.FreezePortions, today, ct);
+                    session.MarkedCooked = true;
+                }
+                else if (request.FreezePortions > 0)
+                {
+                    var title = await db.Recipes.Where(r => r.Id == session.RecipeId).Select(r => r.Title).FirstAsync(ct);
+                    batch = await cooking.FreezeAsync(title, session.RecipeId, request.FreezePortions, today, ct);
+                }
+
+                session.FrozenBatchId = batch?.Id;
+                session.State = CookSessionEntity.Finished;
+                session.FinishedAt = clock.GetUtcNow();
+                session.Note = note;
+            }),
+        };
+    }
 
     /// <summary>
     /// One change to a session, in one transaction: bump the version (taking the row lock that serialises cooks and
