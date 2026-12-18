@@ -90,7 +90,7 @@ tests/Mise.EndToEndTests/ShellJourneyTests.cs, LayoutSweepTests.cs (+ selector u
 **Interfaces:**
 - Produces: CSS classes later tasks use (all of `mise.css` plus the additions below); `RepoPaths.Root` test helper (`tests/Mise.UnitTests/Design/RepoPaths.cs`: walks up from `AppContext.BaseDirectory` to the folder holding `Mise.slnx`).
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 `StylesheetTests` (unit):
 ```csharp
@@ -125,12 +125,12 @@ public void Token_pairs_meet_contrast_in_both_themes(string theme)
 // GET /css/mise.css → 200; body contains "url(\"../fonts/rubik-latin-wght-normal.woff2\")"; no "googleapis", no "gstatic".
 ```
 
-- [ ] **Step 2: Run them to see them fail**
+- [x] **Step 2: Run them to see them fail**
 
 Run: `dotnet test tests/Mise.UnitTests --filter "FullyQualifiedName~StylesheetTests"` and `dotnet test tests/Mise.IntegrationTests --filter "FullyQualifiedName~StaticAssetsTests"`
 Expected: FAIL (file not found / 404).
 
-- [ ] **Step 3: Fetch the font**
+- [x] **Step 3: Fetch the font**
 
 ```bash
 mkdir -p src/Mise.Server/wwwroot/fonts
@@ -140,7 +140,7 @@ head -c4 src/Mise.Server/wwwroot/fonts/rubik-latin-wght-normal.woff2   # must pr
 ```
 If jsDelivr is unreachable, `npm pack @fontsource-variable/rubik` in the scratchpad and copy the same two files out.
 
-- [ ] **Step 4: Move and fix the stylesheet**
+- [x] **Step 4: Move and fix the stylesheet**
 
 `git mv docs/design/mise.css src/Mise.Server/wwwroot/css/mise.css`, then edit it:
 - `@font-face { font-family: "Rubik"; src: url("../fonts/rubik-latin-wght-normal.woff2") format("woff2"); font-weight: 300 900; font-style: normal; font-display: swap; }` at the top.
@@ -168,21 +168,27 @@ If jsDelivr is unreachable, `npm pack @fontsource-variable/rubik` in the scratch
 - **Overlays** (for Task 5): `dialog.sheet-dialog`, `dialog.drawer-dialog`, `dialog.dialog-modal` reset (`padding: 0; border: 0; background: transparent; color: inherit; max-width: none;`), `::backdrop { background: var(--scrim); }`; sheet-dialog pinned to the bottom (`margin: auto 0 0; width: 100%;` max-width 40rem centred at ≥ 64rem), drawer-dialog pinned right (`margin: 0 0 0 auto; height: 100dvh; width: min(460px, 100vw)`; its `.drawer` becomes `position: static; height: 100%`), dialog-modal centred with `width: min(32rem, calc(100vw - 32px))`.
 - Update the header comment: "Canonical copy. Theme: class "mise" on the root with data-theme auto | light | dark."
 
-- [ ] **Step 5: Load it**
+- [x] **Step 5: Load it**
 
 In `App.razor`, add `<link rel="preload" href="fonts/rubik-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />` and `<link rel="stylesheet" href="css/mise.css" />` **after** `site.css` (both old sheets stay until Task 9; mise.css rules are scoped to `.mise`, so nothing changes visually until Task 2 puts the class on `<html>`).
 
-- [ ] **Step 6: Run the tests and the build**
+- [x] **Step 6: Run the tests and the build**
 
 Run: `dotnet build Mise.slnx` → 0 warnings, 0 errors. Rerun both filters from Step 2 → PASS. If a contrast pair fails, change that token value in `mise.css` (and record the old → new value in the commit message).
 
-- [ ] **Step 7: Verdicts and commit**
+- [x] **Step 7: Verdicts and commit**
 
 Run `scripts/test.sh unit` and `scripts/test.sh integration`; record each VERDICT block (launch id, `meridian.git.sut-sha`) or "no verdict".
 ```bash
 git add -A src/Mise.Server/wwwroot src/Mise.Server/Web/Components/App.razor docs/design tests/Mise.UnitTests/Design tests/Mise.IntegrationTests/StaticAssetsTests.cs
 git commit -m "Design system: mise.css with review fixes, auto theme and app shell; self-hosted Rubik" -m "<trailer lines>"
 ```
+
+**Builder notes (Task 1, done):**
+- Tile icon: `.mise:not([data-theme="dark"]):not([data-theme="auto"]) .tile__icon` instead of `.mise[data-theme="light"] .tile__icon`, so a `.mise` root with no `data-theme` (style guide, renders) keeps the light rule as before; plus the `prefers-color-scheme: light` auto rule as planned.
+- Added `color-scheme: light` on `.mise` and `color-scheme: dark` in the dark and auto-dark blocks (form controls and scrollbars follow the theme). The auto test compares custom properties only.
+- Step 5's "nothing changes visually" is not quite true: mise.css component classes are global, and `card`, `check`, `chip`, `empty`, `field`, `meta`, `method`, `muted`, `search` are already used by current pages, so they pick up mise.css rules now (mise.css loads after site.css). Its tokens are scoped to `.mise`, so outside it `var(--surface)` and friends are undefined: e.g. `.card` loses its background, `.check` becomes a 28 px box, `.chip` loses its 44 px height. The plan already mixes old and new styles from Task 2 until Task 9 restyles every page; run the e2e tier no later than Task 6 to catch any interaction this causes.
+- Contrast: every listed pair already met 4.5:1 in both themes; no token values changed.
 
 ---
 
