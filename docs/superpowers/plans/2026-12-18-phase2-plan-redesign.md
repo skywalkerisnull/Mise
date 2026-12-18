@@ -516,7 +516,7 @@ Run them with all of the plan integration tests: PASS.
   - Takeaway: `h2` "Our places" with rows (sub `Ordered`), each radio carrying `data-note` with the usual order. A parent link "New place" to `/takeaway/new`. `TextField` "Note (optional)" `#t-note name=note`, pre-filled with the picked place's usual order (`pick` given) or empty. When no places exist: `EmptyState` "No takeaway places yet" + "Add a place" link.
   - Submit row: primary `Button Lg Block name=mode value=plan` with `MealText.PlanButton`, and secondary `Button Lg Block name=mode value=vote` "Add as an option to vote on".
 
-- [ ] **Step 1: Failing unit tests**
+- [x] **Step 1: Failing unit tests**
 ```csharp
 // MealTextTests
 [Fact] Recipe_detail_counts_leftovers_and_extra(); // serves 6 + leftovers[{2026-12-21,4}] → "Recipe · serves 6 + 4 for Monday"; serves 5 extra 4 → "Recipe · serves 5, 4 extra to freeze"
@@ -526,8 +526,8 @@ Run them with all of the plan integration tests: PASS.
 // UiControlComponentTests
 [Fact] InputStepper_is_a_labelled_number_input_with_step_buttons(); // input[type=number][name=servings][min=1][max=100]; two button[type=button][data-step] with aria-labels; label[for=id]
 ```
-- [ ] **Step 2: Implement** `MealText`, `InputStepper`, `KindPicker`, `AddMealPanel`, `PlanAdd`, the endpoints and the CSS. Add the step-button handler to `panel.js` as the Task 5 contract describes.
-- [ ] **Step 3: E2E helpers and journeys** (`PlanUi` is static, with `fixture.BaseUrl` passed in):
+- [x] **Step 2: Implement** `MealText`, `InputStepper`, `KindPicker`, `AddMealPanel`, `PlanAdd`, the endpoints and the CSS. Add the step-button handler to `panel.js` as the Task 5 contract describes.
+- [x] **Step 3: E2E helpers and journeys** (`PlanUi` is static, with `fixture.BaseUrl` passed in):
 ```csharp
 public static class PlanUi
 {
@@ -542,8 +542,18 @@ public static class PlanUi
 [Fact] The_kids_vote_between_two_takeaway_places();                    // parent adds two places as options (mode=vote) for Friday; child-… votes for one; parent sees "1 vote" on it
 [Fact] Switching_kind_keeps_the_day_and_slot();                         // JS on: Cook → Takeaway via the picker: the panel still says "Friday dinner", dialog stays open
 ```
-- [ ] **Step 4: Run** the unit filter and `dotnet test tests/Mise.EndToEndTests --filter "FullyQualifiedName~AddMealJourneyTests|FullyQualifiedName~PlanJourneyTests|FullyQualifiedName~KitchenJourneyTests"`: PASS (the old plan page still works). Add `"/plan/{week}/add?date={today}&slot=3"` to `LayoutSweepTests.Pages` (substituting `{week}` and `{today}` as it already does `{id}`): PASS.
-- [ ] **Step 5: Build, verdicts, commit**: `scripts/test.sh unit` and `scripts/test.sh e2e`. `git commit -m "Add-meal panel: cook, freezer, leftovers and takeaway"` (+ trailer).
+- [x] **Step 4: Run** the unit filter and `dotnet test tests/Mise.EndToEndTests --filter "FullyQualifiedName~AddMealJourneyTests|FullyQualifiedName~PlanJourneyTests|FullyQualifiedName~KitchenJourneyTests"`: PASS (the old plan page still works). Add `"/plan/{week}/add?date={today}&slot=3"` to `LayoutSweepTests.Pages` (substituting `{week}` and `{today}` as it already does `{id}`): PASS.
+- [x] **Step 5: Build, verdicts, commit**: `scripts/test.sh unit` and `scripts/test.sh e2e`. `git commit -m "Add-meal panel: cook, freezer, leftovers and takeaway"` (+ trailer).
+
+**Notes (Task 6, as built):**
+- The pure part lives in `PlanView.cs` as `AddMealChoices` (kind from `kind=`/`pick`, `Apply(pick, entry)`, rows for each kind, the leftovers fridge window and "Can't use these") and `AddMealModel` (title, URLs, `LoadAsync`), unit-tested in `Web/AddMealChoicesTests.cs`; the panel markup in `Ui/AddMealPanelTests.cs`. Both are beyond the plan's test list.
+- The plan page body moved to `Plan/WeekPlan.razor` so `/plan` and `/plan/{week}/add` share it (Task 7 replaces it with `PlanBody`). `/plan` now has `#panel-host`.
+- Choice rows are `label.row` around an `sr-only` radio (`:has(input:checked)` draws the selected outline). The recipe search is its own `form#add-search` (GET), joined by `form="add-search"`, so no antiforgery token lands in a URL; its htmx target is `#meal-choices` (an id starting `#add…` trips the raw-colour check). Leftovers rows default to the latest usable source. `panel.js` also updates the "Plan …" button, the takeaway note, the servings placeholder (the recipe's own) and the leftovers line when a row is chosen.
+- The panel form posts `kind`; that is how `/plan/{week}/entries` tells a panel post from the legacy `meal` post. A refused panel post (nothing chosen: "Choose what to plan first.", or an API refusal) redirects back to the panel with the typed values and `error`. Under htmx the old `DayActionAsync` path is unchanged.
+- `DayCard` (until Task 7) uses `MealText` for the kind magnet and shows `MealText.Detail` for non-recipe kinds, so a takeaway night reads "Takeaway · Two large, one garlic bread".
+- Fixed a Task 5 bug: opening a page-rendered panel (`/takeaway/new` with JS on) closed it to reopen it as modal, and the queued `close` event then removed it. `panel.js` now marks the reopen.
+- `Leftovers_raise_the_source_servings_on_the_shopping_list` expects "1 kg", not "1000 g": the quantity formatter converts. Added `Nothing_chosen_is_explained_without_javascript`.
+- `dotnet build Mise.slnx`: 0 warnings, 0 errors; no proto change. `scripts/test.sh unit` (launch 4368376060296020549) and `scripts/test.sh e2e` (launch 4601803433277627760), `meridian.git.sut-sha` a56bf2df…: both `RESULT: NO VERDICT` (no Meridian project `mise` for the key), so there is no verdict for this task.
 
 ---
 
