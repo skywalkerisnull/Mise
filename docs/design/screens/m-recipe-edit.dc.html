@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Edit recipe with step timer sheet, phone, light</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/ceb64dcb26fcf12dba790ee05c733c3a">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mise m-screen" data-theme="light" style="min-height:2045px">
+<header class="m-header">
+  <a href="m-recipe.dc.html" class="btn-icon" aria-label="Close without saving"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
+  <h1 class="t-h3">Edit recipe</h1>
+  <button class="btn btn--primary btn--sm" style="min-height:44px">Save</button>
+</header>
+<main class="m-content">
+  <div class="field"><label class="field__label" for="title">Title</label><input id="title" class="input" value="Spaghetti bolognese"></div>
+  <div class="field"><label class="field__label" for="src">Source link</label><input id="src" class="input" type="url" value="https://blog.skywalker.net.au/spaghetti-bolognese/"><span class="field__hint">Optional. Where the recipe came from.</span></div>
+  <div style="display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:12px">
+    <div class="field"><label class="field__label" for="serves">Serves</label><input id="serves" class="input" inputmode="numeric" value="4"></div>
+    <div class="field"><label class="field__label" for="time">Total time</label><input id="time" class="input" value="1 h 20 min"></div>
+  </div>
+  <fieldset class="field" style="border:none;margin:0;padding:0"><legend class="field__label" style="padding:0;margin-bottom:6px">Tags</legend><div style="display:flex;flex-wrap:wrap;gap:8px"><button class="chip chip--selected" aria-pressed="true" style="border:none;font-family:inherit;min-height:44px;padding:0 14px">dinner</button><button class="chip chip--selected" aria-pressed="true" style="border:none;font-family:inherit;min-height:44px;padding:0 14px">kids love</button><button class="chip chip--selected" aria-pressed="true" style="border:none;font-family:inherit;min-height:44px;padding:0 14px">freezer friendly</button><button class="chip" aria-pressed="false" style="border:none;font-family:inherit;min-height:44px;padding:0 14px">quick</button><button class="chip" aria-pressed="false" style="border:none;font-family:inherit;min-height:44px;padding:0 14px">vegetarian</button><button class="chip chip--outline" style="font-family:inherit;min-height:44px;padding:0 14px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add tag</button></div></fieldset>
+  <div class="field"><label class="field__label" for="ings">Ingredients</label><span class="field__hint" id="ings-hint">One per line. Quantities first, like “500 g beef mince”.</span>
+    <textarea id="ings" class="textarea" aria-describedby="ings-hint" style="min-height:150px;white-space:pre-wrap">500 g beef mince
+1 brown onion
+2 carrots
+2 celery sticks
+2 garlic cloves
+2 tbsp olive oil
+700 g passata
+1 tbsp tomato paste
+1 cup beef stock
+400 g spaghetti
+parmesan to serve</textarea></div>
+  <div class="card" style="gap:4px;padding:14px 16px">
+    <span class="t-label">Read as 11 ingredients</span>
+    <div class="ing" style="padding:6px 0;font-size:14px"><span class="ing__qty">500 g</span><span>beef mince</span></div><div class="ing" style="padding:6px 0;font-size:14px"><span class="ing__qty">1</span><span>brown onion</span></div><div class="ing" style="padding:6px 0;font-size:14px"><span class="ing__qty">2</span><span>carrots</span></div><div class="ing" style="padding:6px 0;font-size:14px"><span class="ing__qty">2</span><span>celery sticks</span></div>
+    <span class="t-small muted" style="padding-top:6px">and 7 more</span>
+  </div>
+  <section aria-labelledby="steps" style="display:flex;flex-direction:column;gap:8px">
+    <div style="display:flex;align-items:baseline;justify-content:space-between"><h2 class="t-h2" id="steps">Steps</h2><span class="t-small muted">Tap a timer to change it</span></div>
+    <ol class="list" style="list-style:none;margin:0;padding:0"><li class="row"><span class="method__num">1</span><span class="row__body"><span style="font-size:14px">Dice the onion, carrots and celery.</span></span><button aria-label="Step 1 timer: none" style="background:none;border:none;padding:0;min-height:44px;font-family:inherit;color:inherit;display:flex;align-items:center"><span class="rule" style="background:transparent;border:1.5px dashed var(--border);color:var(--muted)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>Add timer</span></button></li><li class="row"><span class="method__num">2</span><span class="row__body"><span style="font-size:14px">Crush the garlic.</span></span><button aria-label="Step 2 timer: none" style="background:none;border:none;padding:0;min-height:44px;font-family:inherit;color:inherit;display:flex;align-items:center"><span class="rule" style="background:transparent;border:1.5px dashed var(--border);color:var(--muted)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>Add timer</span></button></li><li class="row"><span class="method__num">3</span><span class="row__body"><span style="font-size:14px">Heat the oil and soften the vegetables.</span></span><button aria-label="Step 3 timer: 8 min" style="background:none;border:none;padding:0;min-height:44px;font-family:inherit;color:inherit;display:flex;align-items:center"><span class="rule"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>8 min</span></button></li><li class="row"><span class="method__num">4</span><span class="row__body"><span style="font-size:14px">Add the mince and cook until browned, breaking it up.</span></span><button aria-label="Step 4 timer: 8 min" style="background:none;border:none;padding:0;min-height:44px;font-family:inherit;color:inherit;display:flex;align-items:center"><span class="rule"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>8 min</span></button></li><li class="row"><span class="method__num">5</span><span class="row__body"><span style="font-size:14px">Stir in tomato paste, passata and stock.</span></span><button aria-label="Step 5 timer: none" style="background:none;border:none;padding:0;min-height:44px;font-family:inherit;color:inherit;display:flex;align-items:center"><span class="rule" style="background:transparent;border:1.5px dashed var(--border);color:var(--muted)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>Add timer</span></button></li><li class="row" style="border:2px solid var(--outline);background:var(--card)"><span class="method__num">6</span><span class="row__body"><span style="font-size:14px">Simmer, lid ajar, stirring now and then.</span></span><button aria-label="Step 6 timer: 45 min" style="background:none;border:none;padding:0;min-height:44px;font-family:inherit;color:inherit;display:flex;align-items:center"><span class="rule"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>45 min</span></button></li><li class="row"><span class="method__num">7</span><span class="row__body"><span style="font-size:14px">Cook the spaghetti.</span></span><button aria-label="Step 7 timer: 10 min" style="background:none;border:none;padding:0;min-height:44px;font-family:inherit;color:inherit;display:flex;align-items:center"><span class="rule"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>10 min</span></button></li><li class="row"><span class="method__num">8</span><span class="row__body"><span style="font-size:14px">Grate the parmesan.</span></span><button aria-label="Step 8 timer: none" style="background:none;border:none;padding:0;min-height:44px;font-family:inherit;color:inherit;display:flex;align-items:center"><span class="rule" style="background:transparent;border:1.5px dashed var(--border);color:var(--muted)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>Add timer</span></button></li><li class="row"><span class="method__num">9</span><span class="row__body"><span style="font-size:14px">Serve the sauce over the spaghetti.</span></span><button aria-label="Step 9 timer: none" style="background:none;border:none;padding:0;min-height:44px;font-family:inherit;color:inherit;display:flex;align-items:center"><span class="rule" style="background:transparent;border:1.5px dashed var(--border);color:var(--muted)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>Add timer</span></button></li></ol>
+    <button class="btn btn--ghost btn--block"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add a step</button>
+  </section>
+  <div style="height:340px" aria-hidden="true"></div>
+</main>
+<div class="scrim" aria-hidden="true"></div>
+<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" style="position:absolute;left:0;right:0;bottom:0">
+  <span class="sheet__handle" aria-hidden="true"></span>
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+    <div style="display:flex;flex-direction:column;gap:2px"><h2 class="t-h2" id="sheet-title">Step 6 timer</h2><span class="t-small muted">Simmer, lid ajar, stirring now and then.</span></div>
+    <button class="btn-icon" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="segmented" role="radiogroup" aria-label="Timer rule">
+    <button role="radio" aria-checked="false" style="font-size:14px;min-height:44px">None</button>
+    <button role="radio" aria-checked="true" style="font-size:14px;min-height:44px">Fixed</button>
+    <button role="radio" aria-checked="false" style="font-size:14px;min-height:44px">Per kg</button>
+    <button role="radio" aria-checked="false" style="font-size:13px;min-height:44px;white-space:nowrap">Roast guide</button>
+  </div>
+  <div class="field" role="group" aria-labelledby="mins"><span class="field__label" id="mins">Minutes</span>
+    <div style="display:flex;align-items:center;gap:12px"><div class="stepper"><button class="btn-icon" aria-label="Fewer minutes"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button><span class="stepper__value" aria-live="polite">45</span><button class="btn-icon" aria-label="More minutes"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div><span class="t-small muted">min</span></div>
+    <span class="field__hint">A 45 min timer starts when the cook reaches this step.</span></div>
+  <button class="btn btn--primary btn--lg btn--block">Set timer</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":2045}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

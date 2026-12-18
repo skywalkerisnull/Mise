@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Add dinner drawer, desktop</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/ceb64dcb26fcf12dba790ee05c733c3a">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mise d-app" data-theme="light">
+  <aside class="sidebar">
+    <a href="d-plan.dc.html" class="wordmark">mise</a>
+    <nav class="nav" aria-label="Main">
+      <a href="d-plan.dc.html" class="nav-item nav-item--active" aria-current="page" style="color:var(--btn-ink)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Plan</a>
+      <a href="d-recipes.dc.html" class="nav-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></svg>Recipes</a>
+      <a href="d-whatcanwemake.dc.html" class="nav-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>What can we make</a>
+      <a href="d-cook.dc.html" class="nav-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 3 3 5 1-2 1-6 1-9z"/></svg>Cook</a>
+      <a href="d-shopping.dc.html" class="nav-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2l2 12h12l2-8H6"/><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/></svg>Shopping<span class="count">23</span></a>
+      <a href="d-pantry.dc.html" class="nav-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V8l8-5 8 5v13zM9 21v-6h6v6"/></svg>Pantry</a>
+      <a href="d-freezer.dc.html" class="nav-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/></svg>Freezer</a>
+      <a href="d-takeaway.dc.html" class="nav-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8zM9 8V6a3 3 0 0 1 6 0v2"/></svg>Takeaway places</a>
+      <a href="d-people.dc.html" class="nav-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/></svg>People</a>
+      <a href="d-roast-guides.dc.html" class="nav-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>Roast guides</a>
+    </nav>
+    <div style="margin-top:auto;display:flex;flex-direction:column;gap:10px">
+      <div class="segmented" role="radiogroup" aria-label="Theme"><button type="button" role="radio" aria-checked="true">Auto</button><button type="button" role="radio" aria-checked="false">Light</button><button type="button" role="radio" aria-checked="false">Dark</button></div>
+      <span class="t-small muted" style="padding:0 12px"><a href="d-settings.dc.html">Mum</a> · <a href="#" style="font-weight:700">Sign out</a></span>
+    </div>
+  </aside>
+  <main class="d-main" style="padding:22px 20px" aria-hidden="true">
+    <div class="toolbar">
+      <h1 class="t-h1">19 – 25 December</h1>
+      <a href="#" class="btn-icon" aria-label="Previous week"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></a>
+      <a href="d-plan.dc.html" class="btn btn--sm btn--ghost" aria-current="date" style="min-height:44px">This week</a>
+      <a href="#" class="btn-icon" aria-label="Next week"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+      <a href="d-shopping.dc.html" class="btn btn--secondary"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2l2 12h12l2-8H6"/><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/></svg>Shopping list<span class="count">23</span></a>
+    </div>
+    <div class="board" role="grid" aria-label="Meals for 19 to 25 December" style="flex:1">
+      <span></span>
+      <div class="board__day board__day--today"><span>Sat, today</span><b>19</b></div>
+      <div class="board__day"><span>Sun</span><b>20</b></div>
+      <div class="board__day"><span>Mon</span><b>21</b></div>
+      <div class="board__day"><span>Tue</span><b>22</b></div>
+      <div class="board__day"><span>Wed</span><b>23</b></div>
+      <div class="board__day"><span>Thu</span><b>24</b></div>
+      <div class="board__day"><span>Fri</span><b>25</b></div>
+      <span class="board__rowlabel">Breakfast</span>
+      <div class="board__cell board__cell--empty"></div>
+      <div class="board__cell"><span class="mag mag--sm k-recipe"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-6zM2 10h20"/></svg></span><span class="board__title" style="font-size:14px">Pancakes</span></div>
+      <div class="board__cell board__cell--empty"></div>
+      <div class="board__cell board__cell--empty"></div>
+      <div class="board__cell board__cell--empty"></div>
+      <div class="board__cell board__cell--empty"></div>
+      <div class="board__cell board__cell--empty"></div>
+      <span class="board__rowlabel">Lunch</span>
+      <div class="board__cell board__cell--empty"></div>
+      <div class="board__cell board__cell--empty"></div>
+      <div class="board__cell board__cell--empty"></div>
+      <div class="board__cell"><span class="mag mag--sm k-recipe"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-6zM2 10h20"/></svg></span><span class="board__title" style="font-size:14px">Zucchini slice</span></div>
+      <div class="board__cell board__cell--empty"></div>
+      <div class="board__cell board__cell--empty"></div>
+      <div class="board__cell board__cell--empty"></div>
+      <span class="board__rowlabel" style="align-items:flex-start;padding-top:12px">Dinner</span>
+      <div class="board__cell board__cell--tonight">
+        <span class="mag mag--sm k-takeaway"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8zM9 8V6a3 3 0 0 1 6 0v2"/></svg></span>
+        <span class="board__title">Pizza from Rosso's</span>
+        <span class="board__sub">Takeaway · two large, one garlic bread</span>
+        <a href="#" class="btn btn--sm btn--primary" style="color:var(--btn-ink);margin-top:4px;padding:0 6px">Open menu</a>
+      </div>
+      <div class="board__cell">
+        <span class="mag mag--sm k-recipe"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-6zM2 10h20"/></svg></span>
+        <span class="board__title">Rolled rib eye roast</span>
+        <span class="board__sub">Recipe · serves 6 + 4 for Monday</span>
+        <a href="d-start-cooking.dc.html" class="btn btn--sm btn--secondary" style="margin-top:4px;padding:0 6px;text-align:center">Start cooking</a>
+      </div>
+      <div class="board__cell">
+        <span class="mag mag--sm k-leftovers"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h16v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9zM3 6h18v3H3z"/></svg></span>
+        <span class="board__title">Rib eye rolls</span>
+        <span class="board__sub">Leftovers from Sunday</span>
+      </div>
+      <div class="board__cell">
+        <span class="mag mag--sm k-recipe"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-6zM2 10h20"/></svg></span>
+        <span class="board__title">Spaghetti bolognese</span>
+        <span class="board__sub">Recipe · serves 5, 4 extra to freeze</span>
+        
+      </div>
+      <div class="board__cell">
+        <span class="mag mag--sm k-freezer"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/></svg></span>
+        <span class="board__title">Beef and barley soup</span>
+        <span class="board__sub">Freezer · frozen 3 Oct, 5 left</span>
+      </div>
+      <div class="board__cell" style="background:transparent;border:2px dashed var(--ink)">
+        <span style="display:flex;align-items:center;gap:6px" class="board__title"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 12l2 2 4-4M4 5h16v14H4z"/></svg>Vote</span>
+        <button type="button" class="vote-btn" aria-pressed="false" style="flex:none;font-size:13px;padding:4px">Chicken tacos<small>Ella, Sam</small></button>
+        <button type="button" class="vote-btn vote-btn--mine" aria-pressed="true" style="flex:none;font-size:13px;padding:4px">Zucchini fritters<small>Mum (you)</small></button>
+      </div>
+      <div class="board__cell board__cell--empty" style="align-items:center;justify-content:center">
+        <a href="d-add.dc.html" class="btn btn--sm btn--ghost" style="padding:0 8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add dinner</a>
+      </div>
+    </div>
+  </main>
+  <aside class="d-aside" aria-labelledby="shelf-title" style="width:300px">
+    <h2 id="shelf-title" class="t-h2">Add to the week</h2>
+    <div class="search">
+      <label for="shelf-q" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Search recipes, places and the freezer</label>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      <input id="shelf-q" class="input" placeholder="Recipes, places, freezer">
+    </div>
+    <p class="t-small muted">Drag onto a day, or press + to choose the day.</p>
+    <section class="list" aria-labelledby="s-soon">
+      <h3 id="s-soon" class="section-title">Use soon</h3>
+      <div class="row"><svg class="grip" width="10" height="16" viewBox="0 0 12 18" fill="currentColor" aria-hidden="true"><circle cx="3" cy="3" r="1.5"/><circle cx="9" cy="3" r="1.5"/><circle cx="3" cy="9" r="1.5"/><circle cx="9" cy="9" r="1.5"/><circle cx="3" cy="15" r="1.5"/><circle cx="9" cy="15" r="1.5"/></svg><span class="mag mag--sm k-freezer"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/></svg></span><span class="row__body"><span class="row__title" style="font-size:14px">Chicken korma</span><span class="row__sub" style="font-size:12px">3 portions · 4 months old</span></span><button type="button" class="btn-icon btn-icon--sm" aria-label="Add Chicken korma to a day"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+      <div class="row"><svg class="grip" width="10" height="16" viewBox="0 0 12 18" fill="currentColor" aria-hidden="true"><circle cx="3" cy="3" r="1.5"/><circle cx="9" cy="3" r="1.5"/><circle cx="3" cy="9" r="1.5"/><circle cx="9" cy="9" r="1.5"/><circle cx="3" cy="15" r="1.5"/><circle cx="9" cy="15" r="1.5"/></svg><span class="mag mag--sm k-leftovers"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h16v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9zM3 6h18v3H3z"/></svg></span><span class="row__body"><span class="row__title" style="font-size:14px">Bolognese leftovers</span><span class="row__sub" style="font-size:12px">From Tuesday · until Friday</span></span><button type="button" class="btn-icon btn-icon--sm" aria-label="Add Bolognese leftovers to a day"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+    </section>
+    <section class="list" aria-labelledby="s-garden">
+      <h3 id="s-garden" class="section-title">From the garden: zucchini</h3>
+      <div class="row"><svg class="grip" width="10" height="16" viewBox="0 0 12 18" fill="currentColor" aria-hidden="true"><circle cx="3" cy="3" r="1.5"/><circle cx="9" cy="3" r="1.5"/><circle cx="3" cy="9" r="1.5"/><circle cx="9" cy="9" r="1.5"/><circle cx="3" cy="15" r="1.5"/><circle cx="9" cy="15" r="1.5"/></svg><span class="mag mag--sm k-recipe"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-6zM2 10h20"/></svg></span><span class="row__body"><span class="row__title" style="font-size:14px">Zucchini fritters</span><span class="row__sub" style="font-size:12px">Missing 1 ingredient</span></span><button type="button" class="btn-icon btn-icon--sm" aria-label="Add Zucchini fritters to a day"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+      <div class="row"><svg class="grip" width="10" height="16" viewBox="0 0 12 18" fill="currentColor" aria-hidden="true"><circle cx="3" cy="3" r="1.5"/><circle cx="9" cy="3" r="1.5"/><circle cx="3" cy="9" r="1.5"/><circle cx="9" cy="9" r="1.5"/><circle cx="3" cy="15" r="1.5"/><circle cx="9" cy="15" r="1.5"/></svg><span class="mag mag--sm k-recipe"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-6zM2 10h20"/></svg></span><span class="row__body"><span class="row__title" style="font-size:14px">Zucchini slice</span><span class="row__sub" style="font-size:12px">Have everything</span></span><button type="button" class="btn-icon btn-icon--sm" aria-label="Add Zucchini slice to a day"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+    </section>
+    <section class="list" aria-labelledby="s-take">
+      <h3 id="s-take" class="section-title">Our takeaway places</h3>
+      <div class="row"><svg class="grip" width="10" height="16" viewBox="0 0 12 18" fill="currentColor" aria-hidden="true"><circle cx="3" cy="3" r="1.5"/><circle cx="9" cy="3" r="1.5"/><circle cx="3" cy="9" r="1.5"/><circle cx="9" cy="9" r="1.5"/><circle cx="3" cy="15" r="1.5"/><circle cx="9" cy="15" r="1.5"/></svg><span class="mag mag--sm k-takeaway"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8zM9 8V6a3 3 0 0 1 6 0v2"/></svg></span><span class="row__body"><span class="row__title" style="font-size:14px">Thai Orchid</span><span class="row__sub" style="font-size:12px">Ordered 4 times</span></span><button type="button" class="btn-icon btn-icon--sm" aria-label="Add Thai Orchid to a day"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+      <div class="row"><svg class="grip" width="10" height="16" viewBox="0 0 12 18" fill="currentColor" aria-hidden="true"><circle cx="3" cy="3" r="1.5"/><circle cx="9" cy="3" r="1.5"/><circle cx="3" cy="9" r="1.5"/><circle cx="9" cy="9" r="1.5"/><circle cx="3" cy="15" r="1.5"/><circle cx="9" cy="15" r="1.5"/></svg><span class="mag mag--sm k-takeaway"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8zM9 8V6a3 3 0 0 1 6 0v2"/></svg></span><span class="row__body"><span class="row__title" style="font-size:14px">Fish and chips at the jetty</span><span class="row__sub" style="font-size:12px">Ordered twice</span></span><button type="button" class="btn-icon btn-icon--sm" aria-label="Add Fish and chips at the jetty to a day"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+    </section>
+    <a href="d-recipes.dc.html" class="btn btn--secondary btn--block" style="margin-top:auto">Browse all recipes</a>
+  </aside>
+  <div class="scrim" aria-hidden="true"></div>
+  <section class="drawer" role="dialog" aria-modal="true" aria-labelledby="dr-title">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+      <div style="display:flex;flex-direction:column;gap:2px"><h1 id="dr-title" class="t-h1">Friday dinner</h1><span class="t-small muted">Friday 25 December</span></div>
+      <a href="d-plan.dc.html" class="btn-icon" aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
+    </div>
+      <div class="kind-picker" role="radiogroup" aria-label="What kind of dinner">
+        <button type="button" role="radio" aria-checked="true"><span class="mag k-recipe"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-6zM2 10h20"/></svg></span>Cook</button>
+        <button type="button" role="radio" aria-checked="false"><span class="mag k-freezer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/></svg></span>Freezer</button>
+        <button type="button" role="radio" aria-checked="false"><span class="mag k-leftovers"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h16v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9zM3 6h18v3H3z"/></svg></span>Leftovers</button>
+        <button type="button" role="radio" aria-checked="false"><span class="mag k-takeaway"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8zM9 8V6a3 3 0 0 1 6 0v2"/></svg></span>Takeaway</button>
+      </div>
+    <div class="field">
+      <label class="field__label" for="dq">Find a recipe</label>
+      <div class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="dq" class="input" placeholder="Search 64 recipes"></div>
+    </div>
+    <div role="group" aria-labelledby="d-sugg" style="display:flex;flex-direction:column;gap:8px">
+      <h2 id="d-sugg" class="section-title" style="margin:0">Suggested for Friday</h2>
+      <div style="display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:8px">
+        <button type="button" aria-pressed="true" style="display:flex;align-items:center;gap:10px;text-align:left;padding:10px 12px;border-radius:var(--r-md);border:2px solid var(--outline);background:var(--card);color:var(--ink);font:inherit;min-width:0;min-height:64px">
+          <span class="mag mag--sm k-recipe"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-6zM2 10h20"/></svg></span><span class="row__body"><span class="row__title">Zucchini fritters</span><span class="row__sub">Uses garden zucchini</span></span><span class="check check--on" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span>
+        </button>
+        <button type="button" aria-pressed="false" style="display:flex;align-items:center;gap:10px;text-align:left;padding:10px 12px;border-radius:var(--r-md);border:2px solid transparent;background:var(--surface);color:var(--ink);font:inherit;min-width:0;min-height:64px">
+          <span class="mag mag--sm k-recipe"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-6zM2 10h20"/></svg></span><span class="row__body"><span class="row__title">Zucchini slice</span><span class="row__sub">Have everything</span></span>
+        </button>
+        <button type="button" aria-pressed="false" style="display:flex;align-items:center;gap:10px;text-align:left;padding:10px 12px;border-radius:var(--r-md);border:2px solid transparent;background:var(--surface);color:var(--ink);font:inherit;min-width:0;min-height:64px">
+          <span class="mag mag--sm k-recipe"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-6zM2 10h20"/></svg></span><span class="row__body"><span class="row__title">Chicken tacos</span><span class="row__sub">Kids love</span></span>
+        </button>
+        <button type="button" aria-pressed="false" style="display:flex;align-items:center;gap:10px;text-align:left;padding:10px 12px;border-radius:var(--r-md);border:2px solid transparent;background:var(--surface);color:var(--ink);font:inherit;min-width:0;min-height:64px">
+          <span class="mag mag--sm k-recipe"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-6zM2 10h20"/></svg></span><span class="row__body"><span class="row__title">Spaghetti bolognese</span><span class="row__sub">Freezer friendly</span></span>
+        </button>
+      </div>
+    </div>
+      <div class="field" role="group" aria-labelledby="d-eat">
+        <span id="d-eat" class="field__label">Who's eating</span>
+        <div style="display:flex;gap:8px">
+          <button type="button" aria-pressed="true" style="flex:1;min-width:0;min-height:76px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:var(--r-md);border:2px solid var(--outline);background:var(--tint);color:var(--ink);font:inherit;font-size:13px;font-weight:700"><span class="avatar avatar--lg pa" aria-hidden="true" style="">M</span>Mum</button>
+          <button type="button" aria-pressed="true" style="flex:1;min-width:0;min-height:76px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:var(--r-md);border:2px solid var(--outline);background:var(--tint);color:var(--ink);font:inherit;font-size:13px;font-weight:700"><span class="avatar avatar--lg pb" aria-hidden="true" style="">D</span>Dad</button>
+          <button type="button" aria-pressed="true" style="flex:1;min-width:0;min-height:76px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:var(--r-md);border:2px solid var(--outline);background:var(--tint);color:var(--ink);font:inherit;font-size:13px;font-weight:700"><span class="avatar avatar--lg pc" aria-hidden="true" style="">E</span>Ella</button>
+          <button type="button" aria-pressed="true" style="flex:1;min-width:0;min-height:76px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:var(--r-md);border:2px solid var(--outline);background:var(--tint);color:var(--ink);font:inherit;font-size:13px;font-weight:700"><span class="avatar avatar--lg pd" aria-hidden="true" style="">S</span>Sam</button>
+        </div>
+      </div>
+    <div style="display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:16px">
+      <div role="group" aria-labelledby="d-serv" style="display:flex;align-items:center;flex-direction:column;align-items:flex-start;gap:12px">
+        <div style="display:flex;flex-direction:column;gap:2px;min-width:0"><span id="d-serv" class="field__label">Servings</span><span class="field__hint">3¼ portions, so 4</span></div>
+        <div class="stepper">
+          <button type="button" class="btn-icon" aria-label="Fewer servings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+          <output class="stepper__value" aria-live="polite">4</output>
+          <button type="button" class="btn-icon" aria-label="More servings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        </div>
+      </div>
+      <div role="group" aria-labelledby="d-frz" style="display:flex;align-items:center;flex-direction:column;align-items:flex-start;gap:12px">
+        <div style="display:flex;flex-direction:column;gap:2px;min-width:0"><span id="d-frz" class="field__label">Extra to freeze</span><span class="field__hint">Freeze as a batch</span></div>
+        <div class="stepper">
+          <button type="button" class="btn-icon" aria-label="Fewer to freeze"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+          <output class="stepper__value" aria-live="polite">0</output>
+          <button type="button" class="btn-icon" aria-label="More to freeze"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        </div>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px;margin-top:auto">
+      <button type="button" class="btn btn--primary btn--block">Plan Zucchini fritters for Friday</button>
+      <button type="button" class="btn btn--secondary btn--block">Add as an option to vote on</button>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

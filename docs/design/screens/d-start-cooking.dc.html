@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Start cooking dialog, roast, desktop, light</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/ceb64dcb26fcf12dba790ee05c733c3a">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mise d-app" data-theme="light">
+  <aside class="sidebar">
+    <a href="d-plan.dc.html" class="wordmark">mise</a>
+    <nav class="nav" aria-label="Main">
+      <a href="d-plan.dc.html" class="nav-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Plan</a>
+      <a href="d-recipes.dc.html" class="nav-item nav-item--active" aria-current="page" style="color:var(--btn-ink)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></svg>Recipes</a>
+      <a href="d-whatcanwemake.dc.html" class="nav-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>What can we make</a>
+      <a href="d-cook.dc.html" class="nav-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 3 3 5 1-2 1-6 1-9z"/></svg>Cook</a>
+      <a href="d-shopping.dc.html" class="nav-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2l2 12h12l2-8H6"/><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/></svg>Shopping<span class="count">23</span></a>
+      <a href="d-pantry.dc.html" class="nav-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V8l8-5 8 5v13zM9 21v-6h6v6"/></svg>Pantry</a>
+      <a href="d-freezer.dc.html" class="nav-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/></svg>Freezer</a>
+      <a href="d-takeaway.dc.html" class="nav-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8zM9 8V6a3 3 0 0 1 6 0v2"/></svg>Takeaway places</a>
+      <a href="d-people.dc.html" class="nav-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/></svg>People</a>
+      <a href="d-roast-guides.dc.html" class="nav-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>Roast guides</a>
+    </nav>
+    <div style="margin-top:auto;display:flex;flex-direction:column;gap:10px">
+      <div class="segmented" role="radiogroup" aria-label="Theme"><button type="button" role="radio" aria-checked="true">Auto</button><button type="button" role="radio" aria-checked="false">Light</button><button type="button" role="radio" aria-checked="false">Dark</button></div>
+      <span class="t-small muted" style="padding:0 12px"><a href="d-settings.dc.html">Mum</a> · <a href="#" style="font-weight:700">Sign out</a></span>
+    </div>
+  </aside>
+  <main class="d-main" aria-hidden="true">
+    <div class="toolbar"><h1 class="t-h1">Rolled rib eye roast</h1><button type="button" class="btn btn--primary" tabindex="-1"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 3 3 5 1-2 1-6 1-9z"/></svg>Start cooking</button></div>
+    <span class="meta"><span>Recipe · serves 6</span><span>Roast guide: Beef, rolled rib eye</span></span>
+    <div class="skeleton" style="height:320px"></div>
+  </main>
+  <div class="scrim" aria-hidden="true"></div>
+  <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-h" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:1000px">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px">
+      <div style="display:flex;flex-direction:column;gap:2px"><h2 class="t-h1" id="dlg-h">Start cooking</h2><span class="muted">Rolled rib eye roast · Sunday 20 December</span></div>
+      <button type="button" class="btn-icon" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:28px">
+      <div style="display:flex;flex-direction:column;gap:18px">
+        <div class="field"><span class="field__label" id="eat-h">Who's eating</span><div class="kind-picker" role="group" aria-labelledby="eat-h"><button type="button" role="checkbox" aria-checked="true"><span class="avatar pa" aria-hidden="true">M</span>Mum<span class="t-small muted" style="font-weight:500">1</span></button><button type="button" role="checkbox" aria-checked="true"><span class="avatar pb" aria-hidden="true">D</span>Dad<span class="t-small muted" style="font-weight:500">1</span></button><button type="button" role="checkbox" aria-checked="true"><span class="avatar pc" aria-hidden="true">E</span>Ella<span class="t-small muted" style="font-weight:500">¾</span></button><button type="button" role="checkbox" aria-checked="true"><span class="avatar pd" aria-hidden="true">S</span>Sam<span class="t-small muted" style="font-weight:500">½</span></button></div></div>
+        <div class="field">
+          <span class="field__label" id="serv-h">Servings</span>
+          <div style="display:flex;align-items:center;gap:16px">
+            <div class="stepper" role="group" aria-labelledby="serv-h"><button type="button" class="btn-icon btn-icon--sm" aria-label="One fewer serving"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M5 12h14"/></svg></button><span class="stepper__value">6</span><button type="button" class="btn-icon btn-icon--sm" aria-label="One more serving"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M12 5v14M5 12h14"/></svg></button></div>
+            <span class="row__body"><span class="t-small" id="mon-l">Plus 4 for Monday's rib eye rolls</span></span>
+            <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="mon-l"></button>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:200px minmax(0, 1fr);gap:16px;align-items:start">
+          <div class="field">
+            <label class="field__label" for="kg-d">Weight</label>
+            <div style="display:flex;align-items:center;gap:10px"><input class="input t-num" id="kg-d" inputmode="decimal" value="2.6" style="width:120px;font-size:22px;font-weight:800"><span class="t-h3">kg</span></div>
+            <span class="field__hint">From the label on the meat</span>
+          </div>
+          <div class="field">
+            <label class="field__label" for="when-t">Serve at</label>
+            <div style="display:flex;gap:8px"><input class="input t-num" id="when-t" value="6:30 pm" style="width:130px"><button type="button" class="btn btn--ghost" style="white-space:nowrap;padding:0 14px">Start now</button></div>
+          </div>
+        </div>
+        <div class="field">
+      <span class="field__label" id="don-d">Doneness</span>
+      <div class="segmented" role="radiogroup" aria-labelledby="don-d" style="font-size:13px"><button type="button" role="radio" aria-checked="false" style="min-height:48px;line-height:1.15">Rare</button><button type="button" role="radio" aria-checked="true" style="min-height:48px;line-height:1.15">Medium rare</button><button type="button" role="radio" aria-checked="false" style="min-height:48px;line-height:1.15">Medium</button><button type="button" role="radio" aria-checked="false" style="min-height:48px;line-height:1.15">Medium well</button><button type="button" role="radio" aria-checked="false" style="min-height:48px;line-height:1.15">Well done</button></div>
+      <span class="field__hint">Probe 54 °C in the centre for medium rare</span>
+    </div>
+        <div class="field"><span class="field__label" id="cook-h">Who's cooking</span><div class="kind-picker" role="group" aria-labelledby="cook-h"><button type="button" role="checkbox" aria-checked="true"><span class="avatar pa" aria-hidden="true">M</span>Mum<span class="t-small muted" style="font-weight:500">Parent</span></button><button type="button" role="checkbox" aria-checked="true"><span class="avatar pb" aria-hidden="true">D</span>Dad<span class="t-small muted" style="font-weight:500">Parent</span></button><button type="button" role="checkbox" aria-checked="false"><span class="avatar pc" aria-hidden="true">E</span>Ella<span class="t-small muted" style="font-weight:500">Age 9</span></button><button type="button" role="checkbox" aria-checked="false"><span class="avatar pd" aria-hidden="true">S</span>Sam<span class="t-small muted" style="font-weight:500">Age 6</span></button></div></div>
+      </div>
+      <section class="card" aria-labelledby="tl-h">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+          <h3 class="t-h2" id="tl-h">Timeline</h3>
+          <span class="rule"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>Beef, rolled rib eye</span>
+        </div>
+        <ol class="list list--divided" style="margin:0;padding:0;list-style:none"><li class="row"><span class="t-num" style="width:68px;flex:none;font-weight:800">3:53 pm</span><span class="row__body"><span class="row__title">Out of the fridge</span><span class="row__sub">Bench 60 min, covered</span></span></li><li class="row"><span class="t-num" style="width:68px;flex:none;font-weight:800">4:53 pm</span><span class="row__body"><span class="row__title">Into the oven at 220 °C</span><span class="row__sub">20 min to brown</span></span></li><li class="row"><span class="t-num" style="width:68px;flex:none;font-weight:800">5:13 pm</span><span class="row__body"><span class="row__title">Turn down to 180 °C</span><span class="row__sub">57 min (22 min per kg × 2.6 kg)</span></span></li><li class="row"><span class="t-num" style="width:68px;flex:none;font-weight:800">6:10 pm</span><span class="row__body"><span class="row__title">Out to rest</span><span class="row__sub">Probe 54 °C in the centre</span></span></li><li class="row"><span class="t-num" style="width:68px;flex:none;font-weight:800">6:30 pm</span><span class="row__body"><span class="row__title">Carve and serve</span><span class="row__sub">Rest 20 min under foil</span></span></li></ol>
+        <div class="alert alert--info" role="status"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg><span>Oven time 77 min: 20 min at 220 °C, then 22 min per kg × 2.6 kg at 180 °C. Change the weight and every time updates.</span></div>
+        <span class="t-small muted">2.6 kg feeds 6 tonight and 4 for Monday.</span>
+      </section>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:12px">
+      <button type="button" class="btn btn--secondary">Cancel</button>
+      <a href="d-cook.dc.html" class="btn btn--primary btn--lg" style="color:var(--btn-ink)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 3 3 5 1-2 1-6 1-9z"/></svg>Start cooking</a>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

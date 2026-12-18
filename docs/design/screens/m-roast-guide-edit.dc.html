@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Edit roast guide, phone, light</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/ceb64dcb26fcf12dba790ee05c733c3a">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mise m-screen" data-theme="light" style="min-height:1200px">
+  <header class="m-header">
+    <div style="display:flex;align-items:center;gap:8px;min-width:0">
+      <a class="btn-icon" href="m-roast-guides.dc.html" aria-label="Back to roast guides"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></a>
+      <h1 class="t-h2">Edit roast guide</h1>
+    </div>
+    
+  </header>
+  <main class="m-content" style="gap:20px">
+    <div class="field">
+      <label class="field__label" for="g-name">Name</label>
+      <input class="input" id="g-name" type="text" value="Beef, rolled rib eye">
+    </div>
+    <div class="field">
+      <label class="field__label" for="g-bench">Bench time before roasting</label>
+      <div style="display:flex;align-items:center;gap:10px"><input class="input t-num" id="g-bench" type="number" inputmode="numeric" value="60" style="width:120px" aria-describedby="g-bench-hint"><span class="muted" style="font-weight:700">minutes</span></div>
+      <span class="field__hint" id="g-bench-hint">Food safety: no more than 2 hours (120 minutes) out of the fridge.</span>
+    </div>
+    <section class="card" aria-labelledby="g-first">
+      <div style="display:flex;align-items:center;gap:12px">
+        <span style="flex:1;display:flex;flex-direction:column;gap:2px"><span class="t-h3" id="g-first">First stage</span><span class="t-small muted">A hot blast to brown the outside</span></span>
+        <button class="switch" role="switch" aria-checked="true" aria-labelledby="g-first"></button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:12px">
+        <div class="field"><label class="field__label" for="g-first-c">Oven °C</label><input class="input t-num" id="g-first-c" type="number" value="220"></div>
+        <div class="field"><label class="field__label" for="g-first-min">Minutes</label><input class="input t-num" id="g-first-min" type="number" value="20"></div>
+      </div>
+    </section>
+    <div class="field">
+      <label class="field__label" for="g-oven">Then roast at</label>
+      <div style="display:flex;align-items:center;gap:10px"><input class="input t-num" id="g-oven" type="number" inputmode="numeric" value="180" style="width:120px"><span class="muted" style="font-weight:700">°C</span></div>
+    </div>
+    <section class="field" aria-labelledby="g-done">
+      <span class="field__label" id="g-done">Time and probe temperature</span>
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) 88px 88px;gap:8px;align-items:end"><span class="t-label">Doneness</span><span class="t-label">Min per kg</span><span class="t-label">Probe °C</span></div>
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) 88px 88px;gap:8px;align-items:center">
+        <span style="font-weight:700">Rare</span>
+        <input class="input t-num" id="m-rare-min" type="number" inputmode="numeric" value="20" aria-label="Rare, minutes per kg">
+        <input class="input t-num" id="m-rare-probe" type="number" inputmode="numeric" value="50" aria-label="Rare, probe temperature in °C">
+      </div>
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) 88px 88px;gap:8px;align-items:center">
+        <span style="font-weight:700">Medium rare</span>
+        <input class="input t-num" id="m-medium-rare-min" type="number" inputmode="numeric" value="22" aria-label="Medium rare, minutes per kg">
+        <input class="input t-num" id="m-medium-rare-probe" type="number" inputmode="numeric" value="54" aria-label="Medium rare, probe temperature in °C">
+      </div>
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) 88px 88px;gap:8px;align-items:center">
+        <span style="font-weight:700">Medium</span>
+        <input class="input t-num" id="m-medium-min" type="number" inputmode="numeric" value="25" aria-label="Medium, minutes per kg">
+        <input class="input t-num" id="m-medium-probe" type="number" inputmode="numeric" value="60" aria-label="Medium, probe temperature in °C">
+      </div>
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) 88px 88px;gap:8px;align-items:center">
+        <span style="font-weight:700">Well done</span>
+        <input class="input t-num" id="m-well-done-min" type="number" inputmode="numeric" value="30" aria-label="Well done, minutes per kg">
+        <input class="input t-num" id="m-well-done-probe" type="number" inputmode="numeric" value="70" aria-label="Well done, probe temperature in °C">
+      </div>
+      <span class="field__hint">Minutes per kg after the first stage. Take it out at the probe temperature.</span>
+    </section>
+    <div class="field">
+      <label class="field__label" for="g-rest">Rest</label>
+      <div style="display:flex;align-items:center;gap:10px"><input class="input t-num" id="g-rest" type="number" inputmode="numeric" value="20" style="width:120px" aria-describedby="g-rest-hint"><span class="muted" style="font-weight:700">minutes</span></div>
+      <span class="field__hint" id="g-rest-hint">Covered loosely, before carving.</span>
+    </div>
+    <p class="t-small muted">Source: MLA. Used by Rolled rib eye roast.</p>
+  </main>
+  <div class="cook-nav" style="grid-template-columns:1fr 1fr;position:sticky;bottom:0">
+    <a class="btn btn--secondary" href="m-roast-guides.dc.html">Cancel</a>
+    <button class="btn btn--primary">Save guide</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1200}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

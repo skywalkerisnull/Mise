@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Start cooking, bolognese, phone, light</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/ceb64dcb26fcf12dba790ee05c733c3a">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mise m-screen" data-theme="light" style="min-height:1000px">
+  <header class="m-header">
+    <a href="m-recipe.dc.html" class="btn-icon" aria-label="Back to the recipe"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M15 6l-6 6 6 6"/></svg></a>
+    <span class="t-h3" style="flex:1">Spaghetti bolognese</span>
+  </header>
+  <div class="scrim" aria-hidden="true"></div>
+  <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-h" style="position:relative;margin-top:auto">
+    <span class="sheet__handle" aria-hidden="true"></span>
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">
+      <div style="display:flex;flex-direction:column;gap:2px"><h2 class="t-h1" id="sheet-h">Start cooking</h2><span class="muted">Spaghetti bolognese · base recipe serves 4</span></div>
+      <button class="btn-icon" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="field"><span class="field__label" id="eat-h">Who's eating</span><div class="kind-picker" role="group" aria-labelledby="eat-h"><button role="checkbox" aria-checked="true"><span class="avatar pa" aria-hidden="true">M</span>Mum<span class="t-small muted" style="font-weight:500">1</span></button><button role="checkbox" aria-checked="true"><span class="avatar pb" aria-hidden="true">D</span>Dad<span class="t-small muted" style="font-weight:500">1</span></button><button role="checkbox" aria-checked="true"><span class="avatar pc" aria-hidden="true">E</span>Ella<span class="t-small muted" style="font-weight:500">¾</span></button><button role="checkbox" aria-checked="true"><span class="avatar pd" aria-hidden="true">S</span>Sam<span class="t-small muted" style="font-weight:500">½</span></button></div></div>
+    <div class="field">
+      <span class="field__label" id="serv-h">Servings</span>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+        <div class="stepper" role="group" aria-labelledby="serv-h">
+          <button class="btn-icon" aria-label="One fewer serving"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M5 12h14"/></svg></button>
+          <span class="stepper__value" aria-live="polite">5</span>
+          <button class="btn-icon" aria-label="One more serving"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M12 5v14M5 12h14"/></svg></button>
+        </div>
+        <button class="btn btn--sm btn--ghost" style="min-height:44px">Reset to 4</button>
+      </div>
+      <span class="field__hint">3¼ portions round up to 4. You changed it to 5.</span>
+      <div class="row">
+        <span class="mag mag--sm k-freezer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/></svg></span>
+        <span class="row__body"><span class="row__title" id="frz-l">Plus 4 extra to freeze</span><span class="row__sub">Sauce only, spaghetti stays at 5</span></span>
+        <button class="switch" role="switch" aria-checked="true" aria-labelledby="frz-l"></button>
+      </div>
+    </div>
+    <div class="field">
+      <span class="field__label" id="when">When</span>
+      <div class="segmented" role="radiogroup" aria-labelledby="when"><button role="radio" aria-checked="true">Eat at a set time</button><button role="radio" aria-checked="false">Start now</button></div>
+      <label for="when-t" class="t-small muted">Serve at</label>
+      <input class="input t-num" id="when-t" value="6:30 pm">
+    </div>
+    <div class="field"><span class="field__label" id="cook-h">Who's cooking</span><div class="kind-picker" role="group" aria-labelledby="cook-h"><button role="checkbox" aria-checked="true"><span class="avatar pa" aria-hidden="true">M</span>Mum<span class="t-small muted" style="font-weight:500">Parent</span></button><button role="checkbox" aria-checked="true"><span class="avatar pb" aria-hidden="true">D</span>Dad<span class="t-small muted" style="font-weight:500">Parent</span></button><button role="checkbox" aria-checked="true"><span class="avatar pc" aria-hidden="true">E</span>Ella<span class="t-small muted" style="font-weight:500">Age 9</span></button><button role="checkbox" aria-checked="false"><span class="avatar pd" aria-hidden="true">S</span>Sam<span class="t-small muted" style="font-weight:500">Age 6</span></button></div></div>
+    <div class="alert alert--info" role="status"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg><span><b>Sauce scaled ×2.25</b> (5 + 4 to freeze), spaghetti ×1.25<br>Start 5:10 pm · eat 6:30 pm</span></div>
+    <a href="m-cook-step.dc.html" class="btn btn--primary btn--lg btn--block" style="color:var(--btn-ink)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 3 3 5 1-2 1-6 1-9z"/></svg>Start cooking</a>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

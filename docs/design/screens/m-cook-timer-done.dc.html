@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cook mode, timer done, phone, light</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/ceb64dcb26fcf12dba790ee05c733c3a">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mise m-screen" data-theme="light">
+  <header class="m-header">
+    <a href="m-cook.dc.html" class="btn-icon" aria-label="Leave cook mode"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
+    <h1 class="t-h3" style="flex:1;min-width:0">Spaghetti bolognese</h1>
+    <span class="claim" role="status" aria-label="Live: Mum, Dad, Ella cooking"><span style="width:10px;height:10px;border-radius:50%;background:var(--success)"></span>Live<span class="avatar-stack"><span class="avatar pa" aria-hidden="true">M</span><span class="avatar pb" aria-hidden="true">D</span><span class="avatar pc" aria-hidden="true">E</span></span></span>
+  </header>
+  <main class="m-content" style="gap:20px">
+    <div class="progress" role="img" aria-label="Steps 1 to 5 done, step 6 in progress, step 8 claimed by Ella"><span class="is-done"></span><span class="is-done"></span><span class="is-done"></span><span class="is-done"></span><span class="is-done"></span><span class="is-current"></span><span></span><span class="is-claimed"></span><span></span></div>
+    <section class="timer timer--done" role="alert" aria-labelledby="done-h" style="flex-direction:column;align-items:stretch;padding:20px">
+      <div style="display:flex;align-items:center;gap:12px">
+        <span class="mag mag--lg" style="background:var(--success);color:var(--success-bg)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg></span>
+        <span style="display:flex;flex-direction:column;gap:2px"><h2 class="t-h2" id="done-h" style="color:var(--success)">Simmer done</h2><span class="timer__label">Step 6 · set by Dad</span></span>
+      </div>
+      <span class="timer__time" aria-label="45 minutes, finished">45:00</span>
+      <button class="btn btn--primary btn--lg btn--block">Stop alarm</button>
+    </section>
+    <section class="step" aria-labelledby="s6">
+      <span class="step__count" id="s6">Step 6 of 9</span>
+      <p class="step__text">Simmer, lid ajar, stirring now and then.</p>
+      <span class="claim"><span class="avatar pb" aria-hidden="true">D</span>Dad is on this</span>
+    </section>
+    <section class="card card--plain" aria-labelledby="next-h" style="padding:16px">
+      <span class="t-label" id="next-h">Up next · step 7</span>
+      <p class="t-h3">Cook the spaghetti.</p>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+        <span class="rule"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>10 min · 500 g spaghetti</span>
+        <a href="#" class="btn btn--sm btn--secondary" style="min-height:44px">Go to step 7</a>
+      </div>
+    </section>
+  </main>
+  <nav class="cook-nav" aria-label="Steps">
+    <a href="#" class="btn btn--ghost" style="padding:0 10px;gap:4px;white-space:nowrap"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M15 6l-6 6 6 6"/></svg>Previous</a>
+    <a href="m-cook-all.dc.html" class="btn btn--ghost" style="padding:0 10px;gap:4px;white-space:nowrap"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M8 6h12M8 12h12M8 18h12M4 6h0M4 12h0M4 18h0"/></svg>All steps</a>
+    <a href="#" class="btn btn--primary" style="color:var(--btn-ink);padding:0 10px;gap:4px;white-space:nowrap">Next<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M9 6l6 6-6 6"/></svg></a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

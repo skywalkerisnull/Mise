@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings, desktop, light</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/ceb64dcb26fcf12dba790ee05c733c3a">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mise d-app" data-theme="light">
+  <aside class="sidebar">
+    <a href="d-plan.dc.html" class="wordmark">mise</a>
+    <nav class="nav" aria-label="Main">
+      <a href="d-plan.dc.html" class="nav-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Plan</a>
+      <a href="d-recipes.dc.html" class="nav-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></svg>Recipes</a>
+      <a href="d-whatcanwemake.dc.html" class="nav-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>What can we make</a>
+      <a href="d-cook.dc.html" class="nav-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 3 3 5 1-2 1-6 1-9z"/></svg>Cook</a>
+      <a href="d-shopping.dc.html" class="nav-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2l2 12h12l2-8H6"/><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/></svg>Shopping<span class="count">23</span></a>
+      <a href="d-pantry.dc.html" class="nav-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V8l8-5 8 5v13zM9 21v-6h6v6"/></svg>Pantry</a>
+      <a href="d-freezer.dc.html" class="nav-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/></svg>Freezer</a>
+      <a href="d-takeaway.dc.html" class="nav-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8zM9 8V6a3 3 0 0 1 6 0v2"/></svg>Takeaway places</a>
+      <a href="d-people.dc.html" class="nav-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/></svg>People</a>
+      <a href="d-roast-guides.dc.html" class="nav-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>Roast guides</a>
+    </nav>
+    <div style="margin-top:auto;display:flex;flex-direction:column;gap:10px">
+      <div class="segmented" role="radiogroup" aria-label="Theme"><button type="button" role="radio" aria-checked="true">Auto</button><button type="button" role="radio" aria-checked="false">Light</button><button type="button" role="radio" aria-checked="false">Dark</button></div>
+      <span class="t-small muted" style="padding:0 12px"><a href="d-settings.dc.html" aria-current="page">Mum</a> · <a href="#" style="font-weight:700">Sign out</a></span>
+    </div>
+  </aside>
+  <main class="d-main">
+    <div class="toolbar"><h1 class="t-h1">Settings</h1></div>
+    <div style="display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:24px;max-width:1040px;align-items:start">
+      <section class="card card--plain" aria-labelledby="s-appearance">
+        <h2 class="t-h2" id="s-appearance">Appearance</h2>
+        <div class="segmented" role="radiogroup" aria-labelledby="s-appearance"><button type="button" role="radio" aria-checked="true" style="display:inline-flex;align-items:center;justify-content:center;gap:6px">Auto</button><button type="button" role="radio" aria-checked="false" style="display:inline-flex;align-items:center;justify-content:center;gap:6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></svg>Light</button><button type="button" role="radio" aria-checked="false" style="display:inline-flex;align-items:center;justify-content:center;gap:6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z"/></svg>Dark</button></div>
+        <p class="t-small muted">Auto follows this computer's light or dark setting. Each device remembers its own choice.</p>
+      </section>
+      <section class="card card--plain" aria-labelledby="s-account">
+        <h2 class="t-h2" id="s-account">Signed in</h2>
+        <div style="display:flex;align-items:center;gap:12px">
+          <span class="avatar avatar--lg pa" aria-hidden="true">M</span>
+          <span style="flex:1;display:flex;flex-direction:column;gap:2px"><b>Mum</b><span class="t-small muted">Parent, signed in with the family account</span></span>
+          <a class="btn btn--secondary" href="/signout">Sign out</a>
+        </div>
+        <p class="t-small muted">Mise never sees or stores your password.</p>
+      </section>
+      <section class="card card--plain" aria-labelledby="s-household">
+        <h2 class="t-h2" id="s-household">Household</h2>
+        <div class="list">
+        <a class="row" href="d-people.dc.html">
+          <span class="mag"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/></svg></span>
+          <span class="row__body"><span class="row__title">People</span><span class="row__sub">Mum, Dad, Ella and Sam: 3¼ portions</span></span>
+          <span class="muted" style="display:inline-flex"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span>
+        </a>
+        <a class="row" href="d-takeaway.dc.html">
+          <span class="mag"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8zM9 8V6a3 3 0 0 1 6 0v2"/></svg></span>
+          <span class="row__body"><span class="row__title">Takeaway places</span><span class="row__sub">3 places</span></span>
+          <span class="muted" style="display:inline-flex"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span>
+        </a>
+        <a class="row" href="d-roast-guides.dc.html">
+          <span class="mag"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg></span>
+          <span class="row__body"><span class="row__title">Roast guides</span><span class="row__sub">14 guides</span></span>
+          <span class="muted" style="display:inline-flex"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span>
+        </a>
+        </div>
+      </section>
+      <section class="card card--plain" aria-labelledby="s-about">
+        <h2 class="t-h2" id="s-about">About</h2>
+        <p>Mise, version <span class="t-num">0.9.0</span></p>
+        <p class="t-small muted">Runs on our home server. Recipes, plans and lists stay with us.</p>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

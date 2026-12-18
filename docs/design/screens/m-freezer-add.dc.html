@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Add freezer batch, phone, light</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/ceb64dcb26fcf12dba790ee05c733c3a">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mise m-screen" data-theme="light" style="justify-content:flex-end">
+  <div class="scrim" aria-hidden="true"></div>
+  <form class="sheet" role="dialog" aria-modal="true" aria-label="Add a freezer batch" style="position:relative;margin-top:auto">
+    <span class="sheet__handle" aria-hidden="true"></span>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+      <h1 class="t-h1">Add a batch</h1>
+      <a href="m-freezer.dc.html" class="btn-icon" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
+    </div>
+    <div class="field">
+      <label class="field__label" for="fz-name">What is it?</label>
+      <input class="input" id="fz-name" value="Zucchini slice">
+    </div>
+    <div class="field">
+      <label class="field__label" for="fz-recipe">Recipe <span class="muted" style="font-weight:400">(optional)</span></label>
+      <select class="select" id="fz-recipe"><option>Zucchini slice</option><option>No recipe</option></select>
+      <span class="field__hint">Linked batches open the recipe for reheating.</span>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+      <span class="field__label" id="fz-portions">Portions</span>
+      <span class="stepper" role="group" aria-labelledby="fz-portions">
+        <button class="btn-icon" type="button" aria-label="One fewer portion"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+        <span class="stepper__value">6</span>
+        <button class="btn-icon" type="button" aria-label="One more portion"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      </span>
+    </div>
+    <div class="field">
+      <label class="field__label" for="fz-date">Frozen on</label>
+      <input class="input" id="fz-date" type="date" value="2026-12-19">
+    </div>
+    <div class="field">
+      <label class="field__label" for="fz-note">Note <span class="muted" style="font-weight:400">(optional)</span></label>
+      <textarea class="textarea" id="fz-note" style="min-height:88px">Cut into squares. Reheat 15 min at 180 °C.</textarea>
+    </div>
+    <button class="btn btn--primary btn--lg btn--block" type="submit">Add 6 portions to the freezer</button>
+  </form>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

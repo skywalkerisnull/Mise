@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Edit person, phone, light</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/ceb64dcb26fcf12dba790ee05c733c3a">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="mise m-screen" data-theme="light" style="min-height:844px;justify-content:flex-end">
+  <div aria-hidden="true" inert="" style="position:absolute;inset:0;overflow:hidden;display:flex;flex-direction:column">
+  <header class="m-header">
+    <div style="display:flex;align-items:center;gap:8px;min-width:0">
+      <a class="btn-icon" href="m-more.dc.html" aria-label="Back to More"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></a>
+      <h1 class="t-h2">People</h1>
+    </div>
+    <a href="m-more.dc.html" aria-label="Signed in as Mum" style="width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none"><span class="avatar pa" aria-hidden="true">M</span></a>
+  </header>
+  <main class="m-content">
+    <p class="muted">Who's eating sets how much we cook. All four of us is 3¼ portions, so recipes cook for 4.</p>
+    <section class="list" aria-label="People in the household">
+      <a class="row" href="m-person-edit.dc.html" style="padding:12px 14px">
+        <span class="avatar avatar--lg pa" aria-hidden="true">M</span>
+        <span class="row__body">
+          <span class="row__title">Mum</span>
+          <span class="row__sub">Parent, full portion</span>
+        </span>
+        <span class="muted" style="display:inline-flex"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span>
+      </a>
+      <a class="row" href="m-person-edit.dc.html" style="padding:12px 14px">
+        <span class="avatar avatar--lg pb" aria-hidden="true">D</span>
+        <span class="row__body">
+          <span class="row__title">Dad</span>
+          <span class="row__sub">Parent, full portion</span>
+        </span>
+        <span class="muted" style="display:inline-flex"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span>
+      </a>
+      <a class="row" href="m-person-edit.dc.html" style="padding:12px 14px">
+        <span class="avatar avatar--lg pc" aria-hidden="true">E</span>
+        <span class="row__body">
+          <span class="row__title">Ella</span>
+          <span class="row__sub">Child, 9, ¾ portion</span>
+          <span style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px"><span class="chip chip--danger"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2zM12 10v5M12 18h0"/></svg>Allergic to peanuts</span></span>
+        </span>
+        <span class="muted" style="display:inline-flex"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span>
+      </a>
+      <a class="row" href="m-person-edit.dc.html" style="padding:12px 14px">
+        <span class="avatar avatar--lg pd" aria-hidden="true">S</span>
+        <span class="row__body">
+          <span class="row__title">Sam</span>
+          <span class="row__sub">Child, 6, ½ portion</span>
+          <span style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px"><span class="chip">Doesn't like mushrooms</span></span>
+        </span>
+        <span class="muted" style="display:inline-flex"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span>
+      </a>
+    </section>
+  </main>
+  </div>
+  <div class="scrim" aria-hidden="true"></div>
+  <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="edit-ella" style="position:relative">
+    <span class="sheet__handle" aria-hidden="true"></span>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+      <h2 id="edit-ella" class="t-h1">Edit Ella</h2>
+      <a class="btn-icon" href="m-people.dc.html" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
+    </div>
+    <div class="field">
+      <label class="field__label" for="p-name">Name</label>
+      <input class="input" id="p-name" type="text" value="Ella" autocomplete="off">
+    </div>
+    <div class="field">
+      <span class="field__label" id="p-role">Role</span>
+      <div class="segmented" role="radiogroup" aria-labelledby="p-role"><button role="radio" aria-checked="true">Child</button><button role="radio" aria-checked="false">Parent</button></div>
+      <span class="field__hint">Parents change the plan; children suggest.</span>
+    </div>
+    <div class="field">
+      <span class="field__label" id="p-portion">Portion</span>
+      <div class="segmented" role="radiogroup" aria-labelledby="p-portion"><button role="radio" aria-checked="false">½</button><button role="radio" aria-checked="true">¾</button><button role="radio" aria-checked="false">1</button><button role="radio" aria-checked="false">1½</button></div>
+      <span class="field__hint">About three-quarters of an adult serve.</span>
+    </div>
+    <div class="field">
+      <span class="field__label" id="p-allergies">Allergies</span>
+      <div role="group" aria-labelledby="p-allergies" style="display:flex;flex-wrap:wrap;gap:8px">
+        <button class="chip chip--danger" style="min-height:44px;padding:0 14px" aria-label="Remove peanuts"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2zM12 10v5M12 18h0"/></svg>Peanuts<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        <button class="chip chip--outline" style="min-height:44px;padding:0 14px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add allergy</button>
+      </div>
+    </div>
+    <div class="field">
+      <span class="field__label" id="p-dislikes">Dislikes</span>
+      <div role="group" aria-labelledby="p-dislikes" style="display:flex;flex-wrap:wrap;gap:8px">
+        <span class="t-small muted" style="align-self:center">None yet</span>
+        <button class="chip chip--outline" style="min-height:44px;padding:0 14px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add dislike</button>
+      </div>
+    </div>
+    <p class="alert alert--info"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2zM12 10v5M12 18h0"/></svg><span>Allergies show as warnings on recipes and plans.</span></p>
+    <button class="btn btn--primary btn--lg btn--block">Save Ella</button>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
