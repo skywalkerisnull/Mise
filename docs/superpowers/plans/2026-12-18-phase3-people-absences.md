@@ -585,6 +585,7 @@ Add the mark-out page to `LayoutSweepTests`.
 - Eaters panel (`EatersModel` in `Web/EatersModel.cs`, `Plan/EatersPanel.razor`, `Pages/PlanEaters.razor`): `eatersDefault` is computed with the meal itself left out, so saving an untouched panel keeps a defaulted meal following who's home. People named on the meal who are out are kept as hidden `eaters` fields, so saving doesn't drop them for good. Success goes through `PlanActionAsync` (plan, or `PlanBody` under htmx); a refusal comes back into the panel (`HX-Retarget #panel-host`) or, without JS, to the page with `?error=`. `PlanLinks.Eaters`/`EatersFragment`.
 - `PersonCheck` is `label.person-toggle.person-check` (CSS `:has(input:checked)`, `:has(input:focus-visible)`, `:has(input:disabled)` dashed); `.eaters__people` grid, `.eaters-line`.
 - E2E: the plan's `Two_dinners_split_who_is_eating` and `Splitting_dinners_works_without_javascript` are one `[Theory]` (`javaScript` true/false), as is `Changing_who_is_eating_updates_the_servings`. The e2e household holds every sign-in, so the tests untick everyone but the one person by name.
+- Verdicts (commit `dbe74f5`): `scripts/test.sh unit` launch `2436293333796134055`, `scripts/test.sh e2e` launch `4571867702971201745`, both `meridian.git.sut-sha` `dbe74f5a5293f47d45ab36a27c49d40cbbefeab90df402920a28b0f6dda72472`, each **RESULT: NO VERDICT** (unattributed: no `mise` Meridian project for the key). Unverified. `dotnet build Mise.slnx` 0 warnings; no proto changes. Integration not run (no API change).
 
 ---
 
