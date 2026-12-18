@@ -21,6 +21,9 @@ builder.Services.AddScoped<Mise.Server.Household.PersonDirectory>();
 builder.Services.AddScoped<Mise.Server.Plans.MealServings>();
 builder.Services.AddScoped<Mise.Server.Plans.MealCooking>();
 builder.Services.AddScoped<Mise.Server.Cooking.CookSessionStore>();
+builder.Services.AddSingleton<Mise.Server.Cooking.CookSessionNotifier>();
+// Notify-only (ADR-0004): one hub tells open cook pages a session changed; it carries no state.
+builder.Services.AddSignalR();
 
 // The API: proto-defined gRPC services, served as REST/JSON through google.api.http transcoding.
 builder.Services.AddGrpc(o => o.EnableDetailedErrors = !builder.Environment.IsProduction()).AddJsonTranscoding(o =>
@@ -67,6 +70,7 @@ app.MapGrpcService<Mise.Server.Pantry.PantryGrpcService>();
 app.MapGrpcService<Mise.Server.Cooking.CookingGrpcService>();
 app.MapGrpcService<Mise.Server.Cooking.CookSessionGrpcService>();
 app.MapGrpcService<Mise.Server.Household.PeopleGrpcService>();
+app.MapHub<Mise.Server.Cooking.CookHub>("/hubs/cook").RequireAuthorization(MisePolicies.Member);
 app.MapWebEndpoints();
 app.MapRazorComponents<App>();
 

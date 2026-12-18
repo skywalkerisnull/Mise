@@ -413,18 +413,33 @@ tests/Mise.EndToEndTests/     CookStartJourneyTests, CookModeJourneyTests, CookL
     - The cookie `OnRedirectToAccessDenied` answers 403 there.
   - If the browser handshake fails with "WebSockets request was expected", add `app.UseWebSockets()` before `MapHub`, and note it.
 
-- [ ] **Step 1: Write the failing tests** (`CookHubTests`). They use `HubConnectionBuilder().WithUrl(new Uri(server.BaseAddress, "hubs/cook"), o => { o.Transports = HttpTransportType.LongPolling; o.HttpMessageHandlerFactory = _ => fixture.Factory.Server.CreateHandler(); o.AccessTokenProvider = () => token; })`. Add a `MiseFixture.TokenForAsync(role)` accessor if needed.
+- [x] **Step 1: Write the failing tests** (`CookHubTests`). They use `HubConnectionBuilder().WithUrl(new Uri(server.BaseAddress, "hubs/cook"), o => { o.Transports = HttpTransportType.LongPolling; o.HttpMessageHandlerFactory = _ => fixture.Factory.Server.CreateHandler(); o.AccessTokenProvider = () => token; })`. Add a `MiseFixture.TokenForAsync(role)` accessor if needed.
   - `A_watcher_hears_a_claim_with_the_new_version`: Watch, claim via REST, then `changed` arrives within 5 s with `(id, version)` equal to the response's version.
   - `A_watcher_of_another_session_hears_nothing` (within 2 s).
   - `Watching_an_unknown_session_fails`.
   - `Without_a_token_the_hub_answers_401_not_a_redirect`: `POST /hubs/cook/negotiate?negotiateVersion=1` with no auth → 401, no `Location`.
   - `Every_change_is_announced`: start a session, then join, tick, start a timer and finish, collecting versions → strictly increasing, one per call.
-- [ ] **Step 2: Run to fail** (`--filter FullyQualifiedName~CookHub`).
-- [ ] **Step 3: Implement** the hub, the notifier, the registration, the auth changes and the notify calls.
-- [ ] **Step 4: Run to pass**, plus the whole `CookSession*` filter.
-- [ ] **Step 5: Build, verdicts, commit.** `scripts/test.sh integration`. `git commit -m "Notify-only SignalR hub: cook sessions announce each change on /hubs/cook"` (+ trailer).
+- [x] **Step 2: Run to fail** (`--filter FullyQualifiedName~CookHub`).
+- [x] **Step 3: Implement** the hub, the notifier, the registration, the auth changes and the notify calls.
+- [x] **Step 4: Run to pass**, plus the whole `CookSession*` filter.
+- [x] **Step 5: Build, verdicts, commit.** `scripts/test.sh integration`. `git commit -m "Notify-only SignalR hub: cook sessions announce each change on /hubs/cook"` (+ trailer).
 
 **Notes (Task 5, as built)**
+
+- Red: all 5 `CookHubTests` failed (302 to sign-in on the unmapped `/hubs/cook`); green with the same filter, then
+  with `CookSession*`, `MealPlanApi` and `Recipe*` (diagnostic `dotnet test`, not a verdict).
+- `CookSessionNotifier` is a singleton (it only needs `IHubContext`). It sends after the transaction commits, from
+  `ChangeAsync` (every claim, release, complete, tick, timer change and finish) and from `JoinCookSession` when it
+  actually joins. A repeat join changes nothing and announces nothing. `StartCookSession` announces nothing: no page
+  can be watching a session that didn't exist yet.
+- `CookHub.Watch` accepts finished sessions too, so a page left open on one still opens; only an unknown or
+  malformed id is refused.
+- Auth: `/hubs` requests carrying `Authorization: Bearer` go to JWT (its own 401), others to the cookie. Signed out,
+  the OIDC redirect is replaced by 401; a cookie member without the role gets 403, not `/denied`.
+- `app.UseWebSockets()` was not added: the in-process tests use long polling, so the browser's WebSocket handshake
+  is first exercised by Task 8's e2e journey. Add it there if the handshake reports "WebSockets request was expected".
+- `Microsoft.AspNetCore.SignalR.Client` 11.0.1 (test project only); `MiseFixture.TokenForAsync(role)` added.
+- `dotnet build Mise.slnx`: 0 warnings, 0 errors. No proto changed, so `buf` was not re-run.
 
 ---
 

@@ -33,7 +33,9 @@ internal static class AuthSetup
                 a.DefaultChallengeScheme = Smart;
             })
             .AddPolicyScheme(Smart, "Cookie or bearer", p => p.ForwardDefaultSelector = context =>
-                IsApiRequest(context.Request) ? JwtBearerDefaults.AuthenticationScheme : CookieAuthenticationDefaults.AuthenticationScheme)
+                IsApiRequest(context.Request) || IsBearerHubRequest(context.Request)
+                    ? JwtBearerDefaults.AuthenticationScheme
+                    : CookieAuthenticationDefaults.AuthenticationScheme)
             .AddCookie(CookieAuthenticationDefaults.AuthenticationScheme, c =>
             {
                 c.Cookie.Name = "mise.auth";
@@ -42,6 +44,14 @@ internal static class AuthSetup
                 c.Cookie.SameSite = SameSiteMode.Lax;
                 c.AccessDeniedPath = "/denied";
                 c.ForwardChallenge = OpenIdConnectDefaults.AuthenticationScheme;
+                // The hub is no page: a member without the role gets 403 there, not the denied page.
+                var deny = c.Events.OnRedirectToAccessDenied;
+                c.Events.OnRedirectToAccessDenied = context =>
+                {
+                    if (!IsHubRequest(context.Request)) return deny(context);
+                    context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    return Task.CompletedTask;
+                };
             })
             .AddOpenIdConnect(OpenIdConnectDefaults.AuthenticationScheme, oidc =>
             {
@@ -66,6 +76,17 @@ internal static class AuthSetup
                 oidc.SignedOutRedirectUri = "/";
                 // Link the sign-in to its person in the household as it arrives (by first name, else a new person).
                 oidc.Events.OnTokenValidated = Household.ClaimOnSignIn.HandleAsync;
+                // The hub is no page: signed out, it answers 401 rather than sending a script to sign in.
+                oidc.Events.OnRedirectToIdentityProvider = context =>
+                {
+                    if (IsHubRequest(context.Request))
+                    {
+                        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                        context.HandleResponse();
+                    }
+
+                    return Task.CompletedTask;
+                };
             })
             .AddJwtBearer(JwtBearerDefaults.AuthenticationScheme, jwt =>
             {
@@ -89,6 +110,14 @@ internal static class AuthSetup
 
         return services;
     }
+
+    /// <summary>The notify-only SignalR hubs (ADR-0004): pages connect with their cookie, other clients with a bearer.</summary>
+    public static bool IsHubRequest(HttpRequest request) => request.Path.StartsWithSegments("/hubs");
+
+    /// <summary>A hub request that sent a bearer token: the JWT handler checks it, never the cookie.</summary>
+    private static bool IsBearerHubRequest(HttpRequest request) =>
+        IsHubRequest(request)
+        && request.Headers.Authorization.ToString().StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The transcoded REST surface and native gRPC: bearer tokens, never a cookie or a redirect.</summary>
     public static bool IsApiRequest(HttpRequest request) =>

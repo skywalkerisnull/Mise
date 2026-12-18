@@ -18,7 +18,7 @@ namespace Mise.Server.Cooking;
 /// </summary>
 [Authorize(Policy = MisePolicies.Member)]
 public sealed class CookSessionGrpcService(MiseDbContext db, CookSessionStore store, PersonDirectory people, MealServings servings,
-    MealCooking cooking, IConfiguration configuration, TimeProvider clock) : CookSessionService.CookSessionServiceBase
+    MealCooking cooking, CookSessionNotifier notifier, IConfiguration configuration, TimeProvider clock) : CookSessionService.CookSessionServiceBase
 {
     private const int MaxCooks = 20;
     private const int MaxFreezePortions = 100;
@@ -130,11 +130,16 @@ public sealed class CookSessionGrpcService(MiseDbContext db, CookSessionStore st
         // Joining twice changes nothing, so it doesn't bump the version either.
         if (!await db.CookSessionCooks.AnyAsync(c => c.SessionId == id && c.PersonId == me.Id, ct))
         {
-            await using var tx = await db.Database.BeginTransactionAsync(ct);
-            await store.BumpAsync(id, ct);
-            await store.JoinAsync(id, user, ct);
-            await db.SaveChangesAsync(ct);
-            await tx.CommitAsync(ct);
+            long version;
+            await using (var tx = await db.Database.BeginTransactionAsync(ct))
+            {
+                version = await store.BumpAsync(id, ct);
+                await store.JoinAsync(id, user, ct);
+                await db.SaveChangesAsync(ct);
+                await tx.CommitAsync(ct);
+            }
+
+            await notifier.ChangedAsync(id, version);
         }
         else if (!await db.CookSessions.AnyAsync(s => s.Id == id && s.State == CookSessionEntity.Active, ct))
         {
@@ -319,7 +324,8 @@ public sealed class CookSessionGrpcService(MiseDbContext db, CookSessionStore st
     /// <summary>
     /// One change to a session, in one transaction: bump the version (taking the row lock that serialises cooks and
     /// refusing a finished session), join the caller (Call 5), make the change against the plan as it stands, save
-    /// and commit. A change that throws rolls all of it back, the bump included. Returns the session afterwards.
+    /// and commit. A change that throws rolls all of it back, the bump included. Once committed, the session's
+    /// watchers hear the new version on the hub (ADR-0004). Returns the session afterwards.
     /// </summary>
     private async Task<CookSession> ChangeAsync(string sessionId, ServerCallContext context,
         Func<Guid, PersonEntity, CookPlan, CancellationToken, Task> change)
@@ -330,14 +336,17 @@ public sealed class CookSessionGrpcService(MiseDbContext db, CookSessionStore st
         // A first sign-in opens its own transaction, so the caller's person is made before this one opens.
         await people.EnsureCallerAsync(user, ct);
 
+        long version;
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
         {
-            await store.BumpAsync(id, ct);
+            version = await store.BumpAsync(id, ct);
             var me = await store.JoinAsync(id, user, ct);
             await change(id, me, await store.PlanAsync(id, ct), ct);
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
         }
+
+        await notifier.ChangedAsync(id, version);
 
         return await store.ContractAsync(id, ct);
     }

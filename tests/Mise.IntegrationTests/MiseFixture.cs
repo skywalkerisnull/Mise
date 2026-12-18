@@ -73,6 +73,9 @@ public sealed class MiseFixture : IAsyncLifetime
         return client;
     }
 
+    /// <summary>A bearer token whose role is chosen by scope (parent or child), for clients that aren't an HttpClient.</summary>
+    public Task<string> TokenForAsync(string role) => TokenAsync(role);
+
     // The mock provider maps the scope to roles; for the person scopes, sub and name come from the client id.
     private async Task<string> TokenAsync(string scope, string clientId = "mise-tests")
     {
