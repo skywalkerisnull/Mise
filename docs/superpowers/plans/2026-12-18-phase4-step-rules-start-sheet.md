@@ -568,13 +568,24 @@ Keep the roast-guide tuning test as it is (it checks "Medium rare" now).
   - The `LayoutSweepTests.Pages` list adds `/recipes/{id}/prep?kg=2&start=1` (the sweep recipe needs a roast guide, so link the seeded one in `SweepRecipe`) and `/recipes/{id}/prep?when=now&start=1`. `/recipes/{id}/prep` is already listed. The touch target, single-`h1` and dark-mode checks run on all of them.
   - `CLAUDE.md` Roasting: "`/recipes/{id}/prep` is the start sheet (who's eating, servings, weight, doneness, serve time); `GetCookPlan` (`CookPlanner`) times each step from its rule (`recipe_steps.timing_*`: none / fixed / per kg / roast guide stage) and `RoastCalculator`, worked back from the serve time; `start=1` shows the timeline." Keep the FSANZ cap line.
 
-- [ ] **Step 1: Update `PlanComponentTests`** (lines asserting "Start prepping": now "Start cooking"; plus a non-roast tonight recipe → `a[href='/recipes/r1/prep']` "Start cooking"). Run to fail, change the three components, PASS.
+- [x] **Step 1: Update `PlanComponentTests`** (lines asserting "Start prepping": now "Start cooking"; plus a non-roast tonight recipe → `a[href='/recipes/r1/prep']` "Start cooking"). Run to fail, change the three components, PASS.
 
-- [ ] **Step 2: Extend `LayoutSweepTests`**, run it with `dotnet test --filter LayoutSweep` while fixing anything it finds (touch targets in `.rule-picker`, `h1` count on the prep page with the panel open: the panel title is an `h2`, the page's `m-header` title is the `h1`).
+- [x] **Step 2: Extend `LayoutSweepTests`**, run it with `dotnet test --filter LayoutSweep` while fixing anything it finds (touch targets in `.rule-picker`, `h1` count on the prep page with the panel open: the panel title is an `h2`, the page's `m-header` title is the `h1`).
 
-- [ ] **Step 3: Spec sweep.** Re-read the spec's "Live cooking" bullets and this plan's Calls. Check by hand in a dark-theme browser session (`/recipes/{id}`, the sheet, the timeline) that no colour fill breaks the dark-mode anti-goal, and fix the CSS if needed. Record what was checked in the notes.
+- [x] **Step 3: Spec sweep.** Re-read the spec's "Live cooking" bullets and this plan's Calls. Check by hand in a dark-theme browser session (`/recipes/{id}`, the sheet, the timeline) that no colour fill breaks the dark-mode anti-goal, and fix the CSS if needed. Record what was checked in the notes.
 
-- [ ] **Step 4: Full tiers, commit.** `dotnet build Mise.slnx`, `buf lint`, `buf breaking`; `scripts/test.sh all`; record every VERDICT block. `git commit -m "Start cooking from the plan; phase 4 sweep and docs"` (+ trailer).
+- [x] **Step 4: Full tiers, commit.** `dotnet build Mise.slnx`, `buf lint`, `buf breaking`; `scripts/test.sh all`; record every VERDICT block. `git commit -m "Start cooking from the plan; phase 4 sweep and docs"` (+ trailer).
+
+**Notes (Task 7, as built)**
+- Code commit `6eca3d1`. `dotnet build Mise.slnx` 0 warnings, 0 errors. `buf lint` clean; `buf breaking` against a `git archive main buf.yaml proto` export clean (no proto change in this task).
+- Verdicts (`scripts/test.sh all`, run on the committed tree, all `meridian.git.sut-sha: 6eca3d1001e7cb9116a9d28b19753da2d70de1e8c45f5de29ee1b5f5c1152474`): unit launch `2695968578568334480`, `RESULT: NO VERDICT`; integration launch `2286143452806322138`, `RESULT: NO VERDICT`; e2e launch `571476460933165939`, `RESULT: NO VERDICT` (all unattributed: no `mise` Meridian project for the key). **No verdict.** Filtered `dotnet test` runs were used only for red/green: `PlanComponentTests` was red (3 failing: "Start prepping", no day-panel or Tonight link for a non-roast recipe) then green; `dotnet test --filter LayoutSweep` was green with the two new pages (local diagnostics, not verdicts).
+- **Corrections to the plan:**
+  - Icon: the buttons use the Flame icon, not Play. The `m-day` render shows Flame on "Start cooking", and the recipe page's "Start cooking" (Task 4) already uses Flame; Play stays on the sheet's own "Start cooking" submit.
+  - `PlanModel.TonightHasRoastGuide` and its `GetRecipeAsync` call are removed rather than re-commented: with "Start cooking" on every recipe dinner nothing reads them, and the plan page saves an API call.
+  - The day panel's button is `btn--lg btn--block` primary, as `m-day` shows, and is shown for every planned recipe entry that is not yet had (a meal already cooked offers no "Start cooking", matching "Cooked" being hidden then). The board card follows the same "not yet had" rule for tonight's first dinner.
+  - The sweep's start-now page is `/recipes/{id}/prep?when=now&kg=2&start=1`: without `kg` the roast sweep recipe falls back to the sheet asking for a weight, so the timeline would not be swept.
+  - `.tonight__actions .btn` is now `flex: 1 1 auto; white-space: nowrap`: with three actions ("Start cooking", "Recipe", "Change") the label wrapped to two lines at 390 px.
+- Step 3 (spec sweep and dark mode): re-read "Live cooking" and Calls 1–11; nothing in phase 4's scope is missing (sessions, claims, Live, who's cooking and extra to freeze are phase 5 per Calls 6 and 10). The browser cannot run on this machine, so the dark check used a throwaway Playwright test (through the `mcr.microsoft.com/playwright` server, deleted before commit) that screenshotted, in the dark theme at 320, 390 and 1280 px: the recipe page, the start sheet (`?kg=2`), the timeline (`?kg=2&when=now&start=1`), the recipe editor, the plan and the day panel. Every new fill (`.rule` = `--tint`, `.rule--muted` = `--raised`, `.timer--running` = `--card` with the violet outline, `.timer--done` = `--success-bg`, `.rule-picker__body` = `--bg`) is a dark token; no bright solid fill was found, so the CSS needed no dark-mode change.
 
 ---
 
