@@ -121,4 +121,67 @@ public class CookingComponentTests
         Assert.Equal("2026-12-20T07:30:00.0000000Z", live.QuerySelector("li:nth-child(2)")!.GetAttribute("data-start"));
         Assert.Equal("45", live.QuerySelector("li:nth-child(2)")!.GetAttribute("data-minutes"));
     }
+    private static async Task<IElement> Timeline(StartCookingModel model, DateTimeOffset now) =>
+        await UiRenderer.RenderAsync<CookTimelineView>(new Dictionary<string, object?> { ["Model"] = model, ["Now"] = now, ["Zone"] = Zone });
+
+    [Fact]
+    public async Task The_roast_timeline_names_the_next_step()
+    {
+        var model = await Model(roast: true, new StartCookingQuery { Kg = "2.6", When = "at", Serve = "18:30", Start = 1 });
+
+        var root = await Timeline(model, At(16, 40));
+
+        Assert.Equal("Back to the recipe", root.QuerySelector("a[href='/recipes/r2']")!.GetAttribute("aria-label"));
+        Assert.Equal("Rolled rib eye roast", root.QuerySelector("h1")!.TextContent.Trim());
+        var timer = root.QuerySelector("section.timer.timer--running[role=timer][data-cook-timeline]")!;
+        Assert.Equal("Next, at 4:53 pm", timer.QuerySelector(".timer__label")!.TextContent.Trim());
+        Assert.Equal("Into the oven at 220 °C", timer.QuerySelector("h2.t-h1")!.TextContent.Trim());
+        Assert.Equal("in 13 min", timer.QuerySelector(".timer__time")!.TextContent.Trim());
+        Assert.Equal("20 min to brown", timer.QuerySelector(".muted")!.TextContent.Trim());
+        var chips = root.QuerySelectorAll(".cook-view__chips .chip").Select(c => c.TextContent.Trim()).ToList();
+        Assert.Contains("Probe 54 °C", chips);
+        Assert.Contains("2.6 kg · medium rare", chips);
+        var change = root.QuerySelector("a.chip")!;
+        Assert.Equal("Change weight", change.TextContent.Trim());
+        Assert.StartsWith("/recipes/r2/prep?", change.GetAttribute("href"));
+        Assert.DoesNotContain("start=1", change.GetAttribute("href"));
+        Assert.Contains("Timeline · serve 6:30 pm", root.TextContent);
+        var rows = root.QuerySelectorAll("ol.cook-timeline > li[data-start][data-minutes]");
+        Assert.Equal(CookPlanText.Rows(model.Plan!, model.Profile, Zone).Count, rows.Length);
+        Assert.Equal("Into the oven at 220 °C", root.QuerySelector("li.row--selected .row__title")!.TextContent.Trim());
+        Assert.Contains("Screen stays on while you cook. Times are a guide: trust the probe.", root.QuerySelector(".alert")!.TextContent);
+    }
+
+    [Fact]
+    public async Task After_serve_time_it_is_time_to_eat()
+    {
+        var model = await Model(roast: true, new StartCookingQuery { Kg = "2.6", When = "at", Serve = "18:30", Start = 1 });
+
+        var root = await Timeline(model, At(18, 45));
+
+        var timer = root.QuerySelector("section.timer.timer--done[data-cook-timeline]")!;
+        Assert.Equal("Time to eat.", timer.QuerySelector("h2")!.TextContent.Trim());
+        Assert.Null(timer.QuerySelector(".timer__time"));
+        Assert.Null(root.QuerySelector(".timer--running"));
+    }
+
+    [Fact]
+    public async Task A_plain_recipe_lists_scaled_ingredients_and_timed_method()
+    {
+        var model = await Model(roast: false, new StartCookingQuery { Servings = "5", When = "at", Serve = "18:30", Start = 1 });
+
+        var root = await Timeline(model, At(17, 0));
+
+        var chips = root.QuerySelectorAll(".cook-view__chips .chip").Select(c => c.TextContent.Trim()).ToList();
+        Assert.Contains("Serves 5", chips);
+        Assert.Contains("Ingredients scaled ×1.25", chips);
+        Assert.Equal("Change", root.QuerySelector("a.chip")!.TextContent.Trim());
+        var mince = root.QuerySelectorAll(".ingredient-list li").First(l => l.TextContent.Contains("beef mince"));
+        Assert.Equal("625 g", mince.QuerySelector(".ing__qty")!.TextContent.Trim());
+        var step6 = root.QuerySelectorAll("ol.method > li")[5];
+        Assert.Equal("5:35 pm", step6.QuerySelector("span.t-num")!.TextContent.Trim());
+        Assert.Equal("45 min", step6.QuerySelector(".rule")!.TextContent.Trim());
+        Assert.Contains("Screen stays on while you cook.", root.QuerySelector(".alert")!.TextContent);
+        Assert.DoesNotContain("trust the probe", root.TextContent);
+    }
 }

@@ -523,13 +523,15 @@ html.mise body { background: var(--bg); color: var(--ink); }
   .panel--wide .start-sheet__actions { grid-column: 1 / -1; }
   .start-sheet__actions > .btn--lg { flex: 0 0 auto; }
 }
-.roast-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: var(--s3); }
 .stat { display: flex; flex-direction: column; gap: 2px; } .stat__value { font-size: 20px; font-weight: 800; }
-.roast-timeline { display: flex; flex-direction: column; gap: var(--s3); }
-.timeline li.current { background: var(--card); border: 2px solid var(--outline); }
-.timeline li.done { opacity: 0.6; } .timeline li.done .steplist__text { text-decoration: line-through; }
-.steplist__left { flex: none; color: var(--muted); font-weight: 700; }
-.timeline li.current .steplist__left { color: var(--ink); }
+/* The cook timeline after Start (m-roast-timeline): the next-step card, chips, the clock and (plain recipes) the method. */
+.cook-view { display: flex; flex-direction: column; gap: 20px; max-width: 44rem; }
+.cook-view__timer { flex-direction: column; align-items: stretch; gap: 12px; padding: 20px; }
+.cook-view__timer .timer__time { font-size: 64px; }
+.cook-view__chips { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.cook-view__chips a.chip { min-height: 44px; text-decoration: none; }
+.cook-view__section { display: flex; flex-direction: column; gap: 4px; }
+.method__time { font-weight: 800; }
 @media (min-width: 64rem) {
   .recipe__body { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 32px; align-items: start; }
 }

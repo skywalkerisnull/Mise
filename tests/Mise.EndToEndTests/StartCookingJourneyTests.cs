@@ -156,4 +156,40 @@ public class StartCookingJourneyTests(E2eFixture fixture)
         await Expect(Sheet(page).Locator("#kg")).ToHaveValueAsync("40");
         await Expect(Sheet(page)).Not.ToContainTextAsync("Your timeline");
     }
+    [Fact]
+    public async Task Starting_now_pins_the_start_and_survives_a_reload()
+    {
+        var (id, title) = await CreateRoastAsync();
+        var page = await fixture.SignInAsync("ashley-start-now", javaScript: false);
+        await page.GotoAsync($"{fixture.BaseUrl}/recipes/{id}/prep");
+
+        await Sheet(page).Locator("#kg").FillAsync("3");
+        await Sheet(page).Locator(".segmented--radios label", new() { HasTextString = "Start now" }).ClickAsync();
+        await Sheet(page).Locator("button[name=start][value='1']").ClickAsync();
+
+        await page.WaitForURLAsync(u => new Uri(u).Query.Contains("started="));
+        await Expect(page.Locator("h1")).ToHaveTextAsync(title);
+        await Expect(page.Locator("section.timer[data-cook-timeline]")).ToContainTextAsync("Next, at");
+        var first = await page.Locator(".cook-view ol.cook-timeline > li .cook-timeline__time").First.TextContentAsync();
+        var pinned = page.Url;
+
+        await page.ReloadAsync();
+        Assert.Equal(pinned, page.Url);
+        await Expect(page.Locator(".cook-view ol.cook-timeline > li .cook-timeline__time").First).ToHaveTextAsync(first!.Trim());
+    }
+
+    [Fact]
+    public async Task The_countdown_runs_with_javascript()
+    {
+        var (id, _) = await CreateRoastAsync();
+        var page = await fixture.SignInAsync("ashley-start-countdown");
+        await page.GotoAsync($"{fixture.BaseUrl}/recipes/{id}/prep?kg=3&when=now&start=1");
+        await page.WaitForURLAsync(u => new Uri(u).Query.Contains("started="));
+
+        var left = page.Locator("section.timer.timer--running[data-cook-timeline] .timer__time");
+        await Expect(left).ToHaveTextAsync(new Regex(@"^\d{1,2}:\d{2}(:\d{2})?$"));
+        var before = (await left.TextContentAsync())!;
+        await Expect(left).Not.ToHaveTextAsync(before, new() { Timeout = 2500 });
+        await Expect(left).ToHaveTextAsync(new Regex(@"^\d{1,2}:\d{2}(:\d{2})?$"));
+    }
 }

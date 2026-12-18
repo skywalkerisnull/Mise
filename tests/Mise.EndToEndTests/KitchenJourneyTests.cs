@@ -54,13 +54,13 @@ public class KitchenJourneyTests(E2eFixture fixture)
     }
 
     [Fact]
-    public async Task Start_prepping_a_3kg_rib_eye_lays_out_the_whole_timeline()
+    public async Task Starting_a_3kg_rib_eye_lays_out_the_whole_timeline()
     {
         var page = await fixture.SignInAsync("ashley");
         var title = $"Rib eye {Tag()}";
         await CreateRecipeAsync(page, title, "3 kg rolled rib eye", roastGuide: "Beef: rolled rib eye / scotch fillet roast");
 
-        // The start sheet (no JS needed); Task 6 rewrites the timeline it opens.
+        // The start sheet (no JS needed), then the timeline it opens.
         await page.GotoAsync(page.Url.TrimEnd('/') + "/prep");
         var sheet = page.Locator("dialog#start-panel[open]");
         await sheet.Locator("#kg").FillAsync("3");
@@ -69,23 +69,21 @@ public class KitchenJourneyTests(E2eFixture fixture)
         await sheet.Locator("#serve").FillAsync("18:30");
         await sheet.Locator("button[name=start][value='1']").ClickAsync();
 
-        await Expect(page.Locator(".roast-summary")).ToContainTextAsync("1 h 30 min"); // 30 min/kg × 3 kg
-        await Expect(page.Locator(".roast-summary")).ToContainTextAsync("60°C");
-        var steps = page.Locator(".timeline li");
-        await Expect(steps).ToHaveCountAsync(5);
-        await Expect(steps.Nth(0)).ToContainTextAsync("Out of the fridge onto the bench");
-        await Expect(steps.Nth(0).Locator(".time")).ToHaveTextAsync("4:20 pm"); // 6:30 pm − 20 rest − 90 oven − 20 bench
-        await Expect(steps.Nth(2)).ToContainTextAsync("Into the oven at 200°C");
-        await Expect(steps.Nth(2).Locator(".time")).ToHaveTextAsync("4:40 pm");
-        await Expect(steps.Nth(3)).ToContainTextAsync("probe reads 60°C");
-        await Expect(steps.Nth(4).Locator(".time")).ToHaveTextAsync("6:30 pm");
-        await Expect(steps.Nth(0)).ToHaveClassAsync(new System.Text.RegularExpressions.Regex("upcoming|current|done")); // the countdown script is running
-        await Expect(page.Locator("[data-status]")).Not.ToBeEmptyAsync();
+        await Expect(page).ToHaveTitleAsync($"Cooking {title} · Mise");
+        var rows = page.Locator(".cook-view ol.cook-timeline > li");
+        ILocator Row(string text) => rows.Filter(new() { Has = page.Locator(".row__title", new() { HasTextString = text }) });
+        await Expect(Row("Out of the fridge")).ToHaveCountAsync(1);
+        await Expect(Row("Out of the fridge").Locator(".cook-timeline__time")).ToHaveTextAsync("4:20 pm"); // 6:30 pm − 20 rest − 90 oven − 20 bench
+        await Expect(Row("Into the oven at 200 °C")).ToContainTextAsync("1 h 30 min (30 min per kg × 3 kg)");
+        await Expect(Row("Into the oven at 200 °C").Locator(".cook-timeline__time")).ToHaveTextAsync("4:40 pm");
+        await Expect(Row("Out to rest")).ToContainTextAsync("Probe 60 °C in the centre");
+        await Expect(Row("Carve and serve").Locator(".cook-timeline__time")).ToHaveTextAsync("6:30 pm");
+        await Expect(page.Locator(".cook-view__chips")).ToContainTextAsync("3 kg · rare");
+        await Expect(page.Locator(".cook-view__chips")).ToContainTextAsync("Probe 60 °C");
 
         // A 2 kg joint is quicker.
         await page.GotoAsync(page.Url.Replace("kg=3", "kg=2"));
-        await Expect(page.Locator(".roast-summary")).ToContainTextAsync("1 h");
-        await Expect(page.Locator(".timeline li").Nth(2).Locator(".time")).ToHaveTextAsync("5:10 pm");
+        await Expect(Row("Into the oven at 200 °C").Locator(".cook-timeline__time")).ToHaveTextAsync("5:10 pm");
     }
 
     [Fact]

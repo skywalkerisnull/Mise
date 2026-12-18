@@ -5,7 +5,8 @@
 @inject NavigationManager Nav
 
 @* The start sheet's no-JS page: the recipe's header with the sheet rendered open in #panel-host (panel.js makes it
-   modal). start=1 ("Start cooking") opens the timeline; "Start now" pins its start in the address first. *@
+   modal). start=1 ("Start cooking") opens the timeline (CookTimelineView); "Start now" pins its start in the address
+   first. With anything missing or wrong, start=1 falls back to the sheet showing why. *@
 @if (loaded)
 {
     @if (model is null)
@@ -15,48 +16,10 @@
             <Actions><Button Href="/recipes" Variant="ButtonVariant.Secondary">All recipes</Button></Actions>
         </EmptyState>
     }
-    else if (Start == 1 && model.Plan is { } plan)
+    else if (Start == 1 && model.Plan is not null && model.Errors.Count == 0)
     {
-        @* Phase 4 Task 5 keeps the earlier roast timeline here; Task 6 replaces this branch with CookTimelineView. *@
         <PageTitle>Cooking @model.Recipe.Title · Mise</PageTitle>
-        <PageHeader Title="@model.Recipe.Title" Sub="@model.Profile?.Name" BackHref="@($"/recipes/{model.Recipe.Id}")" BackLabel="Back to the recipe">
-            <Actions>
-                <Button Href="@model.Url(start: false)" Variant="ButtonVariant.Secondary" class="only-desktop">Change</Button>
-            </Actions>
-        </PageHeader>
-
-        @if (plan.Roast is { } roast)
-        {
-            <Card class="roast-summary">
-                <div class="stat"><span class="stat__value t-num">@KgText(roast.WeightGrams) kg</span><span class="t-small muted">weighed</span></div>
-                <div class="stat"><span class="stat__value">@RoastCalculator.DonenessName(roast.Doneness)</span><span class="t-small muted">doneness</span></div>
-                <div class="stat"><span class="stat__value t-num">@roast.TargetCoreC°C</span><span class="t-small muted">probe target</span></div>
-                <div class="stat"><span class="stat__value t-num">@Time.Format(roast.OvenMinutes)</span><span class="t-small muted">in the oven</span></div>
-            </Card>
-
-            <section class="roast-timeline" aria-labelledby="timeline-heading" data-roast-timer data-key="roast-@model.Recipe.Id" data-oven-in="@OvenIn(roast).UtcDateTime.ToString("o")">
-                <h2 class="section-title" id="timeline-heading">Timeline</h2>
-                <p class="t-h3" data-status aria-live="polite"></p>
-                <ol class="steplist timeline">
-                    @foreach (var step in roast.Steps)
-                    {
-                        <li class="steplist__item" data-offset="@step.OffsetMinutes" data-minutes="@step.Minutes" data-label="@step.Label">
-                            <span class="time steplist__time t-num" data-clock>@CookPlanText.Clock(step.StartTime.ToDateTimeOffset(), model.Zone)</span>
-                            <span class="steplist__text">@step.Label
-                                @if (step.Minutes > 0) { <span class="t-small muted"> · @Time.Format(step.Minutes)</span> }
-                            </span>
-                            <span class="steplist__left t-num" data-left></span>
-                        </li>
-                    }
-                </ol>
-                <Alert>Times are a guide: ovens and joints vary. Trust the probe: @roast.TargetCoreC°C in the thickest part, away from the bone.</Alert>
-            </section>
-        }
-        else
-        {
-            <Alert><b>@CookPlanText.Scale(plan)</b><br />@CookPlanText.Summary(plan, model.Zone, model.Today)</Alert>
-            <CookTimeline Rows="CookPlanText.Rows(plan, model.Profile, model.Zone)" Now="model.Now" />
-        }
+        <CookTimelineView Model="model" Now="model.Now" Zone="model.Zone" />
     }
     else
     {
@@ -85,11 +48,6 @@
     private int? Start => StartText == "1" ? 1 : null;
     private bool loaded;
     private StartCookingModel? model;
-
-    private static string KgText(int grams) => (grams / 1000.0).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
-
-    private static DateTimeOffset OvenIn(RoastPlan roast) =>
-        roast.Steps.First(s => s.OffsetMinutes == 0 && s.Kind is RoastStepKind.Initial or RoastStepKind.Roast).StartTime.ToDateTimeOffset();
 
     protected override async Task OnInitializedAsync()
     {

@@ -1,12 +1,13 @@
 @* The recipe page's method (m-recipe, m-recipe-roast, d-recipe): numbered steps, each with its timer rule as a .rule
-   pill. Timers only run in cook mode; here they say what each step will time. *@
+   pill. Timers only run in cook mode; here they say what each step will time. With Times (the cook timeline), each
+   step leads with its clock time. *@
 <section class="method-section" aria-labelledby="method-heading">
     <div class="section-head">
         <h2 class="t-h2" id="method-heading">Method</h2>
         @if (Steps.Count > 0)
         {
             <span class="t-small muted only-phone">@Count</span>
-            <span class="t-small muted only-desktop">@Count · timers start in cook mode</span>
+            <span class="t-small muted only-desktop">@(Times is null ? $"{Count} · timers start in cook mode" : Count)</span>
         }
     </div>
     @if (Steps.Count == 0)
@@ -23,6 +24,10 @@
                 <li class="method__step">
                     <span class="method__num" aria-hidden="true">@(i + 1)</span>
                     <div class="method__body">
+                        @if (Times is { } times && i < times.Count)
+                        {
+                            <span class="t-num method__time">@times[i]</span>
+                        }
                         <span>@step.Text</span>
                         @if (pill is not null)
                         {
@@ -41,6 +46,8 @@
     [Parameter] public RoastProfile? Profile { get; set; }
     /// <summary>Whether the recipe links a roast guide at all; without one, roast guide steps are muted.</summary>
     [Parameter] public bool HasGuide { get; set; }
+    /// <summary>Each step's clock time, by position (the cook timeline); null on the recipe page.</summary>
+    [Parameter] public IReadOnlyList<string>? Times { get; set; }
 
     private string Count => Steps.Count == 1 ? "1 step" : $"{Steps.Count} steps";
 
