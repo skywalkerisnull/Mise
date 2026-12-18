@@ -1,46 +1,47 @@
 @if (Recipes.Count == 0)
 {
-    <section class="empty">
-        @if (string.IsNullOrWhiteSpace(Query))
-        {
-            <p>No recipes yet.</p>
-            <AuthorizeView Policy="@MisePolicies.Parent">
-                <p><a href="/recipes/new">Add the first one</a>, or import one from a website.</p>
-            </AuthorizeView>
-        }
-        else
-        {
-            <p>Nothing matches “@Query”.</p>
-        }
-    </section>
+    @if (string.IsNullOrWhiteSpace(Query))
+    {
+        <EmptyState Title="No recipes yet" Icon="IconName.Book">
+            <ChildContent>
+                <AuthorizeView Policy="@MisePolicies.Parent">
+                    <Authorized>Add the first one, or import one from a website.</Authorized>
+                    <NotAuthorized>A parent can add the first one.</NotAuthorized>
+                </AuthorizeView>
+            </ChildContent>
+            <Actions>
+                <AuthorizeView Policy="@MisePolicies.Parent">
+                    <Button Href="/recipes/new" Icon="IconName.Plus">Add the first one</Button>
+                </AuthorizeView>
+            </Actions>
+        </EmptyState>
+    }
+    else
+    {
+        <EmptyState Title="No matches" Icon="IconName.Search">Nothing matches “@Query”.</EmptyState>
+    }
 }
 else
 {
-    <ul class="recipe-grid">
+    <div class="list">
         @foreach (var r in Recipes)
         {
-            <li class="card">
-                <a href="/recipes/@r.Id" class="card-link">
-                    <h2>@r.Title</h2>
-                    @if (!string.IsNullOrWhiteSpace(r.Description))
+            <ListRow Href="@($"/recipes/{r.Id}")" Chevron="true" class="recipe-row">
+                <span class="row__title">@r.Title</span>
+                <span class="meta">
+                    @if (r.PrepMinutes + r.CookMinutes > 0)
                     {
-                        <p class="muted clamp">@r.Description</p>
+                        <span><Icon Name="IconName.Timer" Size="14" />@Time.Format(r.PrepMinutes + r.CookMinutes)</span>
                     }
-                    <p class="meta">
-                        <span>Serves @r.Servings</span>
-                        @if (r.PrepMinutes + r.CookMinutes > 0)
-                        {
-                            <span>@Time.Format(r.PrepMinutes + r.CookMinutes)</span>
-                        }
-                    </p>
-                    @if (r.Tags.Count > 0)
-                    {
-                        <p class="tags">@foreach (var t in r.Tags) { <span class="tag">@t</span> }</p>
-                    }
-                </a>
-            </li>
+                    <span><Icon Name="IconName.People" Size="14" />Serves @r.Servings</span>
+                </span>
+                @if (r.Tags.Count > 0)
+                {
+                    <span class="tags">@foreach (var t in r.Tags) { <Chip>@t</Chip> }</span>
+                }
+            </ListRow>
         }
-    </ul>
+    </div>
 }
 
 @code {

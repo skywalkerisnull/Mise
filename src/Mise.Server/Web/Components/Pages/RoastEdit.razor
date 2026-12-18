@@ -7,60 +7,57 @@
 
 @if (loaded)
 {
-    <h1>@(Id is null ? "New roasting guide" : profile.Name)</h1>
-    @if (!string.IsNullOrEmpty(Error)) { <p class="form-error" role="alert">@Error</p> }
+    <PageHeader Title="@(Id is null ? "New roasting guide" : profile.Name)" BackHref="/roasts" BackLabel="Back to roasting guides" />
+    @if (!string.IsNullOrEmpty(Error)) { <Alert Tone="AlertTone.Error">@Error</Alert> }
 
-    <form method="post" action="/roasts/save" class="recipe-form roast-form">
-        <AntiforgeryToken />
-        <input type="hidden" name="Id" value="@Id" />
-        <div class="field">
-            <label for="name">Name</label>
-            <input id="name" name="Name" required maxlength="200" value="@profile.Name" placeholder="e.g. Beef: rolled rib eye roast" />
-        </div>
-        <div class="field-row">
-            <div class="field"><label for="oven">Oven (°C)</label><input id="oven" name="OvenC" type="number" min="50" max="300" value="@(profile.OvenC > 0 ? profile.OvenC : 180)" /></div>
-            <div class="field"><label for="bench">Bench time (min)</label><input id="bench" name="BenchMinutes" type="number" min="0" max="120" value="@profile.BenchMinutes" /></div>
-            <div class="field"><label for="rest">Rest (min)</label><input id="rest" name="RestMinutes" type="number" min="0" max="240" value="@profile.RestMinutes" /></div>
-        </div>
-        <div class="field-row">
-            <div class="field"><label for="initial">First stage (min)</label><input id="initial" name="InitialMinutes" type="number" min="0" max="240" value="@profile.InitialMinutes" /></div>
-            <div class="field grow"><label for="initialNote">First stage is…</label><input id="initialNote" name="InitialNote" maxlength="200" value="@profile.InitialNote" placeholder="e.g. 220°C for the crackling" /></div>
-        </div>
+    <Card Variant="CardVariant.Plain">
+        <form method="post" action="/roasts/save" class="recipe-form roast-form form-stack">
+            <AntiforgeryToken />
+            <input type="hidden" name="Id" value="@Id" />
+            <TextField Id="name" Name="Name" Label="Name" Value="@profile.Name" required maxlength="200" placeholder="e.g. Beef: rolled rib eye roast" />
+            <div class="field-row">
+                <TextField Id="oven" Name="OvenC" Label="Oven" Unit="°C" Type="number" Value="@Num(profile.OvenC > 0 ? profile.OvenC : 180)" min="50" max="300" />
+                <TextField Id="bench" Name="BenchMinutes" Label="Bench time" Unit="min" Type="number" Value="@Num(profile.BenchMinutes)" min="0" max="120" />
+                <TextField Id="rest" Name="RestMinutes" Label="Rest" Unit="min" Type="number" Value="@Num(profile.RestMinutes)" min="0" max="240" />
+            </div>
+            <div class="field-row">
+                <TextField Id="initial" Name="InitialMinutes" Label="First stage" Unit="min" Type="number" Value="@Num(profile.InitialMinutes)" min="0" max="240" />
+                <TextField Id="initialNote" Name="InitialNote" Label="First stage is…" Value="@profile.InitialNote" maxlength="200" placeholder="e.g. 220°C for the crackling" />
+            </div>
 
-        <fieldset>
-            <legend>Timing by doneness <span class="hint">leave a row empty to not offer it</span></legend>
-            <table class="timings">
-                <thead><tr><th>Doneness</th><th>Minutes per kg</th><th>Probe °C</th></tr></thead>
-                <tbody>
-                    @for (var i = 0; i < RoastForm.All.Length; i++)
-                    {
-                        var d = RoastForm.All[i];
-                        var t = profile.Timings.FirstOrDefault(x => x.Doneness == d);
-                        <tr>
-                            <th scope="row">@RoastCalculator.DonenessName(d)</th>
-                            <td><input name="MinutesPerKg[@i]" type="number" step="0.5" min="1" max="600" value="@t?.MinutesPerKg" aria-label="@RoastCalculator.DonenessName(d) minutes per kg" /></td>
-                            <td><input name="TargetCoreC[@i]" type="number" min="30" max="100" value="@t?.TargetCoreC" aria-label="@RoastCalculator.DonenessName(d) core temperature" /></td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </fieldset>
+            <fieldset class="fieldset">
+                <legend class="field__label">Timing by doneness</legend>
+                <p class="field__hint">Leave a row empty to not offer it.</p>
+                @for (var i = 0; i < RoastForm.All.Length; i++)
+                {
+                    var d = RoastForm.All[i];
+                    var t = profile.Timings.FirstOrDefault(x => x.Doneness == d);
+                    var name = RoastCalculator.DonenessName(d);
+                    <div class="doneness-row">
+                        <span class="doneness-row__name">@name</span>
+                        <div class="field-row">
+                            <TextField Id="@($"mpk-{i}")" Name="@($"MinutesPerKg[{i}]")" Label="@($"{name} minutes per kg")" HideLabel="true" Unit="min / kg" Type="number"
+                                       Value="@t?.MinutesPerKg.ToString(System.Globalization.CultureInfo.InvariantCulture)" step="0.5" min="1" max="600" />
+                            <TextField Id="@($"core-{i}")" Name="@($"TargetCoreC[{i}]")" Label="@($"{name} core temperature")" HideLabel="true" Unit="°C" Type="number"
+                                       Value="@t?.TargetCoreC.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="30" max="100" />
+                        </div>
+                    </div>
+                }
+            </fieldset>
 
-        <div class="field">
-            <label for="notes">Notes and sources</label>
-            <textarea id="notes" name="Notes" rows="4" maxlength="4000">@profile.Notes</textarea>
-        </div>
-        <div class="actions">
-            <button type="submit" class="button primary">Save guide</button>
-            <a class="button" href="/roasts">Cancel</a>
-        </div>
-    </form>
+            <TextField Id="notes" Name="Notes" Label="Notes and sources" Multiline="true" Rows="4" Value="@profile.Notes" maxlength="4000" />
+            <div class="form-actions">
+                <Button>Save guide</Button>
+                <Button Href="/roasts" Variant="ButtonVariant.Secondary">Cancel</Button>
+            </div>
+        </form>
+    </Card>
 
     @if (Id is not null)
     {
         <form method="post" action="/roasts/@Id/delete" class="danger-zone">
             <AntiforgeryToken />
-            <button type="submit" class="button danger">Delete this guide</button>
+            <Button Variant="ButtonVariant.DangerSecondary" Icon="IconName.Trash">Delete this guide</Button>
         </form>
     }
 }
@@ -70,6 +67,8 @@
     [SupplyParameterFromQuery] public string? Error { get; set; }
     private RoastProfile profile = new();
     private bool loaded;
+
+    private static string Num(int value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     protected override async Task OnInitializedAsync()
     {

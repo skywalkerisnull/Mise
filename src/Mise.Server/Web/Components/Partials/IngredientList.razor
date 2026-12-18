@@ -7,16 +7,9 @@ else
     <ul class="ingredient-list">
         @foreach (var i in Ingredients)
         {
-            <li>
-                @if (i.HasQuantity)
-                {
-                    <span class="qty">@QuantityFormatter.Format(i.Quantity * Factor)@(string.IsNullOrEmpty(i.Unit) ? "" : " " + i.Unit)</span>
-                }
-                <span class="name">@i.Name</span>
-                @if (!string.IsNullOrEmpty(i.Note))
-                {
-                    <span class="note">@i.Note</span>
-                }
+            <li class="ing">
+                <span class="ing__qty">@if (i.HasQuantity){@QuantityFormatter.Format(i.Quantity * Factor)@(string.IsNullOrEmpty(i.Unit) ? "" : " " + i.Unit)}</span>
+                <span class="ing__name">@i.Name@if (!string.IsNullOrEmpty(i.Note)){<span class="muted">, @i.Note</span>}</span>
             </li>
         }
     </ul>

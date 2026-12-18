@@ -101,6 +101,47 @@ public partial class StylesheetTests
         Assert.DoesNotContain(".mise a {", css, StringComparison.Ordinal);
     }
 
+    /// <summary>Purely visual classes from the old stylesheets: restyled pages use the UI components instead.</summary>
+    private static readonly HashSet<string> LegacyClasses = new(StringComparer.Ordinal)
+    {
+        "button", "primary", "small", "danger", "link", "badge", "page-head", "panel", "card-link", "error", "success",
+        "form-error", "visually-hidden", "hint",
+    };
+
+    [Fact]
+    public void Recipe_pages_use_no_legacy_classes()
+    {
+        string[] files =
+        [
+            "Pages/RecipeList.razor", "Pages/RecipeView.razor", "Pages/RecipeEdit.razor", "Pages/RecipePrep.razor",
+            "Pages/Roasts.razor", "Pages/RoastEdit.razor", "Partials/RecipeResults.razor", "Partials/IngredientList.razor",
+            "Partials/IngredientPreview.razor", "Partials/StartPrepping.razor",
+        ];
+
+        AssertNoLegacyClasses(files);
+    }
+
+    private static void AssertNoLegacyClasses(IEnumerable<string> files)
+    {
+        var offenders = new List<string>();
+        foreach (var file in files)
+        {
+            var path = $"src/Mise.Server/Web/Components/{file}";
+            var text = File.ReadAllText(RepoPaths.Of(path));
+            offenders.AddRange(LiteralClass().Matches(text)
+                .SelectMany(m => m.Groups[1].Value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+                .Where(LegacyClasses.Contains)
+                .Distinct()
+                .Select(c => $"{path}: class \"{c}\""));
+            if (text.Contains("style=", StringComparison.Ordinal))
+            {
+                offenders.Add($"{path}: inline style=");
+            }
+        }
+
+        Assert.Empty(offenders);
+    }
+
     /// <summary>The body of the first rule whose opening (up to and including the brace) matches.</summary>
     private static string Block(string css, string opening)
     {
@@ -144,6 +185,9 @@ public partial class StylesheetTests
 
     [GeneratedRegex(@"^--[a-z0-9-]+\s*:")]
     private static partial Regex CustomProperty();
+
+    [GeneratedRegex("class=\"([^\"@]*)\"")]
+    private static partial Regex LiteralClass();
 
     [GeneratedRegex(@"/\*.*?\*/", RegexOptions.Singleline)]
     private static partial Regex Comment();

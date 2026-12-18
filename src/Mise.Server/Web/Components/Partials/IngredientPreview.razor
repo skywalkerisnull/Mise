@@ -1,20 +1,19 @@
 @if (Ingredients.Count > 0)
 {
-    <p class="hint">How Mise reads these:</p>
-    <table class="preview">
-        <thead><tr><th scope="col">Qty</th><th scope="col">Unit</th><th scope="col">Ingredient</th><th scope="col">Note</th></tr></thead>
-        <tbody>
+    <Table Caption="How the lines read" ShowCaption="true" class="ingredient-preview">
+        <Head><th scope="col">Qty</th><th scope="col">Unit</th><th scope="col">Ingredient</th><th scope="col">Note</th></Head>
+        <Body>
             @foreach (var i in Ingredients)
             {
                 <tr>
-                    <td>@(i.HasQuantity ? QuantityFormatter.Format(i.Quantity) : "")</td>
+                    <td class="t-num">@(i.HasQuantity ? QuantityFormatter.Format(i.Quantity) : "")</td>
                     <td>@i.Unit</td>
                     <td>@i.Name</td>
                     <td>@i.Note</td>
                 </tr>
             }
-        </tbody>
-    </table>
+        </Body>
+    </Table>
 }
 
 @code {

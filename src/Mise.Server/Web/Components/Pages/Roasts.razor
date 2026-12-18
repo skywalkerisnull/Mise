@@ -3,44 +3,47 @@
 
 <PageTitle>Roasting guides · Mise</PageTitle>
 
-<div class="page-head">
-    <h1>Roasting guides</h1>
-    <AuthorizeView Policy="@MisePolicies.Parent">
-        <a class="button primary" href="/roasts/new">New guide</a>
-    </AuthorizeView>
-</div>
-<p class="muted">Minutes per kilogram, bench and resting times used by recipe roast timers. Tune them to our oven.</p>
+<PageHeader Title="Roasting guides" Sub="Minutes per kilogram, bench and resting times used by recipe roast timers. Tune them to our oven."
+            BackHref="/more" BackLabel="Back to More">
+    <Actions>
+        <AuthorizeView Policy="@MisePolicies.Parent">
+            <Button Href="/roasts/new" Icon="IconName.Plus">New guide</Button>
+        </AuthorizeView>
+    </Actions>
+</PageHeader>
 
 @if (profiles is not null)
 {
     @if (profiles.Count == 0)
     {
-        <section class="empty"><p>No guides yet.</p></section>
+        <EmptyState Title="No guides yet" Icon="IconName.Timer" />
     }
-    <ul class="match-list">
+    <ul class="card-list">
         @foreach (var p in profiles)
         {
-            <li class="card match">
-                <div class="match-head">
-                    <h3>@p.Name</h3>
+            <Card Tag="li" Variant="CardVariant.Plain" class="match">
+                <div class="card__head">
+                    <div class="card__head-text">
+                        <h2 class="t-h3">@p.Name</h2>
+                        <p class="t-small muted t-num">
+                            @p.OvenC°C@(p.InitialMinutes > 0 ? $" after {p.InitialMinutes} min {p.InitialNote}" : "")
+                            · bench @(p.BenchMinutes > 0 ? Time.Format(p.BenchMinutes) : "not set") · rest @(p.RestMinutes > 0 ? Time.Format(p.RestMinutes) : "none")
+                        </p>
+                    </div>
                     <AuthorizeView Policy="@MisePolicies.Parent">
-                        <a class="button small" href="/roasts/@p.Id/edit">Edit</a>
+                        <Button Href="@($"/roasts/{p.Id}/edit")" Variant="ButtonVariant.Secondary" Size="UiSize.Sm" Icon="IconName.Edit">Edit</Button>
                     </AuthorizeView>
                 </div>
-                <p class="small">
-                    @p.OvenC°C@(p.InitialMinutes > 0 ? $" after {p.InitialMinutes} min {p.InitialNote}" : "")
-                    · bench @(p.BenchMinutes > 0 ? Time.Format(p.BenchMinutes) : "not set") · rest @(p.RestMinutes > 0 ? Time.Format(p.RestMinutes) : "none")
-                </p>
-                <table class="timings small">
-                    <thead><tr><th>Doneness</th><th>min / kg</th><th>Probe</th></tr></thead>
-                    <tbody>
+                <Table Caption="@($"{p.Name}: timing by doneness")">
+                    <Head><th scope="col">Doneness</th><th scope="col">min / kg</th><th scope="col">Probe</th></Head>
+                    <Body>
                         @foreach (var t in p.Timings)
                         {
-                            <tr><td>@RoastCalculator.DonenessName(t.Doneness)</td><td>@t.MinutesPerKg.ToString("0.#")</td><td>@t.TargetCoreC°C</td></tr>
+                            <tr><td>@RoastCalculator.DonenessName(t.Doneness)</td><td class="t-num">@t.MinutesPerKg.ToString("0.#")</td><td class="t-num">@t.TargetCoreC°C</td></tr>
                         }
-                    </tbody>
-                </table>
-            </li>
+                    </Body>
+                </Table>
+            </Card>
         }
     </ul>
 }

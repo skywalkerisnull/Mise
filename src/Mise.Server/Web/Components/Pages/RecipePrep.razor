@@ -9,56 +9,61 @@
     @if (recipe is null || profile is null)
     {
         <PageTitle>Not found · Mise</PageTitle>
-        <section class="empty"><h1>No roasting guide for this recipe</h1><p><a href="/recipes/@Id">Back to the recipe</a></p></section>
+        <EmptyState Title="No roasting guide for this recipe" Icon="IconName.Timer" IsPageTitle="true">
+            <Actions><Button Href="@($"/recipes/{Id}")" Variant="ButtonVariant.Secondary">Back to the recipe</Button></Actions>
+        </EmptyState>
     }
     else
     {
         <PageTitle>Prepping @recipe.Title · Mise</PageTitle>
-        <div class="page-head">
-            <h1>@recipe.Title</h1>
-            <a class="button" href="/recipes/@recipe.Id">Back to the recipe</a>
-        </div>
-        <p class="muted">@profile.Name</p>
+        <PageHeader Title="@recipe.Title" Sub="@profile.Name" BackHref="@($"/recipes/{recipe.Id}")" BackLabel="Back to the recipe">
+            <Actions>
+                <Button Href="@($"/recipes/{recipe.Id}")" Variant="ButtonVariant.Secondary" class="only-desktop">Back to the recipe</Button>
+            </Actions>
+        </PageHeader>
 
-        @if (error is not null) { <p class="form-error" role="alert">@error</p> }
+        @if (error is not null) { <Alert Tone="AlertTone.Error">@error</Alert> }
 
         @if (plan is null)
         {
-            <StartPrepping Recipe="recipe" Profile="profile" />
+            <Card Variant="CardVariant.Outline" class="prep-card">
+                <StartPrepping Recipe="recipe" Profile="profile" />
+            </Card>
         }
         else
         {
-            <section class="card roast-summary">
-                <div><span class="big">@KgText(plan.WeightGrams) kg</span><span class="muted small">weighed</span></div>
-                <div><span class="big">@RoastCalculator.DonenessName(plan.Doneness)</span><span class="muted small">doneness</span></div>
-                <div><span class="big">@plan.TargetCoreC°C</span><span class="muted small">probe target</span></div>
-                <div><span class="big">@Time.Format(plan.OvenMinutes)</span><span class="muted small">in the oven</span></div>
-            </section>
+            <Card class="roast-summary">
+                <div class="stat"><span class="stat__value t-num">@KgText(plan.WeightGrams) kg</span><span class="t-small muted">weighed</span></div>
+                <div class="stat"><span class="stat__value">@RoastCalculator.DonenessName(plan.Doneness)</span><span class="t-small muted">doneness</span></div>
+                <div class="stat"><span class="stat__value t-num">@plan.TargetCoreC°C</span><span class="t-small muted">probe target</span></div>
+                <div class="stat"><span class="stat__value t-num">@Time.Format(plan.OvenMinutes)</span><span class="t-small muted">in the oven</span></div>
+            </Card>
 
-            <section class="card" data-roast-timer data-key="roast-@recipe.Id" data-oven-in="@OvenIn.UtcDateTime.ToString("o")">
-                <p class="timer-status" data-status aria-live="polite"></p>
-                <ol class="timeline">
+            <section class="roast-timeline" aria-labelledby="timeline-heading" data-roast-timer data-key="roast-@recipe.Id" data-oven-in="@OvenIn.UtcDateTime.ToString("o")">
+                <h2 class="section-title" id="timeline-heading">Timeline</h2>
+                <p class="t-h3" data-status aria-live="polite"></p>
+                <ol class="steplist timeline">
                     @foreach (var step in plan.Steps)
                     {
-                        <li data-offset="@step.OffsetMinutes" data-minutes="@step.Minutes" data-label="@step.Label">
-                            <span class="time" data-clock>@Local(step.StartTime)</span>
-                            <span class="what">@step.Label
-                                @if (step.Minutes > 0) { <span class="muted small"> · @Time.Format(step.Minutes)</span> }
+                        <li class="steplist__item" data-offset="@step.OffsetMinutes" data-minutes="@step.Minutes" data-label="@step.Label">
+                            <span class="time steplist__time t-num" data-clock>@Local(step.StartTime)</span>
+                            <span class="steplist__text">@step.Label
+                                @if (step.Minutes > 0) { <span class="t-small muted"> · @Time.Format(step.Minutes)</span> }
                             </span>
-                            <span class="left" data-left></span>
+                            <span class="steplist__left t-num" data-left></span>
                         </li>
                     }
                 </ol>
-                <p class="muted small">Times are a guide: ovens and joints vary. Trust the probe: @plan.TargetCoreC°C in the thickest part, away from the bone.</p>
+                <Alert>Times are a guide: ovens and joints vary. Trust the probe: @plan.TargetCoreC°C in the thickest part, away from the bone.</Alert>
             </section>
 
             @if (profile.Notes.Length > 0)
             {
-                <details class="card notes"><summary>About this guide</summary><p class="small">@profile.Notes</p></details>
+                <details class="card card--plain notes"><summary class="t-h3">About this guide</summary><p class="t-small">@profile.Notes</p></details>
             }
 
-            <details class="card">
-                <summary>Start again with a different weight or time</summary>
+            <details class="card card--plain">
+                <summary class="t-h3">Start again with a different weight or time</summary>
                 <StartPrepping Recipe="recipe" Profile="profile" />
             </details>
         }

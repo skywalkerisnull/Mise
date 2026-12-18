@@ -639,7 +639,7 @@ Specifics:
 - RecipePrep / StartPrepping: `.prep-card` is a `Card Variant=Outline`; `.roast-summary` a `Card`; `.timeline` an `ol.steplist.timeline` of `li.steplist__item` with `span.time.steplist__time t-num` (keep the classes roast-timer.js toggles: `upcoming`/`current`/`done` are added on the `li`; add `.timeline li.current` → `steplist__item--current` look and `.timeline li.done` → `steplist__item--done` look in mise.css).
 - Roasts: each guide a `Card Variant=Plain class="match"` with its figures in `Table`; RoastEdit fields via `TextField Unit="min"`/`"°C"` and the doneness grid as `div.field-row`.
 
-- [ ] **Step 1: Add the failing guard test**
+- [x] **Step 1: Add the failing guard test**
 
 ```csharp
 [Fact] public void Recipe_pages_use_no_legacy_classes()
@@ -647,13 +647,21 @@ Specifics:
 // {button, primary, small, danger, link, badge, page-head, panel, card-link, error, success, form-error, visually-hidden, hint};
 // and no file contains "style=".
 ```
-- [ ] **Step 2: Run it** — `dotnet test tests/Mise.UnitTests --filter "FullyQualifiedName~Recipe_pages_use_no_legacy_classes"` → FAIL.
-- [ ] **Step 3: Update the e2e selectors that this markup changes**
+- [x] **Step 2: Run it** — `dotnet test tests/Mise.UnitTests --filter "FullyQualifiedName~Recipe_pages_use_no_legacy_classes"` → FAIL.
+- [x] **Step 3: Update the e2e selectors that this markup changes**
 
 `RecipeJourneyTests.cs:56` `#results .card` → `#results .row`; `:57` `#results .card h2` → `#results .row .row__title`; `:73` `#results .card` → `#results .row`. Nothing else in `RecipeJourneyTests` or `KitchenJourneyTests` changes (ids, `.steps li`, `#ingredients li`, `.match`, `.prep-card`, `.roast-summary`, `.timeline li .time`, `tbody tr` all survive).
-- [ ] **Step 4: Restyle the ten files** per the rules above.
-- [ ] **Step 5: Run tests and build** — `dotnet build Mise.slnx` clean; guard PASS; `dotnet test tests/Mise.EndToEndTests --filter "FullyQualifiedName~RecipeJourneyTests|FullyQualifiedName~KitchenJourneyTests"` PASS (covers the htmx search and parse paths and the no-JS recipe flow).
-- [ ] **Step 6: Verdicts and commit** — `scripts/test.sh unit`, `scripts/test.sh e2e`; `git commit -m "Restyle recipes and roast guides onto the UI components"` (+ trailer).
+- [x] **Step 4: Restyle the ten files** per the rules above.
+- [x] **Step 5: Run tests and build** — `dotnet build Mise.slnx` clean; guard PASS; `dotnet test tests/Mise.EndToEndTests --filter "FullyQualifiedName~RecipeJourneyTests|FullyQualifiedName~KitchenJourneyTests"` PASS (covers the htmx search and parse paths and the no-JS recipe flow).
+- [x] **Step 6: Verdicts and commit** — `scripts/test.sh unit`, `scripts/test.sh e2e`; `git commit -m "Restyle recipes and roast guides onto the UI components"` (+ trailer).
+
+**Notes (Task 7, as built):**
+- RecipePrep's back link goes to the recipe (`/recipes/{id}`, "Back to the recipe"), not `/recipes`: that is where the page came from and the old visible "Back to the recipe" button is kept (desktop only; the phone gets the `PageHeader` chevron).
+- The roast timer root (`data-roast-timer`, `data-key`, `data-oven-in`) moved from the old `section.card` to `section.roast-timeline`; `[data-status]` is now a `p.t-h3`. roast-timer.js only queries attributes, so nothing changed there.
+- RoastEdit's doneness grid is one `div.doneness-row` per doneness (name + `field-row` of two `TextField HideLabel` with `Unit="min / kg"` / `"°C"`) instead of a `Table`, keeping the `MinutesPerKg[i]`/`TargetCoreC[i]` names and the aria labels.
+- Layout helpers added to mise.css's Recipes section (`.tags`, `.recipe-row`, `.recipe__body` two columns on desktop, `.form-stack`, `.form-actions`, `.field-inline`, `.card__head`, `.card-list`, `.roast-summary`/`.stat`, `.doneness-row`, timeline `current`/`done` looks). One shim, `.timeline > .steplist__item`, cancels site.css's left border until Task 9 deletes site.css.
+- The search field's visible label is sr-only ("Search recipes"); the source field reads "Source link" with a hint, as in the renders.
+- `scripts/test.sh unit` (launch 763014223571385996) and `scripts/test.sh e2e` (launch 524964776929914203), `meridian.git.sut-sha` 6c367cba…: both `RESULT: NO VERDICT` (no Meridian project `mise` for the key), so there is no verdict for this task.
 
 ---
 

@@ -344,6 +344,38 @@ html.mise body { background: var(--bg); color: var(--ink); }
 .method__num { width: 32px; height: 32px; flex: none; border-radius: 50%; background: var(--raised); display: inline-flex; align-items: center;
   justify-content: center; font-weight: 800; font-size: 14px; }
 .step-num--accent { background: var(--outline); color: var(--outline-ink); }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.recipe-row { align-items: flex-start; padding: 12px 14px; }
+.recipe-row .row__body { gap: 6px; } .recipe-row .row__title { font-size: 17px; } .recipe-row .meta { font-size: 13px; gap: 12px; }
+.recipe__facts { display: flex; flex-direction: column; gap: 10px; }
+.recipe__body { display: flex; flex-direction: column; gap: var(--s6); }
+.recipe__body > section { display: flex; flex-direction: column; gap: var(--s3); }
+.ingredient-list, .method { list-style: none; margin: 0; padding: 0; }
+.scale { display: flex; align-items: flex-end; gap: var(--s2); } .scale .field { width: 7rem; }
+.search-form { display: flex; gap: var(--s2); align-items: center; } .search-form .search { flex: 1; min-width: 0; }
+.form-stack { display: flex; flex-direction: column; gap: var(--s4); }
+.form-actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.field-inline { display: flex; gap: var(--s2); align-items: flex-end; } .field-inline .field { flex: 1; min-width: 0; }
+.danger-zone { padding-top: var(--s4); border-top: 1px solid var(--border); }
+.card__head { display: flex; align-items: center; gap: var(--s3); } .card__head-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.card-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s3); }
+.card summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s2); }
+.fieldset legend { padding: 0; }
+.doneness-row { display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: var(--s3); align-items: center; }
+.doneness-row__name { font-weight: 700; }
+.start-prepping { display: flex; flex-direction: column; gap: var(--s3); align-items: flex-start; } .start-prepping .field-row { align-self: stretch; }
+.roast-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: var(--s3); }
+.stat { display: flex; flex-direction: column; gap: 2px; } .stat__value { font-size: 20px; font-weight: 800; }
+.roast-timeline { display: flex; flex-direction: column; gap: var(--s3); }
+.timeline > .steplist__item { display: flex; border-left: 0; background: var(--surface); } /* site.css's .timeline li until Task 9 removes it */
+.timeline li.current { background: var(--card); border: 2px solid var(--outline); }
+.timeline li.done { opacity: 0.6; } .timeline li.done .steplist__text { text-decoration: line-through; }
+.steplist__left { flex: none; color: var(--muted); font-weight: 700; }
+.timeline li.current .steplist__left { color: var(--ink); }
+@media (min-width: 64rem) {
+  .recipe__body { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 32px; align-items: start; }
+}
 .rule { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; padding: 3px 10px; border-radius: var(--r-pill);
   background: var(--tint); color: var(--ink); align-self: flex-start; }
 

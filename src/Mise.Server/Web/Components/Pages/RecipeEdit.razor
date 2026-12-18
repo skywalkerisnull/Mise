@@ -12,114 +12,96 @@
 }
 else if (notFound)
 {
-    <section class="empty">
-        <h1>Recipe not found</h1>
-        <p><a href="/recipes">Back to the recipes</a></p>
-    </section>
+    <EmptyState Title="Recipe not found" Icon="IconName.Book" IsPageTitle="true">
+        <Actions><Button Href="/recipes" Variant="ButtonVariant.Secondary">Back to the recipes</Button></Actions>
+    </EmptyState>
 }
 else
 {
-    <div class="page-head">
-        <h1>@(IsNew ? "Add a recipe" : "Edit recipe")</h1>
-    </div>
+    <PageHeader Title="@(IsNew ? "Add a recipe" : "Edit recipe")" BackHref="/recipes" BackLabel="Back to recipes" />
 
     @if (IsNew)
     {
-        <EditForm Model="Import" FormName="import" OnValidSubmit="ImportAsync" class="import panel">
-            <label for="import-url">Import from a website</label>
-            <div class="inline">
-                <InputText id="import-url" type="url" @bind-Value="Import!.Url" placeholder="https://…" />
-                <button type="submit" class="button">Import</button>
-            </div>
-            @if (importError is not null) { <p class="error" role="alert">@importError</p> }
-            @if (imported) { <p class="success" role="status">Imported. Check it over, then save.</p> }
-        </EditForm>
+        <Card Variant="CardVariant.Plain">
+            <EditForm Model="Import" FormName="import" OnValidSubmit="ImportAsync" class="import form-stack">
+                <div class="field-inline">
+                    <TextField Id="import-url" Label="Import from a website" Hint="Paste a link to a recipe page.">
+                        <InputText id="import-url" type="url" class="input" @bind-Value="Import!.Url" placeholder="https://…" aria-describedby="import-url-hint" />
+                    </TextField>
+                    <Button Variant="ButtonVariant.Secondary">Import</Button>
+                </div>
+                @if (importError is not null) { <Alert Tone="AlertTone.Error">@importError</Alert> }
+                @if (imported) { <Alert Tone="AlertTone.Success">Imported. Check it over, then save.</Alert> }
+            </EditForm>
+        </Card>
     }
 
-    <EditForm Model="Form" FormName="recipe" OnValidSubmit="SaveAsync" class="recipe-form" Enhance="false">
-        <DataAnnotationsValidator />
-        @if (saveError is not null) { <p class="error" role="alert">@saveError</p> }
+    <Card Variant="CardVariant.Plain">
+        <EditForm Model="Form" FormName="recipe" OnValidSubmit="SaveAsync" class="recipe-form form-stack" Enhance="false">
+            <DataAnnotationsValidator />
+            @if (saveError is not null) { <Alert Tone="AlertTone.Error">@saveError</Alert> }
 
-        <div class="field">
-            <label for="title">Title</label>
-            <InputText id="title" @bind-Value="Form!.Title" required maxlength="200" />
-            <ValidationMessage For="() => Form!.Title" />
-            @FieldError("title")
-        </div>
+            <TextField Id="title" Label="Title" Error="@ErrorFor("title")">
+                <InputText id="title" class="input" @bind-Value="Form!.Title" required maxlength="200" aria-describedby="@DescribedBy("title")" />
+                <ValidationMessage For="() => Form!.Title" />
+            </TextField>
 
-        <div class="field">
-            <label for="description">Description</label>
-            <InputTextArea id="description" @bind-Value="Form!.Description" rows="3" maxlength="4000" />
-            @FieldError("description")
-        </div>
+            <TextField Id="description" Label="Description" Error="@ErrorFor("description")">
+                <InputTextArea id="description" class="textarea" @bind-Value="Form!.Description" rows="3" maxlength="4000" aria-describedby="@DescribedBy("description")" />
+            </TextField>
 
-        <div class="field-row">
-            <div class="field">
-                <label for="servings">Serves</label>
-                <InputNumber id="servings" @bind-Value="Form!.Servings" min="1" max="100" />
-                <ValidationMessage For="() => Form!.Servings" />
-                @FieldError("servings")
+            <div class="field-row">
+                <TextField Id="servings" Label="Serves" Error="@ErrorFor("servings")">
+                    <InputNumber id="servings" class="input" @bind-Value="Form!.Servings" min="1" max="100" aria-describedby="@DescribedBy("servings")" />
+                    <ValidationMessage For="() => Form!.Servings" />
+                </TextField>
+                <TextField Id="prep" Label="Prep" Unit="min" Error="@ErrorFor("prep_minutes")">
+                    <InputNumber id="prep" class="input" @bind-Value="Form!.PrepMinutes" min="0" aria-describedby="@DescribedBy("prep", "prep_minutes")" />
+                </TextField>
+                <TextField Id="cook" Label="Cook" Unit="min" Error="@ErrorFor("cook_minutes")">
+                    <InputNumber id="cook" class="input" @bind-Value="Form!.CookMinutes" min="0" aria-describedby="@DescribedBy("cook", "cook_minutes")" />
+                </TextField>
             </div>
-            <div class="field">
-                <label for="prep">Prep (min)</label>
-                <InputNumber id="prep" @bind-Value="Form!.PrepMinutes" min="0" />
-                @FieldError("prep_minutes")
-            </div>
-            <div class="field">
-                <label for="cook">Cook (min)</label>
-                <InputNumber id="cook" @bind-Value="Form!.CookMinutes" min="0" />
-                @FieldError("cook_minutes")
-            </div>
-        </div>
 
-        <div class="field">
-            <label for="ingredients">Ingredients <span class="hint">one per line, e.g. “2 cups plain flour, sifted”</span></label>
-            <InputTextArea id="ingredients" @bind-Value="Form!.IngredientsText" rows="10"
-                           hx-post="/recipes/_parse" hx-trigger="input changed delay:600ms" hx-target="#ingredient-preview" hx-include="closest form" />
-            @FieldError("ingredients")
+            <TextField Id="ingredients" Label="Ingredients" Hint="One per line, quantity first, like “2 cups plain flour, sifted”." Error="@ErrorFor("ingredients")">
+                <InputTextArea id="ingredients" class="textarea" @bind-Value="Form!.IngredientsText" rows="10" aria-describedby="@DescribedBy("ingredients", hint: true)"
+                               hx-post="/recipes/_parse" hx-trigger="input changed delay:600ms" hx-target="#ingredient-preview" hx-include="closest form" />
+            </TextField>
             <div id="ingredient-preview" aria-live="polite"></div>
-        </div>
 
-        <div class="field">
-            <label for="steps">Method <span class="hint">one step per line</span></label>
-            <InputTextArea id="steps" @bind-Value="Form!.StepsText" rows="10" />
-            @FieldError("steps")
-        </div>
+            <TextField Id="steps" Label="Method" Hint="One step per line." Error="@ErrorFor("steps")">
+                <InputTextArea id="steps" class="textarea" @bind-Value="Form!.StepsText" rows="10" aria-describedby="@DescribedBy("steps", hint: true)" />
+            </TextField>
 
-        <div class="field-row">
-            <div class="field grow">
-                <label for="tags">Tags <span class="hint">comma separated</span></label>
-                <InputText id="tags" @bind-Value="Form!.TagsText" />
-                @FieldError("tags")
+            <div class="field-row">
+                <TextField Id="tags" Label="Tags" Hint="Comma separated." Error="@ErrorFor("tags")">
+                    <InputText id="tags" class="input" @bind-Value="Form!.TagsText" aria-describedby="@DescribedBy("tags", hint: true)" />
+                </TextField>
+                <TextField Id="source" Label="Source link" Hint="Optional. Where the recipe came from." Error="@ErrorFor("source_url")">
+                    <InputText id="source" type="url" class="input" @bind-Value="Form!.SourceUrl" aria-describedby="@DescribedBy("source", "source_url", hint: true)" />
+                </TextField>
             </div>
-            <div class="field grow">
-                <label for="source">Source</label>
-                <InputText id="source" type="url" @bind-Value="Form!.SourceUrl" />
-                @FieldError("source_url")
+
+            <SelectField Id="roast" Label="Roast timer" Hint="For recipes built around a roast joint." Error="@ErrorFor("roast_profile_id")">
+                <InputSelect id="roast" class="select" @bind-Value="Form!.RoastProfileId" aria-describedby="@DescribedBy("roast", "roast_profile_id", hint: true)">
+                    <option value="">None</option>
+                    @foreach (var p in roastProfiles) { <option value="@p.Id">@p.Name</option> }
+                </InputSelect>
+            </SelectField>
+
+            <div class="form-actions">
+                <Button>Save recipe</Button>
+                <Button Href="@(IsNew ? "/recipes" : $"/recipes/{Id}")" Variant="ButtonVariant.Secondary">Cancel</Button>
             </div>
-        </div>
-
-        <div class="field">
-            <label for="roast">Roast timer <span class="hint">for recipes built around a roast joint</span></label>
-            <InputSelect id="roast" @bind-Value="Form!.RoastProfileId">
-                <option value="">None</option>
-                @foreach (var p in roastProfiles) { <option value="@p.Id">@p.Name</option> }
-            </InputSelect>
-            @FieldError("roast_profile_id")
-        </div>
-
-        <div class="actions">
-            <button type="submit" class="button primary">Save recipe</button>
-            <a class="button" href="@(IsNew ? "/recipes" : $"/recipes/{Id}")">Cancel</a>
-        </div>
-    </EditForm>
+        </EditForm>
+    </Card>
 
     @if (!IsNew)
     {
         <form method="post" action="/recipes/@Id/delete" class="danger-zone">
             <AntiforgeryToken />
             <input type="hidden" name="confirm" value="yes" />
-            <button type="submit" class="button danger">Delete this recipe</button>
+            <Button Variant="ButtonVariant.DangerSecondary" Icon="IconName.Trash">Delete this recipe</Button>
         </form>
     }
 }
@@ -194,6 +176,12 @@ else
         }
     }
 
-    private RenderFragment? FieldError(string field) =>
-        fieldErrors.TryGetValue(field, out var message) ? @<p class="error">@message</p> : null;
+    private string? ErrorFor(string field) => fieldErrors.TryGetValue(field, out var message) ? message : null;
+
+    /// <summary>The aria-describedby for a bound control <paramref name="id"/>: its hint, if it has one, and its server error for <paramref name="field"/>.</summary>
+    private string? DescribedBy(string id, string? field = null, bool hint = false)
+    {
+        var ids = string.Join(' ', new[] { hint ? $"{id}-hint" : null, ErrorFor(field ?? id) is null ? null : $"{id}-error" }.OfType<string>());
+        return ids.Length == 0 ? null : ids;
+    }
 }

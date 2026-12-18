@@ -53,8 +53,8 @@ public class RecipeJourneyTests(E2eFixture fixture)
         var urlBefore = page.Url;
         await page.FillAsync("input[name=q]", title);
 
-        await Expect(page.Locator("#results .card")).ToHaveCountAsync(1);
-        await Expect(page.Locator("#results .card h2")).ToHaveTextAsync(title);
+        await Expect(page.Locator("#results .row")).ToHaveCountAsync(1);
+        await Expect(page.Locator("#results .row .row__title")).ToHaveTextAsync(title);
         Assert.Equal(urlBefore, page.Url);
     }
 
@@ -70,7 +70,7 @@ public class RecipeJourneyTests(E2eFixture fixture)
         await Expect(page.Locator("#ingredients li").Nth(1)).ToContainTextAsync("100 g");
 
         await page.GotoAsync(fixture.BaseUrl + "/recipes?q=" + Uri.EscapeDataString(title));
-        await Expect(page.Locator("#results .card")).ToHaveCountAsync(1);
+        await Expect(page.Locator("#results .row")).ToHaveCountAsync(1);
     }
 
     [Fact]

@@ -3,17 +3,22 @@
 
 <PageTitle>Recipes · Mise</PageTitle>
 
-<div class="page-head">
-    <h1>Recipes</h1>
-    <AuthorizeView Policy="@MisePolicies.Parent">
-        <a class="button primary" href="/recipes/new">Add recipe</a>
-    </AuthorizeView>
-</div>
+<PageHeader Title="Recipes">
+    <Actions>
+        <AuthorizeView Policy="@MisePolicies.Parent">
+            <Button Href="/recipes/new" Icon="IconName.Plus">Add recipe</Button>
+        </AuthorizeView>
+    </Actions>
+</PageHeader>
 
-<form method="get" action="/recipes" class="search" role="search">
-    <input type="search" name="q" value="@Q" placeholder="Search recipes, ingredients or tags" aria-label="Search recipes"
-           hx-get="/recipes/_results" hx-trigger="input changed delay:300ms, search" hx-target="#results" />
-    <button type="submit" class="button">Search</button>
+<form method="get" action="/recipes" class="search-form" role="search">
+    <div class="search">
+        <Icon Name="IconName.Search" Size="18" />
+        <TextField Id="q" Name="q" Value="@Q" Label="Search recipes" HideLabel="true" Type="search"
+                   placeholder="Search recipes, ingredients or tags"
+                   hx-get="/recipes/_results" hx-trigger="input changed delay:300ms, search" hx-target="#results" />
+    </div>
+    <Button Variant="ButtonVariant.Secondary">Search</Button>
 </form>
 
 <div id="results" aria-live="polite">
