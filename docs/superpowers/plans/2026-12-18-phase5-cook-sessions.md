@@ -390,6 +390,10 @@ tests/Mise.EndToEndTests/     CookStartJourneyTests, CookModeJourneyTests, CookL
 - Extra test beyond the plan: `Finish_checks_the_portions_and_the_note` (field errors, the session stays active).
   `Nothing_changes_a_finished_session` also covers complete, pause, join and a second finish.
 - `dotnet build Mise.slnx`: 0 warnings, 0 errors. No proto changed, so `buf` was not re-run.
+- Verdict, at commit `3a0a89a` (`meridian.git.sut-sha`
+  3a0a89a0d3116c8ef3b39a8b30d7d9413d874a06e7966cd6ceef92cdf1748e48): `scripts/test.sh integration`, launch
+  1095922869056482470, `RESULT: NO VERDICT`. The key still has no `mise` Meridian project, so the evidence cannot be
+  read: **no verdict**. No unit code changed, so the unit tier was not re-run.
 
 ---
 
