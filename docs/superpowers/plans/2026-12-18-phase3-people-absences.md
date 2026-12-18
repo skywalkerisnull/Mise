@@ -535,7 +535,7 @@ Add `/people` and `/people/new` to `LayoutSweepTests` (phone and 1280).
 [Fact] The_board_shows_who_is_out();                           // 1280: the Friday dinner cell link "Who's home Friday dinner: …Ivo{tag} is out…"
 ```
 Add the mark-out page to `LayoutSweepTests`.
-- [ ] **Step 4: Build, verdicts, commit.** `scripts/test.sh unit`, `scripts/test.sh e2e`. `git commit -m "Who's home: mark-out sheet, day sheet toggles, tiles and board"` (+ trailer).
+- [x] **Step 4: Build, verdicts, commit.** `scripts/test.sh unit`, `scripts/test.sh e2e`. `git commit -m "Who's home: mark-out sheet, day sheet toggles, tiles and board"` (+ trailer).
 
 **Notes (Task 7, as built):**
 - **Copy from the render over the plan:** the day sheet's link to the mark-out sheet reads "Mark someone out" (`m-day-whos-home`), not "Who's out…". The e2e tests press that.
@@ -546,6 +546,7 @@ Add the mark-out page to `LayoutSweepTests`.
 - An empty week where someone is out shows its seven tiles (not "Nothing planned yet"), so an absence shows on the day before anything is planned (spec). A parent's empty tile opens the day sheet (not the add sheet) when someone's out, as the render links it. The day sheet's subtitle with nothing planned is "December · nothing planned yet".
 - `HomeText` also has `Away`, `Home`, `Count`, `ToggleLabel`, `ToggleSub`, `RowSub`, `ServesAlert` ("Friday lunch: nobody's home, so nothing is bought for it." when everyone's out), `BoardLabel`, `JoinAnd`. The board stacks at most 6 faces (out last, at most 3 of them) and names every absence in `board__sub`.
 - `PlanLoader` sets `MyName` to the caller's person's name when they have one, so "(your vote)" still matches after a rename (the Task 2 note).
+- Verdicts (commit `b2338ef`): `scripts/test.sh unit` launch `1250536735672474581`, `scripts/test.sh e2e` launch `3500311893438331708`, both `meridian.git.sut-sha` `b2338ef659c7839b1ee6da18cb663b6709087baed50cebcc776152bc7b6a4dc9`, each **RESULT: NO VERDICT** (unattributed: no `mise` Meridian project for the key). Unverified. `dotnet build Mise.slnx` 0 warnings; no proto changes. Integration not run (no API change).
 
 ---
 
