@@ -68,6 +68,16 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             e.Property(s => s.RecipeId).HasColumnName("recipe_id");
             e.Property(s => s.Position).HasColumnName("position");
             e.Property(s => s.Text).HasColumnName("text").HasMaxLength(4000).IsRequired();
+            e.Property(s => s.TimingKind).HasColumnName("timing_kind").HasDefaultValue((short)1);
+            e.Property(s => s.TimingMinutes).HasColumnName("timing_minutes").HasDefaultValue(0);
+            e.Property(s => s.MinutesPerKg).HasColumnName("minutes_per_kg").HasPrecision(6, 2).HasDefaultValue(0m);
+            e.Property(s => s.PlusMinutes).HasColumnName("plus_minutes").HasDefaultValue(0);
+            e.Property(s => s.RoastStage).HasColumnName("roast_stage").HasDefaultValue((short)0);
+            e.ToTable(t => t.HasCheckConstraint("ck_recipe_steps_timing",
+                "timing_kind BETWEEN 1 AND 4"
+                + " AND (timing_kind <> 2 OR timing_minutes BETWEEN 1 AND 1440)"
+                + " AND (timing_kind <> 3 OR (minutes_per_kg > 0 AND minutes_per_kg <= 600 AND plus_minutes BETWEEN 0 AND 1440))"
+                + " AND (timing_kind <> 4 OR roast_stage BETWEEN 1 AND 3)"));
         });
 
         model.Entity<MealEntryEntity>(e =>

@@ -16,7 +16,7 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218152620_WhoIsEating";
+    public override string LastMigrationId => "20261218173523_StepTimingRules";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -561,15 +561,49 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("position");
 
+                b.Property<decimal>("MinutesPerKg")
+                    .ValueGeneratedOnAdd()
+                    .HasPrecision(6, 2)
+                    .HasColumnType("numeric(6,2)")
+                    .HasDefaultValue(0m)
+                    .HasColumnName("minutes_per_kg");
+
+                b.Property<int>("PlusMinutes")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0)
+                    .HasColumnName("plus_minutes");
+
+                b.Property<short>("RoastStage")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("smallint")
+                    .HasDefaultValue((short)0)
+                    .HasColumnName("roast_stage");
+
                 b.Property<string>("Text")
                     .IsRequired()
                     .HasMaxLength(4000)
                     .HasColumnType("character varying(4000)")
                     .HasColumnName("text");
 
+                b.Property<short>("TimingKind")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("smallint")
+                    .HasDefaultValue((short)1)
+                    .HasColumnName("timing_kind");
+
+                b.Property<int>("TimingMinutes")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0)
+                    .HasColumnName("timing_minutes");
+
                 b.HasKey("RecipeId", "Position");
 
-                b.ToTable("recipe_steps");
+                b.ToTable("recipe_steps", t =>
+                    {
+                        t.HasCheckConstraint("ck_recipe_steps_timing", "timing_kind BETWEEN 1 AND 4 AND (timing_kind <> 2 OR timing_minutes BETWEEN 1 AND 1440) AND (timing_kind <> 3 OR (minutes_per_kg > 0 AND minutes_per_kg <= 600 AND plus_minutes BETWEEN 0 AND 1440)) AND (timing_kind <> 4 OR roast_stage BETWEEN 1 AND 3)");
+                    });
             });
 
         modelBuilder.Entity("Mise.Server.Data.RoastProfileEntity", b =>

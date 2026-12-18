@@ -76,12 +76,14 @@ public sealed class RecipeGrpcService(MiseDbContext db, RecipeImporter importer,
         await ThrowIfInvalidAsync(recipe, context.CancellationToken);
 
         var entity = await LoadAsync(recipe.Id, tracking: true, context.CancellationToken);
-        // Lines are replaced wholesale: drop the old ones before adding the new set.
+        // Lines are replaced wholesale: drop the old ones before adding the new set. The old steps are kept
+        // in hand so a steps-only update can carry their timers over.
+        var previousSteps = entity.Steps.ToList();
         db.RemoveRange(entity.Ingredients);
         db.RemoveRange(entity.Steps);
         await db.SaveChangesAsync(context.CancellationToken);
 
-        entity.Apply(recipe);
+        entity.Apply(recipe, previousSteps);
         entity.UpdatedAt = clock.GetUtcNow();
         await db.SaveChangesAsync(context.CancellationToken);
         return new UpdateRecipeResponse { Recipe = entity.ToContract() };

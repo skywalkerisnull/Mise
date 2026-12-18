@@ -69,7 +69,7 @@ else
             </TextField>
             <div id="ingredient-preview" aria-live="polite"></div>
 
-            <TextField Id="steps" Label="Method" Hint="One step per line." Error="@ErrorFor("steps")">
+            <TextField Id="steps" Label="Method" Hint="One step per line." Error="@ErrorFor("method")">
                 <InputTextArea id="steps" class="textarea" @bind-Value="Form!.StepsText" rows="10" aria-describedby="@DescribedBy("steps", hint: true)" />
             </TextField>
 

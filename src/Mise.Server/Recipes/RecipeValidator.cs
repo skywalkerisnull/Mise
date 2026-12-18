@@ -21,8 +21,42 @@ public static class RecipeValidator
             errors["ingredients"] = "Every ingredient needs a name; keep each line under 200 characters.";
         else if (r.Ingredients.Any(i => i.HasQuantity && (double.IsNaN(i.Quantity) || i.Quantity <= 0 || i.Quantity > 100_000)))
             errors["ingredients"] = "Ingredient quantities must be positive.";
-        if (r.Steps.Count > 200 || r.Steps.Any(s => s.Length > 4000)) errors["steps"] = "Keep the method under 200 steps of 4000 characters.";
+        if (MethodError(r) is { } method) errors["method"] = method;
         if (r.Tags.Count > 30 || r.Tags.Any(t => t.Length > 50)) errors["tags"] = "Use at most 30 tags of up to 50 characters.";
         return errors;
+    }
+
+    /// <summary>
+    /// The first problem with the method, from whichever field carries it: method when it has steps, steps otherwise.
+    /// Steps are numbered from 1 after blank steps are dropped, as they are stored.
+    /// </summary>
+    private static string? MethodError(Recipe r)
+    {
+        var texts = r.Method.Count > 0 ? r.Method.Select(s => s.Text).ToList() : r.Steps.ToList();
+        if (texts.Count > 200 || texts.Any(t => t.Length > 4000)) return "Keep the method under 200 steps of 4000 characters.";
+
+        var n = 0;
+        foreach (var step in r.Method.Where(s => !string.IsNullOrWhiteSpace(s.Text)))
+        {
+            n++;
+            var t = step.Timing ?? new StepTiming();
+            switch (t.Kind)
+            {
+                case StepTimingKind.Fixed when t.Minutes is < 1 or > 1440:
+                    return $"Step {n}: give the timer 1 to 1440 minutes.";
+                case StepTimingKind.PerKg when !(Math.Round(t.MinutesPerKg, 2) is > 0 and <= 600):
+                    return $"Step {n}: give the minutes per kg, up to 600.";
+                case StepTimingKind.PerKg when t.PlusMinutes is < 0 or > 1440:
+                    return $"Step {n}: keep the extra minutes to 1440 or less.";
+                case StepTimingKind.RoastGuide when r.RoastProfileId.Length == 0:
+                    return $"Step {n} uses the roast guide: choose a roast guide for the recipe, or change the step's timer.";
+                case StepTimingKind.RoastGuide when t.RoastStage is not (RoastStage.Unspecified or RoastStage.Bench or RoastStage.Oven or RoastStage.Rest):
+                    return $"Step {n}: choose bench, oven or rest for the roast guide timer.";
+                case not (StepTimingKind.Unspecified or StepTimingKind.None or StepTimingKind.Fixed or StepTimingKind.PerKg or StepTimingKind.RoastGuide):
+                    return $"Step {n}: choose none, fixed, per kg or roast guide for the timer.";
+            }
+        }
+
+        return null;
     }
 }

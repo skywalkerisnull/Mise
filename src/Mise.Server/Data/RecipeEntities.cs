@@ -33,4 +33,19 @@ public sealed class RecipeStepEntity
     public Guid RecipeId { get; set; }
     public int Position { get; set; }
     public required string Text { get; set; }
+
+    /// <summary>The timer rule, as <c>mise.recipes.v1.StepTimingKind</c>: 1 none, 2 fixed, 3 per kg, 4 roast guide.</summary>
+    public short TimingKind { get; set; } = 1;
+
+    /// <summary>Fixed: the step's minutes. Zero for other kinds.</summary>
+    public int TimingMinutes { get; set; }
+
+    /// <summary>Per kg: minutes per kilogram. Zero for other kinds.</summary>
+    public decimal MinutesPerKg { get; set; }
+
+    /// <summary>Per kg: minutes added to the per-kg time. Zero for other kinds.</summary>
+    public int PlusMinutes { get; set; }
+
+    /// <summary>Roast guide: the stage, as <c>mise.recipes.v1.RoastStage</c> (1 bench, 2 oven, 3 rest). Zero for other kinds.</summary>
+    public short RoastStage { get; set; }
 }

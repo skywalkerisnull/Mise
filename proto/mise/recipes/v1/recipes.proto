@@ -93,7 +93,10 @@ message Recipe {
   string source_url = 7;
   // Ingredients in the order they are listed.
   repeated Ingredient ingredients = 8;
-  // Method steps in order, one instruction each.
+  // Method steps in order, one instruction each. A plain-text mirror of method, kept for
+  // clients that predate timers: on output steps[i] is always method[i].text. On input it
+  // is read only when method is empty; each non-blank string becomes a step, and on update
+  // a step keeps the stored timer of the step at the same position with the same text.
   repeated string steps = 9;
   // Free-form tags, lower-cased, e.g. "dinner", "vegetarian".
   repeated string tags = 10;
@@ -104,6 +107,63 @@ message Recipe {
   // The roasting profile (mise.cooking.v1) for the joint this recipe roasts, if any: the
   // recipe page then offers a timer from the weight and doneness. Empty for none.
   string roast_profile_id = 13;
+  // Method steps in order, each with its timer rule. Always filled on GetRecipe, Create and
+  // Update output (omitted by ListRecipes, like steps). On input a non-empty method wins and
+  // steps is ignored; blank steps are dropped. At most 200 steps of 4000 characters.
+  repeated RecipeStep method = 14;
+}
+
+// One step of a recipe's method.
+message RecipeStep {
+  // The instruction, e.g. "Brown the beef in batches." Required; blank steps are dropped.
+  string text = 1;
+  // How long the step takes, if it has a timer. Absent means no timer.
+  StepTiming timing = 2;
+}
+
+// How a step's timer is worked out.
+enum StepTimingKind {
+  // Not set. Read as STEP_TIMING_KIND_NONE on input; never returned.
+  STEP_TIMING_KIND_UNSPECIFIED = 0;
+  // No timer.
+  STEP_TIMING_KIND_NONE = 1;
+  // A fixed number of minutes (StepTiming.minutes).
+  STEP_TIMING_KIND_FIXED = 2;
+  // Minutes per kilogram of the weight being cooked, plus a fixed extra
+  // (StepTiming.minutes_per_kg and plus_minutes).
+  STEP_TIMING_KIND_PER_KG = 3;
+  // Timed by the recipe's roast guide (Recipe.roast_profile_id) for one stage of the
+  // roast (StepTiming.roast_stage). Needs the recipe to link a roast guide. If the guide
+  // is later deleted the step keeps this kind and is treated as untimed.
+  STEP_TIMING_KIND_ROAST_GUIDE = 4;
+}
+
+// Which stage of a roast guide times a ROAST_GUIDE step.
+enum RoastStage {
+  // Not set. Read as ROAST_STAGE_OVEN on input for a ROAST_GUIDE step; returned only
+  // for steps of other kinds.
+  ROAST_STAGE_UNSPECIFIED = 0;
+  // Out of the fridge, resting on the bench before roasting.
+  ROAST_STAGE_BENCH = 1;
+  // In the oven: the guide's optional first stage plus its per-kg roast.
+  ROAST_STAGE_OVEN = 2;
+  // Out of the oven, resting before carving.
+  ROAST_STAGE_REST = 3;
+}
+
+// A step's timer rule. Fields that don't belong to the kind are zero on output.
+message StepTiming {
+  // The kind of timer. Unspecified on input means none.
+  StepTimingKind kind = 1;
+  // FIXED: the step's length in minutes, 1 to 1440.
+  int32 minutes = 2;
+  // PER_KG: minutes per kilogram, more than 0 and at most 600 (two decimal places kept).
+  double minutes_per_kg = 3;
+  // PER_KG: minutes added to the per-kg time, 0 to 1440.
+  int32 plus_minutes = 4;
+  // ROAST_GUIDE: which stage of the roast guide times the step. Unspecified on input
+  // means oven.
+  RoastStage roast_stage = 5;
 }
 
 // One ingredient line of a recipe.
