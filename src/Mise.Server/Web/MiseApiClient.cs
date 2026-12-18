@@ -230,6 +230,17 @@ public sealed class MiseApiClient(HttpClient http)
         return SendAsync<RoastPlan>(HttpMethod.Get, url, null, ct);
     }
 
+    public Task<CookPlan> GetCookPlanAsync(string recipeId, int servings, int weightGrams, Doneness doneness,
+        DateTimeOffset? serveTime, DateTimeOffset? startTime, CancellationToken ct = default)
+    {
+        static string Rfc3339(DateTimeOffset t) =>
+            Uri.EscapeDataString(t.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture));
+        var url = $"v1/recipes/{Uri.EscapeDataString(recipeId)}/cook-plan?servings={servings}&weightGrams={weightGrams}&doneness={CookingReflection.Descriptor.FindTypeByName<Google.Protobuf.Reflection.EnumDescriptor>("Doneness").FindValueByNumber((int)doneness).Name}";
+        if (serveTime is { } serve) url += "&serveTime=" + Rfc3339(serve);
+        if (startTime is { } start) url += "&startTime=" + Rfc3339(start);
+        return SendAsync<CookPlan>(HttpMethod.Get, url, null, ct);
+    }
+
     public Task<ShoppingList> GetShoppingListAsync(string weekStart, CancellationToken ct = default) =>
         SendAsync<ShoppingList>(HttpMethod.Get, $"v1/weeks/{Uri.EscapeDataString(weekStart)}/shopping-list", null, ct);
 

@@ -4,6 +4,7 @@ package mise.cooking.v1;
 
 import "google/api/annotations.proto";
 import "google/protobuf/timestamp.proto";
+import "mise/recipes/v1/recipes.proto";
 
 option csharp_namespace = "Mise.Contracts.Cooking.V1";
 
@@ -54,6 +55,16 @@ service CookingService {
   rpc PlanRoast(PlanRoastRequest) returns (PlanRoastResponse) {
     option (google.api.http) = {
       get: "/v1/roast-profiles/{id}:plan"
+      response_body: "plan"
+    };
+  }
+
+  // Works out how to cook a recipe: its ingredients scaled to the servings, and every
+  // method step timed from its timer rule (and the recipe's roast guide) and placed on the
+  // clock, worked back from serve_time or forward from start_time. Read-only; any member.
+  rpc GetCookPlan(GetCookPlanRequest) returns (GetCookPlanResponse) {
+    option (google.api.http) = {
+      get: "/v1/recipes/{recipe_id}/cook-plan"
       response_body: "plan"
     };
   }
@@ -210,4 +221,77 @@ message PlanRoastRequest {
 message PlanRoastResponse {
   // The timeline.
   RoastPlan plan = 1;
+}
+
+message GetCookPlanRequest {
+  // The recipe's id.
+  string recipe_id = 1;
+  // How many to cook for, 1 to 100. 0 means the recipe's own servings.
+  int32 servings = 2;
+  // The weight being cooked in grams, 100 to 15000. Required when the recipe links a roast
+  // guide or has a PER_KG or ROAST_GUIDE step; ignored otherwise.
+  int32 weight_grams = 3;
+  // How well done, for a recipe with a roast guide. Must be one the guide has a timing for;
+  // unspecified means the guide's first.
+  Doneness doneness = 4;
+  // When we want to eat; the plan is worked back from it. At most one of serve_time and
+  // start_time; with neither, the plan starts now.
+  google.protobuf.Timestamp serve_time = 5;
+  // When cooking starts; the plan is worked forward from it. At most one of serve_time and
+  // start_time.
+  google.protobuf.Timestamp start_time = 6;
+}
+
+message GetCookPlanResponse {
+  // The plan.
+  CookPlan plan = 1;
+}
+
+// A recipe worked out for one cook: scaled ingredients and its steps on the clock.
+// Fields 12 and up are left free for phase 5's cook sessions (session id, claims, ticks,
+// timer state).
+message CookPlan {
+  // The recipe's id.
+  string recipe_id = 1;
+  // The servings cooked for.
+  int32 servings = 2;
+  // servings divided by the recipe's servings (1 when the recipe gives none).
+  double scale = 3;
+  // The recipe's ingredients with quantities multiplied by scale. Lines without a quantity
+  // are unchanged; original_text is kept as written.
+  repeated mise.recipes.v1.Ingredient ingredients = 4;
+  // The method steps, in order, each with its worked-out timer and start time.
+  repeated CookStep steps = 5;
+  // The roast guide's timeline. Set when the recipe links a roast guide.
+  RoastPlan roast = 6;
+  // When cooking starts: the earliest step or roast step, or serve_time less the recipe's
+  // prep and cook minutes when those are longer.
+  google.protobuf.Timestamp start_time = 7;
+  // When we eat.
+  google.protobuf.Timestamp serve_time = 8;
+  // Minutes from start_time to serve_time.
+  int32 total_minutes = 9;
+  // The weight used, grams. 0 when the recipe needs no weight.
+  int32 weight_grams = 10;
+  // The doneness used. Unspecified when the recipe has no roast guide.
+  Doneness doneness = 11;
+}
+
+// One method step of a cook plan. Fields 7 and up are left free for phase 5's cook
+// sessions (claims, ticks, timer state).
+message CookStep {
+  // 1-based position in the method.
+  int32 number = 1;
+  // What to do.
+  string text = 2;
+  // The step's timer rule, as stored on the recipe.
+  mise.recipes.v1.StepTiming timing = 3;
+  // The worked-out timer length in minutes. 0 means no timer (NONE, or a ROAST_GUIDE step
+  // whose recipe no longer links a guide).
+  int32 minutes = 4;
+  // When the step starts.
+  google.protobuf.Timestamp start_time = 5;
+  // How a per-kg length was worked out, e.g. "22 min per kg × 2.6 kg + 20 min". Also set
+  // for a ROAST_GUIDE oven step. Empty for other steps.
+  string timing_note = 6;
 }

@@ -104,7 +104,7 @@ public class KitchenJourneyTests(E2eFixture fixture)
         await Expect(card).ToContainTextAsync("170°C");
         await Expect(card).ToContainTextAsync("bench 30 min");
         await Expect(card.Locator("tbody tr")).ToHaveCountAsync(1);
-        await Expect(card.Locator("tbody tr")).ToContainTextAsync("Medium-rare");
+        await Expect(card.Locator("tbody tr")).ToContainTextAsync("Medium rare");
 
 
     }

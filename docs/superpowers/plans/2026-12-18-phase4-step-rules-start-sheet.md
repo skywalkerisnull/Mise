@@ -206,9 +206,9 @@ Run with the rest of the integration project: PASS (existing `RecipeApiTests` mu
   Validation messages: `servings` "Servings must be between 1 and 100."; `weight_grams` "Weigh it between 0.1 and 15 kg." (missing when needed, or out of range); `doneness` reuses `CookingGrpcService`'s "This guide covers …" text; `serve_time` "Give a serve time or a start time, not both." The handler maps these to INVALID_ARGUMENT field violations as `PlanRoast` does. A missing recipe is NOT_FOUND. Rounding is `MidpointRounding.AwayFromZero`, as `RoastCalculator`. ROAST_GUIDE stage lengths: BENCH = `profile.BenchMinutes`, OVEN = `plan.OvenMinutes`, REST = `profile.RestMinutes`. The pinned start of each stage is the BENCH step's, the INITIAL step's (or ROAST's when there is no initial stage), and the REST step's. A ROAST_GUIDE step with no profile is untimed. The algorithm is Call 3.
 - `MiseApiClient.GetCookPlanAsync(string recipeId, int servings, int weightGrams, Doneness doneness, DateTimeOffset? serveTime, DateTimeOffset? startTime, CancellationToken ct = default) -> Task<CookPlan>` (query string as `PlanRoastAsync` builds it; timestamps as RFC 3339 UTC).
 
-- [ ] **Step 1: Proto.** Add the RPC and messages with full comments, including the phase 5 notes; `buf lint`; `buf breaking`.
+- [x] **Step 1: Proto.** Add the RPC and messages with full comments, including the phase 5 notes; `buf lint`; `buf breaking`.
 
-- [ ] **Step 2: Write the failing unit tests.** Fixtures: **bolognese**, the SCREENS-SPEC sample (serves 4, prep 20 + cook 60, 9 steps, FIXED 8/8/45/10 on steps 3/4/6/7, ingredients "500 g beef mince", "400 g spaghetti", "parmesan, to serve"). **Rib eye**: profile oven 180, bench 60, initial 20 "220°C to brown", rest 20, medium rare 22 min/kg probe 54; recipe 7 steps as `m-recipe-roast`: 1 ROAST_GUIDE BENCH, 2–3 none, 4 ROAST_GUIDE OVEN, 5 FIXED 50, 6 ROAST_GUIDE REST, 7 none; prep and cook 0. Times are in +10:00.
+- [x] **Step 2: Write the failing unit tests.** Fixtures: **bolognese**, the SCREENS-SPEC sample (serves 4, prep 20 + cook 60, 9 steps, FIXED 8/8/45/10 on steps 3/4/6/7, ingredients "500 g beef mince", "400 g spaghetti", "parmesan, to serve"). **Rib eye**: profile oven 180, bench 60, initial 20 "220°C to brown", rest 20, medium rare 22 min/kg probe 54; recipe 7 steps as `m-recipe-roast`: 1 ROAST_GUIDE BENCH, 2–3 none, 4 ROAST_GUIDE OVEN, 5 FIXED 50, 6 ROAST_GUIDE REST, 7 none; prep and cook 0. Times are in +10:00.
 
 ```csharp
 [Fact] public void Bolognese_works_back_from_6_30_and_starts_at_prep_plus_cook();
@@ -224,11 +224,11 @@ Run with the rest of the integration project: PASS (existing `RecipeApiTests` mu
 [Fact] public void Serve_and_start_time_together_are_refused();
 ```
 
-- [ ] **Step 3: Run to fail** (`--filter "FullyQualifiedName~CookPlanner"`), implement `CookPlanner`, PASS. Change `DonenessName` to "Medium rare" and "Medium well", and fix `RoastCalculatorTests` if it asserts them.
+- [x] **Step 3: Run to fail** (`--filter "FullyQualifiedName~CookPlanner"`), implement `CookPlanner`, PASS. Change `DonenessName` to "Medium rare" and "Medium well", and fix `RoastCalculatorTests` if it asserts them.
 
-- [ ] **Step 4: Handler and client.** `GetCookPlan` loads the recipe with steps and ingredients (`AsSplitQuery`) plus the profile with timings, and maps them to contracts using the existing mapping. `Now` comes from the injected `TimeProvider`.
+- [x] **Step 4: Handler and client.** `GetCookPlan` loads the recipe with steps and ingredients (`AsSplitQuery`) plus the profile with timings, and maps them to contracts using the existing mapping. `Now` comes from the injected `TimeProvider`.
 
-- [ ] **Step 5: Integration tests**
+- [x] **Step 5: Integration tests**
 
 ```csharp
 // CookPlanApiTests

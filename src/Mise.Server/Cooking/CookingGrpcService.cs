@@ -3,9 +3,11 @@ using Grpc.Core;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Mise.Contracts.Cooking.V1;
+using Mise.Contracts.Recipes.V1;
 using Mise.Server.Auth;
 using Mise.Server.Data;
 using Mise.Server.Infrastructure;
+using Mise.Server.Recipes;
 
 namespace Mise.Server.Cooking;
 
@@ -62,14 +64,33 @@ public sealed class CookingGrpcService(MiseDbContext db, TimeProvider clock) : C
         var profile = ToContract(await LoadAsync(request.Id, tracking: false, context.CancellationToken));
         var errors = new Dictionary<string, string>();
         if (request.WeightGrams is < 100 or > 15000) errors["weight_grams"] = "Weigh the joint: between 0.1 and 15 kg.";
-        if (request.Doneness != Doneness.Unspecified && profile.Timings.All(t => t.Doneness != request.Doneness))
-        {
-            errors["doneness"] = $"This guide covers {string.Join(", ", profile.Timings.Select(t => RoastCalculator.DonenessName(t.Doneness).ToLowerInvariant()))}.";
-        }
+        if (CookPlanner.DonenessError(profile, request.Doneness) is { } doneness) errors["doneness"] = doneness;
 
         if (errors.Count > 0) throw RpcErrors.Invalid(errors);
         var serve = request.ServeTime is null ? (DateTimeOffset?)null : request.ServeTime.ToDateTimeOffset();
         return new PlanRoastResponse { Plan = RoastCalculator.Plan(profile, request.WeightGrams, request.Doneness, serve) };
+    }
+
+    public override async Task<GetCookPlanResponse> GetCookPlan(GetCookPlanRequest request, ServerCallContext context)
+    {
+        var ct = context.CancellationToken;
+        var recipeId = Guid.TryParse(request.RecipeId, out var g) ? g : throw RpcErrors.NotFound("Recipe");
+        var entity = await db.Recipes.AsNoTracking().Include(r => r.Ingredients).Include(r => r.Steps).AsSplitQuery()
+            .FirstOrDefaultAsync(r => r.Id == recipeId, ct) ?? throw RpcErrors.NotFound("Recipe");
+        var recipe = entity.ToContract();
+
+        RoastProfile? profile = null;
+        if (entity.RoastProfileId is { } profileId)
+        {
+            var p = await db.RoastProfiles.AsNoTracking().Include(x => x.Timings).FirstOrDefaultAsync(x => x.Id == profileId, ct);
+            if (p is not null) profile = ToContract(p);
+        }
+
+        var input = new CookPlanInput(recipe, profile, request.Servings, request.WeightGrams, request.Doneness,
+            request.ServeTime?.ToDateTimeOffset(), request.StartTime?.ToDateTimeOffset(), clock.GetUtcNow());
+        var errors = CookPlanner.Validate(input);
+        if (errors.Count > 0) throw RpcErrors.Invalid(errors);
+        return new GetCookPlanResponse { Plan = CookPlanner.Plan(input) };
     }
 
     private async Task<RoastProfileEntity> LoadAsync(string id, bool tracking, CancellationToken ct)

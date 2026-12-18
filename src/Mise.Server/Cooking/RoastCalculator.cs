@@ -71,9 +71,9 @@ public static class RoastCalculator
     public static string DonenessName(Doneness d) => d switch
     {
         Doneness.Rare => "Rare",
-        Doneness.MediumRare => "Medium-rare",
+        Doneness.MediumRare => "Medium rare",
         Doneness.Medium => "Medium",
-        Doneness.MediumWell => "Medium-well",
+        Doneness.MediumWell => "Medium well",
         Doneness.WellDone => "Well done",
         _ => "",
     };
