@@ -21,6 +21,10 @@
     </div>
     <span class="board__title">@EatersText.Title(Entry, inSlot, Model.People)</span>
     <span class="board__sub">@MealText.Detail(Entry, Model.People.Count)</span>
+    @foreach (var (food, group) in WarningText.AllergyGroups(Entry.Warnings))
+    {
+        <Chip Variant="ChipVariant.Danger" Icon="IconName.Warning" title="@WarningText.Headline(food, group)">@WarningText.Chip(group[0])</Chip>
+    }
     @if (Entry.Cooked)
     {
         <Chip Variant="ChipVariant.Success" Icon="IconName.Check">Had it</Chip>

@@ -259,6 +259,17 @@ public sealed record AddMealModel(
 
     public bool ShowsEaters => Date is not null && People.Count > 0;
 
+    /// <summary>Allergy and dislike warnings for the recipe rows shown (asked for the ticked eaters).</summary>
+    public IReadOnlyList<FoodWarning> Warnings { get; init; } = [];
+
+    /// <summary>A recipe row's danger chips for who's ticked: "Peanuts · Ella". A warning never disables the row.</summary>
+    public IReadOnlyList<string> RowChips(AddChoice choice)
+    {
+        if (Kind != MealKind.Recipe || Warnings.Count == 0) return [];
+        var eating = Eating.Select(p => p.Id).ToHashSet(StringComparer.Ordinal);
+        return WarningText.RowChips(Warnings.Where(w => "r:" + w.RecipeId == choice.Pick && eating.Contains(w.PersonId)));
+    }
+
     /// <summary>Whether <paramref name="person"/> is out for this day and meal.</summary>
     public bool IsOut(Person person) => Date is { } d && HomeText.AbsenceOf(Absences, person.Id, d, Slot) is not null;
 
@@ -362,8 +373,17 @@ public sealed record AddMealModel(
                 break;
         }
 
-        return new AddMealModel(Weeks.ToText(start), date, slot, kind, query, request.Pick, choices, unusable,
+        var model = new AddMealModel(Weeks.ToText(start), date, slot, kind, query, request.Pick, choices, unusable,
             servings, request.ExtraToFreeze, note, request.Error).WithEaters(people, absences, slotEntries,
                 request.Eaters is { Length: > 0 } ticked ? ticked : request.EatersPosted ? [] : null);
+
+        // Recipe rows warn about the ticked eaters' allergies (one call for the rows shown; the API takes up to 200).
+        var eaters = model.ShowsEaters ? model.Eating.Select(p => p.Id).ToList() : [];
+        if (kind == MealKind.Recipe && choices.Count > 0 && eaters.Count > 0)
+        {
+            var ids = choices.Select(c => c.Pick).Where(p => p.StartsWith("r:", StringComparison.Ordinal)).Select(p => p[2..]).Take(200);
+            model = model with { Warnings = await api.ListFoodWarningsAsync(ids, eaters, ct) };
+        }
+        return model;
     }
 }

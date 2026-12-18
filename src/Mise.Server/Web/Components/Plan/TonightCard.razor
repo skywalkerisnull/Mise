@@ -14,6 +14,7 @@
             <Chip Kind="MealText.Tone(first.Kind)" Icon="MealText.Icon(first.Kind)">@MealText.Word(first.Kind)</Chip>
             <span class="t-small muted">@(first.Note.Length > 0 ? first.Note : MealText.Detail(first, Model.People.Count))</span>
         </div>
+        <FoodAlerts Warnings="@dinners.SelectMany(d => d.Warnings).ToList()" />
         <div class="tonight__actions">
             @if (first.Kind == MealKind.Takeaway && TakeawayRules.IsWebLink(first.MenuUrl))
             {

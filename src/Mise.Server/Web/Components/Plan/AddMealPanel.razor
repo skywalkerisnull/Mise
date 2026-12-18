@@ -176,5 +176,6 @@
         <Magnet Kind="MealText.Tone(Model.Kind)" Icon="MealText.Icon(Model.Kind)" Size="UiSize.Sm" />
         <span class="row__body"><span class="row__title">@c.Title</span><span class="row__sub">@c.Sub</span></span>
         @if (c.Warn is not null) { <Chip Variant="ChipVariant.Warn">@c.Warn</Chip> }
+        @foreach (var chip in Model.RowChips(c)) { <Chip Variant="ChipVariant.Danger" Icon="IconName.Warning">@chip</Chip> }
     };
 }

@@ -99,6 +99,7 @@
                 @if (guide is not null) { <span><Icon Name="IconName.Flame" Size="16" />Roast guide: @guide</span> }
                 @if (e.Note.Length > 0 && e.Kind != MealKind.Takeaway) { <span>@e.Note</span> }
             </div>
+            <FoodAlerts Warnings="e.Warnings" />
             @if (Model.Plan.People.Count > 0)
             {
                 <EatersLine Plan="Model.Plan" Entry="e" Date="Model.Day.Date" />

@@ -1,0 +1,54 @@
+@* The recipe page's "Who's eating" card (m-recipe-allergy): a GET form of person toggles (each submits the set with that
+   person flipped, so it works without JS), an allergy ring on allergic eaters, and what it serves from their portions. *@
+<Card class="recipe-eaters" aria-labelledby="eating-heading">
+    <h2 class="t-h3" id="eating-heading">Who's eating</h2>
+    <form method="get" action="@($"/recipes/{RecipeId}")">
+        <div class="recipe-eaters__people" role="group" aria-label="Who's eating">
+            @foreach (var person in People)
+            {
+                var on = Eating.Contains(person.Id);
+                <PersonToggle Name="@person.Name" Colour="person.AvatarColour" Pressed="on" FieldName="eaters" value="@Toggled(person.Id)"
+                              Alert="@(on && WarningText.IsAllergic(person.Id, Warnings))"
+                              aria-label="@WarningText.EaterLabel(person.Name, person.Id, on, Warnings)" />
+            }
+        </div>
+    </form>
+    <div class="recipe-eaters__serves">
+        @if (eating.Count == 0)
+        {
+            <span class="t-h3">Nobody's eating</span>
+        }
+        else
+        {
+            <span class="t-h3">Serves @Serves</span>
+            <span class="t-small muted">From @PeopleText.Portion(portions) @(portions <= 1 ? "portion" : "portions")</span>
+        }
+    </div>
+</Card>
+
+@code {
+    [Parameter, EditorRequired] public string RecipeId { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<Person> People { get; set; } = [];
+    /// <summary>The ids of who's eating.</summary>
+    [Parameter, EditorRequired] public IReadOnlyCollection<string> Eating { get; set; } = [];
+    /// <summary>Everyone's warnings for this recipe (not just the eaters'), so a toggle can name an allergy either way.</summary>
+    [Parameter] public IReadOnlyList<FoodWarning> Warnings { get; set; } = [];
+    /// <summary>What the recipe is shown for.</summary>
+    [Parameter] public int Serves { get; set; }
+
+    private IReadOnlyList<Person> eating = [];
+    private double portions;
+
+    protected override void OnParametersSet()
+    {
+        eating = People.Where(p => Eating.Contains(p.Id)).ToList();
+        portions = eating.Sum(p => p.Portion);
+    }
+
+    /// <summary>The eaters with <paramref name="id"/> flipped, comma-separated in household order; "none" for nobody.</summary>
+    private string Toggled(string id)
+    {
+        var ids = People.Where(p => p.Id == id ? !Eating.Contains(p.Id) : Eating.Contains(p.Id)).Select(p => p.Id).ToList();
+        return ids.Count == 0 ? RecipeEatersQuery.Nobody : string.Join(',', ids);
+    }
+}

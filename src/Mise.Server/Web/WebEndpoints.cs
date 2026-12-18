@@ -27,13 +27,17 @@ internal static class WebEndpoints
             new RazorComponentResult<RecipeResults>(new { Recipes = (await api.ListRecipesAsync(q, ct)).Recipes, Query = q }));
 
         // htmx: ingredients rescaled to a different number of servings.
-        app.MapGet("/recipes/{id}/_ingredients", async Task<IResult> (string id, int? servings, MiseApiClient api, CancellationToken ct) =>
+        app.MapGet("/recipes/{id}/_ingredients", async Task<IResult> (string id, int? servings, string? eaters, MiseApiClient api, CancellationToken ct) =>
         {
             var recipe = await api.GetRecipeAsync(id, ct);
             if (recipe is null) return Results.NotFound();
-            var shown = servings is >= 1 and <= 100 ? servings.Value : recipe.Servings;
+            var people = await api.ListPeopleAsync(ct);
+            var eating = RecipeEatersQuery.Parse(eaters, people);
+            var shown = servings is >= 1 and <= 100 ? servings.Value
+                : people.Count > 0 ? RecipeEatersQuery.Serves(people, eating, recipe.Servings) : recipe.Servings;
             var factor = recipe.Servings < 1 ? 1d : (double)shown / recipe.Servings;
-            return new RazorComponentResult<IngredientList>(new { Ingredients = recipe.Ingredients, Factor = factor });
+            IReadOnlyList<FoodWarning> warnings = people.Count == 0 || eating.Count == 0 ? [] : await api.ListFoodWarningsAsync([recipe.Id], eating, ct);
+            return new RazorComponentResult<IngredientList>(new { Ingredients = recipe.Ingredients, Factor = factor, Warnings = warnings });
         });
 
         // htmx: preview of how the ingredient lines parse. Antiforgery-checked: it carries form data.

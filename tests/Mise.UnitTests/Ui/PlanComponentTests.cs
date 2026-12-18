@@ -663,4 +663,51 @@ public class PlanComponentTests
         Assert.Equal("ella", fixedRoot.QuerySelector("input[type=hidden][name=eaters]")!.GetAttribute("value"));
         Assert.Equal("Try again", fixedRoot.QuerySelector(".alert.alert--error")!.TextContent.Trim());
     }
+
+    /// <summary>Sunday's roast: Ella is allergic to peanuts in it, Sam doesn't like the mushrooms.</summary>
+    private static PlanModel WarnedModel(bool isParent = true, DateOnly? today = null)
+    {
+        var model = Model(today: today, isParent: isParent) with { People = PeopleTextTests.Household() };
+        var roast = model.Find("roast")!;
+        foreach (var p in model.People) roast.EatingIds.Add(p.Id);
+        roast.Warnings.Add(WarningTextTests.Allergy("Ella", "peanuts", "peanut butter", "crushed peanuts"));
+        roast.Warnings.Add(WarningTextTests.Dislike("Sam", "mushrooms", "button mushrooms"));
+        return model;
+    }
+
+    [Fact]
+    public async Task Allergy_warnings_show_on_the_tile_tonight_and_the_board()
+    {
+        var root = await RenderAsync(WarnedModel());
+
+        var tile = root.QuerySelector("a.tile[data-date='2026-12-20']")!;
+        var warn = tile.QuerySelector(".tile__warn")!;
+        Assert.NotNull(warn.QuerySelector("svg"));
+        Assert.Equal("Contains peanuts — Ella is allergic", warn.QuerySelector(".sr-only")!.TextContent);
+        Assert.Null(root.QuerySelector("a.tile[data-date='2026-12-22'] .tile__warn"));
+
+        var tonight = (await RenderAsync(WarnedModel(today: new DateOnly(2026, 12, 20)))).QuerySelector("section.tonight")!;
+        var alert = tonight.QuerySelector(".food-alerts .alert.alert--error[role=alert]")!;
+        Assert.Equal("Contains peanuts — Ella is allergic", alert.QuerySelector("strong")!.TextContent);
+        Assert.Equal("Peanut butter and crushed peanuts are in this recipe.", alert.QuerySelector(".t-small")!.TextContent);
+        Assert.Equal("Sam doesn't like mushrooms", tonight.QuerySelector(".food-alerts p.t-small.muted")!.TextContent);
+
+        var card = root.QuerySelector(".board__cell[data-date='2026-12-20'][data-slot='3'] .board__card")!;
+        Assert.Equal(["Peanuts"], card.QuerySelectorAll(".chip.chip--danger").Select(c => c.TextContent.Trim()));
+    }
+
+    [Fact]
+    public async Task The_day_sheet_warns_but_every_action_still_works()
+    {
+        var root = await RenderDayAsync(DayPanelModel.From(WarnedModel(), new DateOnly(2026, 12, 20), new Dictionary<string, string>()));
+
+        var entry = root.QuerySelector(".entry.planned")!;
+        Assert.Equal("Contains peanuts — Ella is allergic", entry.QuerySelector(".food-alerts .alert--error strong")!.TextContent);
+        Assert.Equal("Sam doesn't like mushrooms", entry.QuerySelector(".food-alerts p.t-small.muted")!.TextContent);
+        Assert.Null(entry.QuerySelector(".food-alerts p.t-small.muted .alert"));
+        var buttons = entry.QuerySelectorAll(".form-actions button, .form-actions a");
+        Assert.NotEmpty(buttons);
+        Assert.All(buttons, b => Assert.False(b.HasAttribute("disabled")));
+        Assert.Contains(buttons, b => b.TextContent.Trim() == "Cooked");
+    }
 }

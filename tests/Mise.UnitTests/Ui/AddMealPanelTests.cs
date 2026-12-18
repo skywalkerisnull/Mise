@@ -116,6 +116,26 @@ public class AddMealPanelTests
             .Select(i => (i.GetAttribute("value"), i.HasAttribute("checked"), i.HasAttribute("disabled"))).ToArray();
 
     [Fact]
+    public async Task A_recipe_row_warns_about_the_ticked_eaters_allergies()
+    {
+        var warnings = new[]
+        {
+            WarningTextTests.Allergy("Ella", "peanuts", "peanut butter"),
+            WarningTextTests.Dislike("Sam", "zucchini", "zucchini"),
+        };
+        foreach (var w in warnings) w.RecipeId = "1";
+        var root = await RenderAsync(WithHousehold() with { Warnings = warnings });
+
+        var row = root.QuerySelector("#meal-choices label.add-choice")!;
+        Assert.Equal(["Peanuts · Ella"], row.QuerySelectorAll(".chip.chip--danger").Select(c => c.TextContent.Trim()));
+        Assert.False(row.QuerySelector("input[type=radio]")!.HasAttribute("disabled"));
+
+        // Ella unticked: no chip.
+        var without = await RenderAsync(WithHousehold(posted: ["mum", "dad", "sam"]) with { Warnings = warnings });
+        Assert.Null(without.QuerySelector("#meal-choices .chip--danger"));
+    }
+
+    [Fact]
     public async Task Who_is_eating_ticks_everyone_home_by_default()
     {
         var root = await RenderAsync(WithHousehold());

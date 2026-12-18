@@ -339,6 +339,20 @@ input.switch:disabled { cursor: not-allowed; opacity: 0.5; }
 .tile__sub--home { display: inline-flex; align-items: center; gap: 6px; }
 .dinner-empty { gap: 10px; }
 
+/* Allergy and dislike warnings (m-recipe-allergy): danger alerts and muted notes; never blocking */
+.food-alerts { display: flex; flex-direction: column; gap: var(--s2); }
+.food-alert > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.recipe-eaters { display: flex; flex-direction: column; gap: var(--s3); }
+.recipe-eaters__people { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr)); gap: var(--s2); }
+.recipe-eaters__people .person-toggle { width: 100%; min-width: 0; overflow-wrap: anywhere; }
+.recipe-eaters__people .avatar--alert { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--danger); }
+.recipe-eaters__serves { display: flex; flex-direction: column; gap: 2px; border-top: 1px solid var(--border); padding-top: var(--s3); }
+.ing__name { min-width: 0; overflow-wrap: anywhere; }
+.ing__warn { margin-left: auto; align-self: center; flex: 0 1 auto; min-width: 0; max-width: 50%; white-space: normal; overflow-wrap: anywhere; }
+.tile__warn { display: inline-flex; align-items: center; color: var(--danger); }
+.add-choice .chip--danger, .board__card .chip--danger { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.board__card .chip--danger { font-size: 12px; }
+
 /* Overlays */
 .scrim { position: absolute; inset: 0; background: var(--scrim); }
 .sheet { background: var(--bg); border-radius: 28px 28px 0 0; padding: 10px var(--s4) var(--s6); display: flex; flex-direction: column; gap: var(--s4); }

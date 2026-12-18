@@ -57,6 +57,13 @@ One ASP.NET Core host (`src/Mise.Server`) holds both halves; `src/Mise.AppHost` 
   items count only while `in_season`. Any member may edit it. `IngredientMatch` (whole words, plurals folded) drives
   `RecipeService.MatchRecipes` ("what can we make") and pre-ticks the shopping list; a stored tick or untick for
   the week overrides it (`shopping_checks.checked`).
+- **People** — `PeopleService` (`mise.household.v1`, `people.proto`): who eats here, with portion, allergies, dislikes and a
+  descriptive role (permissions still come from the sign-in's claims). A sign-in is claimed onto the oldest unlinked person
+  with its first name at sign-in (else a person is created); parents unlink, link and merge. Absences mark someone out for a
+  date and slot (a child only themselves). An entry's empty `eater_ids` means everyone home who isn't named on another
+  planned meal in that slot; servings are worked out on read from their portions unless `servings_override` is set, and
+  freezer portions follow. `FoodWarnings` flags allergies (one-word foods also match word endings) and dislikes on the
+  recipe page, the add sheet and the plan (`WarningText`, `FoodAlerts`); warnings never block anything.
 - **Roasting** — `CookingGrpcService` (`mise.cooking.v1`): editable roast profiles (bench, optional first stage,
   minutes/kg and probe °C per doneness, rest) seeded from sourced MLA / Australian Pork / FSIC figures in the
   `PantryAndRoasting` migration. A recipe links one via `roast_profile_id`; `/recipes/{id}/prep` takes the weight at

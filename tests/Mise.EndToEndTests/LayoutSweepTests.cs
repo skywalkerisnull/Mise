@@ -12,7 +12,7 @@ public class LayoutSweepTests(E2eFixture fixture, LayoutSweepTests.SweepRecipe r
 {
     public static TheoryData<string> Pages =>
     [
-        "/plan", "/recipes", "/recipes/new", "/recipes/{id}", "/recipes/{id}/edit", "/recipes/{id}/prep", "/cook",
+        "/plan", "/recipes", "/recipes/new", "/recipes/{id}", "/recipes/{warned}", "/recipes/{id}/edit", "/recipes/{id}/prep", "/cook",
         "/pantry", "/freezer", "/takeaway", "/takeaway/new", "/people", "/people/new", "/plan/{week}/add?date={today}&slot=3", "/plan/{week}/day/{today}", "/plan/{week}/out?date={today}&slot=3",
         "/plan/entries/{entry}/didnt-happen?week={week}", "/shopping", "/roasts", "/roasts/new", "/more", "/denied", "/not-found",
     ];
@@ -84,6 +84,7 @@ public class LayoutSweepTests(E2eFixture fixture, LayoutSweepTests.SweepRecipe r
     private async Task OpenAsync(IPage page, string path) =>
         await page.GotoAsync(fixture.BaseUrl + path
             .Replace("{id}", recipe.Id, StringComparison.Ordinal)
+            .Replace("{warned}", recipe.WarnedId, StringComparison.Ordinal)
             .Replace("{entry}", recipe.EntryId, StringComparison.Ordinal)
             .Replace("{week}", PlanUi.WeekOf(PlanUi.Today()), StringComparison.Ordinal)
             .Replace("{today}", PlanUi.Today(), StringComparison.Ordinal));
@@ -96,6 +97,8 @@ public class LayoutSweepTests(E2eFixture fixture, LayoutSweepTests.SweepRecipe r
         public string Id { get; private set; } = "";
         /// <summary>The plan entry of today's dinner.</summary>
         public string EntryId { get; private set; } = "";
+        /// <summary>A recipe with an allergy warning: someone in the household is allergic to an ingredient.</summary>
+        public string WarnedId { get; private set; } = "";
         private string title = "";
 
         public async ValueTask InitializeAsync()
@@ -119,6 +122,25 @@ public class LayoutSweepTests(E2eFixture fixture, LayoutSweepTests.SweepRecipe r
             await page.GotoAsync($"{fixture.BaseUrl}/plan/{PlanUi.WeekOf(PlanUi.Today())}/day/{PlanUi.Today()}");
             var didnt = PlanUi.DayPanel(page).Locator(".entry.planned", new() { HasTextString = title }).GetByRole(AriaRole.Link, new() { Name = "Didn't happen" });
             EntryId = new Uri(fixture.BaseUrl + await didnt.GetAttributeAsync("href")).AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries)[2];
+
+            await page.Context.CloseAsync();
+
+            // Someone allergic to an ingredient of a second recipe, with a long food name to wrap (the no-JS pages).
+            page = await fixture.SignInAsync("ashley", javaScript: false);
+            await page.GotoAsync(fixture.BaseUrl + "/people/new");
+            var panel = page.Locator("dialog[open].panel-dialog");
+            await panel.Locator("#p-name").FillAsync("Sweeper" + tag);
+            await panel.Locator(".segmented--radios label", new() { HasTextRegex = new System.Text.RegularExpressions.Regex("^Child$") }).ClickAsync();
+            await panel.Locator("#p-allergies").FillAsync(tag + "sweepnuts");
+            await panel.GetByRole(AriaRole.Button, new() { Name = "Save person" }).ClickAsync();
+            await page.WaitForURLAsync(fixture.BaseUrl + "/people");
+            await page.GotoAsync(fixture.BaseUrl + "/recipes/new");
+            await page.FillAsync("#title", $"Sweep satay {tag}");
+            await page.FillAsync("#servings", "4");
+            await page.FillAsync("#ingredients", $"3 tbsp {tag}sweepnut butter with a long description\n500 g chicken{tag}");
+            await page.ClickAsync("button:has-text('Save recipe')");
+            await Expect(page.Locator("h1")).ToHaveTextAsync($"Sweep satay {tag}");
+            WarnedId = new Uri(page.Url).AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries)[1];
             await page.Context.CloseAsync();
         }
 

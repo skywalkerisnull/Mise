@@ -10,6 +10,10 @@ else
             <li class="ing">
                 <span class="ing__qty">@if (i.HasQuantity){@QuantityFormatter.Format(i.Quantity * Factor)@(string.IsNullOrEmpty(i.Unit) ? "" : " " + i.Unit)}</span>
                 <span class="ing__name">@i.Name@if (!string.IsNullOrEmpty(i.Note)){<span class="muted">, @i.Note</span>}</span>
+                @foreach (var (text, danger) in WarningText.IngredientChips(i.Name, Warnings))
+                {
+                    <Chip Variant="@(danger ? ChipVariant.Danger : ChipVariant.Default)" Icon="@(danger ? IconName.Warning : null)" class="ing__warn">@text</Chip>
+                }
             </li>
         }
     </ul>
@@ -18,4 +22,6 @@ else
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<Ingredient> Ingredients { get; set; } = [];
     [Parameter] public double Factor { get; set; } = 1;
+    /// <summary>The eaters' allergy and dislike warnings: matched ingredients get a chip with the food.</summary>
+    [Parameter] public IReadOnlyList<FoodWarning> Warnings { get; set; } = [];
 }

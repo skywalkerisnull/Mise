@@ -1,0 +1,29 @@
+@* Allergy and dislike warnings for one recipe or planned meal: a danger alert per allergen ("Contains peanuts — Ella is
+   allergic" + which ingredients), then dislikes as a muted note. Warnings never disable anything. Renders nothing
+   without warnings. *@
+@if (allergies.Count > 0 || dislikes.Count > 0)
+{
+    <div class="food-alerts">
+        @foreach (var (food, group) in allergies)
+        {
+            <Alert Tone="AlertTone.Error" class="food-alert"><strong>@WarningText.Headline(food, group)</strong><span class="t-small">@WarningText.Detail(group[0])</span></Alert>
+        }
+        @foreach (var note in dislikes)
+        {
+            <p class="t-small muted">@note</p>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<FoodWarning> Warnings { get; set; } = [];
+
+    private IReadOnlyList<(string Food, IReadOnlyList<FoodWarning> Warnings)> allergies = [];
+    private IReadOnlyList<string> dislikes = [];
+
+    protected override void OnParametersSet()
+    {
+        allergies = WarningText.AllergyGroups(Warnings);
+        dislikes = WarningText.DislikeNotes(Warnings);
+    }
+}
