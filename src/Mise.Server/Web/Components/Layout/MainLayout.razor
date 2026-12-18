@@ -1,25 +1,94 @@
 @inherits LayoutComponentBase
+@inject MiseApiClient Api
+@inject NavigationManager Navigation
+@inject TimeProvider Clock
+@inject IConfiguration Configuration
 
-<header class="site-header">
-    <a class="brand" href="/plan">Mise</a>
-    <nav aria-label="Main">
-        <a href="/plan">Plan</a>
-        <a href="/cook">What can we make</a>
-        <a href="/pantry">Pantry</a>
-        <a href="/freezer">Freezer</a>
-        <a href="/shopping">Shopping</a>
-        <a href="/recipes">Recipes</a>
-    </nav>
-    <AuthorizeView>
-        <Authorized>
-            <form method="post" action="/signout" class="signout">
-                <AntiforgeryToken />
-                <span class="who">@context.User.Identity?.Name</span>
-                <button type="submit" class="link">Sign out</button>
-            </form>
-        </Authorized>
-    </AuthorizeView>
-</header>
-<main class="page">
-    @Body
-</main>
+<a class="sr-only sr-only--focusable" href="#main">Skip to content</a>
+<div class="app">
+    @if (member)
+    {
+        <aside class="sidebar only-desktop">
+            <a class="wordmark" href="/plan">mise</a>
+            <nav class="nav" aria-label="Main">
+                @foreach (var item in AppNav.Sidebar(parent))
+                {
+                    var active = AppNav.IsActive(item, path);
+                    <a class="@(active ? "nav-item nav-item--active" : "nav-item")" href="@item.Href" aria-current="@(active ? "page" : null)"><Icon Name="item.Icon" />@item.Text@if (item.Href == "/shopping"){@ToBuyCount}</a>
+                }
+            </nav>
+            <div class="sidebar__foot">
+                <ThemeSwitch Current="theme" ReturnUrl="@returnUrl" />
+                <span class="t-small muted sidebar__account"><a href="/more" aria-current="@(AppNav.IsActive(AccountItem, path) ? "page" : null)">@name</a> · <form method="post" action="/signout" class="inline-form"><AntiforgeryToken /><button type="submit" class="link-btn">Sign out</button></form></span>
+            </div>
+        </aside>
+        <header class="m-header only-phone">
+            <a class="wordmark" href="/plan">mise</a>
+            <a class="avatar-link" href="/more" aria-label="Signed in as @name"><Avatar Name="@name" /></a>
+        </header>
+    }
+    else
+    {
+        <header class="m-header"><span class="wordmark">mise</span></header>
+    }
+    <main id="main" class="app__main">@Body</main>
+    @if (member)
+    {
+        <nav class="tabbar only-phone" aria-label="Main">
+            @foreach (var item in AppNav.Tabs)
+            {
+                <a href="@item.Href" aria-current="@(AppNav.IsActive(item, path) ? "page" : null)"><Icon Name="item.Icon" Size="22" />@item.Text@if (item.Href == "/shopping"){@ToBuyCount}</a>
+            }
+        </nav>
+    }
+</div>
+
+@code {
+    private static readonly NavItem AccountItem = new("Settings", "/more", IconName.Settings, ["/more", "/settings"]);
+
+    [CascadingParameter] public HttpContext? HttpContext { get; set; }
+
+    private bool member;
+    private bool parent;
+    private string name = "You";
+    private string path = "/";
+    private string returnUrl = "/plan";
+    private ThemeChoice theme;
+    private int? toBuy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // "/" + the base-relative path: without the query for the active item, with it to come back to after /theme.
+        var relative = Navigation.ToBaseRelativePath(Navigation.Uri).Split('#')[0];
+        path = "/" + relative.Split('?')[0];
+        returnUrl = Theme.SafeReturnUrl("/" + relative);
+
+        if (HttpContext is null)
+        {
+            return;
+        }
+
+        var user = HttpContext.User;
+        member = SignedIn.IsMember(user);
+        parent = SignedIn.IsParent(user);
+        name = SignedIn.Name(user);
+        theme = Theme.FromRequest(HttpContext.Request);
+
+        if (member)
+        {
+            // The count is a nicety: any failure hides it rather than failing the page.
+            try
+            {
+                var week = Weeks.ToText(Weeks.StartOf(Weeks.Today(Clock, Configuration)));
+                var list = await Api.GetShoppingListAsync(week, HttpContext.RequestAborted);
+                toBuy = list.Items.Count(i => !i.Checked);
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                toBuy = null;
+            }
+        }
+    }
+
+    private RenderFragment ToBuyCount => @<text>@if (toBuy is > 0){<span class="count"><span class="sr-only">, </span>@toBuy<span class="sr-only"> to buy</span></span>}</text>;
+}

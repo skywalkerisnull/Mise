@@ -1,0 +1,19 @@
+@* The theme switch: a plain form post to /theme that sets the mise-theme cookie and comes back to ReturnUrl. *@
+<form method="post" action="/theme" class="theme-switch">
+    <AntiforgeryToken />
+    <input type="hidden" name="returnUrl" value="@ReturnUrl" />
+    <Segmented Label="@Label" Name="theme" Selected="@Theme.ToAttribute(Current)" Options="Options" />
+</form>
+
+@code {
+    private static readonly SegmentedOption[] Options =
+    [
+        new("auto", "Auto"),
+        new("light", "Light", IconName.Sun),
+        new("dark", "Dark", IconName.Moon),
+    ];
+
+    [Parameter] public ThemeChoice Current { get; set; }
+    [Parameter, EditorRequired] public string ReturnUrl { get; set; } = "/plan";
+    [Parameter] public string Label { get; set; } = "Theme";
+}

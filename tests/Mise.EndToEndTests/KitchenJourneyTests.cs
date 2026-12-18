@@ -28,14 +28,14 @@ public class KitchenJourneyTests(E2eFixture fixture)
         await CreateRecipeAsync(page, $"Fritters {tag}", $"3 {veg}s, grated\n100 g feta{tag}");
         await CreateRecipeAsync(page, $"Stew {tag}", $"1 kg beef{tag}");
 
-        await page.ClickAsync("nav a:has-text('Pantry')");
+        await Nav.MainNav(page, "Pantry").ClickAsync();
         await page.FillAsync("#pt-name", $"{veg}s");
         await page.Locator("#pt-where").SelectOptionAsync("3");
         await page.ClickAsync("form button:has-text('Add')");
         await Expect(page.Locator(".pantry-item", new() { HasText = $"{veg}s" })).ToContainTextAsync("Ready to pick");
 
         // What can we make: what's ready in the garden is pre-ticked.
-        await page.ClickAsync("nav a:has-text('What can we make')");
+        await Nav.MainNav(page, "What can we make").ClickAsync();
         await Expect(page.Locator(".chip", new() { HasText = $"{veg}s" }).Locator("input")).ToBeCheckedAsync();
         await page.ClickAsync("button:has-text('Find recipes')");
         var match = page.Locator(".match", new() { HasText = $"Fritters {tag}" });

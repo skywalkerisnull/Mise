@@ -1,0 +1,81 @@
+using System.Security.Claims;
+using Mise.Server.Auth;
+using Mise.Server.Web.Components.Ui;
+
+namespace Mise.Server.Web;
+
+/// <summary>One place in the app's navigation. <paramref name="Covers"/> are the path prefixes that make it active.</summary>
+public sealed record NavItem(string Text, string Href, IconName Icon, string[] Covers);
+
+/// <summary>
+/// The app's navigation: the desktop sidebar, the phone tab bar and the More page. Lists only the pages that exist;
+/// roast guides are for parents (the server still checks every action).
+/// </summary>
+public static class AppNav
+{
+    private static readonly NavItem Plan = new("Plan", "/plan", IconName.Calendar, ["/plan"]);
+    private static readonly NavItem Recipes = new("Recipes", "/recipes", IconName.Book, ["/recipes"]);
+    private static readonly NavItem Shopping = new("Shopping", "/shopping", IconName.Cart, ["/shopping"]);
+    private static readonly NavItem Pantry = new("Pantry", "/pantry", IconName.Pantry, ["/pantry"]);
+    private static readonly NavItem Freezer = new("Freezer", "/freezer", IconName.Freezer, ["/freezer"]);
+    private static readonly NavItem RoastGuides = new("Roast guides", "/roasts", IconName.Timer, ["/roasts"]);
+
+    private static readonly NavItem[] ParentSidebar =
+    [
+        Plan, Recipes, new("What can we make", "/cook", IconName.Search, ["/cook"]), Shopping, Pantry, Freezer, RoastGuides,
+    ];
+
+    private static readonly NavItem[] ChildSidebar = [.. ParentSidebar.Where(i => i != RoastGuides)];
+
+    private static readonly NavItem[] TabItems =
+    [
+        Plan,
+        Recipes,
+        new("Cook", "/cook", IconName.Flame, ["/cook"]),
+        Shopping,
+        new("More", "/more", IconName.Menu, ["/more", "/settings", "/pantry", "/freezer", "/roasts"]),
+    ];
+
+    private static readonly NavItem[] ParentMore = [Pantry, Freezer, RoastGuides];
+    private static readonly NavItem[] ChildMore = [Pantry, Freezer];
+
+    public static IReadOnlyList<NavItem> Sidebar(bool isParent) => isParent ? ParentSidebar : ChildSidebar;
+
+    public static IReadOnlyList<NavItem> Tabs => TabItems;
+
+    public static IReadOnlyList<NavItem> More(bool isParent) => isParent ? ParentMore : ChildMore;
+
+    /// <summary>
+    /// Whether <paramref name="path"/> ("/" + the base-relative path, no query or fragment) is within the item:
+    /// equal to one of its Covers entries or below it, whole segments only.
+    /// </summary>
+    public static bool IsActive(NavItem item, string path)
+    {
+        foreach (var prefix in item.Covers)
+        {
+            if (string.Equals(path, prefix, StringComparison.OrdinalIgnoreCase)
+                || path.StartsWith(prefix + "/", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}
+
+/// <summary>Who is signed in, as far as the app chrome cares. Authorisation itself stays with the policies.</summary>
+public static class SignedIn
+{
+    /// <summary>A parent or a child of the household (the fallback policy's test).</summary>
+    public static bool IsMember(ClaimsPrincipal user) =>
+        user.Identity?.IsAuthenticated == true
+        && (user.HasClaim(MiseRoles.ClaimType, MiseRoles.Parent) || user.HasClaim(MiseRoles.ClaimType, MiseRoles.Child));
+
+    public static bool IsParent(ClaimsPrincipal user) =>
+        user.Identity?.IsAuthenticated == true && user.HasClaim(MiseRoles.ClaimType, MiseRoles.Parent);
+
+    /// <summary>The display name, or "You".</summary>
+    public static string Name(ClaimsPrincipal user) =>
+        string.IsNullOrWhiteSpace(user.Identity?.Name) ? "You" : user.Identity.Name;
+}

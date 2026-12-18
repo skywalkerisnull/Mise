@@ -504,7 +504,7 @@ Run: `dotnet test tests/Mise.UnitTests --filter "FullyQualifiedName~UiDisplayCom
   `SignInAsync(string username, bool javaScript = true, int width = 1280, int height = 800, ColorScheme? colorScheme = null)` in `E2eFixture`.
   `ThemeSwitch` parameters: `ThemeChoice Current`, `string ReturnUrl`, `string Label = "Theme"`.
 
-- [ ] **Step 1: Write the failing unit tests** (`AppNavTests`)
+- [x] **Step 1: Write the failing unit tests** (`AppNavTests`)
 
 ```csharp
 [Fact] Tabs_are_plan_recipes_cook_shopping_more()   // Texts in order; icons Calendar, Book, Flame, Cart, Menu
@@ -515,7 +515,7 @@ Run: `dotnet test tests/Mise.UnitTests --filter "FullyQualifiedName~UiDisplayCom
 public void IsActive_matches_whole_path_segments(string tab, string path, bool expected);
 ```
 
-- [ ] **Step 2: Write the failing e2e tests** (`ShellJourneyTests`, `[Collection(E2eCollection.Name)]`)
+- [x] **Step 2: Write the failing e2e tests** (`ShellJourneyTests`, `[Collection(E2eCollection.Name)]`)
 
 ```csharp
 [Fact] Desktop_has_a_sidebar_and_no_tab_bar()
@@ -542,15 +542,15 @@ public void IsActive_matches_whole_path_segments(string tab, string path, bool e
 // 320×640 on /more and /plan: document.documentElement.scrollWidth <= 320; every visible ".tabbar a" has height ≥ 44.
 ```
 
-- [ ] **Step 3: Run to see them fail**
+- [x] **Step 3: Run to see them fail**
 
 `dotnet test tests/Mise.UnitTests --filter "FullyQualifiedName~AppNavTests"` → FAIL; `dotnet test tests/Mise.EndToEndTests --filter "FullyQualifiedName~ShellJourneyTests"` → FAIL.
 
-- [ ] **Step 4: Implement `AppNav` and `ThemeSwitch`**
+- [x] **Step 4: Implement `AppNav` and `ThemeSwitch`**
 
 `ThemeSwitch` = `<form method="post" action="/theme" class="theme-switch"><AntiforgeryToken/><input type="hidden" name="returnUrl" value=ReturnUrl/><Segmented Label Name="theme" Selected=Theme.ToAttribute(Current) Options=[auto "Auto", light "Light" (Sun), dark "Dark" (Moon)]/></form>`.
 
-- [ ] **Step 5: Rewrite `MainLayout.razor`**
+- [x] **Step 5: Rewrite `MainLayout.razor`**
 
 Inject `MiseApiClient`, `NavigationManager`, `TimeProvider`, `IConfiguration`; `[CascadingParameter] HttpContext`. In `OnInitializedAsync`: `member = SignedIn.IsMember(user)`; `path` and `returnUrl` (path + query) from `Nav`; `theme = Theme.FromRequest(...)`; when `member`, `toBuy = (await Api.GetShoppingListAsync(Weeks.ToText(Weeks.StartOf(Weeks.Today(Clock, Configuration))))).Items.Count(i => !i.Checked)` inside `try { } catch (Exception e) when (e is not OperationCanceledException) { toBuy = null; }`. Markup (the `@Body` must render even before the count loads; guard only the count):
 ```html
@@ -571,7 +571,7 @@ Inject `MiseApiClient`, `NavigationManager`, `TimeProvider`, `IConfiguration`; `
 Add to mise.css: `.sidebar__foot { margin-top: auto; display: flex; flex-direction: column; gap: 10px; }`, `.link-btn` (button reset, font-weight 700, underline, ink colour), `.inline-form { display: inline; margin: 0; }`, `.tabbar .count { position: absolute; … }` only if needed to keep the tab ≥ 44 px without wrapping.
 Name = `User.Identity?.Name`, falling back to "You". The `wordmark` is a link, never an `h1`.
 
-- [ ] **Step 6: Add `More.razor`** (`@page "/more"`, `@page "/settings"`)
+- [x] **Step 6: Add `More.razor`** (`@page "/more"`, `@page "/settings"`)
 
 ```html
 <PageHeader><TitleContent><span class="only-phone">More</span><span class="only-desktop">Settings</span></TitleContent></PageHeader>
@@ -583,18 +583,25 @@ Name = `User.Identity?.Name`, falling back to "You". The `wordmark` is a link, n
 ```
 Row subtitles: Pantry "What we have at home", Freezer "Meals we've made ahead", Roast guides "Times and temperatures for roasts". On desktop lay the three sections in `div.settings-grid` (2 columns ≥ 64rem, add the class to mise.css).
 
-- [ ] **Step 7: Update existing e2e selectors and the fixture**
+- [x] **Step 7: Update existing e2e selectors and the fixture**
 
 `E2eFixture.SignInAsync` passes `ViewportSize = new() { Width = width, Height = height }` and `ColorScheme = colorScheme` to `NewContextAsync`. Add `Nav.MainNav(IPage page, string link) : ILocator` in `Nav.cs` = `page.GetByRole(AriaRole.Navigation, new() { Name = "Main" }).GetByRole(AriaRole.Link, new() { Name = link })` (hidden navs are excluded by role locators, so the phone tab bar never collides with the sidebar) and replace `nav a:has-text('Freezer')` (PlanJourneyTests:139), `nav a:has-text('Pantry')` and `nav a:has-text('What can we make')` (KitchenJourneyTests:31, 38) with `MainNav(page, …).ClickAsync()`.
 
-- [ ] **Step 8: Run tests and build**
+- [x] **Step 8: Run tests and build**
 
 `dotnet build Mise.slnx` clean; `AppNavTests` PASS; `dotnet test tests/Mise.EndToEndTests` (whole project: shell + every existing journey) PASS.
 
-- [ ] **Step 9: Verdicts and commit**
+- [x] **Step 9: Verdicts and commit**
 
 `scripts/test.sh unit`, `scripts/test.sh e2e` → VERDICT blocks or "no verdict".
 `git commit -m "App shell: desktop sidebar, phone header and tab bar, More page with the theme switch"` (+ trailer).
+
+**Notes from the build (Task 6):**
+- `SignedIn` also has `IsParent(user)` and `Name(user)` (falls back to "You"), shared by the layout and More.
+- Icons follow the renders: What can we make uses `Search`, Roast guides `Timer`.
+- `html.mise body { background: var(--bg); color: var(--ink); }` added to mise.css: `site.css` still styles `body` until Task 9, and `Auto_follows_a_dark_device` needs the mise background. Old pages that still use `tokens.css` colours may look mixed in dark until Tasks 7–9 restyle them.
+- The shopping count is hidden when nothing is left to buy (0), not shown as "0".
+- `scripts/test.sh` gave `RESULT: NO VERDICT` (no Meridian project `mise` for the key), so there is no verdict for this task.
 
 ---
 

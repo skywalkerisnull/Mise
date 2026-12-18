@@ -1,0 +1,64 @@
+@page "/more"
+@page "/settings"
+
+<PageTitle>Settings · Mise</PageTitle>
+
+<PageHeader><TitleContent><span class="only-phone">More</span><span class="only-desktop">Settings</span></TitleContent></PageHeader>
+<div class="settings-grid">
+    <section class="list" aria-label="Household">
+        @foreach (var item in AppNav.More(parent))
+        {
+            <ListRow Href="@item.Href" Title="@item.Text" Sub="@Subtitle(item)" Chevron="true">
+                <Lead><Magnet Icon="item.Icon" Kind="@(item.Href == "/freezer" ? KindTone.Freezer : null)" /></Lead>
+            </ListRow>
+        }
+    </section>
+    <Card Variant="CardVariant.Plain" aria-labelledby="appearance">
+        <h2 class="t-h3" id="appearance">Appearance</h2>
+        <ThemeSwitch Current="theme" ReturnUrl="@returnUrl" Label="Appearance" />
+        <p class="t-small muted">Auto follows this device's light or dark setting. Each device remembers its own choice.</p>
+    </Card>
+    <Card Variant="CardVariant.Plain" aria-label="Your account">
+        <div class="account">
+            <Avatar Name="@name" Large="true" />
+            <span class="account__body">
+                <span class="t-h3">Signed in as @name</span>
+                <span class="t-small muted">@(parent ? "Parent: can change the plan and the recipes" : "Child: can see the plan and vote")</span>
+            </span>
+        </div>
+        <form method="post" action="/signout">
+            <AntiforgeryToken />
+            <Button Variant="ButtonVariant.Secondary" Block="true">Sign out</Button>
+        </form>
+    </Card>
+</div>
+
+@code {
+    [CascadingParameter] public HttpContext? HttpContext { get; set; }
+
+    private bool parent;
+    private string name = "You";
+    private ThemeChoice theme;
+    private string returnUrl = "/more";
+
+    protected override void OnInitialized()
+    {
+        if (HttpContext is null)
+        {
+            return;
+        }
+
+        parent = SignedIn.IsParent(HttpContext.User);
+        name = SignedIn.Name(HttpContext.User);
+        theme = Theme.FromRequest(HttpContext.Request);
+        returnUrl = HttpContext.Request.Path.StartsWithSegments("/settings") ? "/settings" : "/more";
+    }
+
+    private static string Subtitle(NavItem item) => item.Href switch
+    {
+        "/pantry" => "What we have at home",
+        "/freezer" => "Meals we've made ahead",
+        "/roasts" => "Times and temperatures for roasts",
+        _ => "",
+    };
+}

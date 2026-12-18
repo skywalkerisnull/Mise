@@ -1,0 +1,213 @@
+using System.Text.RegularExpressions;
+using Microsoft.Playwright;
+using static Microsoft.Playwright.Assertions;
+
+namespace Mise.EndToEndTests;
+
+/// <summary>The app shell: desktop sidebar, phone header and tab bar, the More page and the theme switch.</summary>
+[Collection(E2eCollection.Name)]
+public partial class ShellJourneyTests(E2eFixture fixture)
+{
+    private static ILocator MainNavigation(IPage page) => page.GetByRole(AriaRole.Navigation, new() { Name = "Main" });
+
+    [Fact]
+    public async Task Desktop_has_a_sidebar_and_no_tab_bar()
+    {
+        var page = await fixture.SignInAsync("ashley");
+        await page.GotoAsync(fixture.BaseUrl + "/shopping");
+
+        var nav = MainNavigation(page);
+        await Expect(nav).ToBeVisibleAsync();
+        string[] links = ["Plan", "Recipes", "What can we make", "Shopping", "Pantry", "Freezer", "Roast guides"];
+        foreach (var link in links)
+        {
+            await Expect(nav.GetByRole(AriaRole.Link, new() { Name = link })).ToBeVisibleAsync();
+        }
+
+        await Expect(Nav.MainNav(page, "Shopping")).ToHaveAttributeAsync("aria-current", "page");
+        await Expect(Nav.MainNav(page, "Plan")).Not.ToHaveAttributeAsync("aria-current", "page");
+        await Expect(page.Locator(".tabbar")).ToBeHiddenAsync();
+        await Expect(page.Locator("h1")).ToHaveCountAsync(1);
+    }
+
+    [Fact]
+    public async Task Phone_has_a_tab_bar_and_a_more_page()
+    {
+        var page = await fixture.SignInAsync("ashley", width: 390, height: 844);
+        await page.GotoAsync(fixture.BaseUrl + "/plan");
+
+        await Expect(page.Locator(".tabbar a")).ToHaveTextAsync(["Plan", "Recipes", "Cook", "Shopping", "More"]);
+        await Expect(page.Locator(".sidebar")).ToBeHiddenAsync();
+
+        await Nav.MainNav(page, "More").ClickAsync();
+        await page.WaitForURLAsync(fixture.BaseUrl + "/more");
+        await Expect(page.Locator("h1")).ToHaveCountAsync(1);
+        await Expect(page.Locator("h1 .only-phone")).ToBeVisibleAsync();
+        await Expect(page.Locator("h1 .only-phone")).ToHaveTextAsync("More");
+        await Expect(page.Locator("h1 .only-desktop")).ToBeHiddenAsync();
+        var household = page.GetByRole(AriaRole.Region, new() { Name = "Household" });
+        await Expect(household.GetByRole(AriaRole.Link, new() { Name = "Pantry" })).ToBeVisibleAsync();
+        await Expect(household.GetByRole(AriaRole.Link, new() { Name = "Freezer" })).ToBeVisibleAsync();
+
+        await household.GetByRole(AriaRole.Link, new() { Name = "Pantry" }).ClickAsync();
+        await page.WaitForURLAsync(fixture.BaseUrl + "/pantry");
+        await Expect(Nav.MainNav(page, "More")).ToHaveAttributeAsync("aria-current", "page");
+    }
+
+    [Fact]
+    public async Task Phone_header_links_to_the_account()
+    {
+        var page = await fixture.SignInAsync("ashley", width: 390, height: 844);
+        var account = page.Locator("header a.avatar-link[aria-label='Signed in as ashley']");
+        await Expect(account).ToBeVisibleAsync();
+        await account.ClickAsync();
+        await page.WaitForURLAsync(fixture.BaseUrl + "/more");
+        await Expect(page.GetByText("Signed in as ashley")).ToBeVisibleAsync();
+    }
+
+    [Fact]
+    public async Task A_child_sees_no_roast_guides()
+    {
+        var page = await fixture.SignInAsync("child-ella");
+        await page.GotoAsync(fixture.BaseUrl + "/plan");
+        await Expect(Nav.MainNav(page, "Pantry")).ToBeVisibleAsync();
+        await Expect(Nav.MainNav(page, "Roast guides")).ToHaveCountAsync(0);
+
+        await page.GotoAsync(fixture.BaseUrl + "/more");
+        await Expect(page.GetByRole(AriaRole.Region, new() { Name = "Household" }).GetByRole(AriaRole.Link, new() { Name = "Freezer" })).ToBeVisibleAsync();
+        await Expect(page.GetByRole(AriaRole.Link, new() { Name = "Roast guides" })).ToHaveCountAsync(0);
+        await Expect(page.GetByText("Child: can see the plan and vote")).ToBeVisibleAsync();
+    }
+
+    [Fact]
+    public async Task Shopping_count_shows_whats_left_to_buy()
+    {
+        var page = await fixture.SignInAsync("ashley");
+        await page.GotoAsync(fixture.BaseUrl + "/plan");
+        var before = await ToBuyAsync(page);
+
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var title = $"Count pie {tag}";
+        await page.GotoAsync(fixture.BaseUrl + "/recipes/new");
+        await page.FillAsync("#title", title);
+        await page.FillAsync("#servings", "4");
+        await page.FillAsync("#ingredients", $"200 g flour{tag}\n2 apples{tag}");
+        await page.ClickAsync("button:has-text('Save recipe')");
+        await Expect(page.Locator("h1")).ToHaveTextAsync(title);
+
+        var today = TodayInBrisbane();
+        await page.GotoAsync(fixture.BaseUrl + "/plan");
+        var form = page.Locator($"#d-{today} .slot-dinner form.add-entry");
+        await form.Locator("select[name=meal]").SelectOptionAsync(new SelectOptionValue { Label = title });
+        await form.Locator("button:has-text('Plan')").ClickAsync();
+        await Expect(page.Locator(".entry.planned", new() { HasText = title })).ToHaveCountAsync(1);
+
+        try
+        {
+            await page.GotoAsync(fixture.BaseUrl + "/plan");
+            Assert.Equal(before + 2, await ToBuyAsync(page));
+            await Expect(Nav.MainNav(page, "Shopping")).ToContainTextAsync("to buy");
+        }
+        finally
+        {
+            // Take it off the plan so other tests' lists for this week are unaffected.
+            await page.GotoAsync(fixture.BaseUrl + "/plan");
+            await page.Locator(".entry.planned", new() { HasText = title }).Locator("button:has-text('Remove')").ClickAsync();
+            await Expect(page.Locator(".entry.planned", new() { HasText = title })).ToHaveCountAsync(0);
+        }
+    }
+
+    [Fact]
+    public Task Theme_choice_persists_and_renders_server_side() => ThemeChoicePersistsAsync(javaScript: true);
+
+    [Fact]
+    public Task Theme_choice_works_without_javascript() => ThemeChoicePersistsAsync(javaScript: false);
+
+    private async Task ThemeChoicePersistsAsync(bool javaScript)
+    {
+        var page = await fixture.SignInAsync(javaScript ? "ashley" : "robin", javaScript);
+        var html = page.Locator("html");
+        await page.GotoAsync(fixture.BaseUrl + "/more");
+
+        var appearance = page.GetByRole(AriaRole.Radiogroup, new() { Name = "Appearance" });
+        await appearance.GetByRole(AriaRole.Radio, new() { Name = "Dark" }).ClickAsync();
+        await page.WaitForURLAsync(fixture.BaseUrl + "/more");
+        await Expect(html).ToHaveAttributeAsync("data-theme", "dark");
+        await Expect(appearance.GetByRole(AriaRole.Radio, new() { Name = "Dark" })).ToHaveAttributeAsync("aria-checked", "true");
+        var cookies = await page.Context.CookiesAsync();
+        Assert.Contains(cookies, c => c.Name == "mise-theme" && c.Value == "dark");
+
+        await page.GotoAsync(fixture.BaseUrl + "/recipes");
+        await Expect(html).ToHaveAttributeAsync("data-theme", "dark");
+
+        // The sidebar switch goes back to the same page, query and all.
+        await page.GotoAsync(fixture.BaseUrl + "/recipes?q=pie");
+        var sidebarSwitch = page.GetByRole(AriaRole.Radiogroup, new() { Name = "Theme" });
+        await sidebarSwitch.GetByRole(AriaRole.Radio, new() { Name = "Auto" }).ClickAsync();
+        await page.WaitForURLAsync(fixture.BaseUrl + "/recipes?q=pie");
+        await Expect(html).ToHaveAttributeAsync("data-theme", "auto");
+        await Expect(sidebarSwitch.GetByRole(AriaRole.Radio, new() { Name = "Auto" })).ToHaveAttributeAsync("aria-checked", "true");
+    }
+
+    [Fact]
+    public async Task Auto_follows_a_dark_device()
+    {
+        var page = await fixture.SignInAsync("ashley", colorScheme: ColorScheme.Dark);
+        await page.GotoAsync(fixture.BaseUrl + "/plan");
+        await Expect(page.Locator("html")).ToHaveAttributeAsync("data-theme", "auto");
+        var background = await page.EvaluateAsync<string>("getComputedStyle(document.body).backgroundColor");
+        Assert.Equal("rgb(15, 18, 32)", background);
+    }
+
+    [Fact]
+    public async Task An_anonymous_page_renders_without_the_app_chrome()
+    {
+        var context = await fixture.Browser.NewContextAsync();
+        var page = await context.NewPageAsync();
+        await page.GotoAsync(fixture.BaseUrl + "/not-found");
+
+        await Expect(page.Locator("h1")).ToHaveTextAsync("Nothing here");
+        await Expect(page.GetByRole(AriaRole.Navigation, new() { Name = "Main", IncludeHidden = true })).ToHaveCountAsync(0);
+        await Expect(page.GetByRole(AriaRole.Radiogroup, new() { IncludeHidden = true })).ToHaveCountAsync(0);
+        await Expect(page.Locator(".count")).ToHaveCountAsync(0);
+    }
+
+    [Fact]
+    public async Task The_shell_fits_a_320px_phone()
+    {
+        var page = await fixture.SignInAsync("ashley", width: 320, height: 640);
+        foreach (var path in new[] { "/more", "/plan" })
+        {
+            await page.GotoAsync(fixture.BaseUrl + path);
+            await Expect(page.Locator(".tabbar")).ToBeVisibleAsync();
+            var scrollWidth = await page.EvaluateAsync<int>("document.documentElement.scrollWidth");
+            Assert.True(scrollWidth <= 320, $"{path} scrolls sideways: {scrollWidth}px wide");
+
+            foreach (var tab in await page.Locator(".tabbar a").AllAsync())
+            {
+                var box = await tab.BoundingBoxAsync();
+                Assert.NotNull(box);
+                Assert.True(box.Height >= 44, $"{path}: a tab is {box.Height}px tall");
+            }
+        }
+    }
+
+    private static string TodayInBrisbane()
+    {
+        var zone = TimeZoneInfo.FindSystemTimeZoneById("Australia/Brisbane");
+        return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, zone).DateTime).ToString("yyyy-MM-dd");
+    }
+
+    /// <summary>The count on the sidebar's Shopping item, or 0 when it shows none.</summary>
+    private static async Task<int> ToBuyAsync(IPage page)
+    {
+        var count = Nav.MainNav(page, "Shopping").Locator(".count");
+        if (await count.CountAsync() == 0) return 0;
+        var match = Digits().Match(await count.TextContentAsync() ?? "");
+        Assert.True(match.Success, "The shopping count has no number");
+        return int.Parse(match.Value, System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    [GeneratedRegex(@"\d+")]
+    private static partial Regex Digits();
+}

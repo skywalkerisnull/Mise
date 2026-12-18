@@ -88,9 +88,15 @@ public sealed class E2eFixture : IAsyncLifetime
 
     /// <summary>A fresh browser context signed in through the provider's login page as <paramref name="username"/>.
     /// Usernames starting "child-" get the child role; anything else is a parent.</summary>
-    public async Task<IPage> SignInAsync(string username, bool javaScript = true)
+    public async Task<IPage> SignInAsync(
+        string username, bool javaScript = true, int width = 1280, int height = 800, ColorScheme? colorScheme = null)
     {
-        var context = await Browser.NewContextAsync(new() { JavaScriptEnabled = javaScript });
+        var context = await Browser.NewContextAsync(new()
+        {
+            JavaScriptEnabled = javaScript,
+            ViewportSize = new() { Width = width, Height = height },
+            ColorScheme = colorScheme,
+        });
         var page = await context.NewPageAsync();
         await page.GotoAsync(BaseUrl + "/recipes");
         await page.FillAsync("input[name=username]", username);

@@ -136,7 +136,7 @@ public class PlanJourneyTests(E2eFixture fixture)
         await Day(page, week).Locator(".entry.planned", new() { HasText = goulash }).Locator("button:has-text('Cooked & froze')").ClickAsync();
         await Expect(Day(page, week).Locator(".entry.planned", new() { HasText = goulash })).ToContainTextAsync("Cooked");
 
-        await page.ClickAsync("nav a:has-text('Freezer')");
+        await Nav.MainNav(page, "Freezer").ClickAsync();
         var batch = page.Locator(".freezer-item", new() { HasText = goulash });
         await Expect(batch.Locator(".item-amount")).ToHaveTextAsync("4 portions");
 
