@@ -335,7 +335,17 @@ Run them together with `MealPlanApiTests`: PASS.
 [Fact] Any_planned_meal_can_be_marked_had();                    // :cook on a takeaway entry → cooked true; no new freezer batch
 ```
 Run with all of `MealPlanApiTests`, `LeftoversApiTests` and `MealKindsApiTests`: PASS.
-- [ ] **Step 5: Build, verdicts, commit**: `scripts/test.sh unit` and `scripts/test.sh integration`. `git commit -m "Skip meals, shopping weeks and a Done shopping marker"` (+ trailer).
+- [x] **Step 5: Build, verdicts, commit**: `scripts/test.sh unit` and `scripts/test.sh integration`. `git commit -m "Skip meals, shopping weeks and a Done shopping marker"` (+ trailer).
+
+**Notes (Task 3, as built):**
+- The migration adds `shopping_week` nullable, back-fills it with the Saturday formula, then makes it NOT NULL (no column default left behind).
+- `:skip` locks the row (`FOR UPDATE`) like delete, so leftovers can't be added to a meal while it is skipped. A reason over 200 characters is INVALID_ARGUMENT `reason`; an unknown id is NOT_FOUND. `:cook` on a skipped meal is FAILED_PRECONDITION "That meal was skipped."
+- `:shopped` again on a shopped week keeps the first `shopped_at` and updates only `via` (`ON CONFLICT … DO UPDATE SET via`), so the Coles extension can mark a week a parent already finished; the proto comment says so. An unknown `via` value is INVALID_ARGUMENT.
+- The JSON writes `shoppedVia` as `SHOPPED_VIA_UNSPECIFIED` when the week isn't shopped (enum defaults are emitted); `shoppedTime` is absent.
+- Skipped entries still come back from GetWeek; the current `DayCard` shows them like planned meals until Task 7/8 render the "Skipped" line (nothing in the UI can skip yet).
+- Extra tests beyond the plan: reason length, skip/cook after skip refused, `via` COLES, `frozenOn` on a freezer entry and "had" for a freezer meal.
+- `buf lint` clean; `buf breaking` against a `git archive main` export clean; `dotnet build Mise.slnx` 0 warnings.
+- `scripts/test.sh unit` (launch 3449326209351666847) and `scripts/test.sh integration` (launch 3437562370994613690), `meridian.git.sut-sha` 9aed298b…: both `RESULT: NO VERDICT` (no Meridian project `mise` for the key), so there is no verdict for this task.
 
 ---
 
