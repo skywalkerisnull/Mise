@@ -17,7 +17,7 @@ public sealed class MealServings(MiseDbContext db, TimeProvider clock, IConfigur
     private const short RecipeKind = (short)MealKind.Recipe;
     private const short TakeawayKind = (short)MealKind.Takeaway;
 
-    /// <summary>What leftovers and takeaway serve while the household has nobody in it.</summary>
+    /// <summary>What leftovers, takeaway and a newly planned freezer meal serve while the household has nobody in it.</summary>
     public const int DefaultServings = 4;
 
     /// <summary>Today, as the plan sees it (for the freezer adjustments that follow who's eating).</summary>
@@ -69,8 +69,9 @@ public sealed class MealServings(MiseDbContext db, TimeProvider clock, IConfigur
                 r.Kind switch
                 {
                     RecipeKind => r.RecipeServings ?? DefaultServings,
-                    // A planned freezer meal serves what it took; an option, up to 4 of what's left.
-                    FreezerKind when r.Status == Planned => r.PortionsTaken,
+                    // A planned freezer meal holding portions serves what it took; one just planned or chosen (none
+                    // taken yet), and an option, up to 4 of what's left.
+                    FreezerKind when r.Status == Planned && r.PortionsTaken > 0 => r.PortionsTaken,
                     FreezerKind => Math.Clamp(r.BatchPortions ?? 0, 1, DefaultServings),
                     _ => DefaultServings,
                 })).ToList();
