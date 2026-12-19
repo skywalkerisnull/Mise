@@ -759,15 +759,20 @@ ul.list { list-style: none; margin: 0; padding: 0; }
 .shopping-meal__reset { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
 .shopping-meal__buying { color: var(--muted); }
 .shopping-meal__buying strong { color: var(--ink); font-weight: 700; }
-.shopping-meal__freezer { flex: 1 0 100%; display: flex; align-items: center; gap: var(--s2); padding: 6px 0 0; border-top: 1px dashed var(--border); }
+.shopping-meal__freezer { display: flex; align-items: center; gap: var(--s2); }
 .shopping-meal__freezer-label { flex: 1; font-weight: 600; white-space: nowrap; }
 .shopping-meal__freezer .stepper { order: 2; gap: var(--s2); }
 .shopping-meal__freezer .stepper__value { display: none; }
 .shopping-meal__freezer .stepper .btn-icon { width: 44px; height: 44px; }
 .shopping-meal__freezer-value { order: 1; text-align: right; font-weight: 700; white-space: nowrap; }
-.shopping-meal__adjust { flex: 1 0 100%; margin-top: -6px; }
-.shopping-meal__adjust summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; color: var(--muted); text-decoration: underline; }
+.shopping-meal__badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0; }
+.shopping-meal__dot { margin-left: 6px; }
+.shopping-meal__more { flex: 1 0 100%; margin-top: -6px; }
+.shopping-meal__more > summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.shopping-meal__day { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s3); margin-bottom: var(--s2); border-radius: var(--r-md); background: var(--surface); }
+.shopping-meal__day-title { font-size: 15px; font-weight: 700; margin: 0; }
 .shopping-meal__adjust-form { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
+.shopping-meal__adjust-form label { flex: 1; font-weight: 600; }
 .shopping-meal__adjust-form .input { width: 5.5em; }
 @media (min-width: 64rem) {
   .shopping-layout { flex-direction: row; align-items: flex-start; }
@@ -776,7 +781,7 @@ ul.list { list-style: none; margin: 0; padding: 0; }
   .shopping-meal__reset { min-height: 32px; }
   .shopping-meal__freezer .stepper .btn-icon { width: 36px; height: 36px; }
   .shopping-meal__freezer-label { white-space: normal; }
-  .shopping-meal__adjust summary { min-height: 32px; }
+  .shopping-meal__more > summary { min-height: 32px; }
 }
 /* "Check you have these": a card at the top of the list. Each item: what and where, its amount, and two answers
    ("Have it" / "Need to buy") on their own line on a phone, beside it on a desktop. */
@@ -795,6 +800,7 @@ details.shopping-check[open] .shopping-check__edit { display: none; }
 .shopping-check__where { color: var(--muted); }
 .shopping-check__answers { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
 .shopping-check__answers form { margin: 0; display: flex; }
+.shopping-check__all { padding-bottom: var(--s3); border-bottom: 1px solid var(--border); }
 .answer { flex: 1; min-height: 44px; padding: 0 var(--s3); border: 1.5px solid var(--border); border-radius: var(--r-pill); background: transparent; color: var(--ink);
   font: inherit; font-size: 14px; font-weight: 700; white-space: nowrap; cursor: pointer; }
 .answer:hover { border-color: var(--ink); }

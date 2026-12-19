@@ -38,7 +38,7 @@ public class ShoppingByMealTests
 
         var groups = ShoppingByMeal.Groups([beef, cheese, rice], Meals);
 
-        Assert.Equal(["curry", "stew", "toast"], groups.Select(g => g.Meal.Entry.Id));
+        Assert.Equal(["curry", "stew", "toast"], groups.Select(g => g.Dish.Entry.Id));
         Assert.Equal("Sat 19 · Dinner · Beef curry · Buying for 8", groups[0].Heading);
         Assert.Equal("Tue 22 · Lunch · Cheese toast · Buying for 2", groups[2].Heading);
         Assert.Equal(["beef", "rice"], groups[0].Rows.Select(r => r.Item.Name));
@@ -64,6 +64,42 @@ public class ShoppingByMealTests
 
         Assert.Equal(["oil", "onion", "beef"], group.Rows.Select(r => r.Item.Name));
         Assert.Equal(2, group.ToBuy);
+    }
+
+    private static ShoppingMeal Curry(string id, string date, int serves, MealSlot slot = MealSlot.Dinner)
+    {
+        var entry = Entry(id, date, "Beef curry", MealKind.Recipe, slot: slot);
+        entry.RecipeId = "r-curry";
+        return new ShoppingMeal { Entry = entry, ServingsToBuy = serves };
+    }
+
+    [Fact]
+    public void A_dish_on_two_days_is_one_group_with_both_days_and_its_shares_added_up()
+    {
+        var beef = Item("beef", ("sat", 800), ("mon", 400), ("stew", 100));
+        var stew = new ShoppingMeal { Entry = Entry("stew", "2026-12-22", "Beef stew", MealKind.Recipe), ServingsToBuy = 4 };
+
+        var groups = ShoppingByMeal.Groups([beef], [Curry("sat", "2026-12-19", 2), Curry("mon", "2026-12-21", 1), stew]);
+
+        Assert.Equal(["Sat 19 and Mon 21 · Dinner · Beef curry · Buying for 3", "Tue 22 · Dinner · Beef stew · Buying for 4"], groups.Select(g => g.Heading));
+        var row = Assert.Single(groups[0].Rows);
+        Assert.Equal(("1.2 kg", "also in Tue dinner"), (row.Amount, row.AlsoIn));
+    }
+
+    [Fact]
+    public void Leftovers_join_the_dish_they_are_made_from()
+    {
+        var leftovers = Entry("left", "2026-12-20", "Beef curry", MealKind.Leftovers, slot: MealSlot.Lunch);
+        leftovers.LeftoversOfEntryId = "sat";
+        var other = Entry("other", "2026-12-21", "Roast", MealKind.Leftovers);
+        other.LeftoversOfEntryId = "last-week";
+
+        var dishes = ShoppingDish.From([Curry("sat", "2026-12-19", 4), new() { Entry = leftovers }, new() { Entry = other }]);
+
+        Assert.Equal(["Sat 19 dinner and Sun 20 lunch (leftovers)", "Mon 21 · Dinner"], dishes.Select(d => d.When));
+        Assert.Equal(["Sat 19", "Sun 20 lunch · leftovers"], dishes[0].Badges);
+        Assert.Equal(["Mon 21"], dishes[1].Badges);
+        Assert.Equal(("sat", 4), (dishes[0].Entry.Id, dishes[0].ServingsToBuy));
     }
 
     [Theory]

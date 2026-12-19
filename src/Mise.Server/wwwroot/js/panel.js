@@ -21,6 +21,7 @@
 //   (data-cooking-set, or the person changed it). Without JS the server renders the same after each step.
 // - A click on [data-close-details] (the step timer's "Set timer") closes its <details>. Opening one step's timer
 //   (details.rule-picker) closes any other that is open. Without JS the summary opens and closes it.
+// - A details marked data-keep-open (by id) stays open when htmx swaps its list in again.
 // - A form marked data-keep-typing (the start sheet) re-renders whole on each change. If the focused field's value
 //   changed while a request was out (typing into the weight just after ticking a box), the re-rendered field gets
 //   the typed value back and an input event, so nothing typed is lost and the sheet catches up.
@@ -182,6 +183,18 @@
     } else if (input.name === 'servings') {
       leftoversAlert(form);
     }
+  });
+
+  // A details[data-keep-open] (a shopping dish's serves and freezer) stays open when its list is swapped in again.
+  var keptOpen = [];
+  document.addEventListener('htmx:beforeSwap', function () {
+    keptOpen = Array.prototype.map.call(document.querySelectorAll('details[data-keep-open][open]'), function (el) { return el.id; });
+  });
+  document.addEventListener('htmx:afterSwap', function () {
+    keptOpen.forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.open = true;
+    });
   });
 
   // A data-keep-typing form's text fields as its request went out, so the focused one can be compared on the answer.

@@ -80,6 +80,29 @@ public class ShoppingChecksApiTests(MiseFixture fixture)
         Assert.False(Bool(Item(list, Name("basil")), "answered"));
     }
 
+    [Fact]
+    public async Task Several_items_take_one_answer()
+    {
+        var parent = await fixture.ApiClientAsync("parent");
+        var tag = Tag();
+        var saturday = FreshSaturday();
+        await PlanAsync(parent, saturday, $"{tag} salt", $"{tag} olive oil", $"{tag} mince");
+        string[] names = [$"{tag} salt", $"{tag} olive oil"];
+        var before = await ListAsync(parent, saturday);
+        var keys = names.Select(n => Text(Item(before, n), "key")).ToArray();
+
+        foreach (var have in new[] { true, false })
+        {
+            await ReadAsync(await parent.PostAsJsonAsync($"/v1/weeks/{D(saturday)}/shopping-list:check", new { keys, @checked = have }, Ct));
+            var list = await ListAsync(parent, saturday);
+            Assert.All(names, n => Assert.Equal((true, have), (Bool(Item(list, n), "answered"), Bool(Item(list, n), "checked"))));
+            Assert.False(Bool(Item(list, $"{tag} mince"), "answered"));
+        }
+
+        var none = await parent.PostAsJsonAsync($"/v1/weeks/{D(saturday)}/shopping-list:check", new { keys = Array.Empty<string>(), @checked = true }, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, none.StatusCode);
+    }
+
     // ---- The shopping page ----
 
     private static async Task<string> TokenAsync(HttpClient page, DateOnly week)

@@ -109,7 +109,7 @@ service MealPlanService {
     };
   }
 
-  // Marks a shopping list item as already in the pantry (checked) or needed.
+  // Marks a shopping list item, or several at once, as already in the pantry (checked) or needed.
   rpc SetShoppingItemChecked(SetShoppingItemCheckedRequest) returns (SetShoppingItemCheckedResponse) {
     option (google.api.http) = {
       post: "/v1/weeks/{week_start}/shopping-list:check"
@@ -543,6 +543,9 @@ message SetShoppingItemCheckedRequest {
   string key = 2;
   // True when it's already in the pantry.
   bool checked = 3;
+  // More items' keys to answer the same way, all or none of them: at most 500. key may be empty
+  // when there are some.
+  repeated string keys = 4;
 }
 
 message SetShoppingItemCheckedResponse {}

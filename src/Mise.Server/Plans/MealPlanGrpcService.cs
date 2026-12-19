@@ -495,15 +495,17 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
     public override async Task<SetShoppingItemCheckedResponse> SetShoppingItemChecked(SetShoppingItemCheckedRequest request, ServerCallContext context)
     {
         var start = ParseWeek(request.WeekStart, "week_start");
-        var key = request.Key.Trim();
-        if (key.Length is 0 or > 200) throw RpcErrors.Invalid("key", "Name the item to tick off.");
+        // Sorted, so two people answering for the same items at once lock them in the same order.
+        string[] keys = [.. request.Keys.Append(request.Key).Select(k => k.Trim()).Where(k => k.Length > 0).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+        if (keys.Length == 0 || keys.Any(k => k.Length > 200)) throw RpcErrors.Invalid("key", "Name the item to tick off.");
+        if (keys.Length > 500) throw RpcErrors.Invalid("keys", "That's too many items at once.");
 
         // Idempotent, and safe if two people tick the same item at once. Unticking is stored too, so it
         // can override "we have it" when the pantry is running low.
         var now = clock.GetUtcNow();
         var isChecked = request.Checked;
         await db.Database.ExecuteSqlAsync(
-            $"INSERT INTO shopping_checks (week_start, item_key, checked, checked_at) VALUES ({start}, {key}, {isChecked}, {now}) ON CONFLICT (week_start, item_key) DO UPDATE SET checked = excluded.checked, checked_at = excluded.checked_at",
+            $"INSERT INTO shopping_checks (week_start, item_key, checked, checked_at) SELECT {start}, k, {isChecked}, {now} FROM unnest({keys}) AS k ON CONFLICT (week_start, item_key) DO UPDATE SET checked = excluded.checked, checked_at = excluded.checked_at",
             context.CancellationToken);
 
         return new SetShoppingItemCheckedResponse();

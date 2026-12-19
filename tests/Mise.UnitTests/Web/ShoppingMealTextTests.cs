@@ -90,8 +90,8 @@ public class ShoppingMealTextTests
     [Fact]
     public void Buying_for_is_feeds_plus_leftovers_plus_freezer()
     {
-        Assert.Equal("Buying for 8 serves", ShoppingMealText.BuyingFor(Meal(Entry("a", "2026-12-22", "Bolognese", MealKind.Recipe), 8)));
-        Assert.Equal("Buying for 1 serve", ShoppingMealText.BuyingFor(Meal(Entry("a", "2026-12-22", "Bolognese", MealKind.Recipe), 1)));
+        Assert.Equal("Buying for 8 serves", ShoppingMealText.BuyingFor(8));
+        Assert.Equal("Buying for 1 serve", ShoppingMealText.BuyingFor(1));
     }
 
     [Fact]
@@ -128,9 +128,9 @@ public class ShoppingMealTextTests
     {
         var items = new[] { Item("a", false, "m1"), Item("b", true, "m1"), Item("c", false, "m1", "m2"), Item("d", false, "m2") };
 
-        Assert.Equal("2 to buy", ShoppingMealText.ToBuy("m1", items));
-        Assert.Equal("Nothing left to buy", ShoppingMealText.ToBuy("m3", items));
-        Assert.Equal("1 to buy", ShoppingMealText.ToBuy("m1", items.Take(2).ToArray()));
+        Assert.Equal("2 to buy", ShoppingMealText.ToBuy(["m1"], items));
+        Assert.Equal("Nothing left to buy", ShoppingMealText.ToBuy(["m3"], items));
+        Assert.Equal("1 to buy", ShoppingMealText.ToBuy(["m1"], items.Take(2).ToArray()));
     }
 
     private static ShoppingItem Item(string key, bool ticked, params string[] entries)

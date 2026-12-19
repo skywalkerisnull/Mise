@@ -510,7 +510,7 @@ internal static class WebEndpoints
         {
             if (!Weeks.TryParse(week, out var date)) return Results.NotFound();
             var weekStart = Weeks.ToText(Weeks.StartOf(date));
-            await api.SetShoppingItemCheckedAsync(weekStart, form.Key ?? "", form.Checked, ct);
+            await api.SetShoppingItemsCheckedAsync(weekStart, [form.Key ?? "", .. form.Keys ?? []], form.Checked, ct);
             if (!IsHtmx(http)) return Results.Redirect($"/shopping/{weekStart}");
             return await ShoppingListAsync(http, api, weekStart, ct);
         });
@@ -1256,6 +1256,8 @@ internal static class WebEndpoints
     internal sealed class CheckForm
     {
         public string? Key { get; set; }
+        /// <summary>Several items given the one answer ("Have them all").</summary>
+        public string[]? Keys { get; set; }
         public bool Checked { get; set; }
     }
 

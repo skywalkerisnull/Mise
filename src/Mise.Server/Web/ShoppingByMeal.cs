@@ -16,8 +16,8 @@ public enum ShoppingView
 /// <param name="AlsoIn">"also in Mon dinner" when other meals use it too; else empty.</param>
 public sealed record ShoppingMealRow(ShoppingItem Item, string Amount, string AlsoIn);
 
-/// <summary>A meal's group in "By meal": its heading and its items, the ones to buy first.</summary>
-public sealed record ShoppingMealGroup(ShoppingMeal Meal, string Heading, IReadOnlyList<ShoppingMealRow> Rows)
+/// <summary>A dish's group in "By meal": its heading and its items, the ones to buy first.</summary>
+public sealed record ShoppingMealGroup(ShoppingDish Dish, string Heading, IReadOnlyList<ShoppingMealRow> Rows)
 {
     /// <summary>The group's items not yet ticked.</summary>
     public int ToBuy => Rows.Count(r => !r.Item.Checked);
@@ -32,19 +32,19 @@ public static class ShoppingByMeal
     private static readonly CultureInfo Au = CultureInfo.GetCultureInfo("en-AU");
 
     /// <summary>
-    /// One group per meal that buys something, in the list's (day) order: "Sat 19 · Dinner · Beef curry · Buying for 8", with
-    /// that meal's share of each item and the other meals that use it. Ticks are per item, so a tick shows in every meal
+    /// One group per dish that buys something (once, however many days it's on), in the list's (day) order: "Sat 19 · Dinner · Beef curry · Buying for 8", with
+    /// that dish's share of each item and the other meals that use it. Ticks are per item, so a tick shows in every meal
     /// and in All items. Items still asked about under "Check you have these" are left out until answered.
     /// </summary>
     public static IReadOnlyList<ShoppingMealGroup> Groups(IReadOnlyList<ShoppingItem> items, IReadOnlyList<ShoppingMeal> meals) =>
     [
-        .. meals
-            .Where(ShoppingMealText.Buys)
-            .Select(m => new ShoppingMealGroup(m, Heading(m), [
+        .. ShoppingDish.From(meals)
+            .Where(d => d.Buys)
+            .Select(d => new ShoppingMealGroup(d, Heading(d), [
                 .. items
-                    .Where(i => !ShoppingCheckText.Asks(i) && i.EntryIds.Contains(m.Entry.Id))
+                    .Where(i => !ShoppingCheckText.Asks(i) && i.EntryIds.Any(d.EntryIds.Contains))
                     .OrderBy(i => i.Checked)
-                    .Select(i => new ShoppingMealRow(i, Share(i, m.Entry.Id), AlsoIn(i, m.Entry.Id, meals))),
+                    .Select(i => new ShoppingMealRow(i, Share(i, d.EntryIds), AlsoIn(i, d.EntryIds, meals))),
             ]))
             .Where(g => g.Rows.Count > 0),
     ];
@@ -62,21 +62,21 @@ public static class ShoppingByMeal
         _ => null,
     };
 
-    private static string Heading(ShoppingMeal meal) =>
-        $"{ShoppingMealText.When(meal.Entry)} · {meal.Entry.RecipeTitle} · Buying for {meal.ServingsToBuy}";
+    private static string Heading(ShoppingDish dish) =>
+        $"{dish.When} · {dish.Entry.RecipeTitle} · Buying for {dish.ServingsToBuy}";
 
-    private static string Share(ShoppingItem item, string entryId)
+    private static string Share(ShoppingItem item, IReadOnlyList<string> entryIds)
     {
-        var share = item.Shares.FirstOrDefault(s => s.EntryId == entryId);
-        if (share is null) return PlanView.FormatAmounts(item);
-        var amounts = new ShoppingItem { HasUnquantified = share.HasUnquantified };
-        amounts.Amounts.AddRange(share.Amounts);
+        var shares = item.Shares.Where(s => entryIds.Contains(s.EntryId)).ToList();
+        if (shares.Count == 0) return PlanView.FormatAmounts(item);
+        var amounts = new ShoppingItem { HasUnquantified = shares.Any(s => s.HasUnquantified) };
+        amounts.Amounts.AddRange(ShoppingListBuilder.Sum(shares.SelectMany(s => s.Amounts)));
         return PlanView.FormatAmounts(amounts);
     }
 
-    private static string AlsoIn(ShoppingItem item, string entryId, IReadOnlyList<ShoppingMeal> meals)
+    private static string AlsoIn(ShoppingItem item, IReadOnlyList<string> entryIds, IReadOnlyList<ShoppingMeal> meals)
     {
-        var others = item.EntryIds.Where(id => id != entryId)
+        var others = item.EntryIds.Where(id => !entryIds.Contains(id))
             .Select(id => meals.FirstOrDefault(m => m.Entry.Id == id)?.Entry)
             .OfType<MealEntry>()
             .Select(e => Weeks.TryParse(e.Date, out var d)

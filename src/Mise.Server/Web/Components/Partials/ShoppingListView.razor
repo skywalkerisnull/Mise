@@ -10,7 +10,7 @@
         <section class="shopping-meals" aria-labelledby="shopping-meals-title">
             <h2 class="section-title" id="shopping-meals-title">This week's meals</h2>
             <ul class="list list--divided shopping-meal-list">
-                @foreach (var meal in Meals) { @MealRow(meal) }
+                @foreach (var dish in ShoppingDish.From(Meals)) { @DishRow(dish) }
             </ul>
         </section>
     }
@@ -34,8 +34,8 @@
                     <h2 class="section-title" id="shopping-to-buy">To buy <span class="t-num">(@toBuy.Count)</span></h2>
                     @foreach (var group in ShoppingByMeal.Groups(Items, Meals))
                     {
-                        var headingId = $"buy-{group.Meal.Entry.Id}";
-                        <section class="shopping-group" aria-labelledby="@headingId" data-entry-id="@group.Meal.Entry.Id">
+                        var headingId = $"buy-{group.Dish.Entry.Id}";
+                        <section class="shopping-group" aria-labelledby="@headingId" data-entry-id="@group.Dish.Entry.Id">
                             <h3 class="shopping-group__title" id="@headingId">@group.Heading</h3>
                             <p class="t-small t-num shopping-group__count">@(group.ToBuy == 0 ? "Nothing left to buy" : $"{group.ToBuy} to buy")</p>
                             <ul class="shopping-items list list--divided">
@@ -117,87 +117,118 @@
     private string MealAction(MealEntry entry, string what) => $"/shopping/{WeekStart}/meals/{entry.Id}/{what}";
 
     /// <summary>
-    /// A meal: who it feeds in words (a parent taps it to change who's eating), its leftovers, typed servings only when they
-    /// differ from who's eating (with Reset), "Extra for the freezer" as the row's stepper, and what it buys for in all.
-    /// "Adjust serves…" is the one way to type servings. Every control is a form that posts without JavaScript.
+    /// A dish, once however many days it's on: a badge per day, and what it buys for in all. Who each day feeds, "Extra for the
+    /// freezer" and its serves are behind "Change serves or freezer" (a details, so it opens without JS; panel.js keeps it
+    /// open as the list swaps in). Every control is a form that posts without JavaScript.
     /// </summary>
-    private RenderFragment MealRow(ShoppingMeal meal) => __builder =>
+    private RenderFragment DishRow(ShoppingDish dish) => __builder =>
     {
-        var entry = meal.Entry;
-        var buys = ShoppingMealText.Buys(meal);
-        var recipe = entry.Kind == MealKind.Recipe;
-        var feeds = recipe ? ShoppingMealText.Feeds(entry, People) : ShoppingMealText.Eating(entry, People);
-        var leftovers = recipe ? ShoppingMealText.Leftovers(entry) : "";
-        var adds = ShoppingMealText.Adds(meal);
-        var changed = recipe && ShoppingMealText.ServingsChanged(entry);
-        <li class="@(buys ? "row shopping-meal" : "row shopping-meal shopping-meal--none")" data-entry-id="@entry.Id">
+        var entry = dish.Entry;
+        var one = dish.Meals.Count == 1;
+        var canChange = IsParent && dish.Meals.Any(CanChange);
+        var toFreeze = entry.FreezerCook && one ? 0 : dish.ToFreeze;
+        var adds = one ? ShoppingMealText.Adds(dish.Meals[0]) : "";
+        <li class="@(dish.Buys ? "row shopping-meal" : "row shopping-meal shopping-meal--none")" data-entry-id="@entry.Id">
             <Magnet Icon="@(entry.FreezerCook ? IconName.Freezer : MealText.Icon(entry.Kind))" Kind="@(entry.FreezerCook ? KindTone.Freezer : MealText.Tone(entry.Kind))" Size="UiSize.Sm" />
             <div class="row__body">
                 <span class="row__title">@entry.RecipeTitle</span>
-                <span class="row__sub">@ShoppingMealText.When(entry)</span>
-                @if (feeds.Length > 0)
-                {
-                    <span class="row__sub shopping-meal__feeds">
-                        @if (IsParent && recipe && !entry.FreezerCook && People.Count > 0)
-                        {
-                            <a href="@PlanLinks.Eaters(WeekStart, entry.Id, fromShopping: true)" data-panel hx-get="@PlanLinks.EatersFragment(WeekStart, entry.Id, fromShopping: true)"
-                               hx-target="#panel-host" hx-swap="innerHTML" aria-label="@($"{feeds}. Change who's eating {entry.RecipeTitle}")">@feeds</a>
-                        }
-                        else
-                        {
-                            @feeds
-                        }
-                        @if (leftovers.Length > 0) { <span> · @leftovers</span> }
-                    </span>
-                }
-                @if (changed)
-                {
-                    <span class="t-small shopping-meal__changed" data-servings-changed>
-                        @ShoppingMealText.Cooking(entry)
-                        @if (IsParent)
-                        {
-                            <span aria-hidden="true"> · </span>
-                            <form method="post" action="@MealAction(entry, "reset")" hx-post="@MealAction(entry, "reset")" hx-target="#shopping-list" hx-swap="outerHTML" class="inline-form">
-                                <AntiforgeryToken />
-                                <button type="submit" class="shopping-meal__reset" aria-label="@($"Reset {entry.RecipeTitle} to who's eating ({entry.ServingsNeeded})")">Reset</button>
-                            </form>
-                        }
-                    </span>
-                }
+                <span class="shopping-meal__badges" role="group" aria-label="On">@foreach (var badge in dish.Badges) { <Chip>@badge</Chip> }</span>
                 @if (adds.Length > 0) { <span class="row__sub">@adds</span> }
-                @if (buys)
+                @if (dish.Buys)
                 {
-                    <span class="t-small t-num shopping-meal__buying"><strong>@ShoppingMealText.BuyingFor(meal)</strong> · @ShoppingMealText.ToBuy(entry.Id, Items)</span>
+                    <span class="t-small t-num shopping-meal__buying"><strong>@ShoppingMealText.BuyingFor(dish.ServingsToBuy)</strong>@(toFreeze > 0 ? $", {toFreeze} for the freezer" : "") · @ShoppingMealText.ToBuy(dish.EntryIds, Items)</span>
                 }
             </div>
-            @if (recipe && !entry.Cooked)
+            @if (canChange || !one || FeedsText(entry).Length > 0)
             {
+                <details class="shopping-meal__more" id="@($"dish-{entry.Id}")" data-keep-open>
+                    <summary class="t-small">@(canChange ? "Change serves or freezer" : "Details")<span class="sr-only">: @entry.RecipeTitle</span></summary>
+                    @foreach (var meal in dish.Meals) { @Day(meal, one) }
+                </details>
+            }
+        </li>
+    };
+
+    private static bool CanChange(ShoppingMeal meal) => meal.Entry.Kind == MealKind.Recipe && !meal.Entry.Cooked;
+
+    private string FeedsText(MealEntry entry) =>
+        entry.Kind == MealKind.Recipe ? ShoppingMealText.Feeds(entry, People) : ShoppingMealText.Eating(entry, People);
+
+    /// <summary>Who a meal feeds (a parent taps it to change who's eating), and the leftovers made from it.</summary>
+    private RenderFragment Feeds(ShoppingMeal meal) => __builder =>
+    {
+        var entry = meal.Entry;
+        var recipe = entry.Kind == MealKind.Recipe;
+        var feeds = FeedsText(entry);
+        var leftovers = recipe ? ShoppingMealText.Leftovers(entry) : "";
+        if (feeds.Length == 0) return;
+        <span class="row__sub shopping-meal__feeds">
+            @if (IsParent && recipe && !entry.FreezerCook && People.Count > 0)
+            {
+                <a href="@PlanLinks.Eaters(WeekStart, entry.Id, fromShopping: true)" data-panel hx-get="@PlanLinks.EatersFragment(WeekStart, entry.Id, fromShopping: true)"
+                   hx-target="#panel-host" hx-swap="innerHTML" aria-label="@($"{feeds}. Change who's eating {entry.RecipeTitle}")">@feeds</a>
+            }
+            else
+            {
+                @feeds
+            }
+            @if (leftovers.Length > 0) { <span> · @leftovers</span> }
+        </span>
+    };
+
+    /// <summary>One day of a dish, inside the expander: who it feeds, its serves and its extra for the freezer.</summary>
+    private RenderFragment Day(ShoppingMeal meal, bool only) => __builder =>
+    {
+        var entry = meal.Entry;
+        var when = ShoppingMealText.When(entry);
+        var changed = entry.Kind == MealKind.Recipe && ShoppingMealText.ServingsChanged(entry);
+        // Two days of one dish have the same controls: name the day on each.
+        var named = only ? entry.RecipeTitle : $"{entry.RecipeTitle}, {when}";
+        <div class="shopping-meal__day" data-day-entry="@entry.Id">
+            @if (!only)
+            {
+                <h3 class="shopping-meal__day-title">@when@(entry.Kind == MealKind.Leftovers ? " · Leftovers" : "")</h3>
+            }
+            @Feeds(meal)
+            @if (changed)
+            {
+                <span class="t-small shopping-meal__changed" data-servings-changed>
+                    @ShoppingMealText.Cooking(entry)
+                    @if (IsParent)
+                    {
+                        <span class="shopping-meal__dot" aria-hidden="true">·</span>
+                        <form method="post" action="@MealAction(entry, "reset")" hx-post="@MealAction(entry, "reset")" hx-target="#shopping-list" hx-swap="outerHTML" class="inline-form">
+                            <AntiforgeryToken />
+                            <button type="submit" class="shopping-meal__reset" aria-label="@($"Reset {named} to who's eating ({entry.ServingsNeeded})")">Reset</button>
+                        </form>
+                    }
+                </span>
+            }
+            @if (CanChange(meal))
+            {
+                @if (IsParent && !entry.FreezerCook && !changed)
+                {
+                    <form method="post" action="@MealAction(entry, "servings")" hx-post="@MealAction(entry, "servings")" hx-target="#shopping-list" hx-swap="outerHTML" class="inline-form shopping-meal__adjust-form">
+                        <AntiforgeryToken />
+                        <label class="t-small" for="@($"serves-{entry.Id}")">Cook for</label>
+                        <input id="@($"serves-{entry.Id}")" class="input input--sm" type="number" name="servings" min="1" max="100" inputmode="numeric"
+                               placeholder="@entry.ServingsNeeded" />
+                        <Button Variant="ButtonVariant.Secondary" Size="UiSize.Sm" aria-label="@($"Set serves of {named}")">Set</Button>
+                    </form>
+                }
                 <div class="shopping-meal__freezer">
                     <span class="t-small shopping-meal__freezer-label" id="@($"freeze-{entry.Id}")">@(entry.FreezerCook ? "To freeze" : "Extra for the freezer")</span>
                     @if (IsParent)
                     {
-                        <Stepper Label="@($"Extra for the freezer: {entry.RecipeTitle}")" Value="entry.ExtraToFreeze" Min="@(entry.FreezerCook ? 1 : 0)" Max="100"
+                        <Stepper Label="@($"Extra for the freezer: {named}")" Value="entry.ExtraToFreeze" Min="@(entry.FreezerCook ? 1 : 0)" Max="100"
                                  Action="@MealAction(entry, "freeze")" HxTarget="#shopping-list"
-                                 DecreaseLabel="@($"One fewer portion to freeze of {entry.RecipeTitle}")" IncreaseLabel="@($"One more portion to freeze of {entry.RecipeTitle}")"
+                                 DecreaseLabel="@($"One fewer portion to freeze of {named}")" IncreaseLabel="@($"One more portion to freeze of {named}")"
                                  aria-describedby="@($"freeze-{entry.Id}")" data-freezer-stepper />
                     }
                     <span class="shopping-meal__freezer-value t-num" aria-live="polite" data-freezer-value>@(entry.FreezerCook ? ShoppingMealText.Freezer(entry.ExtraToFreeze).TrimStart('+') : ShoppingMealText.Freezer(entry.ExtraToFreeze))</span>
                 </div>
-                @if (IsParent && !entry.FreezerCook && !changed)
-                {
-                    <details class="shopping-meal__adjust">
-                        <summary class="t-small">Adjust serves…</summary>
-                        <form method="post" action="@MealAction(entry, "servings")" hx-post="@MealAction(entry, "servings")" hx-target="#shopping-list" hx-swap="outerHTML" class="inline-form shopping-meal__adjust-form">
-                            <AntiforgeryToken />
-                            <label class="t-small" for="@($"serves-{entry.Id}")">Cook for</label>
-                            <input id="@($"serves-{entry.Id}")" class="input input--sm" type="number" name="servings" min="1" max="100" inputmode="numeric"
-                                   placeholder="@entry.ServingsNeeded" />
-                            <Button Variant="ButtonVariant.Secondary" Size="UiSize.Sm">Set</Button>
-                        </form>
-                    </details>
-                }
             }
-        </li>
+        </div>
     };
 
     /// <summary>
@@ -218,6 +249,7 @@
                     <h2 class="section-title" id="shopping-check-title">Check you have these</h2>
                     <span class="chip chip--warn shopping-check__count t-num">@open to check</span>
                 </div>
+                @AnswerAll(checks)
                 @CheckList(checks)
             </section>
         }
@@ -228,9 +260,33 @@
                     <span class="section-title shopping-check__done">All checked ✓</span>
                     <span class="shopping-check__edit">Edit</span>
                 </summary>
+                @AnswerAll(checks)
                 @CheckList(checks)
             </details>
         }
+    };
+
+    /// <summary>
+    /// One answer for everything: those nobody has answered yet ("Have the rest" once some are), or, when all are, the lot. The
+    /// keys shown are posted, so an item someone else adds meanwhile is still asked about.
+    /// </summary>
+    private RenderFragment AnswerAll(IReadOnlyList<ShoppingItem> checks) => __builder =>
+    {
+        var open = checks.Where(i => !i.Answered).ToList();
+        var keys = (open.Count > 0 ? open : checks).Select(i => i.Key).ToList();
+        if (keys.Count < 2) return;
+        var rest = open.Count > 0 && open.Count < checks.Count;
+        <div class="shopping-check__answers shopping-check__all" role="group" aria-label="Answer for all of them">
+            @foreach (var (have, label) in new[] { (true, rest ? "Have the rest" : "Have them all"), (false, rest ? "Need to buy the rest" : "Need to buy all") })
+            {
+                <form method="post" action="/shopping/@WeekStart/check" hx-post="/shopping/@WeekStart/check" hx-target="#shopping-list" hx-swap="outerHTML">
+                    <AntiforgeryToken />
+                    @foreach (var key in keys) { <input type="hidden" name="keys" value="@key" /> }
+                    <input type="hidden" name="checked" value="@(have ? "true" : "false")" />
+                    <button type="submit" class="answer">@label</button>
+                </form>
+            }
+        </div>
     };
 
     private RenderFragment CheckList(IReadOnlyList<ShoppingItem> checks) => __builder =>

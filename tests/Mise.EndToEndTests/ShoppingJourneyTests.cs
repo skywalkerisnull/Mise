@@ -39,6 +39,9 @@ public class ShoppingJourneyTests(E2eFixture fixture)
 
     private static ILocator MealRow(IPage page, string title) => page.Locator(".shopping-meal", new() { HasText = title });
 
+    /// <summary>Opens the dish's "Change serves or freezer".</summary>
+    private static Task ChangeAsync(IPage page, string title) => MealRow(page, title).Locator("details.shopping-meal__more > summary").ClickAsync();
+
     private static ILocator ItemRow(IPage page, string mince) => page.Locator(".shopping-item", new() { HasText = mince });
 
     /// <summary>"Buying for 6 serves" → 6.</summary>
@@ -57,6 +60,8 @@ public class ShoppingJourneyTests(E2eFixture fixture)
 
         var row = MealRow(page, title);
         await Expect(row.Locator(".shopping-meal__feeds")).ToContainTextAsync("Feeds ");
+        await Expect(row.Locator(".stepper")).ToBeHiddenAsync();
+        await ChangeAsync(page, title);
         await Expect(row.Locator("[data-freezer-value]")).ToHaveTextAsync("None");
         var feeds = await BuyingForAsync(row);
         await Expect(ItemRow(page, mince)).ToContainTextAsync($"{feeds * 10} g");
@@ -81,20 +86,20 @@ public class ShoppingJourneyTests(E2eFixture fixture)
         var feeds = await BuyingForAsync(MealRow(page, title));
 
         // Typing what who's eating works out to changes nothing: it keeps following who's eating.
-        await MealRow(page, title).Locator("summary", new() { HasText = "Adjust serves" }).ClickAsync();
+        await ChangeAsync(page, title);
         await MealRow(page, title).GetByLabel("Cook for").FillAsync(feeds.ToString());
-        await MealRow(page, title).GetByRole(AriaRole.Button, new() { Name = "Set" }).ClickAsync();
-        await Expect(MealRow(page, title).Locator("details.shopping-meal__adjust[open]")).ToHaveCountAsync(0); // the list swapped in
+        await MealRow(page, title).GetByRole(AriaRole.Button, new() { NameRegex = new Regex("^Set ") }).ClickAsync();
+        await Expect(MealRow(page, title).GetByLabel("Cook for")).ToHaveValueAsync(""); // the list swapped in, still open
+        await Expect(MealRow(page, title).Locator("details.shopping-meal__more[open]")).ToHaveCountAsync(1);
         await Expect(MealRow(page, title).Locator("[data-servings-changed]")).ToHaveCountAsync(0);
 
-        await MealRow(page, title).Locator("summary", new() { HasText = "Adjust serves" }).ClickAsync();
         await MealRow(page, title).GetByLabel("Cook for").FillAsync((feeds + 2).ToString());
-        await MealRow(page, title).GetByRole(AriaRole.Button, new() { Name = "Set" }).ClickAsync();
+        await MealRow(page, title).GetByRole(AriaRole.Button, new() { NameRegex = new Regex("^Set ") }).ClickAsync();
 
         var changed = MealRow(page, title).Locator("[data-servings-changed]");
         await Expect(changed).ToContainTextAsync($"Cooking {feeds + 2} serves (you changed this)");
         await Expect(ItemRow(page, mince)).ToContainTextAsync($"{(feeds + 2) * 10} g");
-        await Expect(MealRow(page, title).Locator("summary", new() { HasText = "Adjust serves" })).ToHaveCountAsync(0);
+        await Expect(MealRow(page, title).Locator(".shopping-meal__adjust-form")).ToHaveCountAsync(0);
 
         await changed.GetByRole(AriaRole.Button, new() { NameRegex = new Regex("^Reset ") }).ClickAsync();
         await Expect(MealRow(page, title).Locator("[data-servings-changed]")).ToHaveCountAsync(0);
@@ -110,6 +115,7 @@ public class ShoppingJourneyTests(E2eFixture fixture)
         await page.GotoAsync($"{fixture.BaseUrl}/shopping/{week}");
         var feeds = await BuyingForAsync(MealRow(page, title));
 
+        await ChangeAsync(page, title);
         await MealRow(page, title).GetByRole(AriaRole.Button, new() { Name = $"One more portion to freeze of {title}" }).ClickAsync();
 
         await page.WaitForURLAsync(u => new Uri(u).AbsolutePath == $"/shopping/{week}");
@@ -128,6 +134,7 @@ public class ShoppingJourneyTests(E2eFixture fixture)
         var items = await page.Locator(".shopping-main").BoundingBoxAsync();
         Assert.True(meals!.Y < items!.Y, "This week's meals sit above the list on a phone");
         var row = MealRow(page, title);
+        await ChangeAsync(page, title);
         var body = await row.Locator(".row__body").BoundingBoxAsync();
         var freezer = await row.Locator(".shopping-meal__freezer").BoundingBoxAsync();
         Assert.True(freezer!.Y >= body!.Y + body.Height - 1, $"The stepper ({freezer.Y}) is under the title and meta (ending {body.Y + body.Height})");
@@ -140,6 +147,36 @@ public class ShoppingJourneyTests(E2eFixture fixture)
     }
 
     [Fact]
+    public async Task A_dish_cooked_twice_is_one_row_with_both_days()
+    {
+        var page = await fixture.SignInAsync("ashley", width: 390, height: 844);
+        var (title, mince, date) = await PlanBologneseAsync(page);
+        var friday = DateOnly.Parse(date).AddDays(2).ToString("yyyy-MM-dd");
+        await PlanUi.PlanAsync(page, fixture.BaseUrl, friday, "recipe", title);
+        await page.GotoAsync($"{fixture.BaseUrl}/shopping/{PlanUi.WeekOf(date)}?view=meal");
+
+        var row = MealRow(page, title);
+        await Expect(row).ToHaveCountAsync(1);
+        await Expect(row.Locator(".shopping-meal__badges .chip")).ToHaveTextAsync([new Regex(@"^Wed \d+$"), new Regex(@"^Fri \d+$")]);
+        await Expect(row.Locator(".shopping-meal__day").First).ToBeHiddenAsync();
+        if (Environment.GetEnvironmentVariable("MISE_SHOTS") is { Length: > 0 } closed)
+            await page.ScreenshotAsync(new() { Path = Path.Combine(closed, "shopping-closed-390.png"), FullPage = true });
+        await Expect(page.Locator(".shopping-group", new() { HasText = title })).ToHaveCountAsync(1);
+        var total = await BuyingForAsync(row);
+
+        // Friday alone gets extra for the freezer; the total follows and the dish stays open.
+        await ChangeAsync(page, title);
+        await Expect(row.Locator(".shopping-meal__day")).ToHaveCountAsync(2);
+        await row.Locator(".shopping-meal__day").Nth(1).GetByRole(AriaRole.Button, new() { NameRegex = new Regex("^One more portion") }).ClickAsync();
+        await Expect(row.Locator("[data-freezer-value]").Nth(1)).ToHaveTextAsync("+1 portion");
+        await Expect(row.Locator("[data-freezer-value]").First).ToHaveTextAsync("None");
+        await Expect(row.Locator(".shopping-meal__buying")).ToContainTextAsync($"Buying for {total + 1} serves, 1 for the freezer");
+        await Expect(ItemRow(page, mince)).ToContainTextAsync($"{(total + 1) * 10} g");
+        if (Environment.GetEnvironmentVariable("MISE_SHOTS") is { Length: > 0 } shots)
+            await page.ScreenshotAsync(new() { Path = Path.Combine(shots, "shopping-390.png"), FullPage = true });
+    }
+
+    [Fact]
     public async Task Feeds_opens_whos_eating_and_saving_comes_back_to_the_list()
     {
         await AddPersonAsync($"Wren {Tag()}");
@@ -148,6 +185,7 @@ public class ShoppingJourneyTests(E2eFixture fixture)
         var week = PlanUi.WeekOf(date);
         await page.GotoAsync($"{fixture.BaseUrl}/shopping/{week}");
 
+        await ChangeAsync(page, title);
         await MealRow(page, title).Locator(".shopping-meal__feeds a").ClickAsync();
         var panel = PlanUi.Panel(page);
         await Expect(panel).ToContainTextAsync($"Who's eating {title}?");
@@ -169,7 +207,8 @@ public class ShoppingJourneyTests(E2eFixture fixture)
         await Expect(MealRow(child, title).Locator(".shopping-meal__feeds")).ToContainTextAsync("Feeds ");
         await Expect(MealRow(child, title).Locator(".shopping-meal__feeds a")).ToHaveCountAsync(0);
         await Expect(MealRow(child, title).Locator(".stepper")).ToHaveCountAsync(0);
-        await Expect(MealRow(child, title).Locator("summary")).ToHaveCountAsync(0);
+        await Expect(MealRow(child, title).Locator("form")).ToHaveCountAsync(0);
+        await Expect(MealRow(child, title).Locator("summary")).ToContainTextAsync("Details");
     }
 
     [Fact]

@@ -49,7 +49,7 @@ public static class ShoppingMealText
     public static string Freezer(int extra) => extra == 0 ? "None" : $"+{Portions(extra)}";
 
     /// <summary>"Buying for 8 serves": what it feeds, plus leftovers, plus extra for the freezer.</summary>
-    public static string BuyingFor(ShoppingMeal meal) => $"Buying for {Serves(meal.ServingsToBuy)}";
+    public static string BuyingFor(int servings) => $"Buying for {Serves(servings)}";
 
     /// <summary>Why a meal buys nothing ("Nothing to buy: takeaway"); empty for a recipe meal that buys.</summary>
     public static string Adds(ShoppingMeal meal) => meal.Entry.Kind switch
@@ -67,10 +67,10 @@ public static class ShoppingMealText
     /// <summary>Whether the meal buys anything (a recipe meal someone is eating).</summary>
     public static bool Buys(ShoppingMeal meal) => meal.Entry.Kind == MealKind.Recipe && meal.ServingsToBuy > 0;
 
-    /// <summary>"3 to buy": the unticked items the meal uses; "Nothing left to buy" once they're all ticked.</summary>
-    public static string ToBuy(string entryId, IEnumerable<ShoppingItem> items)
+    /// <summary>"3 to buy": the unticked items the meals use, each counted once; "Nothing left to buy" once they're all ticked.</summary>
+    public static string ToBuy(IReadOnlyCollection<string> entryIds, IEnumerable<ShoppingItem> items)
     {
-        var count = items.Count(i => !i.Checked && i.EntryIds.Contains(entryId));
+        var count = items.Count(i => !i.Checked && i.EntryIds.Any(entryIds.Contains));
         return count == 0 ? "Nothing left to buy" : $"{count} to buy";
     }
 

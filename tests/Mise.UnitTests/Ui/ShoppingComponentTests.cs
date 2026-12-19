@@ -47,7 +47,10 @@ public class ShoppingComponentTests
         Assert.Equal("This week's meals", meals.QuerySelector("h2")!.TextContent.Trim());
         var row = meals.QuerySelector(".shopping-meal[data-entry-id='bolognese']")!;
         Assert.Equal("Spaghetti bolognese", row.QuerySelector(".row__title")!.TextContent.Trim());
-        Assert.Contains("Tue 22 · Dinner", row.TextContent);
+        Assert.Equal("Tue 22", Assert.Single(row.QuerySelectorAll(".shopping-meal__badges .chip")).TextContent.Trim());
+        // Closed, a dish is its days and its total: who it feeds and what can be changed are in the expander.
+        Assert.False(row.QuerySelector("details.shopping-meal__more")!.HasAttribute("open"));
+        Assert.Null(row.QuerySelector(".row__body .shopping-meal__feeds"));
 
         // Who it feeds opens who's eating, back to the shopping list.
         var feeds = row.QuerySelector(".shopping-meal__feeds a")!;
@@ -69,9 +72,9 @@ public class ShoppingComponentTests
         });
         Assert.Equal(["-1", "1"], forms.Select(f => f.QuerySelector("input[name=delta]")!.GetAttribute("value")));
 
-        // Following who's eating: nothing to reset; servings only through "Adjust serves…".
+        // Following who's eating: nothing to reset; servings only typed behind the expander.
         Assert.Null(row.QuerySelector("[data-servings-changed]"));
-        var adjust = row.QuerySelector("details.shopping-meal__adjust form")!;
+        var adjust = row.QuerySelector("details.shopping-meal__more form.shopping-meal__adjust-form")!;
         Assert.Equal("/shopping/2026-12-19/meals/bolognese/servings", adjust.GetAttribute("action"));
         Assert.Equal("2", adjust.QuerySelector("input[name=servings]")!.GetAttribute("placeholder"));
 
@@ -94,7 +97,7 @@ public class ShoppingComponentTests
         var reset = changed.QuerySelector("form[action='/shopping/2026-12-19/meals/bolognese/reset']")!;
         Assert.Equal("#shopping-list", reset.GetAttribute("hx-target"));
         Assert.Equal("Reset Spaghetti bolognese to who's eating (2)", reset.QuerySelector("button")!.GetAttribute("aria-label"));
-        Assert.Null(row.QuerySelector("details.shopping-meal__adjust"));
+        Assert.Null(row.QuerySelector(".shopping-meal__adjust-form"));
     }
 
     [Fact]
@@ -107,7 +110,71 @@ public class ShoppingComponentTests
         Assert.Empty(row.QuerySelectorAll("form"));
         Assert.Null(row.QuerySelector(".shopping-meal__feeds a"));
         Assert.Equal("Feeds 2 · Mum and Dad", row.QuerySelector(".shopping-meal__feeds")!.TextContent.Trim());
-        Assert.Equal("+2 portions", row.QuerySelector("[data-freezer-value]")!.TextContent.Trim());
+        Assert.Equal("Buying for 7 serves, 2 for the freezer · 1 to buy", row.QuerySelector(".shopping-meal__buying")!.TextContent.Trim());
+        Assert.StartsWith("Details", row.QuerySelector("details summary")!.TextContent.Trim());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_dish_on_two_days_is_one_row_with_its_days_and_total(bool isParent)
+    {
+        ShoppingMeal Curry(string id, string date, int serves)
+        {
+            var entry = Entry(id, date, "Beef curry", MealKind.Recipe, servings: serves);
+            entry.RecipeId = "r-curry";
+            entry.ServingsNeeded = 2;
+            entry.ServingsFixed = serves != 2;
+            entry.EatingIds.AddRange(["mum", "dad"]);
+            return new ShoppingMeal { Entry = entry, ServingsToBuy = serves };
+        }
+
+        var beef = new ShoppingItem { Key = "beef", Name = "beef", EntryIds = { "sat", "mon" } };
+        var root = await UiRenderer.RenderAsync<ShoppingListView>(new Dictionary<string, object?>
+        {
+            ["WeekStart"] = WeekStart,
+            ["Items"] = (IReadOnlyList<ShoppingItem>)[beef],
+            ["Meals"] = (IReadOnlyList<ShoppingMeal>)[Curry("sat", "2026-12-19", 2), Curry("mon", "2026-12-21", 1)],
+            ["People"] = (IReadOnlyList<Person>)PeopleTextTests.Household(),
+            ["IsParent"] = isParent,
+        });
+
+        var row = Assert.Single(root.QuerySelectorAll(".shopping-meal"));
+        Assert.Equal(["Sat 19", "Mon 21"], row.QuerySelectorAll(".shopping-meal__badges .chip").Select(c => c.TextContent.Trim()));
+        Assert.Equal("Buying for 3 serves · 1 to buy", row.QuerySelector(".shopping-meal__buying")!.TextContent.Trim());
+
+        // Each day's own serves and freezer are folded away, each control naming its day.
+        var more = row.QuerySelector("details.shopping-meal__more")!;
+        Assert.False(more.HasAttribute("open"));
+        Assert.StartsWith(isParent ? "Change serves or freezer" : "Details", more.QuerySelector("summary")!.TextContent.Trim());
+        Assert.Equal(["Sat 19 · Dinner", "Mon 21 · Dinner"], more.QuerySelectorAll("h3").Select(h => h.TextContent.Trim()));
+        Assert.Null(row.QuerySelector(".row__body .shopping-meal__feeds"));
+        Assert.Contains("Cooking 1 serve (you changed this)", more.QuerySelector("[data-day-entry=mon]")!.TextContent);
+        Assert.Equal(isParent ? 1 : 0, more.QuerySelectorAll("button[aria-label='One more portion to freeze of Beef curry, Mon 21 · Dinner']").Length);
+        if (!isParent) Assert.Empty(row.QuerySelectorAll("form"));
+    }
+
+    private static string[] AllAnswers(IElement root) =>
+        [.. root.QuerySelectorAll(".shopping-check__all button").Select(b => b.TextContent.Trim())];
+
+    [Fact]
+    public async Task All_the_checks_can_be_answered_at_once()
+    {
+        var oil = CheckItem("oil", ShoppingItemCheck.OnHand, "Pantry");
+        var salt = CheckItem("salt", ShoppingItemCheck.Staple);
+        var rice = CheckItem("rice", ShoppingItemCheck.Staple, answered: true, isChecked: true);
+
+        var fresh = await RenderItemsAsync(oil, salt);
+        Assert.Equal(["Have them all", "Need to buy all"], AllAnswers(fresh));
+
+        // Some answered: only the rest are posted.
+        var some = await RenderItemsAsync(oil, salt, rice);
+        Assert.Equal(["Have the rest", "Need to buy the rest"], AllAnswers(some));
+        var forms = some.QuerySelectorAll(".shopping-check__all form");
+        Assert.Equal(["true", "false"], forms.Select(f => f.QuerySelector("input[name=checked]")!.GetAttribute("value")));
+        Assert.All(forms, f => Assert.Equal(["oil", "salt"], f.QuerySelectorAll("input[name=keys]").Select(i => i.GetAttribute("value"))));
+
+        Assert.Empty(AllAnswers(await RenderItemsAsync(oil, rice))); // one left: its own answers will do
     }
     // ---- Check you have these ----
 

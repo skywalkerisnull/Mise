@@ -127,6 +127,19 @@ public static class ShoppingListBuilder
     private static string OwnKey(string key, string identity) =>
         $"{(key.Length > 150 ? key[..150] : key)}#{(identity.Length <= 40 ? identity : Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(identity)))[..40])}";
 
+    /// <summary>Adds amounts up, one per unit that can't be merged: 1.5 kg and 400 g is 1.9 kg.</summary>
+    public static IReadOnlyList<Amount> Sum(IEnumerable<Amount> amounts)
+    {
+        var totals = new SortedDictionary<string, decimal>(StringComparer.Ordinal);
+        foreach (var amount in amounts)
+        {
+            var (unit, factor) = Convertible.TryGetValue(amount.Unit, out var conversion) ? conversion : (amount.Unit, 1m);
+            totals[unit] = totals.GetValueOrDefault(unit) + (decimal)amount.Quantity * factor;
+        }
+
+        return [.. totals.Select(t => Display(t.Key, t.Value))];
+    }
+
     // Big base-unit totals read better in the larger unit: 1500 g → 1.5 kg.
     private static Amount Display(string unit, decimal quantity) => unit switch
     {

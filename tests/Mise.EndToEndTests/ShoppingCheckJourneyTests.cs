@@ -99,6 +99,29 @@ public class ShoppingCheckJourneyTests(E2eFixture fixture)
         await Expect(page.Locator(".pantry-item", new() { HasText = salt })).ToHaveCountAsync(1);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task One_tap_answers_for_everything(bool javaScript)
+    {
+        var page = await fixture.SignInAsync("ashley", javaScript: javaScript, width: 390, height: 844);
+        var (passata, salt, _, week) = await PlanStewAsync(page);
+        await page.GotoAsync($"{fixture.BaseUrl}/shopping/{week}");
+        if (javaScript && Environment.GetEnvironmentVariable("MISE_SHOTS") is { Length: > 0 } shots)
+            await page.ScreenshotAsync(new() { Path = Path.Combine(shots, "check-390.png"), FullPage = true });
+
+        await Check(page).GetByRole(AriaRole.Button, new() { Name = "Have them all" }).ClickAsync();
+        await Expect(Check(page).Locator("summary")).ToContainTextAsync("All checked ✓");
+        await Expect(Have(page, passata)).ToHaveCountAsync(1);
+        await Expect(Have(page, salt)).ToHaveCountAsync(1);
+
+        // A change of mind, from Edit.
+        await Check(page).Locator("summary").ClickAsync();
+        await Check(page).GetByRole(AriaRole.Button, new() { Name = "Need to buy all" }).ClickAsync();
+        await Expect(ToBuy(page, passata)).ToHaveCountAsync(1);
+        await Expect(ToBuy(page, salt)).ToHaveCountAsync(1);
+    }
+
     [Fact]
     public async Task Without_javascript_the_answers_post_and_come_back_to_the_list()
     {

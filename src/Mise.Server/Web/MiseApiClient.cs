@@ -359,9 +359,9 @@ public sealed class MiseApiClient(HttpClient http)
     public Task<ShoppingList> GetShoppingListAsync(string weekStart, CancellationToken ct = default) =>
         SendAsync<ShoppingList>(HttpMethod.Get, $"v1/weeks/{Uri.EscapeDataString(weekStart)}/shopping-list", null, ct);
 
-    public Task SetShoppingItemCheckedAsync(string weekStart, string key, bool isChecked, CancellationToken ct = default) =>
+    public Task SetShoppingItemsCheckedAsync(string weekStart, IEnumerable<string> keys, bool isChecked, CancellationToken ct = default) =>
         SendAsync<SetShoppingItemCheckedResponse>(HttpMethod.Post, $"v1/weeks/{Uri.EscapeDataString(weekStart)}/shopping-list:check",
-            new SetShoppingItemCheckedRequest { WeekStart = weekStart, Key = key, Checked = isChecked }, ct);
+            new SetShoppingItemCheckedRequest { WeekStart = weekStart, Keys = { keys }, Checked = isChecked }, ct);
 
     public Task SetShoppingListShoppedAsync(string weekStart, bool shopped, CancellationToken ct = default) =>
         SendAsync<SetShoppingListShoppedResponse>(HttpMethod.Post, $"v1/weeks/{Uri.EscapeDataString(weekStart)}/shopping-list:shopped",
