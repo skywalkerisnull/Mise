@@ -443,6 +443,18 @@ public sealed record AddMealModel(
     /// </summary>
     public int? BlankServings => ShowsEaters ? HomeText.Serves(Eating) : Picked?.Servings;
 
+    /// <summary>
+    /// The Servings box's placeholder: what leaving it blank works out to (null shows none). A posted number equal to it
+    /// means "keep following who's eating", never typed servings (see <see cref="TypedServings"/>).
+    /// </summary>
+    public int? PlaceholderServings => Kind == MealKind.Recipe || ShowsEaters ? BlankServings : null;
+
+    /// <summary>
+    /// The servings to send for <paramref name="posted"/>: null (work them out) when it's blank or just what the box's
+    /// placeholder says, so a stepper press that lands back on it, or a number typed to match, never fixes servings.
+    /// </summary>
+    public int? TypedServings(int? posted) => posted is { } n && n != PlaceholderServings ? n : null;
+
     /// <summary>"Leave blank for 4: Mum, Dad, Ella and Sam: 3¼ portions, rounded up to 4."</summary>
     public string? ServingsHint(string? otherwise)
     {

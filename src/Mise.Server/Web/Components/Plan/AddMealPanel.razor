@@ -55,7 +55,7 @@
                     @WhoIsEating
                     <InputStepper Id="add-servings" Name="servings" Label="Servings" Value="Model.Servings" Min="1"
                                   Hint="@Model.ServingsHint("Leave as is for the recipe's servings")" DecreaseLabel="Fewer servings" IncreaseLabel="More servings"
-                                  placeholder="@BlankServings" />
+                                  placeholder="@Placeholder" />
                     <InputStepper Id="add-extra" Name="extraToFreeze" Label="Extra to freeze" Value="@(Model.ExtraToFreeze ?? 0)"
                                   Hint="Cook more and freeze it" DecreaseLabel="Fewer to freeze" IncreaseLabel="More to freeze" />
                     break;
@@ -67,7 +67,7 @@
                     @WhoIsEating
                     <InputStepper Id="add-servings" Name="servings" Label="Portions" Value="Model.Servings" Min="1"
                                   Hint="@Model.ServingsHint("Leave empty for up to 4")" DecreaseLabel="Fewer portions" IncreaseLabel="More portions"
-                                  placeholder="@(Model.ShowsEaters ? BlankServings : null)" />
+                                  placeholder="@Placeholder" />
                     break;
 
                 case MealKind.Leftovers when Model.Date is null:
@@ -95,7 +95,7 @@
                     @WhoIsEating
                     <InputStepper Id="add-servings" Name="servings" Label="Servings" Value="Model.Servings" Min="1"
                                   Hint="@Model.ServingsHint(null)" DecreaseLabel="Fewer servings" IncreaseLabel="More servings"
-                                  placeholder="@(Model.ShowsEaters ? BlankServings : null)" />
+                                  placeholder="@Placeholder" />
                     @if (Model.Picked is { Day: not null } source)
                     {
                         <Alert Tone="AlertTone.Info" data-leftovers-alert>@source.Day will cook @(Model.Servings ?? Model.BlankServings ?? LeftoversRules.DefaultServings) more so there's enough.</Alert>
@@ -140,7 +140,7 @@
     [Parameter, EditorRequired] public AddMealModel Model { get; set; } = null!;
     [Parameter] public bool Open { get; set; }
 
-    private string? BlankServings => Model.BlankServings?.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    private string? Placeholder => Model.PlaceholderServings?.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     private int RecipeCount => Model.Choices.Count(c => c.Kind == MealKind.Recipe);
 

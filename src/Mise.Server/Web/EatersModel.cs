@@ -45,6 +45,9 @@ public sealed record EatersModel(
     /// <summary>What an empty Servings box works out to: the ticked people at home, their portions rounded up.</summary>
     public int BlankServings => HomeText.Serves(People.Where(p => Ticked.Contains(p.Id) && !IsOut(p)));
 
+    /// <summary>The servings to send for <paramref name="posted"/>: 0 (work them out) when blank or just <see cref="BlankServings"/>.</summary>
+    public int TypedServings(int? posted) => posted is { } n && n != BlankServings ? n : 0;
+
     public static EatersModel Build(string weekStart, MealEntry entry, IReadOnlyList<Person> people, IReadOnlyList<Absence> absences,
         IEnumerable<MealEntry> day, IReadOnlyList<string>? posted, int? servings, string? error)
     {

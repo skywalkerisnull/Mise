@@ -107,11 +107,19 @@ internal static class WebEndpoints
         // still post. A refused add from the panel goes back to it with what was typed, less anything already added.
         app.MapPost("/plan/{week}/entries", async Task<IResult> (string week, [FromForm] AddEntryForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
         {
+            // A number equal to what the box worked out to (its placeholder) keeps following who's eating: a stepper press
+            // that landed back on it, or a phone still on an older panel.js, must not fix the servings.
+            var servings = form.Servings;
+            if (servings is not null && form.Kind is not null && !form.FreezerCook)
+            {
+                servings = (await AddMealModel.LoadAsync(api, week, AddRequest(form, null), Today(http), ct)).TypedServings(servings);
+            }
+
             var template = new MealEntry
             {
                 Date = form.Date ?? "",
                 Slot = form.Slot is >= 1 and <= 3 ? (MealSlot)form.Slot : MealSlot.Unspecified,
-                Servings = form.Servings ?? 0,
+                Servings = servings ?? 0,
                 ExtraToFreeze = form.ExtraToFreeze ?? 0,
                 Note = (form.Note ?? "").Trim(),
                 Status = form.Mode == "vote" ? MealEntryStatus.Candidate : MealEntryStatus.Planned,
@@ -286,9 +294,13 @@ internal static class WebEndpoints
         {
             var ticked = form.Eaters ?? [];
             var fromShopping = form.From == "shopping";
+            // As on the add sheet: the number the box worked out to (its placeholder) keeps following who's eating.
+            var servings = form.Servings is null ? 0
+                : (await EatersModel.LoadAsync(api, id, form.Week, Today(http), form.EatersPosted ? ticked : null, null, null, ct))?.TypedServings(form.Servings)
+                  ?? form.Servings.Value;
             var error = form.EatersPosted && Eaters.NoneTicked(ticked, form.EatersDefault) ? NobodyTicked
                 : await TryAsync(() => api.SetMealEntryEatersAsync(id, Eaters.ToSend(ticked, form.EatersPosted ? form.EatersDefault ?? "" : null),
-                    form.Servings ?? 0, ct));
+                    servings, ct));
             if (error is null && fromShopping && Weeks.TryParse(form.Week, out var shoppingWeek))
             {
                 var weekStart = Weeks.ToText(Weeks.StartOf(shoppingWeek));
@@ -799,19 +811,20 @@ internal static class WebEndpoints
     /// The add sheet shown again from what was posted: after a refused add (with the reason) or a "Which days?" step. Under
     /// htmx the sheet comes back into #panel-host; without it, a redirect to the add page carries the form in its query.
     /// </summary>
+    private static AddMealRequest AddRequest(AddEntryForm form, string? error) => new()
+    {
+        Date = form.Date, Slot = form.Slot, Kind = form.Kind, Pick = form.Pick, Servings = form.Servings,
+        ExtraToFreeze = form.ExtraToFreeze, Note = form.Note, Error = error, Eaters = form.Eaters, EatersPosted = form.EatersPosted,
+        Days = form.Days, DaysPosted = form.DaysPosted, BulkWeek = form.BulkWeek, Cooking = form.Cooking,
+        FreezerCook = form.FreezerCook, FreezerPortions = form.FreezerPortions,
+    };
+
     private static async Task<IResult> AddPanelAgainAsync(HttpContext http, MiseApiClient api, string week, AddEntryForm form, string? error,
         CancellationToken ct)
     {
         if (IsHtmx(http))
         {
-            var request = new AddMealRequest
-            {
-                Date = form.Date, Slot = form.Slot, Kind = form.Kind, Pick = form.Pick, Servings = form.Servings,
-                ExtraToFreeze = form.ExtraToFreeze, Note = form.Note, Error = error, Eaters = form.Eaters, EatersPosted = form.EatersPosted,
-                Days = form.Days, DaysPosted = form.DaysPosted, BulkWeek = form.BulkWeek, Cooking = form.Cooking,
-                FreezerCook = form.FreezerCook, FreezerPortions = form.FreezerPortions,
-            };
-            var model = await AddMealModel.LoadAsync(api, week, request, Today(http), ct);
+            var model = await AddMealModel.LoadAsync(api, week, AddRequest(form, error), Today(http), ct);
             http.Response.Headers["HX-Retarget"] = "#panel-host";
             http.Response.Headers["HX-Reswap"] = "innerHTML";
             return new RazorComponentResult<AddMealPanel>(new { Model = model, Open = false });
