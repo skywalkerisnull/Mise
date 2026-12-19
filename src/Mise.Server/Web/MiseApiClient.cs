@@ -87,6 +87,10 @@ public sealed class MiseApiClient(HttpClient http)
     public Task<MealEntry> CreateMealEntryAsync(MealEntry entry, CancellationToken ct = default) =>
         SendAsync<MealEntry>(HttpMethod.Post, "v1/meal-entries", entry, ct);
 
+    /// <summary>One meal on several days at once (cooked once, each time, or from the freezer): all of it or none.</summary>
+    public Task<PlanMealAcrossDaysResponse> PlanMealAcrossDaysAsync(PlanMealAcrossDaysRequest request, CancellationToken ct = default) =>
+        SendAsync<PlanMealAcrossDaysResponse>(HttpMethod.Post, "v1/meal-entries:planAcross", request, ct);
+
     public async Task DeleteMealEntryAsync(string id, CancellationToken ct = default)
     {
         try

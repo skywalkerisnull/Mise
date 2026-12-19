@@ -164,6 +164,132 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
     }
 
     [Authorize(Policy = MisePolicies.Parent)]
+    public override async Task<PlanMealAcrossDaysResponse> PlanMealAcrossDays(PlanMealAcrossDaysRequest request, ServerCallContext context)
+    {
+        var ct = context.CancellationToken;
+        var errors = new Dictionary<string, string>();
+        var isRecipe = request.RecipeId.Length > 0;
+        Guid recipeId = default, batchId = default;
+        if (isRecipe == request.FreezerBatchId.Length > 0) errors["recipe_id"] = "Choose one recipe or one freezer meal.";
+        else if (isRecipe && !Guid.TryParse(request.RecipeId, out recipeId)) errors["recipe_id"] = "That recipe doesn't exist.";
+        else if (!isRecipe && !Guid.TryParse(request.FreezerBatchId, out batchId)) errors["freezer_batch_id"] = "That freezer meal doesn't exist.";
+
+        var days = new List<BatchDay>();
+        foreach (var day in request.Days)
+        {
+            if (!Weeks.TryParse(day.Date, out var date)) errors["days"] = "Give each day as YYYY-MM-DD.";
+            else if (day.Slot is not (MealSlot.Breakfast or MealSlot.Lunch or MealSlot.Dinner)) errors["days"] = "Choose breakfast, lunch or dinner for each day.";
+            else days.Add(new BatchDay(date, day.Slot));
+        }
+
+        var ordered = MealBatches.Order(days);
+        if (!errors.ContainsKey("days") && MealBatches.CheckDays(ordered) is { } dayProblem) errors["days"] = dayProblem;
+        if (request.Cooking is not (BatchCooking.Unspecified or BatchCooking.CookOnce or BatchCooking.EachTime)) errors["cooking"] = "Say whether to cook once or each time.";
+        if (request.Servings is < 0 or > 100) errors["servings"] = "Servings must be between 1 and 100.";
+        if (request.ExtraToFreeze is < 0 or > 100) errors["extra_to_freeze"] = "Extra to freeze must be between 0 and 100.";
+        if (request.ExtraToFreeze > 0 && !isRecipe) errors["extra_to_freeze"] = "Only a recipe you cook can have extra to freeze.";
+        var note = request.Note.Trim();
+        if (note.Length > MealKinds.NoteMax) errors["note"] = "Keep the note under 200 characters.";
+        var eaterIds = await EaterIdsAsync(request.EaterIds, errors, ct);
+        if (errors.Count > 0) throw RpcErrors.Invalid(errors);
+
+        var now = clock.GetUtcNow();
+        var subject = Caller(context).Subject;
+        MealEntryEntity New(BatchDay day, short kind, string title) => new()
+        {
+            Id = Guid.CreateVersion7(),
+            Date = day.Date,
+            Slot = (short)day.Slot,
+            Status = Planned,
+            ShoppingWeek = Weeks.StartOf(day.Date),
+            Kind = kind,
+            Title = title,
+            Note = note,
+            ServingsOverride = request.Servings > 0 ? request.Servings : null,
+            Eaters = [.. eaterIds.Select(p => new MealEntryEaterEntity { PersonId = p })],
+            CreatedBy = subject,
+            CreatedAt = now,
+            PlacedAt = now,
+        };
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var entities = new List<MealEntryEntity>();
+        var cooking = BatchCooking.Unspecified;
+        if (isRecipe)
+        {
+            var recipe = await db.Recipes.AsNoTracking().FirstOrDefaultAsync(r => r.Id == recipeId, ct)
+                ?? throw RpcErrors.Invalid("recipe_id", "That recipe doesn't exist.");
+            var cookOnce = request.Cooking == BatchCooking.CookOnce || (request.Cooking == BatchCooking.Unspecified && recipe.Batchable);
+            cooking = cookOnce ? BatchCooking.CookOnce : BatchCooking.EachTime;
+            if (cookOnce && MealBatches.CookOnceProblem(ordered) is { } problem) throw RpcErrors.Invalid("days", problem);
+
+            MealEntryEntity? cooked = null;
+            foreach (var day in MealBatches.Plan(MealKind.Recipe, cookOnce, ordered))
+            {
+                if (day.Role == BatchRole.Leftovers)
+                {
+                    var leftovers = New(day.Day, LeftoversKind, LeftoversRules.Title(recipe.Title));
+                    leftovers.LeftoversOfEntryId = cooked!.Id;
+                    entities.Add(leftovers);
+                    continue;
+                }
+
+                var meal = New(day.Day, RecipeKind, recipe.Title);
+                meal.RecipeId = recipe.Id;
+                // Extra to freeze goes on the day it's cooked (the first, when cooked each time).
+                meal.ExtraToFreeze = cooked is null ? request.ExtraToFreeze : 0;
+                cooked ??= meal;
+                entities.Add(meal);
+            }
+
+            // The cooking day first, so its leftovers have it to point at.
+            db.MealEntries.Add(entities[0]);
+            await db.SaveChangesAsync(ct);
+            db.MealEntries.AddRange(entities.Skip(1));
+            await db.SaveChangesAsync(ct);
+        }
+        else
+        {
+            var batch = await db.FreezerBatches.AsNoTracking().FirstOrDefaultAsync(b => b.Id == batchId, ct)
+                ?? throw RpcErrors.Invalid("freezer_batch_id", "That freezer meal doesn't exist.");
+            foreach (var day in ordered)
+            {
+                var meal = New(day, FreezerKind, batch.Name);
+                meal.FreezerBatchId = batch.Id;
+                entities.Add(meal);
+            }
+
+            // Saved first, so who's eating sees each in its slot; then every day's portions come out together, or none do.
+            db.MealEntries.AddRange(entities);
+            await db.SaveChangesAsync(ct);
+            var eating = await servings.ResolveAsync(entities, ct);
+            var needed = entities.Select(e => e.ServingsOverride ?? eating[e.Id].Needed).ToList();
+            var left = await db.FreezerBatches.Where(b => b.Id == batch.Id).Select(b => b.Portions).FirstAsync(ct);
+            if (MealBatches.FreezerShort(batch.Name, left, needed, ordered.All(d => d.Slot == MealSlot.Dinner)) is { } shortOf)
+            {
+                throw RpcErrors.FailedPrecondition(shortOf);
+            }
+
+            for (var i = 0; i < entities.Count; i++) entities[i].PortionsTaken = needed[i];
+            await TakeFromFreezerAsync(batch.Id, needed.Sum(), ct, batch.Name);
+            await db.SaveChangesAsync(ct);
+        }
+
+        // Named eaters leave the other meals in each slot; a freezer meal there gives back what they'd have had.
+        await servings.ReconcileFreezerAsync(entities.Select(e => (e.Date, e.Slot)).Distinct(), ct);
+        await tx.CommitAsync(ct);
+
+        var response = new PlanMealAcrossDaysResponse { Cooking = cooking };
+        foreach (var entity in entities) response.Entries.Add(await ContractAsync(await LoadAsync(entity.Id, ct), subject, ct));
+        if (cooking == BatchCooking.CookOnce)
+        {
+            response.CookServings = MealBatches.CookServings(response.Entries.Select(e => e.Servings), request.ExtraToFreeze);
+        }
+
+        return response;
+    }
+
+    [Authorize(Policy = MisePolicies.Parent)]
     public override async Task<DeleteMealEntryResponse> DeleteMealEntry(DeleteMealEntryRequest request, ServerCallContext context)
     {
         var ct = context.CancellationToken;

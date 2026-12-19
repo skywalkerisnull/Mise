@@ -35,6 +35,26 @@ service MealPlanService {
     };
   }
 
+  // Plans one meal on several days and slots at once (a batch): a recipe or a freezer batch, set by
+  // exactly one of recipe_id and freezer_batch_id. All of it is planned or none of it (one
+  // transaction). Parents only.
+  //
+  // A recipe cooked once: the earliest day and slot is a RECIPE meal and every later one is
+  // LEFTOVERS of it, so the shopping list buys for every day once (that meal's servings plus each
+  // leftovers day's, plus extra_to_freeze). Leftovers follow their usual rules: after the cooking
+  // day, at most 6 days on (INVALID_ARGUMENT otherwise), flagged leftovers_past_fridge after 3.
+  // A recipe cooked each time: a RECIPE meal on every day, each bought for. Unspecified cooking
+  // follows the recipe's batchable flag.
+  //
+  // A freezer batch: a FREEZER meal on every day, each taking its portions from the batch; refused
+  // (FAILED_PRECONDITION) when the batch can't cover them all, saying how many days it can.
+  rpc PlanMealAcrossDays(PlanMealAcrossDaysRequest) returns (PlanMealAcrossDaysResponse) {
+    option (google.api.http) = {
+      post: "/v1/meal-entries:planAcross"
+      body: "*"
+    };
+  }
+
   // Removes a planned meal or a candidate, with its votes. A planned freezer meal's
   // portions go back into its batch. Refused while leftovers come from it
   // (FAILED_PRECONDITION): remove the leftovers first.
@@ -187,6 +207,24 @@ enum ShoppedVia {
   SHOPPED_VIA_DONE = 1;
   // The list was sent to the Coles trolley.
   SHOPPED_VIA_COLES = 2;
+}
+
+// How a recipe planned on several days is cooked.
+enum BatchCooking {
+  // Not chosen: follow the recipe's batchable flag (cook once when it's batchable).
+  BATCH_COOKING_UNSPECIFIED = 0;
+  // Cooked once on the first day; the later days are its leftovers.
+  BATCH_COOKING_COOK_ONCE = 1;
+  // Cooked fresh on every day.
+  BATCH_COOKING_EACH_TIME = 2;
+}
+
+// A day and slot to plan a meal on.
+message MealDay {
+  // The day, as YYYY-MM-DD.
+  string date = 1;
+  // Breakfast, lunch or dinner. Required.
+  MealSlot slot = 2;
 }
 
 // One week of the plan.
@@ -489,4 +527,36 @@ message SetMealEntryEatersRequest {
 message SetMealEntryEatersResponse {
   // The meal, with its eaters and servings.
   MealEntry entry = 1;
+}
+
+message PlanMealAcrossDaysRequest {
+  // The recipe to plan, or empty when planning a freezer batch.
+  string recipe_id = 1;
+  // The freezer batch to plan, or empty when planning a recipe.
+  string freezer_batch_id = 2;
+  // The days and slots, in any order (1 to 14, each once; repeats are ignored).
+  repeated MealDay days = 3;
+  // For a recipe: cook once or each time. Unspecified follows the recipe's batchable flag.
+  // Ignored for a freezer batch.
+  BatchCooking cooking = 4;
+  // Servings typed by a parent for each day (1 to 100); 0 works each day out from who's eating.
+  int32 servings = 5;
+  // Extra portions to cook and freeze (0 to 100): on the cooking day when cooked once, else on
+  // the first day. Recipes only.
+  int32 extra_to_freeze = 6;
+  // Who's eating on each day (person ids, at most 20); empty means each day's default (everyone
+  // home who isn't on another planned meal in that slot, for the slot's first such meal).
+  repeated string eater_ids = 7;
+  // A note on each meal, at most 200 characters.
+  string note = 8;
+}
+
+message PlanMealAcrossDaysResponse {
+  // The meals planned, by date then slot.
+  repeated MealEntry entries = 1;
+  // How the recipe was cooked: COOK_ONCE or EACH_TIME; unspecified for a freezer batch.
+  BatchCooking cooking = 2;
+  // Cooked once: the servings the cooking day is bought for (every day's servings plus
+  // extra_to_freeze). 0 otherwise.
+  int32 cook_servings = 3;
 }
