@@ -4,7 +4,7 @@
 <div class="board-main">
     <div class="toolbar">
         <h1 class="t-h1">@Model.WeekTitle</h1>
-        <WeekNav BasePath="/plan" Start="Model.Start" Today="Model.Today" />
+        <WeekNav BasePath="/plan" Start="Model.Start" Today="Model.Today" Label="@(Model.WeekLabel ?? "Week of…")" />
         <Button Href="@Model.ShoppingUrl" Variant="ButtonVariant.Secondary" Icon="IconName.Cart"><span>Shopping list</span>@ToBuy</Button>
     </div>
 

@@ -19,6 +19,7 @@
   --surface: #1A1E30; --raised: #23283D; --border: #33395A; --card: #161A2A;
   --outline: #A78BFA; --outline-ink: #0F1220; --tint: rgba(167,139,250,0.1);
   --btn: #FFFFFF; --btn-ink: #0F1220;
+  --tab-on: rgba(167,139,250,0.16); --tab-on-ink: #FFFFFF; --tab-on-ring: #A78BFA; --tab-count: #A78BFA; --tab-count-ink: #0F1220;
   --rec: #FFC800; --left: #FF8A4C; --frz: #4DB8FF; --take: #A78BFA; --block-ink: #0F1220;
   --danger: #FF7A70; --danger-bg: #3A1A1F; --success: #4ADE80; --success-bg: #12301F; --warn-bg: #3A3214;
   --scrim: rgba(5,6,10,0.7); --shadow: 0 12px 28px rgba(0,0,0,0.6);
@@ -31,6 +32,7 @@
     --surface: #1A1E30; --raised: #23283D; --border: #33395A; --card: #161A2A;
     --outline: #A78BFA; --outline-ink: #0F1220; --tint: rgba(167,139,250,0.1);
     --btn: #FFFFFF; --btn-ink: #0F1220;
+    --tab-on: rgba(167,139,250,0.16); --tab-on-ink: #FFFFFF; --tab-on-ring: #A78BFA; --tab-count: #A78BFA; --tab-count-ink: #0F1220;
     --rec: #FFC800; --left: #FF8A4C; --frz: #4DB8FF; --take: #A78BFA; --block-ink: #0F1220;
     --danger: #FF7A70; --danger-bg: #3A1A1F; --success: #4ADE80; --success-bg: #12301F; --warn-bg: #3A3214;
     --scrim: rgba(5,6,10,0.7); --shadow: 0 12px 28px rgba(0,0,0,0.6);
@@ -442,7 +444,9 @@ dialog.panel-dialog[open]:not(:modal) { position: fixed; inset: auto 0 0 0; z-in
 .tabbar a { min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
   font-size: 11px; font-weight: 700; color: var(--muted); text-decoration: none; border-radius: var(--r-sm); }
 .tabbar a[aria-current="page"] { color: var(--ink); }
-.tabbar a[aria-current="page"] svg { background: var(--btn); color: var(--btn-ink); border-radius: var(--r-pill); padding: 3px 12px; box-sizing: content-box; }
+/* The active tab's icon sits in a pill: navy in light; in dark a violet tint with a violet ring, never a white fill. */
+.tabbar a[aria-current="page"] svg { background: var(--tab-on, var(--btn)); color: var(--tab-on-ink, var(--btn-ink)); border-radius: var(--r-pill); padding: 3px 12px;
+  box-sizing: content-box; box-shadow: inset 0 0 0 1.5px var(--tab-on-ring, transparent); }
 
 /* Desktop frame */
 .d-app { width: 1440px; min-height: 900px; display: flex; position: relative; overflow: hidden; }
@@ -471,7 +475,9 @@ html.mise body { background: var(--bg); color: var(--ink); }
 .link-btn { padding: 0; border: 0; background: none; font: inherit; font-weight: 700; color: var(--ink); text-decoration: underline; cursor: pointer; }
 .inline-form { display: inline; margin: 0; }
 .tabbar a { position: relative; }
-.tabbar .count { position: absolute; top: 2px; left: calc(50% + 10px); }
+/* The count rides the pill's top-right corner (the pill is 46px wide), ringed in the page colour so it never merges with it. */
+.tabbar .count { position: absolute; top: 0; left: calc(50% + 14px); min-width: 18px; padding: 0 5px; line-height: 18px; font-size: 11px;
+  background: var(--tab-count, var(--btn)); color: var(--tab-count-ink, var(--btn-ink)); box-shadow: 0 0 0 2px var(--bg); }
 .account { display: flex; align-items: center; gap: 12px; }
 .account__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .settings-grid { display: flex; flex-direction: column; gap: var(--s4); }
@@ -668,10 +674,18 @@ ul.list { list-style: none; margin: 0; padding: 0; }
 .week-head__title { display: flex; flex-direction: column; min-width: 0; }
 .week-head__nav { display: flex; align-items: center; gap: 6px; }
 .week-head { flex-wrap: wrap; }
-/* Plan ahead: Previous / This week / Next week / Week of… (plan, board and shopping). */
-.week-nav { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
-.week-nav > .btn[aria-current="date"] { background: var(--tint); color: var(--ink); }
-.week-nav__jump > summary { gap: 6px; }
+/* Plan ahead in one row: ‹ the week (opens "Week of…") › and, away from this week, a small "This week" chip
+   (plan, board and shopping). Only the chip may wrap. */
+.week-nav { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; min-width: 0; }
+.week-nav__row { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; min-width: 0; }
+.week-nav__trigger { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 8px; border-radius: var(--r-sm);
+  font-size: 14px; font-weight: 700; white-space: nowrap; }
+.week-nav__trigger:hover, .week-nav__jump[open] > .week-nav__trigger { background: var(--surface); }
+.week-nav__jump { flex: 0 1 auto; min-width: 0; }
+.week-nav__trigger { max-width: 100%; }
+.week-nav__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.week-nav__jump .menu { left: 50%; right: auto; transform: translateX(-50%); }
+.mise a.week-nav__this { text-decoration: none; }
 .week-nav__jump .menu a[aria-current="date"] { font-weight: 800; background: var(--surface); }
 .week-tiles .tile__body .t-small { font-size: 13px; }
 /* "Add another dinner" under a day's tile: small, to the right, still a full touch target. */

@@ -232,7 +232,8 @@ public class PlanComponentTests
         var other = await RenderAsync(Model(new Week { WeekStart = "2026-12-26" }));
         var h1 = Assert.Single(other.QuerySelectorAll(".only-phone h1"));
         Assert.Equal("26 December – 1 January", h1.TextContent.Trim());
-        Assert.Equal("Next week", other.QuerySelector(".week-head .t-small.muted")!.TextContent);
+        // The week nav's trigger says which week it is, beside the range in the h1.
+        Assert.Equal("Next week", other.QuerySelector(".week-head .week-nav__jump summary")!.TextContent.Trim());
         Assert.Equal("/plan/2026-12-19", other.QuerySelectorAll(".week-head a").Single(a => a.TextContent.Trim() == "This week").GetAttribute("href"));
         Assert.Equal("/plan/2027-01-02", other.QuerySelector(".week-head a[aria-label='Next week']")!.GetAttribute("href"));
         Assert.Equal("/plan/2026-12-19", other.QuerySelector(".week-head a[aria-label='Previous week']")!.GetAttribute("href"));
@@ -359,7 +360,9 @@ public class PlanComponentTests
         var board = root.QuerySelector(".only-desktop div.board[role=grid]")!;
         Assert.Equal("Meals for 19 – 25 December", board.GetAttribute("aria-label"));
         Assert.Equal("19 – 25 December", root.QuerySelector(".only-desktop .toolbar h1.t-h1")!.TextContent.Trim());
-        Assert.Equal("date", root.QuerySelectorAll(".only-desktop .toolbar a").Single(a => a.TextContent.Trim() == "This week").GetAttribute("aria-current"));
+        // On this week the week nav's trigger says so (no separate "This week" link).
+        Assert.Equal("This week", root.QuerySelector(".only-desktop .toolbar .week-nav__jump summary")!.TextContent.Trim());
+        Assert.DoesNotContain(root.QuerySelectorAll(".only-desktop .toolbar a"), a => a.TextContent.Trim() == "This week");
         Assert.Equal("/shopping/2026-12-19", root.QuerySelectorAll(".only-desktop .toolbar a").Single(a => a.TextContent.Contains("Shopping list")).GetAttribute("href"));
 
         var days = board.QuerySelectorAll(".board__day");

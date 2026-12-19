@@ -8,15 +8,14 @@
 
 @if (list is not null)
 {
-    <PageHeader Title="Shopping" Sub="@PlanView.WeekRange(start)">
+    @* The week is the week nav's trigger (‹ Sat 19 – Fri 25 December ›), as in m-shopping and d-shopping; the tab bar
+       and the sidebar already lead back to the plan. *@
+    <PageHeader Title="Shopping">
         <Actions>
-            <nav class="toolbar" aria-label="Weeks">
-                <WeekNav BasePath="/shopping" Start="start" Today="today" />
-                <Button Href="@($"/plan/{list.WeekStart}")" Variant="ButtonVariant.Secondary" Size="UiSize.Sm" Icon="IconName.Calendar">Back to the plan</Button>
-            </nav>
+            <WeekNav BasePath="/shopping" Start="start" Today="today" />
         </Actions>
     </PageHeader>
-    <Alert>Tick off what's already in the pantry. Quantities are scaled to each meal's servings.</Alert>
+    <Alert>Tick what we already have at home.</Alert>
     <ShoppingListView WeekStart="@list.WeekStart" Items="list.Items" Meals="list.Meals" People="people" Error="@Error" IsParent="PlanView.IsParent(HttpContext.User)"
                       ShoppedOn="@(list.ShoppedTime is { } t ? Weeks.LocalDate(t.ToDateTimeOffset(), Configuration) : null)" />
 }

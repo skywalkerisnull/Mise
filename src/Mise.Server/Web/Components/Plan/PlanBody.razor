@@ -23,10 +23,9 @@
                 else
                 {
                     <h1 class="t-h1">@Model.WeekTitle</h1>
-                    @if (Model.WeekLabel is { } label) { <span class="t-small muted">@label</span> }
                 }
             </div>
-            <WeekNav BasePath="/plan" Start="Model.Start" Today="Model.Today" />
+            <WeekNav BasePath="/plan" Start="Model.Start" Today="Model.Today" Label="@(Model.WeekLabel ?? "Week of…")" />
         </div>
 
         @if (Model.IsEmpty && !Model.ContainsToday && !Model.AnyoneOut)
