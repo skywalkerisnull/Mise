@@ -190,7 +190,7 @@ button.row, .check-row { border: 0; font: inherit; text-align: left; width: 100%
 .field__label { font-weight: 700; } .field__hint { font-size: 13px; color: var(--muted); }
 .field__error { font-size: 13px; font-weight: 700; color: var(--danger); }
 .input, .select, .textarea { width: 100%; min-height: 50px; border-radius: var(--r-md); border: 2px solid var(--border); background: var(--card);
-  color: var(--ink); padding: 0 14px; font: inherit; }
+  color: var(--ink); padding: 0 14px; font: inherit; font-size: 16px; /* under 16px, iOS zooms in on focus */ }
 .textarea { min-height: 120px; padding: 12px 14px; resize: vertical; }
 .input--invalid { border-color: var(--danger); }
 .input--sm { min-height: 40px; }

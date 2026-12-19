@@ -102,6 +102,15 @@ public partial class StylesheetTests
     };
 
     [Fact]
+    public void Text_inputs_are_at_least_16px_so_phones_do_not_zoom_on_focus()
+    {
+        // iOS Safari zooms into any focused input whose font is under 16px, and the page stays zoomed.
+        var rule = Css[Css.IndexOf(".input, .select, .textarea {", StringComparison.Ordinal)..];
+        rule = rule[..rule.IndexOf('}')];
+        Assert.Contains("font-size: 16px", rule, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Only_mise_css_remains()
     {
         var server = RepoPaths.Of("src/Mise.Server");
