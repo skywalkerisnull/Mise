@@ -224,11 +224,11 @@ Mise.slnx (+ /ui/ folder), Directory.Packages.props, CLAUDE.md
 **Interfaces:**
 - Consumes: Task 2's guard and sweep. The sweep picks up the new stories by itself.
 
-- [ ] **Step 1: Write the failing tests.** Remove the 13 names from `Pending`, which makes the guard fail. Add to `StoriesHostTests`:
+- [x] **Step 1: Write the failing tests.** Remove the 13 names from `Pending`, which makes the guard fail. Add to `StoriesHostTests`:
   - `Field_error_state_is_described`: in the TextField story "With error", in each pane, the input has `aria-invalid="true"` and an `aria-describedby` pointing at an element in the same pane whose text is "Give the recipe a name".
   - `Switch_on_and_off_states`: in the Switch story "On and off", each pane has one checked and one unchecked switch input.
-- [ ] **Step 2: Run them and see them fail.**
-- [ ] **Step 3: Write the 13 stories files.** States come from the components' parameters, with SCREENS-SPEC copy:
+- [x] **Step 2: Run them and see them fail.**
+- [x] **Step 3: Write the 13 stories files.** States come from the components' parameters, with SCREENS-SPEC copy:
   - TextField: "Default" ("Recipe name", "Spaghetti bolognese"), "With hint", "With error", "With unit" ("Weight", "2.6", "kg"), "Multiline", "Small", "Hidden label".
   - SelectField: "Default" (roast guides "Beef, rolled rib eye" and others), "With error".
   - Switch: "On and off" ("Mark as cooked"), "With value".
@@ -242,9 +242,41 @@ Mise.slnx (+ /ui/ folder), Directory.Packages.props, CLAUDE.md
   - ListRow: "With chevron", "Selected", "Done", "Dense", "With lead and trail" (a Magnet lead and a Chip trail).
   - Table: "People" (Mum, Dad, Ella, Sam with portion and notes), "With caption shown".
   - PageHeader: "Title only" ("Recipes"), "With back link" ("Back to recipes"), "With actions", "With sub-line".
-- [ ] **Step 4: Run the tests until they pass**, then run `dotnet build Mise.slnx`.
-- [ ] **Step 5: Run the tiers.** `scripts/test.sh unit` and `scripts/test.sh e2e`. Record the VERDICTs in "Notes (Task 3, as built)".
-- [ ] **Step 6: Commit.** Message: "Stories: form, list and navigation controls".
+- [x] **Step 4: Run the tests until they pass**, then run `dotnet build Mise.slnx`.
+- [x] **Step 5: Run the tiers.** `scripts/test.sh unit` and `scripts/test.sh e2e`. Record the VERDICTs in "Notes (Task 3, as built)".
+- [x] **Step 6: Commit.** Message: "Stories: form, list and navigation controls".
+
+**Notes (Task 3, as built)**
+
+- Commit `c3eddb4` (code and tests). The plan ticks and these notes follow in a second commit.
+- Plan correction: the Switch stories put a visible label beside each switch (`aria-labelledby`, as `CookFinish`
+  does). A switch alone has no text and no `svg`, so the sweep read its panes as empty. "On and off" uses the
+  checkbox form (`FieldName`), which is what `Switch_on_and_off_states` reads. A third story, "As a submit button",
+  shows the default button form ("Kids love only", from `d-recipes`).
+- Plan correction: PageHeader's "With sub-line" is "With subtitle". `StoryCatalogue.Slug` drops the hyphen
+  (`with-subline`) and BlazingStory keeps it, so the story never opened. Renaming it was simpler than changing the
+  slug rule that every other story relies on. Later story names should avoid hyphens, or the slug rule should be fixed.
+- Plan correction: Segmented's "Slot with icons" is "Theme with icons" (Auto, Light with Sun, Dark with Moon). That is
+  the only segmented control with icons in the renders (`d-settings`) and the app (`ThemeSwitch`). No slot picker
+  uses icons.
+- PersonToggle "Home and out" follows the app's `WhosHome`, where pressed means home: Mum, Dad and Sam are pressed
+  with "Home", and Ella is not pressed, with the app's sub-line "Out, at Nan's" (`HomeText.ToggleSub`) and the
+  render's label "Ella, out for dinner at Nan's. Mark home".
+- Copy: roast guides come from the seeded names ("Beef, rolled rib eye" and others). The people table comes from
+  `d-people`, with `PeopleText.Summary`'s foot ("All four of us is 3¼ portions, so recipes cook for 4."). Freezer,
+  pantry and shopping rows use the SCREENS-SPEC samples.
+- In the interactive host Blazor sets `checked` as a DOM property, not an attribute, so the switch test reads
+  `input.checked` rather than `[checked]`.
+- TDD: the guard failed first on the 13 missing files. Both new host tests timed out with no story. A filtered
+  `dotnet test` of the Stories e2e tests (101) then came back clean. That was for diagnosis, not a verdict.
+- `dotnet build Mise.slnx`: 0 warnings, 0 errors. No proto change, so `buf lint` was not affected.
+- Tiers (VERDICT blocks from Meridian):
+  - unit: launch `2070948916226667463`, execution `213faf6d-ea02-4589-acaf-202cff9f55ed`,
+    `meridian.git.sut-sha: c3eddb4c78129ad3cffd446983194f9df66ad71a44fe356ebf25e4db62f5b1ad`, declared 682
+    selected, results: none, **RESULT: NO VERDICT** (no `mise` Meridian project for this key).
+  - e2e: launch `3977728019603696948`, execution `becf4a4d-d762-4fda-b8b8-1562f9419d4c`,
+    `meridian.git.sut-sha: c3eddb4c78129ad3cffd446983194f9df66ad71a44fe356ebf25e4db62f5b1ad`, declared 323
+    selected, results: none, **RESULT: NO VERDICT**.
 
 ### Task 4: Overlay and menu stories; every Ui component storied
 
