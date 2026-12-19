@@ -87,4 +87,60 @@ public sealed class ScreenStoriesTests(StoriesFixture stories)
         for (var i = 0; i < 2; i++)
             await Assertions.Expect(panes.Nth(i)).ToContainTextAsync("Beef, rolled rib eye");
     }
+
+    [Fact]
+    public async Task Start_sheet_scales_the_bolognese()
+    {
+        // m-start-cooking: Mum cooks for 5 plus 4 to freeze. Mise scales the whole recipe (the render splits sauce and
+        // spaghetti; the app's preview says "Ingredients scaled").
+        var frame = await stories.OpenStoryAsync("Screens/StartCooking", "Phone bolognese", phone: true);
+
+        var panes = frame.Locator(".story-theme");
+        await Assertions.Expect(panes).ToHaveCountAsync(2);
+        for (var i = 0; i < 2; i++)
+        {
+            var panel = panes.Nth(i).Locator("#start-panel");
+            await Assertions.Expect(panel.Locator("h2").First).ToHaveTextAsync("Start cooking");
+            var preview = panel.Locator("#prep-preview .alert");
+            await Assertions.Expect(preview.Locator("b")).ToHaveTextAsync("Ingredients scaled ×2.25");
+            await Assertions.Expect(preview).ToContainTextAsync("(5 + 4 to freeze)");
+        }
+    }
+
+    [Fact]
+    public async Task Roast_timeline_works_back_from_six_thirty()
+    {
+        var frame = await stories.OpenStoryAsync("Screens/RoastTimeline", "Phone rib eye", phone: true);
+
+        var panes = frame.Locator(".story-theme");
+        await Assertions.Expect(panes).ToHaveCountAsync(2);
+        for (var i = 0; i < 2; i++)
+            foreach (var time in new[] { "3:53 pm", "4:53 pm", "6:10 pm", "6:30 pm" })
+                await Assertions.Expect(panes.Nth(i).Locator("ol.cook-timeline")).ToContainTextAsync(time);
+    }
+
+    [Fact]
+    public async Task Cook_step_matches_m_cook_step()
+    {
+        var frame = await stories.OpenStoryAsync("Screens/CookMode", "Phone step", phone: true);
+
+        var panes = frame.Locator(".story-theme");
+        await Assertions.Expect(panes).ToHaveCountAsync(2);
+        for (var i = 0; i < 2; i++)
+        {
+            await Assertions.Expect(panes.Nth(i).Locator("#cook-live")).ToContainTextAsync("Step 4 of 9");
+            await Assertions.Expect(panes.Nth(i).Locator("#cook-live")).ToContainTextAsync("Dad is on this");
+        }
+    }
+
+    [Fact]
+    public async Task Timer_done_offers_stop_alarm()
+    {
+        var frame = await stories.OpenStoryAsync("Screens/CookMode", "Phone timer done", phone: true);
+
+        var panes = frame.Locator(".story-theme");
+        await Assertions.Expect(panes).ToHaveCountAsync(2);
+        for (var i = 0; i < 2; i++)
+            await Assertions.Expect(panes.Nth(i).GetByRole(AriaRole.Button, new() { Name = "Stop alarm" })).ToHaveCountAsync(1);
+    }
 }

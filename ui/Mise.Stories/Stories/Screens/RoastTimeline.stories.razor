@@ -1,0 +1,17 @@
+@attribute [Stories("Screens/RoastTimeline")]
+@using Mise.Server.Web.Components.Cooking
+@using Mise.UnitTests.Web
+
+@* The roast timeline (m-roast-timeline): the 2.6 kg rolled rib eye, medium rare, worked back from a 6:30 pm serve, at
+   2 pm on Sunday 20 December. *@
+<Stories TComponent="CookTimelineView" Layout="typeof(ThemeStack)">
+
+    <Story Name="Phone rib eye">
+        <Template>
+            <CookTimelineView Recipe="@CookSamples.RibEye()" Profile="@CookSamples.RibEyeProfile()" Plan="@CookSamples.RibEyePlan()"
+                              BackHref="/recipes/r2/prep" BackLabel="Back to the recipe" Now="@CookSamples.At(14, 0)" Zone="@CookSamples.Zone"
+                              @attributes="context.Args" />
+        </Template>
+    </Story>
+
+</Stories>

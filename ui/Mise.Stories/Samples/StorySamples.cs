@@ -1,3 +1,4 @@
+using Mise.Contracts.Cooking.V1;
 using Mise.Contracts.Household.V1;
 using Mise.Contracts.Plans.V1;
 using Mise.Server.Web;
@@ -67,4 +68,30 @@ internal static class StorySamples
         people[3].Dislikes.Add("mushrooms");
         return people;
     }
+
+    /// <summary>
+    /// The start sheet at 2 pm on Sunday with Mum signed in: the bolognese for 5 plus 4 to freeze (m-start-cooking), or
+    /// the 2.6 kg rolled rib eye, medium rare, for 6:30 pm (m-start-roast, d-start-cooking).
+    /// </summary>
+    public static StartCookingModel StartCooking(bool roast)
+    {
+        var people = People();
+        foreach (var person in people) person.IsMe = person.Name == "Mum";
+        var recipe = roast ? CookSamples.RibEye() : CookSamples.Bolognese();
+        var profile = roast ? CookSamples.RibEyeProfile() : null;
+        var query = roast ? new StartCookingQuery { Kg = "2.6" } : new StartCookingQuery { Servings = "5", Extra = "4" };
+        var now = CookSamples.At(14, 0);
+        var choices = StartCookingModel.Resolve(query, recipe, profile, people, now, CookSamples.Zone);
+        var plan = choices.Request is not { } request ? null
+            : roast ? CookSamples.RibEyePlan(request.WeightGrams, request.Doneness)
+            : CookSamples.BolognesePlan(request.Servings + request.Extra);
+        return new StartCookingModel(recipe, profile, people, choices, plan, choices.Errors, now, CookSamples.Zone);
+    }
+
+    /// <summary>
+    /// Cook mode at 5:30 pm on Sunday (flow-cook-together), as Mum, a parent, sees it. A finished session is dinner.
+    /// </summary>
+    public static CookSessionModel CookMode(CookSession session, CookView view, int? step = null) =>
+        CookSessionModel.Create(session, CookSamples.FlowPeople(), view, step, CookSamples.FlowNow, CookSamples.Zone)
+            with { IsParent = true, Slot = MealSlot.Dinner };
 }

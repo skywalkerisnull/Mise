@@ -25,7 +25,7 @@ public partial class StoriesCatalogueTests
 
     /// <summary>Key screens not storied yet. Tasks 6 and 7 of the phase 6 plan shrink it, and Task 7 deletes it.</summary>
     private static readonly string[] PendingScreens =
-        ["StartCooking", "RoastTimeline", "CookMode", "Shopping", "Pantry", "Freezer", "People", "Method"];
+        ["Shopping", "Pantry", "Freezer", "People", "Method"];
 
     [Fact]
     public void Every_ui_component_has_a_stories_file()

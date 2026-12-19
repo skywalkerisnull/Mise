@@ -1,0 +1,46 @@
+@attribute [Stories("Screens/CookMode")]
+@using Mise.Server.Web.Components.Cooking.Session
+@using Mise.Stories.Samples
+@using Mise.UnitTests.Web
+
+@* Cook mode (m-cook-step, m-cook-all, m-cook-timer-done, m-cook-finished, d-cook): flow-cook-together's bolognese at
+   5:30 pm on Sunday 20 December, as Mum sees it. *@
+<Stories TComponent="CookLive" Layout="typeof(ThemeStack)">
+
+    <Story Name="Phone step">
+        <Template>
+            <CookLive Model="@StorySamples.CookMode(CookSamples.FlowSession(), CookView.Step, 4)" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+    <Story Name="Phone all steps">
+        <Template>
+            <CookLive Model="@StorySamples.CookMode(CookSamples.FlowSession(), CookView.Steps, 4)" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+    <Story Name="Phone ingredients">
+        <Template>
+            <CookLive Model="@StorySamples.CookMode(CookSamples.FlowSession(), CookView.Ingredients, 4)" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+    <Story Name="Phone timer done">
+        <Template>
+            <CookLive Model="@StorySamples.CookMode(CookSamples.AlarmSession(), CookView.Step, 6)" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+    <Story Name="Phone finished">
+        <Template>
+            <CookLive Model="@StorySamples.CookMode(CookSamples.AllDoneSession(), CookView.Finish)" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+    <Story Name="Desktop cook mode">
+        <Template>
+            <CookLive Model="@StorySamples.CookMode(CookSamples.FlowSession(), CookView.Step, 4)" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+</Stories>

@@ -1,0 +1,33 @@
+@attribute [Stories("Screens/StartCooking")]
+@using Mise.Server.Web.Components.Cooking
+@using Mise.Stories.Samples
+
+@* "Start cooking" (m-start-cooking, m-start-roast, d-start-cooking): a sheet on phone and a wide drawer on desktop,
+   open as /recipes/{id}/prep renders it, at 2 pm on Sunday 20 December with Mum signed in. *@
+<Stories TComponent="StartCookingPanel" Layout="typeof(ThemeStack)">
+
+    <Story Name="Phone bolognese">
+        <Template>
+            <div class="story-stage">
+                <StartCookingPanel Model="@StorySamples.StartCooking(roast: false)" Open="true" @attributes="context.Args" />
+            </div>
+        </Template>
+    </Story>
+
+    <Story Name="Phone rib eye roast">
+        <Template>
+            <div class="story-stage">
+                <StartCookingPanel Model="@StorySamples.StartCooking(roast: true)" Open="true" @attributes="context.Args" />
+            </div>
+        </Template>
+    </Story>
+
+    <Story Name="Desktop rib eye roast">
+        <Template>
+            <div class="story-stage">
+                <StartCookingPanel Model="@StorySamples.StartCooking(roast: true)" Open="true" @attributes="context.Args" />
+            </div>
+        </Template>
+    </Story>
+
+</Stories>
