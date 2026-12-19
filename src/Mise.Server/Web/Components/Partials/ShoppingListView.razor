@@ -3,6 +3,7 @@
     {
         <Alert Tone="AlertTone.Error">@Error</Alert>
     }
+    @CheckSection
     <div class="shopping-layout">
     @if (Meals.Count > 0)
     {
@@ -20,8 +21,10 @@
     }
     else
     {
-        var toBuy = Items.Where(i => !i.Checked).ToList();
-        var have = Items.Where(i => i.Checked).ToList();
+        // Unanswered items worth checking at home are only in "Check you have these" until someone answers.
+        var listed = Items.Where(i => !ShoppingCheckText.Asks(i)).ToList();
+        var toBuy = listed.Where(i => !i.Checked).ToList();
+        var have = listed.Where(i => i.Checked).ToList();
         <section>
             <h2 class="section-title">To buy <span class="t-num">(@toBuy.Count)</span></h2>
             <ul class="shopping-items list list--divided">
@@ -165,6 +168,81 @@
                 }
             }
         </li>
+    };
+
+    /// <summary>
+    /// "Check you have these": items on the pantry list, usual staples and out-of-season garden produce, each with where it
+    /// is, its quantity and two answers, "Have it" (a stored tick) and "Need to buy" (a stored untick, so it's on the list to
+    /// buy). A staple we have offers "Remember it's in the pantry". Once all are answered it folds to "All checked ✓" with
+    /// Edit (a details, so it opens without JS).
+    /// </summary>
+    private RenderFragment CheckSection => __builder =>
+    {
+        var checks = Items.Where(i => i.Check != ShoppingItemCheck.Unspecified).ToList();
+        if (checks.Count == 0) return;
+        var open = checks.Count(i => !i.Answered);
+        if (open > 0)
+        {
+            <section id="shopping-check" class="shopping-check" aria-labelledby="shopping-check-title">
+                <div class="shopping-check__head">
+                    <h2 class="section-title" id="shopping-check-title">Check you have these</h2>
+                    <span class="chip chip--warn shopping-check__count t-num">@open to check</span>
+                </div>
+                @CheckList(checks)
+            </section>
+        }
+        else
+        {
+            <details id="shopping-check" class="shopping-check shopping-check--done">
+                <summary class="shopping-check__head">
+                    <span class="section-title shopping-check__done">All checked ✓</span>
+                    <span class="shopping-check__edit">Edit</span>
+                </summary>
+                @CheckList(checks)
+            </details>
+        }
+    };
+
+    private RenderFragment CheckList(IReadOnlyList<ShoppingItem> checks) => __builder =>
+    {
+        <ul class="list list--divided shopping-check__list">
+            @foreach (var item in checks)
+            {
+                var have = item.Answered && item.Checked;
+                var need = item.Answered && !item.Checked;
+                <li class="@(item.Answered ? "shopping-check__item shopping-check__item--answered" : "shopping-check__item")" data-check-key="@item.Key">
+                    <div class="shopping-check__what">
+                        <span class="row__title">@item.Name</span>
+                        <span class="row__sub shopping-check__where">@ShoppingCheckText.Where(item)</span>
+                    </div>
+                    <span class="item-amount t-num">@PlanView.FormatAmounts(item)</span>
+                    <div class="shopping-check__answers" role="group" aria-label="@($"Do we have {item.Name}?")">
+                        @Answer(item, true, "Have it", have)
+                        @Answer(item, false, "Need to buy", need)
+                    </div>
+                    @if (have && item.Check == ShoppingItemCheck.Staple)
+                    {
+                        <form method="post" action="/shopping/@WeekStart/remember" hx-post="/shopping/@WeekStart/remember" hx-target="#shopping-list" hx-swap="outerHTML"
+                              class="shopping-check__remember">
+                            <AntiforgeryToken />
+                            <input type="hidden" name="key" value="@item.Key" />
+                            <button type="submit" class="link-button">Remember it's in the pantry</button>
+                        </form>
+                    }
+                </li>
+            }
+        </ul>
+    };
+
+    private RenderFragment Answer(ShoppingItem item, bool isChecked, string label, bool pressed) => __builder =>
+    {
+        <form method="post" action="/shopping/@WeekStart/check" hx-post="/shopping/@WeekStart/check" hx-target="#shopping-list" hx-swap="outerHTML">
+            <AntiforgeryToken />
+            <input type="hidden" name="key" value="@item.Key" />
+            <input type="hidden" name="checked" value="@(isChecked ? "true" : "false")" />
+            <button type="submit" class="@(pressed ? "answer answer--on" : "answer")" aria-pressed="@(pressed ? "true" : "false")"
+                    aria-label="@($"{label}: {item.Name}")">@label</button>
+        </form>
     };
 
     private static string Sources(ShoppingItem item) =>

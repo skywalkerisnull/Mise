@@ -458,6 +458,18 @@ internal static class WebEndpoints
             return await ShoppingListAsync(http, api, weekStart, ct);
         });
 
+        // "Remember it's in the pantry": a staple we have goes on the pantry list (any member may), so next time it's on hand.
+        app.MapPost("/shopping/{week}/remember", async Task<IResult> (string week, [FromForm] CheckForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
+        {
+            if (!Weeks.TryParse(week, out var date)) return Results.NotFound();
+            var weekStart = Weeks.ToText(Weeks.StartOf(date));
+            var item = (await api.GetShoppingListAsync(weekStart, ct)).Items.FirstOrDefault(i => i.Key == form.Key);
+            var error = item is null ? "That isn't on this week's list any more."
+                : await TryAsync(() => api.CreatePantryItemAsync(new PantryItem { Name = item.Name, Location = PantryLocation.Pantry }, ct));
+            if (!IsHtmx(http)) return Results.Redirect($"/shopping/{weekStart}" + ErrorQuery(error));
+            return await ShoppingListAsync(http, api, weekStart, ct, error);
+        });
+
         // "Done shopping" (shopped=true) and "Not done yet" (false): parents mark the week's list as bought.
         app.MapPost("/shopping/{week}/shopped", async Task<IResult> (string week, [FromForm] ShoppedForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
         {

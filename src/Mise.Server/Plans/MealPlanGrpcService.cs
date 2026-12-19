@@ -448,9 +448,12 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
         var ticks = await db.ShoppingChecks.AsNoTracking()
             .Where(c => c.WeekStart == start)
             .ToDictionaryAsync(c => c.ItemKey, c => c.Checked, StringComparer.Ordinal, ct);
-        var onHand = (await Pantry.PantryGrpcService.OnHand(db).OrderBy(p => p.Location).ToListAsync(ct))
-            .Select(p => (Words: Pantry.IngredientMatch.Words(p.Name), Where: Pantry.PantryGrpcService.LocationName(p.Location)))
-            .ToList();
+        var pantry = await db.PantryItems.AsNoTracking().OrderBy(p => p.Location).ToListAsync(ct);
+        var garden = (short)Contracts.Pantry.V1.PantryLocation.Garden;
+        var checks = new Pantry.ShoppingChecks(
+            pantry.Where(p => p.Location != garden || p.InSeason).Select(p => (p.Name, Pantry.PantryGrpcService.LocationName(p.Location))),
+            pantry.Where(p => p.Location == garden && !p.InSeason).Select(p => p.Name),
+            Pantry.PantryStaples.Default);
 
         // A meal nobody is home for buys nothing.
         var items = ShoppingListBuilder.Build(planned.Where(m => servingsToBuy[m.Id] > 0).Select(m =>
@@ -475,9 +478,9 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
 
         foreach (var item in items)
         {
-            var itemWords = Pantry.IngredientMatch.Words(item.Name);
-            item.OnHand = onHand.FirstOrDefault(h => Pantry.IngredientMatch.Matches(h.Words, itemWords)).Where ?? "";
-            item.Checked = ticks.TryGetValue(item.Key, out var ticked) ? ticked : item.OnHand.Length > 0;
+            (item.Check, item.OnHand) = checks.Classify(item.Name);
+            item.Answered = ticks.TryGetValue(item.Key, out var ticked);
+            item.Checked = item.Answered ? ticked : item.Check == ShoppingItemCheck.OnHand;
             list.Items.Add(item);
         }
 

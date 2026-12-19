@@ -758,6 +758,37 @@ ul.list { list-style: none; margin: 0; padding: 0; }
   .shopping-meal__freezer-label { white-space: normal; }
   .shopping-meal__adjust summary { min-height: 32px; }
 }
+/* "Check you have these": a card at the top of the list. Each item: what and where, its amount, and two answers
+   ("Have it" / "Need to buy") on their own line on a phone, beside it on a desktop. */
+.shopping-check { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s3) var(--s4); border: 1.5px solid var(--border); border-radius: var(--r-md); background: var(--card); }
+.shopping-check__head { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); flex-wrap: wrap; }
+.shopping-check__head .section-title { margin: 0; }
+details.shopping-check > summary { list-style: none; cursor: pointer; min-height: 44px; }
+details.shopping-check > summary::-webkit-details-marker { display: none; }
+.shopping-check__done { color: var(--success); }
+.shopping-check__edit { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+details.shopping-check[open] .shopping-check__edit { display: none; }
+.shopping-check__list { list-style: none; margin: 0; padding: 0; }
+.shopping-check__item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--s3); row-gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.shopping-check__item:last-child { border-bottom: 0; }
+.shopping-check__what { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.shopping-check__where { color: var(--muted); }
+.shopping-check__answers { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
+.shopping-check__answers form { margin: 0; display: flex; }
+.answer { flex: 1; min-height: 44px; padding: 0 var(--s3); border: 1.5px solid var(--border); border-radius: var(--r-pill); background: transparent; color: var(--ink);
+  font: inherit; font-size: 14px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.answer:hover { border-color: var(--ink); }
+.answer--on { background: var(--btn); border-color: var(--btn); color: var(--btn-ink); }
+.shopping-check__item--answered .row__title { color: var(--muted); }
+.shopping-check__remember { grid-column: 1 / -1; margin: 0; }
+.link-button { min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-decoration: underline;
+  text-underline-offset: 3px; cursor: pointer; }
+@media (min-width: 64rem) {
+  .shopping-check__item { grid-template-columns: minmax(0, 1fr) auto 17rem; }
+  .shopping-check__answers { grid-column: auto; }
+  .answer, .link-button { min-height: 36px; }
+  .shopping-check__remember { grid-column: 1 / -1; }
+}
 .page-header__title { flex-basis: 12rem; }
 .item-amount { flex: none; font-weight: 700; }
 .chip.check-label:has(input:checked) { background: var(--tint); }

@@ -1,0 +1,26 @@
+{
+  "//": "What a kitchen usually has without it being on the pantry list. The shopping list asks about these ('Usually in the pantry') instead of just adding them. Each entry matches whole words anywhere in an ingredient, plurals folded (IngredientMatch); notStaples are look-alikes that are bought (they win).",
+  "staples": [
+    "salt", "pepper", "peppercorn",
+    "oil", "olive oil", "vegetable oil", "canola oil", "sunflower oil", "sesame oil", "cooking spray",
+    "flour", "cornflour", "baking powder", "bicarbonate of soda", "baking soda",
+    "sugar", "honey",
+    "butter",
+    "garlic",
+    "soy sauce", "fish sauce", "worcestershire sauce", "vinegar",
+    "stock", "stock cube", "bouillon",
+    "spice", "mixed spice", "cumin", "paprika", "turmeric", "cinnamon", "nutmeg", "ground coriander", "coriander seed",
+    "chilli powder", "chilli flakes", "curry powder", "garam masala", "cayenne", "allspice", "five spice", "bay leaf",
+    "dried herb", "mixed herbs", "dried oregano", "dried thyme", "dried basil", "dried rosemary", "dried parsley", "italian herbs",
+    "rice",
+    "pasta", "spaghetti", "penne", "fusilli", "macaroni", "linguine", "fettuccine", "rigatoni", "spirals"
+  ],
+  "notStaples": [
+    "red pepper", "green pepper", "yellow pepper", "bell pepper", "sweet pepper", "chilli pepper",
+    "peanut butter", "butter bean", "butter lettuce", "butternut",
+    "rice noodle", "rice paper", "rice vinegar", "rice wine",
+    "pasta sauce", "pasta bake",
+    "garlic bread",
+    "icing sugar", "sugar snap"
+  ]
+}

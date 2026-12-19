@@ -377,6 +377,25 @@ message ShoppingItem {
   string on_hand = 7;
   // The planned meals (entry ids) whose recipes use it, in the list's meal order.
   repeated string entry_ids = 8;
+  // Whether someone ticked or unticked it by hand this week, so checked is their answer rather
+  // than the pantry's guess. Output only.
+  bool answered = 9;
+  // Why the list asks "do we have this?" before it's bought: it's on hand (on_hand says
+  // where; it starts ticked), it's a usual pantry staple, or it grows in the garden but is out of
+  // season (both start unticked). Unspecified when it simply needs buying. Output only.
+  ShoppingItemCheck check = 10;
+}
+
+// Why a shopping item is worth checking at home before it's bought.
+enum ShoppingItemCheck {
+  // Nothing to check: it needs buying.
+  SHOPPING_ITEM_CHECK_UNSPECIFIED = 0;
+  // On the pantry list: in the pantry or fridge, or in the garden and in season.
+  SHOPPING_ITEM_CHECK_ON_HAND = 1;
+  // Not on the pantry list, but usually in a pantry (salt, olive oil, rice...).
+  SHOPPING_ITEM_CHECK_STAPLE = 2;
+  // On the pantry list as garden produce that's out of season.
+  SHOPPING_ITEM_CHECK_GARDEN_OUT_OF_SEASON = 3;
 }
 
 // A quantity in a unit. An empty unit is a plain count.

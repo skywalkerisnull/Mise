@@ -30,8 +30,8 @@ public class PlanJourneyTests(E2eFixture fixture)
     {
         var page = await fixture.SignInAsync("ashley", width: 390, height: 844);
         var id = Guid.NewGuid().ToString("N")[..6];
-        var pie = await CreateRecipeAsync(page, $"Pie {id}", $"200g butter-{id}\n2 onions-{id}");
-        var tart = await CreateRecipeAsync(page, $"Tart {id}", $"100 g butter-{id}");
+        var pie = await CreateRecipeAsync(page, $"Pie {id}", $"200g cream-{id}\n2 onions-{id}");
+        var tart = await CreateRecipeAsync(page, $"Tart {id}", $"100 g cream-{id}");
         var week = FreshWeek();
         var sunday = Plus(week, 1);
 
@@ -47,16 +47,16 @@ public class PlanJourneyTests(E2eFixture fixture)
         await Expect(PlanUi.Tile(page, sunday)).ToContainTextAsync(tart);
 
         await page.GotoAsync($"{fixture.BaseUrl}/shopping/{week}");
-        var butter = page.Locator(".shopping-item", new() { HasText = $"butter-{id}" });
-        await Expect(butter.Locator(".item-amount")).ToHaveTextAsync("500 g"); // 200 g × 2 + 100 g
-        await Expect(butter.Locator(".item-sources")).ToContainTextAsync(pie);
-        await Expect(butter.Locator(".item-sources")).ToContainTextAsync(tart);
+        var cream = page.Locator(".shopping-item", new() { HasText = $"cream-{id}" });
+        await Expect(cream.Locator(".item-amount")).ToHaveTextAsync("500 g"); // 200 g × 2 + 100 g
+        await Expect(cream.Locator(".item-sources")).ToContainTextAsync(pie);
+        await Expect(cream.Locator(".item-sources")).ToContainTextAsync(tart);
 
         // Tick it off as already in the pantry: it moves to "Already have" in place.
-        await butter.GetByRole(AriaRole.Checkbox).ClickAsync();
-        await Expect(page.Locator(".shopping-items.have .shopping-item", new() { HasText = $"butter-{id}" })).ToHaveCountAsync(1);
+        await cream.GetByRole(AriaRole.Checkbox).ClickAsync();
+        await Expect(page.Locator(".shopping-items.have .shopping-item", new() { HasText = $"cream-{id}" })).ToHaveCountAsync(1);
         await page.ReloadAsync();
-        await Expect(page.Locator(".shopping-items.have .shopping-item", new() { HasText = $"butter-{id}" })).ToHaveCountAsync(1);
+        await Expect(page.Locator(".shopping-items.have .shopping-item", new() { HasText = $"cream-{id}" })).ToHaveCountAsync(1);
     }
 
     [Fact]

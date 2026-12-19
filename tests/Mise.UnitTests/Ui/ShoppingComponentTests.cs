@@ -108,4 +108,120 @@ public class ShoppingComponentTests
         Assert.Equal("Feeds 2 · Mum and Dad", row.QuerySelector(".shopping-meal__feeds")!.TextContent.Trim());
         Assert.Equal("+2 portions", row.QuerySelector("[data-freezer-value]")!.TextContent.Trim());
     }
+    // ---- Check you have these ----
+
+    private static ShoppingItem CheckItem(string name, ShoppingItemCheck check, string onHand = "", bool answered = false, bool? isChecked = null)
+    {
+        var item = new ShoppingItem
+        {
+            Key = name, Name = name, Check = check, OnHand = onHand, Answered = answered,
+            Checked = isChecked ?? check == ShoppingItemCheck.OnHand,
+        };
+        item.Amounts.Add(new Amount { Quantity = 2, Unit = "tbsp" });
+        item.RecipeTitles.Add("Spaghetti bolognese");
+        item.EntryIds.Add("bolognese");
+        return item;
+    }
+
+    private static Task<IElement> RenderItemsAsync(params ShoppingItem[] items)
+    {
+        var (meals, mince) = Sample();
+        return UiRenderer.RenderAsync<ShoppingListView>(new Dictionary<string, object?>
+        {
+            ["WeekStart"] = WeekStart,
+            ["Items"] = (IReadOnlyList<ShoppingItem>)[.. mince, .. items],
+            ["Meals"] = meals,
+            ["People"] = (IReadOnlyList<Person>)PeopleTextTests.Household(),
+            ["IsParent"] = false,
+        });
+    }
+
+    [Fact]
+    public async Task Items_worth_checking_at_home_come_first_with_where_they_are()
+    {
+        var root = await RenderItemsAsync(
+            CheckItem("olive oil", ShoppingItemCheck.OnHand, "Pantry"),
+            CheckItem("basil", ShoppingItemCheck.OnHand, "Garden"),
+            CheckItem("parmesan", ShoppingItemCheck.OnHand, "Fridge"),
+            CheckItem("salt", ShoppingItemCheck.Staple),
+            CheckItem("zucchini", ShoppingItemCheck.GardenOutOfSeason));
+
+        var section = root.QuerySelector("#shopping-check")!;
+        // First in the list, above this week's meals and what to buy.
+        Assert.Same(root.QuerySelector(".shopping-layout"), section.NextElementSibling);
+        Assert.Equal("Check you have these", section.QuerySelector("h2")!.TextContent.Trim());
+        Assert.Equal("5 to check", section.QuerySelector(".shopping-check__count")!.TextContent.Trim());
+        string Where(string key) => section.QuerySelector($"[data-check-key='{key}'] .shopping-check__where")!.TextContent.Trim();
+        Assert.Equal("Pantry", Where("olive oil"));
+        Assert.Equal("Garden · in season", Where("basil"));
+        Assert.Equal("Fridge", Where("parmesan"));
+        Assert.Equal("Usually in the pantry", Where("salt"));
+        Assert.Equal("In the garden? (out of season)", Where("zucchini"));
+        Assert.Equal("2 tbsp", section.QuerySelector("[data-check-key='salt'] .item-amount")!.TextContent.Trim());
+
+        // Two answers, each a form that posts without JS and swaps the list with htmx.
+        var forms = section.QuerySelectorAll("[data-check-key='salt'] form");
+        Assert.Equal(["Have it", "Need to buy"], forms.Select(f => f.QuerySelector("button")!.TextContent.Trim()));
+        Assert.Equal(["true", "false"], forms.Select(f => f.QuerySelector("input[name=checked]")!.GetAttribute("value")));
+        Assert.All(forms, f =>
+        {
+            Assert.Equal("/shopping/2026-12-19/check", f.GetAttribute("action"));
+            Assert.Equal("#shopping-list", f.GetAttribute("hx-target"));
+            Assert.Equal("salt", f.QuerySelector("input[name=key]")!.GetAttribute("value"));
+        });
+        Assert.All(section.QuerySelectorAll("button[aria-pressed]"), b => Assert.Equal("false", b.GetAttribute("aria-pressed")));
+
+        // Unanswered, they're in neither list below: only the mince is to buy.
+        var lists = root.QuerySelectorAll(".shopping-main .shopping-items .shopping-item");
+        Assert.Equal(["beef mince"], lists.Select(l => l.QuerySelector(".row__title")!.TextContent.Trim()));
+    }
+
+    [Fact]
+    public async Task An_answer_shows_and_moves_the_item_to_its_list()
+    {
+        var root = await RenderItemsAsync(
+            CheckItem("passata", ShoppingItemCheck.OnHand, "Pantry", answered: true, isChecked: false),
+            CheckItem("salt", ShoppingItemCheck.Staple, answered: true, isChecked: true),
+            CheckItem("rice", ShoppingItemCheck.Staple));
+
+        var section = root.QuerySelector("#shopping-check")!;
+        Assert.Equal("1 to check", section.QuerySelector(".shopping-check__count")!.TextContent.Trim());
+        Assert.Equal("true", section.QuerySelector("[data-check-key='passata'] form:last-of-type button")!.GetAttribute("aria-pressed"));
+        Assert.Equal("true", section.QuerySelector("[data-check-key='salt'] form:first-of-type button")!.GetAttribute("aria-pressed"));
+
+        // A staple we have: offer to remember it's in the pantry (any member may).
+        var remember = section.QuerySelector("[data-check-key='salt'] form[action='/shopping/2026-12-19/remember']")!;
+        Assert.Equal("Remember it's in the pantry", remember.QuerySelector("button")!.TextContent.Trim());
+        Assert.Equal("salt", remember.QuerySelector("input[name=key]")!.GetAttribute("value"));
+        Assert.Null(section.QuerySelector("[data-check-key='passata'] form[action$='/remember']"));
+        Assert.Null(section.QuerySelector("[data-check-key='rice'] form[action$='/remember']"));
+
+        var toBuy = root.QuerySelectorAll(".shopping-main .shopping-items:not(.have) .row__title").Select(t => t.TextContent.Trim());
+        var have = root.QuerySelectorAll(".shopping-main .shopping-items.have .row__title").Select(t => t.TextContent.Trim());
+        Assert.Equal(["beef mince", "passata"], toBuy);
+        Assert.Equal(["salt"], have);
+    }
+
+    [Fact]
+    public async Task All_answered_collapses_to_all_checked_with_edit()
+    {
+        var root = await RenderItemsAsync(
+            CheckItem("passata", ShoppingItemCheck.OnHand, "Pantry", answered: true, isChecked: true),
+            CheckItem("salt", ShoppingItemCheck.Staple, answered: true, isChecked: false));
+
+        var section = root.QuerySelector("#shopping-check")!;
+        Assert.Equal("DETAILS", section.TagName);
+        Assert.False(section.HasAttribute("open"));
+        var summary = section.QuerySelector("summary")!;
+        Assert.Contains("All checked ✓", summary.TextContent);
+        Assert.Contains("Edit", summary.TextContent);
+        Assert.NotNull(section.QuerySelector("[data-check-key='salt'] form"));
+    }
+
+    [Fact]
+    public async Task Nothing_to_check_shows_no_section()
+    {
+        var root = await RenderItemsAsync();
+        Assert.Null(root.QuerySelector("#shopping-check"));
+    }
 }

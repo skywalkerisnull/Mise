@@ -42,11 +42,12 @@ public class KitchenJourneyTests(E2eFixture fixture)
         await Expect(match).ToContainTextAsync($"feta{tag}"); // what's missing
         await Expect(page.Locator(".match", new() { HasText = $"Stew {tag}" })).ToHaveCountAsync(0);
 
-        // Plan it for tonight, and the zucchinis are already ticked on the shopping list.
+        // Plan it for tonight, and the shopping list asks us to check the garden for the zucchinis rather than buy them.
         await match.Locator("button:has-text('Plan for tonight')").ClickAsync();
         await Expect(page.Locator(".tonight", new() { HasText = $"Fritters {tag}" })).ToHaveCountAsync(1);
         await page.GotoAsync(fixture.BaseUrl + "/shopping");
-        await Expect(page.Locator(".shopping-items.have .shopping-item", new() { HasText = veg })).ToContainTextAsync("in the garden");
+        await Expect(page.Locator("#shopping-check .shopping-check__item", new() { HasText = veg })).ToContainTextAsync("Garden · in season");
+        await Expect(page.Locator(".shopping-items .shopping-item", new() { HasText = veg })).ToHaveCountAsync(0);
         await Expect(page.Locator(".shopping-items:not(.have) .shopping-item", new() { HasText = $"feta{tag}" })).ToHaveCountAsync(1);
 
         // Remove the plan again so other tests' shopping lists for this week are unaffected.
