@@ -1,5 +1,6 @@
 @* Who's eating a meal on the day sheet: their faces, "Everyone's eating" or their names, and (parents) "Change", which opens
-   the eaters panel. *@
+   the eaters panel. A meal later in its slot with nobody named, which the first meal took everyone from, says "No one yet"
+   and offers "Choose who's eating" instead. *@
 <div class="eaters-line">
     @if (eating.Count > 0)
     {
@@ -10,11 +11,11 @@
             }
         </span>
     }
-    <span class="t-small eaters-line__text">@EatersText.Line(eating, home)</span>
+    <span class="t-small eaters-line__text">@EatersText.Line(eating, home, noneNamed: Entry.EaterIds.Count == 0)</span>
     @if (Plan.IsParent)
     {
         <a class="t-small eaters-line__change" href="@PlanLinks.Eaters(Plan.WeekStart, Entry.Id)" aria-label="@($"Change who's eating {Entry.RecipeTitle}")"
-           data-panel hx-get="@PlanLinks.EatersFragment(Plan.WeekStart, Entry.Id)" hx-target="#panel-host" hx-swap="innerHTML">Change</a>
+           data-panel hx-get="@PlanLinks.EatersFragment(Plan.WeekStart, Entry.Id)" hx-target="#panel-host" hx-swap="innerHTML">@(noOneYet ? "Choose who's eating" : "Change")</a>
     }
 </div>
 
@@ -25,10 +26,12 @@
 
     private IReadOnlyList<Person> eating = [];
     private IReadOnlyList<Person> home = [];
+    private bool noOneYet;
 
     protected override void OnParametersSet()
     {
         eating = Eaters.Of(Entry, Plan.People);
         home = HomeText.Home(Plan.People, Plan.Absences, Date, Entry.Slot);
+        noOneYet = eating.Count == 0 && home.Count > 0 && Entry.EaterIds.Count == 0;
     }
 }

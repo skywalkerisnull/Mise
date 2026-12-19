@@ -38,7 +38,7 @@ public sealed class MealServings(MiseDbContext db, TimeProvider clock, IConfigur
                 .Where(m => dates.Contains(m.Date) && (m.Status != Skipped || ids.Contains(m.Id)))
                 .Select(m => new
                 {
-                    m.Id, m.Date, m.Slot, m.Status, m.Kind, m.ServingsOverride, m.PortionsTaken, m.CreatedAt,
+                    m.Id, m.Date, m.Slot, m.Status, m.Kind, m.ServingsOverride, m.PortionsTaken, m.PlacedAt, m.CreatedAt,
                     RecipeServings = m.Recipe != null ? (int?)m.Recipe.Servings : null,
                     BatchPortions = m.FreezerBatch != null ? (int?)m.FreezerBatch.Portions : null,
                 })
@@ -61,7 +61,7 @@ public sealed class MealServings(MiseDbContext db, TimeProvider clock, IConfigur
         var result = new Dictionary<Guid, Eating>();
         foreach (var slot in rows.GroupBy(r => (r.Date, r.Slot)))
         {
-            var meals = slot.OrderBy(r => r.CreatedAt).ThenBy(r => r.Id).Select(r => new SlotMeal(
+            var meals = slot.OrderBy(r => r.PlacedAt).ThenBy(r => r.CreatedAt).ThenBy(r => r.Id).Select(r => new SlotMeal(
                 r.Id,
                 (MealEntryStatus)r.Status,
                 eaters[r.Id].ToHashSet(),

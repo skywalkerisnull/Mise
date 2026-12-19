@@ -37,7 +37,7 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
             .Include(m => m.Votes).ThenInclude(v => v.Person)
             .Include(m => m.Eaters)
             .Where(m => m.Date >= start && m.Date <= end)
-            .OrderBy(m => m.Date).ThenBy(m => m.Slot).ThenBy(m => m.CreatedAt)
+            .OrderBy(m => m.Date).ThenBy(m => m.Slot).ThenBy(m => m.PlacedAt).ThenBy(m => m.CreatedAt).ThenBy(m => m.Id)
             .AsSplitQuery()
             .ToListAsync(context.CancellationToken);
 
@@ -100,6 +100,7 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
             Eaters = [.. eaterIds.Select(p => new MealEntryEaterEntity { PersonId = p })],
             CreatedBy = Caller(context).Subject,
             CreatedAt = clock.GetUtcNow(),
+            PlacedAt = clock.GetUtcNow(),
         };
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -236,6 +237,8 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
             .Where(m => m.Id != entry.Id && m.Date == entry.Date && m.Slot == entry.Slot && m.Status == Candidate)
             .ExecuteDeleteAsync(context.CancellationToken);
         entry.Status = Planned;
+        // Chosen, it joins the end of the slot's planned meals.
+        entry.PlacedAt = clock.GetUtcNow();
         // An option was never bought for: once chosen it's bought in its own week.
         entry.ShoppingWeek = Weeks.StartOf(entry.Date);
         entry.Votes.Clear();
@@ -419,6 +422,7 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
             var shopped = (await db.ShoppedWeeks.Where(w => oldWeeks.Contains(w.WeekStart)).Select(w => w.WeekStart).ToListAsync(ct)).ToHashSet();
             // Who's eating changes in every slot a meal leaves or lands in.
             var touched = plan.Moves.SelectMany(m => new[] { (byId[m.Id].Date, byId[m.Id].Slot), (m.Date, (short)m.Slot) }).ToHashSet();
+            var placedAt = clock.GetUtcNow();
 
             foreach (var move in plan.Moves)
             {
@@ -438,6 +442,8 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
                     ShoppingWeeks.IsBought((MealKind)row.Kind, (MealEntryStatus)row.Status));
                 row.Date = move.Date;
                 row.Slot = (short)move.Slot;
+                // It joins the end of its new slot (meals moved together keep their order: ties go by when they were added).
+                row.PlacedAt = placedAt;
             }
 
             var entry = byId[id];
@@ -658,6 +664,7 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
             FrozenOn = e.FreezerBatch is { } batch ? Weeks.ToText(batch.FrozenOn) : "",
             VotedByMe = e.Votes.Any(v => v.VoterSubject == me),
             CreateTime = Timestamp.FromDateTimeOffset(e.CreatedAt),
+            PlaceTime = Timestamp.FromDateTimeOffset(e.PlacedAt),
         };
         var votes = e.Votes.OrderBy(v => v.CreatedAt).ToList();
         entry.VoterNames.AddRange(votes.Select(v => v.Person?.Name ?? v.VoterName));

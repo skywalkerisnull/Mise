@@ -1,5 +1,6 @@
 @* One planned meal on the board: the kind's magnet, title, detail line, "Had it" once had, at most one action, and
-   (parents) a menu with the no-JS ways to move it. Parents can drag it to another cell (board.js). *@
+   (parents) a menu with the no-JS ways to move it. Parents can drag it to another cell (board.js). One of several in its
+   cell that nobody is eating yet ("Curry · No one yet": the first meal took everyone) offers parents "Who's eating?". *@
 <div class="board__card" draggable="@(Model.IsParent ? "true" : null)" data-entry-id="@(Model.IsParent ? Entry.Id : null)">
     <div class="board__card-head">
         <Magnet Kind="MealText.Tone(Entry.Kind)" Icon="MealText.Icon(Entry.Kind)" Size="UiSize.Sm" />
@@ -21,6 +22,11 @@
     </div>
     <span class="board__title">@EatersText.Title(Entry, inSlot, Model.People)</span>
     <span class="board__sub">@MealText.Detail(Entry, Model.People.Count)</span>
+    @if (Model.IsParent && inSlot > 1 && Model.People.Count > 0 && Entry.EatingIds.Count == 0)
+    {
+        <a class="t-small board__eaters" href="@PlanLinks.Eaters(Model.WeekStart, Entry.Id)" aria-label="@($"Who's eating {Entry.RecipeTitle}?")"
+           data-panel hx-get="@PlanLinks.EatersFragment(Model.WeekStart, Entry.Id)" hx-target="#panel-host" hx-swap="innerHTML">Who's eating?</a>
+    }
     @foreach (var (food, group) in WarningText.AllergyGroups(Entry.Warnings))
     {
         <Chip Variant="ChipVariant.Danger" Icon="IconName.Warning" title="@WarningText.Headline(food, group)">@WarningText.Chip(group[0])</Chip>

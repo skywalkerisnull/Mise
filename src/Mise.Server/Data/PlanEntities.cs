@@ -33,6 +33,11 @@ public sealed class MealEntryEntity
     public string Reason { get; set; } = "";
     public string CreatedBy { get; set; } = "";
     public DateTimeOffset CreatedAt { get; set; }
+    /// <summary>
+    /// When it was put in its day and slot (added, chosen, or moved there): the slot's order. The first planned meal with
+    /// nobody named takes everyone else home, so a meal that joins a slot goes to the end of it.
+    /// </summary>
+    public DateTimeOffset PlacedAt { get; set; }
     public List<MealVoteEntity> Votes { get; set; } = [];
     /// <summary>Who a parent said is eating; none means everyone home who isn't on another planned meal in the slot.</summary>
     public List<MealEntryEaterEntity> Eaters { get; set; } = [];

@@ -191,7 +191,8 @@ enum ShoppedVia {
 message Week {
   // The Saturday the week starts on, as YYYY-MM-DD.
   string week_start = 1;
-  // Every entry in the week, ordered by date, then slot, then creation.
+  // Every entry in the week, ordered by date, then slot, then the slot's order (place_time), so a
+  // meal that joins a slot comes last.
   repeated MealEntry entries = 2;
   // When the week's shopping list was marked shopped; unset if it hasn't been.
   google.protobuf.Timestamp shopped_time = 3;
@@ -243,8 +244,10 @@ message MealEntry {
   string takeaway_place_id = 16;
   // Free text for any kind of meal, at most 200 characters, e.g. "Two large, one garlic bread".
   string note = 17;
-  // Who's eating, as a parent chose (person ids). Empty means everyone home who isn't named on
-  // another planned meal in the same day and slot. People out for the meal are left out on read.
+  // Who's eating, as a parent chose (person ids). Empty, on the first planned meal in the slot's
+  // order with none, means everyone home who isn't named on another planned meal in the same day
+  // and slot; on a later one it means nobody (until a parent says who, or types servings), so two
+  // meals never both buy for everyone. People out for the meal are left out on read.
   repeated string eater_ids = 18;
   // The Saturday of the week whose shopping list buys for this meal, as YYYY-MM-DD. Its own
   // week, unless it moved out of a week that was already shopped. Output only.
@@ -278,6 +281,9 @@ message MealEntry {
   // recipe a freezer batch was made from, or the recipe of the meal leftovers come from. Empty
   // for takeaway and for freezer meals with no recipe. Output only.
   repeated FoodWarning warnings = 29;
+  // When it was put in its day and slot (added, chosen or moved there): the slot's order, which
+  // decides the first planned meal with nobody named, who gets everyone else. Output only.
+  google.protobuf.Timestamp place_time = 31;
 }
 
 // A planned leftovers meal made from a cooked meal.
@@ -451,7 +457,7 @@ message SetMealEntryEatersRequest {
   // The meal's id.
   string id = 1;
   // Who's eating (person ids, at most 20). Empty means everyone home who isn't on another
-  // planned meal in that slot.
+  // planned meal in that slot if this is the slot's first planned meal with none, else nobody.
   repeated string eater_ids = 2;
   // Servings typed by a parent (1 to 100), which then don't follow who's eating; 0 means work
   // them out.

@@ -109,6 +109,7 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             e.Property(m => m.Reason).HasColumnName("reason").HasMaxLength(200).IsRequired().HasDefaultValue("");
             e.Property(m => m.CreatedBy).HasColumnName("created_by").HasMaxLength(200).IsRequired();
             e.Property(m => m.CreatedAt).HasColumnName("created_at");
+            e.Property(m => m.PlacedAt).HasColumnName("placed_at");
             e.HasIndex(m => new { m.Date, m.Slot });
             e.HasIndex(m => m.ShoppingWeek);
             e.ToTable(t =>

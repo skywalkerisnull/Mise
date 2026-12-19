@@ -626,6 +626,33 @@ public class PlanComponentTests
     }
 
     [Fact]
+    public async Task A_stacked_meal_nobody_is_eating_says_no_one_yet_and_offers_who_is_eating()
+    {
+        var plan = StackedModel();
+        plan.Find("curry")!.EatingIds.Clear(); // Pasta took everyone: the curry, later in the slot, defaults to nobody.
+
+        var root = await RenderAsync(plan);
+        Assert.Equal(["Pasta · Ella, Sam", "Curry · No one yet"],
+            root.QuerySelectorAll("a.tile[data-date='2026-12-25'] .tile__title").Select(t => t.TextContent));
+        var card = root.QuerySelector(".board__card[data-entry-id=curry]")!;
+        Assert.Equal("Curry · No one yet", card.QuerySelector(".board__title")!.TextContent);
+        var choose = card.QuerySelector("a.board__eaters")!;
+        Assert.Equal("Who's eating?", choose.TextContent.Trim());
+        Assert.Equal("/plan/entries/curry/eaters?week=2026-12-19", choose.GetAttribute("href"));
+        Assert.Equal("/plan/entries/_eaters?id=curry&week=2026-12-19", choose.GetAttribute("hx-get"));
+        Assert.Null(root.QuerySelector(".board__card[data-entry-id=pasta] a.board__eaters"));
+
+        var day = await RenderDayAsync(DayPanelModel.From(plan, new DateOnly(2026, 12, 25), new Dictionary<string, string>()));
+        var line = day.QuerySelectorAll(".entry.planned .eaters-line")[1];
+        Assert.Equal("No one yet", line.QuerySelector(".eaters-line__text")!.TextContent);
+        Assert.Equal("Choose who's eating", line.QuerySelector("a")!.TextContent.Trim());
+
+        var childPlan = StackedModel(isParent: false);
+        childPlan.Find("curry")!.EatingIds.Clear();
+        Assert.Null((await RenderAsync(childPlan)).QuerySelector("a.board__eaters"));
+    }
+
+    [Fact]
     public async Task Day_sheet_entries_say_who_is_eating()
     {
         var friday = new DateOnly(2026, 12, 25);

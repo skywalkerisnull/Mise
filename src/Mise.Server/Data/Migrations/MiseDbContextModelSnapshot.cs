@@ -16,7 +16,7 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218205603_CookSessions";
+    public override string LastMigrationId => "20261219032957_SlotOrder";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -425,6 +425,10 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(200)")
                     .HasDefaultValue("")
                     .HasColumnName("note");
+
+                b.Property<DateTimeOffset>("PlacedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("placed_at");
 
                 b.Property<int>("PortionsTaken")
                     .ValueGeneratedOnAdd()

@@ -6,7 +6,7 @@ namespace Mise.Server.Plans;
 public sealed record Diner(Guid Id, decimal Portion);
 
 /// <summary>A meal in one day and slot, as who's eating sees it.</summary>
-/// <param name="EaterIds">Who a parent said is eating; empty means "everyone else home".</param>
+/// <param name="EaterIds">Who a parent said is eating; empty means "everyone else home" for the first such meal, nobody for later ones.</param>
 /// <param name="ServingsOverride">Servings a parent typed, which win over who's eating.</param>
 /// <param name="FallbackServings">What it serves while the household has nobody in it yet.</param>
 public sealed record SlotMeal(Guid Id, MealEntryStatus Status, IReadOnlyCollection<Guid> EaterIds, int? ServingsOverride, int FallbackServings);
@@ -22,20 +22,26 @@ public sealed record Eating(IReadOnlyList<Guid> PersonIds, int Needed, int Servi
 public static class WhoIsEating
 {
     /// <summary>
-    /// Everyone home eats. A meal with named eaters gets those of them who are home; a meal with none gets
-    /// everyone home who isn't named on a planned meal in the slot. With nobody in the household, each meal
-    /// serves its fallback.
+    /// A meal with named eaters gets those of them who are home. Everyone else home (not named on a planned meal in the
+    /// slot) defaults onto the first planned meal with nobody named, in <paramref name="slot"/>'s order; a later meal with
+    /// nobody named gets nobody, so two meals never both buy for everyone. An option with nobody named gets the rest only
+    /// while no planned meal has taken them, as it would once chosen (it joins the end of the slot). With nobody in the
+    /// household, each meal serves its fallback.
     /// </summary>
+    /// <param name="slot">The slot's meals in their order: the order they were put there.</param>
     public static IReadOnlyDictionary<Guid, Eating> Resolve(IReadOnlyList<SlotMeal> slot, IReadOnlyList<Diner> household, IReadOnlySet<Guid> away)
     {
         var home = household.Where(d => !away.Contains(d.Id)).ToList();
-        var named = slot.Where(m => m.Status == MealEntryStatus.Planned).SelectMany(m => m.EaterIds).ToHashSet();
+        var planned = slot.Where(m => m.Status == MealEntryStatus.Planned).ToList();
+        var named = planned.SelectMany(m => m.EaterIds).ToHashSet();
+        var rest = home.Where(d => !named.Contains(d.Id)).ToList();
+        var takesTheRest = planned.FirstOrDefault(m => m.EaterIds.Count == 0)?.Id;
         var result = new Dictionary<Guid, Eating>();
         foreach (var meal in slot)
         {
-            var eaters = meal.EaterIds.Count > 0
-                ? home.Where(d => meal.EaterIds.Contains(d.Id)).ToList()
-                : home.Where(d => !named.Contains(d.Id)).ToList();
+            var eaters = meal.EaterIds.Count > 0 ? home.Where(d => meal.EaterIds.Contains(d.Id)).ToList()
+                : meal.Id == takesTheRest || (meal.Status != MealEntryStatus.Planned && takesTheRest is null) ? rest
+                : [];
             var needed = household.Count == 0 ? meal.FallbackServings : ServingsFor(eaters.Select(d => d.Portion));
             result[meal.Id] = new Eating(eaters.Select(d => d.Id).ToList(), needed, meal.ServingsOverride ?? needed, meal.ServingsOverride is not null);
         }

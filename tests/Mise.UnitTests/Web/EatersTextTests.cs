@@ -26,11 +26,15 @@ public class EatersTextTests
         Assert.Equal(("Nobody's home", "Nobody's eating"), (EatersText.Line([], []), EatersText.Line([], People())));
 
     [Fact]
+    public void A_meal_with_nobody_named_and_nobody_defaulted_is_no_one_yet() =>
+        Assert.Equal(("No one yet", "Nobody's home"), (EatersText.Line([], People(), noneNamed: true), EatersText.Line([], [], noneNamed: true)));
+
+    [Fact]
     public void A_stacked_meal_names_its_eaters()
     {
         Assert.Equal("Pasta · Ella, Sam", EatersText.StackLine("Pasta", Named("ella", "sam")));
         Assert.Equal("Curry · Mum, Dad", EatersText.StackLine("Curry", Named("mum", "dad")));
-        Assert.Equal("Curry · nobody", EatersText.StackLine("Curry", []));
+        Assert.Equal("Curry · No one yet", EatersText.StackLine("Curry", []));
     }
 
     [Fact]
@@ -60,6 +64,22 @@ public class EatersTextTests
         Assert.Equal(["ella"], Eaters.Defaults(People(), away, [curry, vote, lunch], Friday, MealSlot.Dinner));
         // The meal being changed doesn't take people off itself.
         Assert.Equal(["mum", "dad", "ella", "sam"], Eaters.Defaults(People(), [], [curry], Friday, MealSlot.Dinner, except: "curry"));
+    }
+
+    [Fact]
+    public void Only_the_first_planned_meal_without_named_eaters_defaults_to_the_rest()
+    {
+        var pasta = new MealEntry { Id = "pasta", Date = "2026-12-25", Slot = MealSlot.Dinner, Status = MealEntryStatus.Planned };
+        var curry = new MealEntry { Id = "curry", Date = "2026-12-25", Slot = MealSlot.Dinner, Status = MealEntryStatus.Planned };
+        var named = new MealEntry { Id = "named", Date = "2026-12-25", Slot = MealSlot.Dinner, Status = MealEntryStatus.Planned };
+        named.EaterIds.Add("sam");
+
+        // Pasta, first and with nobody named, takes everyone not on another meal; curry, after it, defaults to nobody.
+        Assert.Equal(["mum", "dad", "ella"], Eaters.Defaults(People(), [], [pasta, curry, named], Friday, MealSlot.Dinner, except: "pasta"));
+        Assert.Empty(Eaters.Defaults(People(), [], [pasta, curry, named], Friday, MealSlot.Dinner, except: "curry"));
+        // A new meal joins the end of the slot.
+        Assert.Empty(Eaters.Defaults(People(), [], [pasta], Friday, MealSlot.Dinner));
+        Assert.Equal(["mum", "dad", "ella"], Eaters.Defaults(People(), [], [named], Friday, MealSlot.Dinner));
     }
 
     [Fact]

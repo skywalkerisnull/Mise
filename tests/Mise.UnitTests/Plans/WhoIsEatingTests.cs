@@ -50,6 +50,44 @@ public class WhoIsEatingTests
     }
 
     [Fact]
+    public void Only_the_first_meal_without_named_eaters_takes_everyone_else()
+    {
+        var c = Guid.Parse("00000000-0000-0000-0000-0000000000c3");
+        var result = WhoIsEating.Resolve([Planned(A, Ella), Planned(B), Planned(c)], Household, NobodyOut);
+
+        Assert.Equal([Ella], result[A].PersonIds);
+        Assert.Equal([Mum, Dad, Sam], result[B].PersonIds);
+        Assert.Empty(result[c].PersonIds); // a later meal with nobody named gets nobody: nothing bought twice
+        Assert.Equal(0, result[c].Needed);
+        Assert.Equal(0, result[c].Servings);
+    }
+
+    [Fact]
+    public void A_second_meal_with_nobody_named_serves_nobody_unless_servings_are_typed()
+    {
+        var typed = Guid.Parse("00000000-0000-0000-0000-0000000000c3");
+        var result = WhoIsEating.Resolve([Planned(A), Planned(B), new SlotMeal(typed, MealEntryStatus.Planned, [], 3, 4)], Household, NobodyOut);
+
+        Assert.Equal([Mum, Dad, Ella, Sam], result[A].PersonIds);
+        Assert.Equal(4, result[A].Servings);
+        Assert.Empty(result[B].PersonIds);
+        Assert.Equal(0, result[B].Servings);
+        Assert.Empty(result[typed].PersonIds);
+        Assert.Equal(3, result[typed].Servings);
+        Assert.True(result[typed].Fixed);
+    }
+
+    [Fact]
+    public void An_option_beside_a_planned_meal_that_takes_everyone_gets_nobody()
+    {
+        var candidate = new SlotMeal(B, MealEntryStatus.Candidate, [], null, 4);
+        var result = WhoIsEating.Resolve([Planned(A), candidate], Household, NobodyOut);
+
+        Assert.Equal([Mum, Dad, Ella, Sam], result[A].PersonIds);
+        Assert.Empty(result[B].PersonIds);
+    }
+
+    [Fact]
     public void Explicit_eaters_who_are_out_are_dropped()
     {
         var result = WhoIsEating.Resolve([Planned(A), Planned(B, Ella, Sam)], Household, new HashSet<Guid> { Sam });

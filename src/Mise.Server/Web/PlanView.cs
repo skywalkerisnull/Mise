@@ -59,8 +59,11 @@ public static class PlanView
             freezer.Where(b => b.Stale).ToList(), week.ShoppedTime?.ToDateTimeOffset(), error);
     }
 
+    /// <summary>By slot, status and the slot's order (when each was put there, then added), which says whose meal comes first.</summary>
     private static List<MealEntry> Order(IEnumerable<MealEntry> entries) =>
-        entries.OrderBy(e => e.Slot).ThenBy(e => e.Status).ThenBy(e => e.CreateTime?.ToDateTimeOffset() ?? DateTimeOffset.MinValue).ToList();
+        entries.OrderBy(e => e.Slot).ThenBy(e => e.Status)
+            .ThenBy(e => e.PlaceTime?.ToDateTimeOffset() ?? DateTimeOffset.MinValue)
+            .ThenBy(e => e.CreateTime?.ToDateTimeOffset() ?? DateTimeOffset.MinValue).ToList();
 
     public static string FormatAmounts(ShoppingItem item)
     {

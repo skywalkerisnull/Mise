@@ -152,6 +152,82 @@ public class WhoIsEatingApiTests(MiseFixture fixture)
     }
 
     [Fact]
+    public async Task A_second_meal_with_nobody_named_gets_nobody_and_is_not_bought_twice()
+    {
+        var parent = await fixture.ApiClientAsync("parent");
+        await PeopleAsync(parent);
+        var week = FreshWeek();
+        var wednesday = week.AddDays(4);
+        var tag = Tag();
+        var recipe = await RecipeAsync(parent, $"Pilaf {tag}", 4, new { name = $"rice{tag}", quantity = 400.0, unit = "g" });
+
+        var first = await DinnerAsync(parent, wednesday, recipe, []);
+        var alone = await GramsAsync(parent, week, $"rice{tag}");
+        var second = Text(await DinnerAsync(parent, wednesday, recipe, []), "id");
+
+        var read = await EntryAsync(parent, wednesday, second);
+        Assert.Empty(Ids(read, "eatingIds"));
+        Assert.Equal(0, Int(read, "servings"));
+        Assert.Equal(Ids(first, "eatingIds"), Ids(await EntryAsync(parent, wednesday, Text(first, "id")), "eatingIds"));
+        Assert.Equal(alone, await GramsAsync(parent, week, $"rice{tag}")); // only the first meal is bought for
+
+        // Typed servings still buy.
+        await ReadAsync(await parent.PostAsJsonAsync($"/v1/meal-entries/{second}:eaters", new { eaterIds = Array.Empty<string>(), servings = 4 }, Ct));
+        Assert.True(await GramsAsync(parent, week, $"rice{tag}") > alone);
+    }
+
+    [Fact]
+    public async Task A_meal_moved_into_a_planned_slot_joins_the_end_and_gets_nobody()
+    {
+        var parent = await fixture.ApiClientAsync("parent");
+        await PeopleAsync(parent);
+        var week = FreshWeek();
+        var tag = Tag();
+        var recipe = await RecipeAsync(parent, $"Ragu {tag}", 4, new { name = $"mince{tag}", quantity = 400.0, unit = "g" });
+        var older = Text(await DinnerAsync(parent, week.AddDays(1), recipe, []), "id");
+        var there = await DinnerAsync(parent, week.AddDays(2), recipe, []);
+        var everyone = Ids(there, "eatingIds");
+        var both = await GramsAsync(parent, week, $"mince{tag}");
+
+        // As the board does when a card is dropped on an occupied cell: no swap, the meal joins the cell.
+        await ReadAsync(await parent.PostAsJsonAsync($"/v1/meal-entries/{older}:move", new { date = D(week.AddDays(2)), slot = "MEAL_SLOT_DINNER" }, Ct));
+
+        Assert.Equal(everyone, Ids(await EntryAsync(parent, week, Text(there, "id")), "eatingIds"));
+        Assert.Empty(Ids(await EntryAsync(parent, week, older), "eatingIds"));
+        Assert.Equal(both / 2, await GramsAsync(parent, week, $"mince{tag}")); // bought once
+        var slot = (await ReadAsync(await parent.GetAsync($"/v1/weeks/{D(week)}", Ct)))["entries"]!.AsArray()
+            .Where(e => Text(e!, "date") == D(week.AddDays(2))).Select(e => Text(e!, "id")).ToList();
+        Assert.Equal([Text(there, "id"), older], slot); // listed in the slot's order
+    }
+
+    [Fact]
+    public async Task A_second_freezer_meal_with_nobody_named_takes_nothing_until_it_is_first()
+    {
+        var parent = await fixture.ApiClientAsync("parent");
+        await PeopleAsync(parent);
+        var week = FreshWeek();
+        var thursday = week.AddDays(5);
+        var batch = Text(await ReadAsync(await parent.PostAsJsonAsync("/v1/freezer-batches", new { name = $"Soup {Tag()}", portions = 10 }, Ct)), "id");
+        async Task<int> LeftAsync() => Int((await ReadAsync(await parent.GetAsync("/v1/freezer-batches?includeEmpty=true", Ct)))["batches"]!.AsArray()
+            .Single(b => Text(b!, "id") == batch)!, "portions");
+
+        var first = Text(await DinnerAsync(parent, thursday, await RecipeAsync(parent, $"Stew {Tag()}", 4), []), "id");
+        var soup = await ReadAsync(await parent.PostAsJsonAsync("/v1/meal-entries",
+            new { date = D(thursday), slot = "MEAL_SLOT_DINNER", freezerBatchId = batch }, Ct));
+
+        Assert.Equal(0, Int(soup, "servings"));
+        Assert.Empty(Ids(soup, "eatingIds"));
+        Assert.Equal(10, await LeftAsync());
+
+        // With the first meal gone, everyone defaults onto the soup and it takes their portions.
+        Assert.True((await parent.DeleteAsync($"/v1/meal-entries/{first}", Ct)).IsSuccessStatusCode);
+        var now = await EntryAsync(parent, thursday, Text(soup, "id"));
+        Assert.NotEmpty(Ids(now, "eatingIds"));
+        Assert.True(Int(now, "servings") > 0);
+        Assert.Equal(10 - Int(now, "servings"), await LeftAsync());
+    }
+
+    [Fact]
     public async Task The_shopping_list_buys_for_who_is_eating()
     {
         var parent = await fixture.ApiClientAsync("parent");

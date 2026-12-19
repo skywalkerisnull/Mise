@@ -6,10 +6,13 @@ namespace Mise.Server.Web;
 /// <summary>Who's eating copy for the plan: the day sheet's line and stacked meals (en-AU). Pure.</summary>
 public static class EatersText
 {
-    /// <summary>"Everyone's eating" (all who are home), "Mum, Dad and Sam", "Nobody's home" or "Nobody's eating".</summary>
-    public static string Line(IReadOnlyList<Person> eating, IReadOnlyList<Person> home)
+    /// <summary>
+    /// "Everyone's eating" (all who are home), "Mum, Dad and Sam", "Nobody's home", "Nobody's eating", or "No one yet" for a
+    /// meal with nobody named (<paramref name="noneNamed"/>) that another meal in its slot took everyone from.
+    /// </summary>
+    public static string Line(IReadOnlyList<Person> eating, IReadOnlyList<Person> home, bool noneNamed = false)
     {
-        if (eating.Count == 0) return home.Count == 0 ? "Nobody's home" : "Nobody's eating";
+        if (eating.Count == 0) return home.Count == 0 ? "Nobody's home" : noneNamed ? NoOneYet : "Nobody's eating";
         if (home.Count > 0 && home.All(h => eating.Any(e => e.Id == h.Id)) && eating.Count == home.Count) return "Everyone's eating";
         return HomeText.JoinAnd(eating.Select(p => p.Name));
     }
@@ -21,13 +24,16 @@ public static class EatersText
     public static string Title(MealEntry entry, int mealsInSlot, IReadOnlyList<Person> people) =>
         mealsInSlot > 1 && people.Count > 0 ? StackLine(entry.RecipeTitle, Eaters.Of(entry, people)) : entry.RecipeTitle;
 
-    /// <summary>One of several meals in a slot: "Pasta · Ella, Sam", "Curry · nobody".</summary>
+    /// <summary>A stacked meal nobody is eating yet: who's eating it still has to be set.</summary>
+    public const string NoOneYet = "No one yet";
+
+    /// <summary>One of several meals in a slot: "Pasta · Ella, Sam", "Curry · No one yet".</summary>
     public static string StackLine(string title, IReadOnlyList<Person> eating) =>
-        $"{title} · {(eating.Count == 0 ? "nobody" : string.Join(", ", eating.Select(p => p.Name)))}";
+        $"{title} · {(eating.Count == 0 ? NoOneYet : string.Join(", ", eating.Select(p => p.Name)))}";
 }
 
-/// <summary>Who's eating a meal, and who it would default to. Mirrors the API's rule (empty eaters = everyone home not named on
-/// another planned meal in that slot), so the add and eaters sheets can tick the defaults and send an empty list for them. Pure.</summary>
+/// <summary>Who's eating a meal, and who it would default to. Mirrors the API's rule (empty eaters on the slot's first such
+/// planned meal = everyone home not named on another planned meal in that slot; on later ones, nobody), so the add and eaters sheets can tick the defaults and send an empty list for them. Pure.</summary>
 public static class Eaters
 {
     /// <summary>The people eating <paramref name="entry"/> (its <c>eating_ids</c>), in the household's order.</summary>
@@ -36,14 +42,20 @@ public static class Eaters
 
     /// <summary>
     /// The ids an empty eater list stands for on <paramref name="date"/>'s <paramref name="slot"/>: everyone home, minus anyone
-    /// named on another planned meal there (<paramref name="except"/> is the meal being changed), in the household's order.
+    /// named on another planned meal there (<paramref name="except"/> is the meal being changed), in the household's order;
+    /// none when an earlier planned meal there (or, for a new meal or an option, any planned meal) already has nobody named
+    /// and so takes them. <paramref name="entries"/> are in the API's order, which is the slot's order.
     /// </summary>
     public static IReadOnlyList<string> Defaults(IReadOnlyList<Person> people, IReadOnlyList<Absence> absences, IEnumerable<MealEntry> entries,
         DateOnly date, MealSlot slot, string? except = null)
     {
         var day = Plans.Weeks.ToText(date);
-        var named = entries
-            .Where(e => e.Date == day && e.Slot == slot && e.Status == MealEntryStatus.Planned && e.Id != except)
+        var inSlot = entries.Where(e => e.Date == day && e.Slot == slot).ToList();
+        var self = inSlot.FirstOrDefault(e => e.Id == except);
+        var ahead = self is { Status: MealEntryStatus.Planned } ? inSlot.TakeWhile(e => e.Id != except) : inSlot.Where(e => e.Id != except);
+        if (ahead.Any(e => e.Status == MealEntryStatus.Planned && e.EaterIds.Count == 0)) return [];
+        var named = inSlot
+            .Where(e => e.Status == MealEntryStatus.Planned && e.Id != except)
             .SelectMany(e => e.EaterIds)
             .ToHashSet(StringComparer.Ordinal);
         return HomeText.Home(people, absences, date, slot).Select(p => p.Id).Where(id => !named.Contains(id)).ToList();
