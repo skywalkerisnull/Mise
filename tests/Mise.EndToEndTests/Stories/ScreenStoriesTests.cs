@@ -143,4 +143,73 @@ public sealed class ScreenStoriesTests(StoriesFixture stories)
         for (var i = 0; i < 2; i++)
             await Assertions.Expect(panes.Nth(i).GetByRole(AriaRole.Button, new() { Name = "Stop alarm" })).ToHaveCountAsync(1);
     }
+    [Fact]
+    public async Task Freezer_flags_the_korma_as_four_months_old()
+    {
+        // The fixed clock (Saturday 19 December 2026) makes the korma, frozen 14 August, four months old every day.
+        var frame = await stories.OpenStoryAsync("Screens/Freezer", "Phone parent", phone: true);
+
+        var panes = frame.Locator(".story-theme");
+        await Assertions.Expect(panes).ToHaveCountAsync(2);
+        for (var i = 0; i < 2; i++)
+        {
+            var korma = panes.Nth(i).Locator(".freezer-item", new() { HasTextString = "Chicken korma" });
+            await Assertions.Expect(korma).ToContainTextAsync("4 months old");
+            var bolognese = panes.Nth(i).Locator(".freezer-item", new() { HasTextString = "Bolognese sauce" });
+            await Assertions.Expect(bolognese).ToHaveCountAsync(1);
+            await Assertions.Expect(bolognese).Not.ToContainTextAsync("months old");
+        }
+    }
+
+    [Fact]
+    public async Task Shopping_list_ticks_what_we_have()
+    {
+        var frame = await stories.OpenStoryAsync("Screens/Shopping", "Phone parent", phone: true);
+
+        var panes = frame.Locator(".story-theme");
+        await Assertions.Expect(panes).ToHaveCountAsync(2);
+        for (var i = 0; i < 2; i++)
+        {
+            var oil = panes.Nth(i).Locator(".shopping-item", new() { HasTextString = "olive oil" }).Locator("[role=checkbox]");
+            await Assertions.Expect(oil).ToHaveAttributeAsync("aria-checked", "true");
+            var beef = panes.Nth(i).Locator(".shopping-item", new() { HasTextString = "beef rolled rib eye" });
+            await Assertions.Expect(beef.Locator(".item-amount")).ToHaveTextAsync("2.6 kg");
+            await Assertions.Expect(beef.Locator("[role=checkbox]")).ToHaveAttributeAsync("aria-checked", "false");
+            await Assertions.Expect(panes.Nth(i).GetByRole(AriaRole.Button, new() { Name = "Done shopping" })).ToHaveCountAsync(1);
+        }
+
+        // Children see the list but none of the parents' actions. Mise has no "Send to Coles" button yet (the
+        // extension is still to come), so the parent-only action that exists is "Done shopping".
+        var child = await stories.OpenStoryAsync("Screens/Shopping", "Phone child", phone: true);
+        var childPanes = child.Locator(".story-theme");
+        await Assertions.Expect(childPanes).ToHaveCountAsync(2);
+        for (var i = 0; i < 2; i++)
+        {
+            await Assertions.Expect(childPanes.Nth(i).Locator(".shopping-item", new() { HasTextString = "olive oil" })).ToHaveCountAsync(1);
+            await Assertions.Expect(childPanes.Nth(i).GetByText("Send to Coles")).ToHaveCountAsync(0);
+            await Assertions.Expect(childPanes.Nth(i).GetByRole(AriaRole.Button, new() { Name = "Done shopping" })).ToHaveCountAsync(0);
+        }
+    }
+
+    [Fact]
+    public async Task Garden_tomatoes_are_out_of_season()
+    {
+        // m-pantry says "Not in season, goes on the list"; the app shows the same state as a "Growing" chip beside
+        // an off "in season" switch (PantryList), and ripe garden items as "Ready to pick".
+        var frame = await stories.OpenStoryAsync("Screens/Pantry", "Phone", phone: true);
+
+        var panes = frame.Locator(".story-theme");
+        await Assertions.Expect(panes).ToHaveCountAsync(2);
+        for (var i = 0; i < 2; i++)
+        {
+            // Exact title: "Tinned tomatoes" is in the pantry too.
+            var tomatoes = panes.Nth(i).Locator(".pantry-item", new() { Has = frame.Locator(".row__title", new() { HasTextRegex = new("^Tomatoes$") }) });
+            await Assertions.Expect(tomatoes).ToHaveCountAsync(1);
+            await Assertions.Expect(tomatoes).ToHaveClassAsync(new System.Text.RegularExpressions.Regex(@"\bgrowing\b"));
+            await Assertions.Expect(tomatoes).ToContainTextAsync("Growing");
+            await Assertions.Expect(tomatoes.GetByRole(AriaRole.Switch, new() { Name = "Tomatoes in season" })).ToHaveAttributeAsync("aria-checked", "false");
+            var zucchini = panes.Nth(i).Locator(".pantry-item", new() { HasTextString = "Zucchini" });
+            await Assertions.Expect(zucchini).ToContainTextAsync("Ready to pick");
+        }
+    }
 }

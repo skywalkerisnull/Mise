@@ -1,0 +1,27 @@
+@attribute [Stories("Screens/People")]
+@using Mise.Server.Web.Components.Household
+@using Mise.Stories.Samples
+
+@* The household (m-people, d-people): Mum, Dad, Ella (peanuts) and Sam (mushrooms), as rows on phone and a table on
+   desktop. Parents get links into the edit panel; children see the same list without them. *@
+<Stories TComponent="PeopleList" Layout="typeof(ThemeStack)">
+
+    <Story Name="Phone parent">
+        <Template>
+            <PeopleList People="@StorySamples.People()" IsParent="true" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+    <Story Name="Phone child">
+        <Template>
+            <PeopleList People="@StorySamples.People()" IsParent="false" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+    <Story Name="Desktop parent">
+        <Template>
+            <PeopleList People="@StorySamples.People()" IsParent="true" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+</Stories>

@@ -1,0 +1,21 @@
+@attribute [Stories("Screens/Freezer")]
+@using Mise.Server.Web.Components.Partials
+@using Mise.Stories.Samples
+
+@* The freezer (m-freezer, d-freezer) on the fixed clock: the korma, frozen 14 August, is flagged "4 months old".
+   Parents get the portion steppers and delete buttons; children see the list only. *@
+<Stories TComponent="FreezerList" Layout="typeof(ThemeStack)">
+
+    <Story Name="Phone parent">
+        <Template>
+            <FreezerList Batches="@StorySamples.Freezer()" IsParent="true" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+    <Story Name="Phone child">
+        <Template>
+            <FreezerList Batches="@StorySamples.Freezer()" IsParent="false" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+</Stories>

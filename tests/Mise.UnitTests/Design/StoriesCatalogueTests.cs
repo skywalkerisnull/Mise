@@ -23,10 +23,6 @@ public partial class StoriesCatalogueTests
     private static readonly string[] KeyScreens =
         ["Plan", "Day", "StartCooking", "RoastTimeline", "CookMode", "Shopping", "Pantry", "Freezer", "People", "Method"];
 
-    /// <summary>Key screens not storied yet. Tasks 6 and 7 of the phase 6 plan shrink it, and Task 7 deletes it.</summary>
-    private static readonly string[] PendingScreens =
-        ["Shopping", "Pantry", "Freezer", "People", "Method"];
-
     [Fact]
     public void Every_ui_component_has_a_stories_file()
     {
@@ -56,7 +52,7 @@ public partial class StoriesCatalogueTests
     public void Key_screens_have_stories()
     {
         var problems = new List<string>();
-        foreach (var name in KeyScreens.Except(PendingScreens))
+        foreach (var name in KeyScreens)
         {
             var path = RepoPaths.Of($"{ScreenStories}/{name}.stories.razor");
             if (!File.Exists(path))
@@ -76,13 +72,6 @@ public partial class StoriesCatalogueTests
         }
 
         Assert.Empty(problems);
-    }
-
-    [Fact]
-    public void Pending_screens_have_no_stories_yet()
-    {
-        var stale = PendingScreens.Where(n => File.Exists(RepoPaths.Of($"{ScreenStories}/{n}.stories.razor"))).ToList();
-        Assert.Empty(stale);
     }
 
     [Fact]

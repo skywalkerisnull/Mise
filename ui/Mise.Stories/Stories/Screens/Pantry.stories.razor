@@ -1,0 +1,20 @@
+@attribute [Stories("Screens/Pantry")]
+@using Mise.Server.Web.Components.Partials
+@using Mise.Stories.Samples
+
+@* What we have at home (m-pantry, d-pantry): the pantry, the fridge and the garden, with the tomatoes still growing. *@
+<Stories TComponent="PantryList" Layout="typeof(ThemeStack)">
+
+    <Story Name="Phone">
+        <Template>
+            <PantryList Items="@StorySamples.Pantry()" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+    <Story Name="Desktop">
+        <Template>
+            <PantryList Items="@StorySamples.Pantry()" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+</Stories>

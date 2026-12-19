@@ -1,0 +1,21 @@
+@attribute [Stories("Screens/Method")]
+@using Mise.Server.Web.Components.Recipes
+@using Mise.UnitTests.Web
+
+@* A recipe's method (m-recipe, m-recipe-roast, d-recipe): the bolognese's nine steps with their timers, and the rib
+   eye, whose bench and rest steps read their minutes from the roast guide it links. *@
+<Stories TComponent="MethodList" Layout="typeof(ThemeStack)">
+
+    <Story Name="Bolognese">
+        <Template>
+            <MethodList Steps="@CookSamples.Bolognese().Method" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+    <Story Name="Rib eye with guide">
+        <Template>
+            <MethodList Steps="@CookSamples.RibEye().Method" Profile="@CookSamples.RibEyeProfile()" HasGuide="true" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+</Stories>

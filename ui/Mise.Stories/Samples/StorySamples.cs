@@ -1,5 +1,6 @@
 using Mise.Contracts.Cooking.V1;
 using Mise.Contracts.Household.V1;
+using Mise.Contracts.Pantry.V1;
 using Mise.Contracts.Plans.V1;
 using Mise.Server.Web;
 using Mise.UnitTests.Web;
@@ -94,4 +95,73 @@ internal static class StorySamples
     public static CookSessionModel CookMode(CookSession session, CookView view, int? step = null) =>
         CookSessionModel.Create(session, CookSamples.FlowPeople(), view, step, CookSamples.FlowNow, CookSamples.Zone)
             with { IsParent = true, Slot = MealSlot.Dinner };
+    /// <summary>
+    /// The week's shopping list (m-shopping, d-shopping), ordered by name as the API orders it: SCREENS-SPEC's 15 sample
+    /// lines to buy, and the 6 haves the pantry ticks for us (olive oil, parmesan, eggs, basil, zucchini, plain flour).
+    /// </summary>
+    public static IReadOnlyList<ShoppingItem> Shopping()
+    {
+        const string roast = "Rolled rib eye roast", bolognese = "Spaghetti bolognese", tacos = "Chicken tacos",
+            slice = "Zucchini slice", pancakes = "Pancakes", rolls = "Rib eye rolls";
+        ShoppingItem[] items =
+        [
+            Line("beef rolled rib eye", 2.6, "kg", [roast]),
+            Line("beef mince", 750, "g", [bolognese]),
+            Line("brown onions", 2, "", [bolognese, slice]),
+            Line("carrots", 3, "", [bolognese, roast]),
+            Line("celery sticks", 2, "", [bolognese]),
+            Line("passata", 700, "g", [bolognese]),
+            Line("spaghetti", 500, "g", [bolognese]),
+            Line("potatoes", 1, "kg", [roast]),
+            Line("rosemary", 1, "bunch", [roast]),
+            Line("bread rolls", 12, "", [rolls]),
+            Line("corn tortillas", 8, "", [tacos]),
+            Line("chicken thigh", 500, "g", [tacos]),
+            Line("iceberg lettuce", 1, "", [tacos]),
+            Line("sour cream", 200, "g", [tacos]),
+            Line("limes", 2, "", [tacos]),
+            Line("olive oil", 2, "tbsp", [bolognese, roast], "Pantry"),
+            Line("parmesan", 40, "g", [bolognese], "Fridge"),
+            Line("eggs", 7, "", [pancakes, slice], "Fridge"),
+            Line("basil", 1, "bunch", [bolognese], "Garden"),
+            Line("zucchini", 2, "", [slice], "Garden"),
+            Line("plain flour", 2, "cups", [pancakes, slice], "Pantry"),
+        ];
+        return [.. items.OrderBy(i => i.Name, StringComparer.Ordinal)];
+    }
+
+    /// <summary>A shopping line; one on hand (the pantry matched it) starts ticked.</summary>
+    private static ShoppingItem Line(string name, double quantity, string unit, string[] recipes, string onHand = "")
+    {
+        var item = new ShoppingItem { Key = name, Name = name, Checked = onHand.Length > 0, OnHand = onHand };
+        item.Amounts.Add(new Amount { Quantity = quantity, Unit = unit });
+        item.RecipeTitles.Add(recipes);
+        return item;
+    }
+
+    /// <summary>
+    /// SCREENS-SPEC's pantry, fridge and garden (m-pantry, d-pantry), by location then name as the API lists them.
+    /// Zucchini, basil and lemons are in season; the tomatoes are still growing.
+    /// </summary>
+    public static IReadOnlyList<PantryItem> Pantry() =>
+    [
+        Have("Olive oil", PantryLocation.Pantry),
+        Have("Pasta", PantryLocation.Pantry),
+        Have("Plain flour", PantryLocation.Pantry),
+        Have("Rice", PantryLocation.Pantry),
+        Have("Tinned tomatoes", PantryLocation.Pantry),
+        Have("Butter", PantryLocation.Fridge),
+        Have("Eggs", PantryLocation.Fridge),
+        Have("Milk", PantryLocation.Fridge),
+        Have("Parmesan", PantryLocation.Fridge),
+        Have("Basil", PantryLocation.Garden, inSeason: true),
+        Have("Lemons", PantryLocation.Garden, inSeason: true),
+        Have("Tomatoes", PantryLocation.Garden, inSeason: false),
+        Have("Zucchini", PantryLocation.Garden, inSeason: true),
+    ];
+
+    private static PantryItem Have(string name, PantryLocation location, bool inSeason = false) => new()
+    {
+        Id = "p-" + name.ToLowerInvariant().Replace(' ', '-'), Name = name, Key = name.ToLowerInvariant(), Location = location, InSeason = inSeason,
+    };
 }
