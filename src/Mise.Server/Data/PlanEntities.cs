@@ -23,6 +23,8 @@ public sealed class MealEntryEntity
     /// <summary>For a planned freezer meal, the portions taken out of its batch; 0 otherwise.</summary>
     public int PortionsTaken { get; set; }
     public int ExtraToFreeze { get; set; }
+    /// <summary>Cooked just for the freezer: nobody eats it, it buys for <see cref="ExtraToFreeze"/> only.</summary>
+    public bool FreezerCook { get; set; }
     public bool Cooked { get; set; }
     public short Status { get; set; }
     /// <summary>The Saturday of the week whose shopping list buys for this meal.</summary>

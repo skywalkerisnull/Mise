@@ -153,4 +153,25 @@ public class WhoIsEatingTests
     {
         Assert.Equal(servings, WhoIsEating.ServingsFor(portions.Select(p => (decimal)p)));
     }
+    [Fact]
+    public void A_meal_cooked_just_for_the_freezer_feeds_nobody_and_leaves_everyone_to_the_slots_meal()
+    {
+        var freezerCook = new SlotMeal(A, MealEntryStatus.Planned, [], 3, 6, FreezerCook: true);
+
+        var eating = WhoIsEating.Resolve([freezerCook, Planned(B)], Household, NobodyOut);
+
+        Assert.Empty(eating[A].PersonIds);
+        Assert.Equal(0, eating[A].Needed);
+        Assert.Equal(0, eating[A].Servings);
+        Assert.False(eating[A].Fixed);
+        Assert.Equal([Mum, Dad, Ella, Sam], eating[B].PersonIds);
+    }
+
+    [Fact]
+    public void A_freezer_cook_feeds_nobody_even_with_nobody_in_the_household()
+    {
+        var eating = WhoIsEating.Resolve([new SlotMeal(A, MealEntryStatus.Planned, [], null, 6, FreezerCook: true)], [], NobodyOut)[A];
+
+        Assert.Equal(0, eating.Servings);
+    }
 }

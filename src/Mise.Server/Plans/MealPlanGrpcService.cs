@@ -83,6 +83,16 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
                 break;
         }
 
+        if (entry.FreezerCook)
+        {
+            // Cooked just for the freezer: a planned recipe nobody eats, for its portions to freeze.
+            if (kind != MealKind.Recipe) errors.TryAdd("freezer_cook", "Only a recipe can be cooked just for the freezer.");
+            if (entry.Status == MealEntryStatus.Candidate) errors.TryAdd("status", "Cooking for the freezer is planned, not voted on.");
+            if (entry.ExtraToFreeze < 1) errors.TryAdd("extra_to_freeze", "Say how many portions to freeze.");
+            if (entry.EaterIds.Count > 0) errors.TryAdd("eater_ids", "Nobody eats a meal cooked just for the freezer.");
+            if (entry.Servings > 0) errors.TryAdd("servings", "A meal cooked just for the freezer serves nobody: set the portions to freeze.");
+        }
+
         if (errors.Count > 0) throw RpcErrors.Invalid(errors);
 
         var status = entry.Status == MealEntryStatus.Candidate ? Candidate : Planned;
@@ -96,6 +106,7 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
             Kind = (short)kind,
             Note = entry.Note.Trim(),
             ExtraToFreeze = entry.ExtraToFreeze,
+            FreezerCook = entry.FreezerCook,
             ServingsOverride = entry.Servings > 0 ? entry.Servings : null,
             Eaters = [.. eaterIds.Select(p => new MealEntryEaterEntity { PersonId = p })],
             CreatedBy = Caller(context).Subject,
@@ -622,6 +633,7 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
         _ = await LockAsync(id, ct) ?? throw RpcErrors.NotFound("Meal");
         var entry = await LoadAsync(id, ct);
         if (entry.Status == Skipped) throw RpcErrors.FailedPrecondition("That meal was skipped.");
+        if (entry.FreezerCook) throw RpcErrors.FailedPrecondition("Nobody eats a meal cooked just for the freezer: change its portions instead.");
 
         // Changed in place: a row kept is the same tracked row.
         entry.Eaters.RemoveAll(x => !eaterIds.Contains(x.PersonId));
@@ -652,6 +664,28 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
         await servings.ReconcileFreezerAsync([(entry.Date, entry.Slot)], ct);
         await tx.CommitAsync(ct);
         return new SetMealEntryEatersResponse { Entry = await ContractAsync(entry, Caller(context).Subject, ct) };
+    }
+
+    [Authorize(Policy = MisePolicies.Parent)]
+    public override async Task<SetMealEntryExtraToFreezeResponse> SetMealEntryExtraToFreeze(SetMealEntryExtraToFreezeRequest request,
+        ServerCallContext context)
+    {
+        var ct = context.CancellationToken;
+        var id = ParseId(request.Id);
+        if (request.ExtraToFreeze is < 0 or > 100) throw RpcErrors.Invalid("extra_to_freeze", "Extra to freeze must be between 0 and 100.");
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        _ = await LockAsync(id, ct) ?? throw RpcErrors.NotFound("Meal");
+        var entry = await LoadAsync(id, ct);
+        if (entry.Kind != RecipeKind) throw RpcErrors.Invalid("extra_to_freeze", "Only a recipe you cook can have extra to freeze.");
+        if (entry.FreezerCook && request.ExtraToFreeze < 1) throw RpcErrors.Invalid("extra_to_freeze", "Say how many portions to freeze.");
+        if (entry.Status == Skipped) throw RpcErrors.FailedPrecondition("That meal was skipped.");
+        if (entry.Cooked) throw RpcErrors.FailedPrecondition("That meal is already cooked.");
+
+        entry.ExtraToFreeze = request.ExtraToFreeze;
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return new SetMealEntryExtraToFreezeResponse { Entry = await ContractAsync(entry, Caller(context).Subject, ct) };
     }
 
     [Authorize(Policy = MisePolicies.Parent)]
@@ -796,6 +830,7 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
             Note = e.Note,
             MenuUrl = e.TakeawayPlace?.MenuUrl ?? "",
             ExtraToFreeze = e.ExtraToFreeze,
+            FreezerCook = e.FreezerCook,
             Cooked = e.Cooked,
             Servings = MealServings.ServingsOf(e, eating),
             ServingsFixed = eating.Fixed,

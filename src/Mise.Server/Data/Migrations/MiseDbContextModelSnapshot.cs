@@ -16,7 +16,7 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219062742_RecipeBatchable";
+    public override string LastMigrationId => "20261219075935_FreezerCook";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -405,6 +405,12 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid?>("FreezerBatchId")
                     .HasColumnType("uuid")
                     .HasColumnName("freezer_batch_id");
+
+                b.Property<bool>("FreezerCook")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false)
+                    .HasColumnName("freezer_cook");
 
                 b.Property<short>("Kind")
                     .HasColumnType("smallint")

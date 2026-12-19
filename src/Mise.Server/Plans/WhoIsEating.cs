@@ -9,7 +9,9 @@ public sealed record Diner(Guid Id, decimal Portion);
 /// <param name="EaterIds">Who a parent said is eating; empty means "everyone else home" for the first such meal, nobody for later ones.</param>
 /// <param name="ServingsOverride">Servings a parent typed, which win over who's eating.</param>
 /// <param name="FallbackServings">What it serves while the household has nobody in it yet.</param>
-public sealed record SlotMeal(Guid Id, MealEntryStatus Status, IReadOnlyCollection<Guid> EaterIds, int? ServingsOverride, int FallbackServings);
+/// <param name="FreezerCook">Cooked just for the freezer: nobody eats it, so it serves nobody and takes nobody from the slot.</param>
+public sealed record SlotMeal(Guid Id, MealEntryStatus Status, IReadOnlyCollection<Guid> EaterIds, int? ServingsOverride, int FallbackServings,
+    bool FreezerCook = false);
 
 /// <summary>Who is eating a meal and what it serves.</summary>
 /// <param name="PersonIds">Who is eating, in the household's order.</param>
@@ -32,13 +34,20 @@ public static class WhoIsEating
     public static IReadOnlyDictionary<Guid, Eating> Resolve(IReadOnlyList<SlotMeal> slot, IReadOnlyList<Diner> household, IReadOnlySet<Guid> away)
     {
         var home = household.Where(d => !away.Contains(d.Id)).ToList();
-        var planned = slot.Where(m => m.Status == MealEntryStatus.Planned).ToList();
+        // A meal cooked just for the freezer is nobody's meal: it takes nobody and serves nothing.
+        var planned = slot.Where(m => m.Status == MealEntryStatus.Planned && !m.FreezerCook).ToList();
         var named = planned.SelectMany(m => m.EaterIds).ToHashSet();
         var rest = home.Where(d => !named.Contains(d.Id)).ToList();
         var takesTheRest = planned.FirstOrDefault(m => m.EaterIds.Count == 0)?.Id;
         var result = new Dictionary<Guid, Eating>();
         foreach (var meal in slot)
         {
+            if (meal.FreezerCook)
+            {
+                result[meal.Id] = new Eating([], 0, 0, false);
+                continue;
+            }
+
             var eaters = meal.EaterIds.Count > 0 ? home.Where(d => meal.EaterIds.Contains(d.Id)).ToList()
                 : meal.Id == takesTheRest || (meal.Status != MealEntryStatus.Planned && takesTheRest is null) ? rest
                 : [];

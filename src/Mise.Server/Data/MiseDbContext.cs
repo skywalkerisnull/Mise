@@ -100,6 +100,7 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             e.Property(m => m.Title).HasColumnName("title").HasMaxLength(200).IsRequired().HasDefaultValue("");
             e.Property(m => m.ExtraToFreeze).HasColumnName("extra_to_freeze").HasDefaultValue(0);
             e.Property(m => m.Cooked).HasColumnName("cooked").HasDefaultValue(false);
+            e.Property(m => m.FreezerCook).HasColumnName("freezer_cook").HasDefaultValue(false);
             e.Property(m => m.Status).HasColumnName("status");
             e.Property(m => m.Kind).HasColumnName("kind");
             e.Property(m => m.LeftoversOfEntryId).HasColumnName("leftovers_of_entry_id");

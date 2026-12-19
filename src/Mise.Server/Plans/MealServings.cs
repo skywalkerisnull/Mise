@@ -38,7 +38,7 @@ public sealed class MealServings(MiseDbContext db, TimeProvider clock, IConfigur
                 .Where(m => dates.Contains(m.Date) && (m.Status != Skipped || ids.Contains(m.Id)))
                 .Select(m => new
                 {
-                    m.Id, m.Date, m.Slot, m.Status, m.Kind, m.ServingsOverride, m.PortionsTaken, m.PlacedAt, m.CreatedAt,
+                    m.Id, m.Date, m.Slot, m.Status, m.Kind, m.ServingsOverride, m.PortionsTaken, m.PlacedAt, m.CreatedAt, m.FreezerCook,
                     RecipeServings = m.Recipe != null ? (int?)m.Recipe.Servings : null,
                     BatchPortions = m.FreezerBatch != null ? (int?)m.FreezerBatch.Portions : null,
                 })
@@ -74,7 +74,7 @@ public sealed class MealServings(MiseDbContext db, TimeProvider clock, IConfigur
                     FreezerKind when r.Status == Planned && r.PortionsTaken > 0 => r.PortionsTaken,
                     FreezerKind => Math.Clamp(r.BatchPortions ?? 0, 1, DefaultServings),
                     _ => DefaultServings,
-                })).ToList();
+                }, r.FreezerCook)).ToList();
             foreach (var (id, eating) in WhoIsEating.Resolve(meals, household, away[slot.Key].ToHashSet()))
             {
                 if (ids.Contains(id)) result[id] = eating;

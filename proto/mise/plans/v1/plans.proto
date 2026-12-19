@@ -156,6 +156,18 @@ service MealPlanService {
     };
   }
 
+  // Sets how many extra portions a planned RECIPE meal cooks for the freezer (0 to 100), on top
+  // of what it serves; the shopping list buys for them and cooking it freezes them as a batch.
+  // Parents only. Refused (FAILED_PRECONDITION) once the meal is cooked or skipped; INVALID_ARGUMENT
+  // for a meal that isn't a recipe, or 0 on a meal cooked just for the freezer.
+  rpc SetMealEntryExtraToFreeze(SetMealEntryExtraToFreezeRequest) returns (SetMealEntryExtraToFreezeResponse) {
+    option (google.api.http) = {
+      post: "/v1/meal-entries/{id}:extraToFreeze"
+      body: "*"
+      response_body: "entry"
+    };
+  }
+
   // Marks a week's shopping as done (shopped true) or not done yet (false). Once a week is
   // shopped, meals moved out of it stay on its list rather than being bought again in their
   // new week. Safe to repeat: marking a shopped week again keeps when it was shopped and
@@ -329,6 +341,11 @@ message MealEntry {
   // fridge's limit), so some portions should be frozen: worth adding extra_to_freeze to that
   // meal. A flag, never a refusal. Output only.
   bool leftovers_past_fridge = 32;
+  // Cooked just for the freezer: a PLANNED RECIPE meal nobody eats ("bulk cook"). It feeds nobody
+  // and takes nobody from the other meals in its slot (servings 0, no eaters), buys for
+  // extra_to_freeze (at least 1) only, and cooking it freezes those portions as a batch. Set on
+  // create only.
+  bool freezer_cook = 33;
 }
 
 // A planned leftovers meal made from a cooked meal.
@@ -526,6 +543,18 @@ message SetMealEntryEatersRequest {
 
 message SetMealEntryEatersResponse {
   // The meal, with its eaters and servings.
+  MealEntry entry = 1;
+}
+
+message SetMealEntryExtraToFreezeRequest {
+  // The meal's id.
+  string id = 1;
+  // Extra portions to cook and freeze, 0 to 100 (at least 1 for a meal cooked just for the freezer).
+  int32 extra_to_freeze = 2;
+}
+
+message SetMealEntryExtraToFreezeResponse {
+  // The meal, with its extra to freeze.
   MealEntry entry = 1;
 }
 
