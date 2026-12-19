@@ -47,3 +47,15 @@ for a deliberate test), whether Coles needs sign-in first, and the swap/pantry r
   format is confirmed and the Coles terms are checked.
 - Northfork's model matches Mise's: ingredient → store product with pack size, pantry staples flagged, per-line
   quantity and swap.
+
+## Token endpoint probe (2026-12-19)
+
+Tested `POST https://content-cart-api-prod-au-auth.northfork.se/token`:
+
+- The `host` field is an allowlist, not free-form. `taste` → 200 with a token; `mise`, a random string, and an
+  empty value all → 401. Each partner token's `meta.account` fixes its providers (taste → Coles).
+- The token is **not origin-gated**. A `taste` token drives `GET /products/search?storeId=…&storeProvider=coles&query=…`
+  from a plain server-side request (no `Origin`, `Referer` or browser `User-Agent`): HTTP 200, full product results
+  (name, Coles stockcode, EAN, pack size, price). Adding a `taste.com.au` Origin/Referer changes nothing.
+
+No token value was stored.
