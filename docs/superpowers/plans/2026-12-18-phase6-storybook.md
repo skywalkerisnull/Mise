@@ -506,11 +506,41 @@ Mise.slnx (+ /ui/ folder), Directory.Packages.props, CLAUDE.md
 **Files:**
 - Modify: `CLAUDE.md`, `docs/adr/0002-static-ssr-with-htmx.md` (one "See also: ADR-0005" line under Status), this plan (notes)
 
-- [ ] **Step 1: Write a failing doc guard** `StoriesProjectTests.Claude_md_documents_the_catalogue`. `CLAUDE.md` must contain `dotnet run --project ui/Mise.Stories`, `ADR-0005` and `ui/Mise.Stories`.
-- [ ] **Step 2: Update `CLAUDE.md`.**
+- [x] **Step 1: Write a failing doc guard** `StoriesProjectTests.Claude_md_documents_the_catalogue`. `CLAUDE.md` must contain `dotnet run --project ui/Mise.Stories`, `ADR-0005` and `ui/Mise.Stories`.
+- [x] **Step 2: Update `CLAUDE.md`.**
   - Commands: add `dotnet run --project ui/Mise.Stories   # component catalogue (BlazingStory, dev-only) on :5610`.
   - Architecture: add a **Stories** bullet. It covers: one file per Ui component under `Stories/Ui`, key screens under `Stories/Screens`, the `ThemePair`/`ThemeStack` panes, the embedded `mise.css`, linked `PlanSamples`/`CookSamples` plus `StorySamples`, the fixed clock, and that a new Ui component fails `StoriesCatalogueTests` until it has a stories file.
   - "Web UI" section: add that the only interactive render mode in the repo is the catalogue's host (ADR-0005), never under `src/`.
-- [ ] **Step 3: Sweep.** Run `dotnet build Mise.slnx` (0 warnings) and `buf lint` (unchanged). `docker build -t mise:phase6 .` still succeeds (local build only, never pushed; the Dockerfile copies nothing from `ui/`). Run `dotnet run --project ui/Mise.Stories`, open http://localhost:5610 in the e2e browser, and check that the sidebar lists Ui (30) and Screens (10).
-- [ ] **Step 4: Run every tier.** `scripts/test.sh all`. Record each VERDICT block (or "no verdict") in "Notes (Task 8, as built)", with the phase summary.
-- [ ] **Step 5: Commit.** Message: "Phase 6 sweep: document the component catalogue in CLAUDE.md".
+- [x] **Step 3: Sweep.** Run `dotnet build Mise.slnx` (0 warnings) and `buf lint` (unchanged). `docker build -t mise:phase6 .` still succeeds (local build only, never pushed; the Dockerfile copies nothing from `ui/`). Run `dotnet run --project ui/Mise.Stories`, open http://localhost:5610 in the e2e browser, and check that the sidebar lists Ui (30) and Screens (10).
+- [x] **Step 4: Run every tier.** `scripts/test.sh all`. Record each VERDICT block (or "no verdict") in "Notes (Task 8, as built)", with the phase summary.
+- [x] **Step 5: Commit.** Message: "Phase 6 sweep: document the component catalogue in CLAUDE.md".
+
+**Notes (Task 8, as built)**
+
+- Commit `56e5c73` (CLAUDE.md, ADR-0002's "See also: ADR-0005" line, and the guard
+  `StoriesProjectTests.Claude_md_documents_the_catalogue`). The plan ticks and these notes follow in a second commit.
+- TDD: the guard failed first on the missing `dotnet run --project ui/Mise.Stories`, and passed after the CLAUDE.md
+  edit (filtered `dotnet test`, diagnosis only, not a verdict).
+- CLAUDE.md: the run command under Commands, a **Stories** bullet under Architecture (one file per Ui component under
+  `Stories/Ui`, screens under `Stories/Screens`, one `<Stories>` block per file, `ThemePair`/`ThemeStack`, the embedded
+  `mise.css` and font at `/mise-assets/…`, linked `PlanSamples`/`CookSamples` plus `StorySamples`, `FixedClock`, and
+  `StoriesCatalogueTests` failing a new Ui component until it has a stories file), and in "Web UI" that the
+  catalogue's host is the repo's only interactive render mode (ADR-0005), never under `src/`.
+- Sweep: `dotnet build Mise.slnx` 0 warnings, 0 errors. `buf lint` clean (nothing under `proto/` changed).
+  `docker build -t mise:phase6 .` succeeded (local only, never pushed). `dotnet run --project ui/Mise.Stories`
+  served http://localhost:5610; Chromium from the Playwright image (host network) found 30 Ui components and
+  10 Screens in the sidebar.
+- Tiers (`scripts/test.sh all`, VERDICT blocks from Meridian), all at
+  `meridian.git.sut-sha: 56e5c73effd23e0e5102a3a330ba2856bc99698e18146e080db66a84900a01bc`:
+  - unit: launch `1368175347121312750`, execution `5ba2827b-2c6c-44e4-9a19-2dbfb18a3426`, declared 683 selected,
+    results: none, **RESULT: NO VERDICT**.
+  - integration: launch `911004704060195027`, execution `409540c8-31eb-4723-b2c5-b8be90a38820`, declared 186
+    selected, results: none, **RESULT: NO VERDICT**.
+  - e2e: launch `3300517093576735243`, execution `944d9795-900d-4c32-83fe-a29ad6d27315`, declared 383 selected,
+    results: none, **RESULT: NO VERDICT**.
+  - Overall: **no verdict** (the runs are unattributed: no `mise` Meridian project for this key).
+- Phase summary: phase 6 adds the dev-only `ui/Mise.Stories` BlazingStory catalogue (ADR-0005): 30 Ui component
+  stories files and 10 screen stories files, light and dark side by side, the real stylesheet, shared sample data and
+  a fixed clock, with unit guards (dev-only, no rendermode in `src/`, catalogue coverage, docs) and e2e checks (host,
+  sweep of every story in both themes, screen specifics). No proto, migration or API change. Every tier run in
+  phase 6 ended in no verdict for the same reason as phases 1 to 5, so none of it is verified by Meridian yet.
