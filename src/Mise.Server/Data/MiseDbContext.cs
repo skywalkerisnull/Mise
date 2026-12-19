@@ -21,6 +21,7 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
     public DbSet<CookSessionStepEntity> CookSessionSteps => Set<CookSessionStepEntity>();
     public DbSet<CookSessionTickEntity> CookSessionTicks => Set<CookSessionTickEntity>();
     public DbSet<CookSessionTimerEntity> CookSessionTimers => Set<CookSessionTimerEntity>();
+    public DbSet<KitchenTimerEntity> KitchenTimers => Set<KitchenTimerEntity>();
 
     /// <summary>PostgreSQL's array_to_string, so tag search can run in the database.</summary>
     public static string ArrayToString(string[] array, string separator) => throw new NotSupportedException("Database-only function.");
@@ -398,6 +399,29 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             // A step has at most one timer.
             e.HasIndex(t => new { t.SessionId, t.StepNumber }).IsUnique().HasFilter("step_number IS NOT NULL");
             e.HasOne<PersonEntity>().WithMany().HasForeignKey(t => t.StartedBy).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        model.Entity<KitchenTimerEntity>(e =>
+        {
+            e.ToTable("kitchen_timers", t => t.HasCheckConstraint("ck_kitchen_timers_state",
+                "duration_seconds BETWEEN 1 AND 86400 AND state IN (1, 2, 4) AND (state <> 1 OR ends_at IS NOT NULL)"));
+            e.HasKey(t => t.Id);
+            e.Property(t => t.Id).HasColumnName("id");
+            e.Property(t => t.Label).HasColumnName("label").HasMaxLength(40).IsRequired();
+            e.Property(t => t.CookSessionId).HasColumnName("cook_session_id");
+            e.Property(t => t.DurationSeconds).HasColumnName("duration_seconds");
+            e.Property(t => t.State).HasColumnName("state");
+            e.Property(t => t.StartedAt).HasColumnName("started_at");
+            e.Property(t => t.EndsAt).HasColumnName("ends_at");
+            e.Property(t => t.PausedRemainingSeconds).HasColumnName("paused_remaining_seconds");
+            e.Property(t => t.CreatedBy).HasColumnName("created_by");
+            e.Property(t => t.CreatedAt).HasColumnName("created_at");
+            e.Property(t => t.UpdatedAt).HasColumnName("updated_at");
+            // Lists read the timers that aren't dismissed; the stamp reads the latest change.
+            e.HasIndex(t => t.State);
+            e.HasIndex(t => t.UpdatedAt);
+            e.HasOne<CookSessionEntity>().WithMany().HasForeignKey(t => t.CookSessionId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne<PersonEntity>().WithMany().HasForeignKey(t => t.CreatedBy).OnDelete(DeleteBehavior.SetNull);
         });
     }
 }

@@ -74,6 +74,7 @@ app.MapGrpcService<TakeawayGrpcService>();
 app.MapGrpcService<Mise.Server.Pantry.PantryGrpcService>();
 app.MapGrpcService<Mise.Server.Cooking.CookingGrpcService>();
 app.MapGrpcService<Mise.Server.Cooking.CookSessionGrpcService>();
+app.MapGrpcService<Mise.Server.Cooking.KitchenTimerGrpcService>();
 app.MapGrpcService<Mise.Server.Household.PeopleGrpcService>();
 app.MapHub<Mise.Server.Cooking.CookHub>("/hubs/cook").RequireAuthorization(MisePolicies.Member);
 app.MapWebEndpoints();

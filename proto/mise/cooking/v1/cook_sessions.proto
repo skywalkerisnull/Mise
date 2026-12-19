@@ -100,7 +100,9 @@ service CookSessionService {
   // Starts a timer: resumes a paused one or restarts a stopped or done one (timer_id),
   // starts a step's timer for the step's minutes, creating it the first time (step_number),
   // or starts a new free timer (label and minutes). Give exactly one of the three, otherwise
-  // INVALID_ARGUMENT on timer_id: "Say which timer to start.".
+  // INVALID_ARGUMENT on timer_id: "Say which timer to start.". The cook screens now make free
+  // timers with KitchenTimerService (kitchen_timers.proto), which every screen in the house
+  // sees; free timers made here still work.
   rpc StartCookTimer(StartCookTimerRequest) returns (StartCookTimerResponse) {
     option (google.api.http) = {
       post: "/v1/cook-sessions/{session_id}/timers:start"

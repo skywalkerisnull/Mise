@@ -58,7 +58,7 @@ re-reads.
 
 The hub is plain ASP.NET Core SignalR, mapped beside the static SSR pages. Components stay static SSR: never
 `@rendermode`, a circuit or WebAssembly. The browser client (`wwwroot/js/signalr.min.js`, vendored) loads only
-on cook mode pages.
+on cook mode pages and the Cook tab (for its kitchen timers, D6).
 
 ### D5 — The ARCH-010 carve-out
 
@@ -66,6 +66,23 @@ The API is proto-first and transcoded (ARCH-001–005), and transcoding cannot e
 the documented carve-out for that one push channel. It is not an API. It exposes nothing a client can read or
 change that `CookSessionService` doesn't, and `cook_sessions.proto` names it in its service comment. No other
 hand-written endpoint sits beside the transcoded routes.
+
+### D6 — Kitchen timers on the same hub (added 2026-12-19)
+
+Kitchen timers (`KitchenTimerService`, `kitchen_timers.proto`) are free-form countdowns such as "Pasta, 10
+minutes", standalone on the Cook tab or made in a cook session. They are part of cooking, so they share this hub
+rather than open a second one:
+
+- A second client method, `WatchKitchen()`, adds the connection to the household group `kitchen-timers` and
+  answers the timers' current stamp (the latest change, in microseconds; 0 before the first).
+- After every committed timer change the server sends `timersChanged(stamp)` to `kitchen-timers` and, for a
+  session's timer, to that session's group too. A page whose timers are already at that stamp does nothing; a page
+  in both groups hears it twice and re-fetches once.
+- As with sessions, it carries no state: the pages re-fetch the timers over HTTP, and every change is a transcoded
+  `KitchenTimerService` RPC or a form post. Without JavaScript the pages show each timer's end as a clock time and
+  what was left when they rendered, with every button a plain form post.
+
+This is still the one push channel and still cooking-only, so the "Revisit when" below is not yet met.
 
 ## Revisit when
 

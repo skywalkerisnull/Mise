@@ -1,0 +1,186 @@
+syntax = "proto3";
+
+package mise.cooking.v1;
+
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option csharp_namespace = "Mise.Contracts.Cooking.V1";
+
+// Kitchen timers: free-form countdowns such as "Pasta, 10 minutes", for the whole household. A timer may belong to
+// a cook session (made from its cook screens) or stand alone (made from the Cook tab). The server is the source of
+// truth: it stores when a running timer ends, and works out on every read whether it has finished, so a timer that
+// ran out with no screen open reads as DONE on every device. Screens count down from ends_at, set against the
+// response's now so a phone whose clock is off still agrees.
+//
+// Any member, parent or child, may create, pause, resume, add time to and dismiss any timer.
+//
+// Changes are announced on the `/hubs/cook` SignalR hub as `timersChanged(stamp)`, to the `kitchen-timers` group
+// (every page that shows timers watches it with `WatchKitchen`) and, for a session's timer, to the session's group
+// too. It carries no state; re-read the timers (ADR-0004).
+service KitchenTimerService {
+  // Starts a new timer counting down from duration_seconds. At most 50 timers can be running, paused or done
+  // at once, otherwise FAILED_PRECONDITION "That's 50 timers already: dismiss one first.".
+  rpc CreateKitchenTimer(CreateKitchenTimerRequest) returns (CreateKitchenTimerResponse) {
+    option (google.api.http) = {
+      post: "/v1/kitchen-timers"
+      body: "*"
+      response_body: "timer"
+    };
+  }
+
+  // Lists the timers that are running, paused or done (dismissed ones are left out, and so are done ones that
+  // ended more than 12 hours ago): done first, then running, soonest to end first, then paused, least left first.
+  rpc ListKitchenTimers(ListKitchenTimersRequest) returns (ListKitchenTimersResponse) {
+    option (google.api.http) = {get: "/v1/kitchen-timers"};
+  }
+
+  // Pauses a running timer, keeping what's left. Pausing a paused timer changes nothing. A done or dismissed timer
+  // is FAILED_PRECONDITION "{Label} has finished.". An unknown timer is NOT_FOUND.
+  rpc PauseKitchenTimer(PauseKitchenTimerRequest) returns (PauseKitchenTimerResponse) {
+    option (google.api.http) = {
+      post: "/v1/kitchen-timers/{id}:pause"
+      body: "*"
+      response_body: "timer"
+    };
+  }
+
+  // Resumes a paused timer from what it had left. Resuming a running timer changes nothing. A done or dismissed
+  // timer is FAILED_PRECONDITION "{Label} has finished.". An unknown timer is NOT_FOUND.
+  rpc ResumeKitchenTimer(ResumeKitchenTimerRequest) returns (ResumeKitchenTimerResponse) {
+    option (google.api.http) = {
+      post: "/v1/kitchen-timers/{id}:resume"
+      body: "*"
+      response_body: "timer"
+    };
+  }
+
+  // Adds time ("+1 min"): a running timer ends later, a paused one has more left, and a done one runs again for
+  // the time added, from now. A timer can't run past 24 hours in all (seconds: "A timer can run for at most 24
+  // hours."). A dismissed timer is FAILED_PRECONDITION "{Label} has been dismissed.". An unknown timer is NOT_FOUND.
+  rpc AddKitchenTimerTime(AddKitchenTimerTimeRequest) returns (AddKitchenTimerTimeResponse) {
+    option (google.api.http) = {
+      post: "/v1/kitchen-timers/{id}:addTime"
+      body: "*"
+      response_body: "timer"
+    };
+  }
+
+  // Dismisses a timer, whatever it is up to, silencing its alarm on every screen. Dismissing twice changes nothing.
+  // An unknown timer is NOT_FOUND.
+  rpc DismissKitchenTimer(DismissKitchenTimerRequest) returns (DismissKitchenTimerResponse) {
+    option (google.api.http) = {
+      post: "/v1/kitchen-timers/{id}:dismiss"
+      body: "*"
+      response_body: "timer"
+    };
+  }
+}
+
+// Where a kitchen timer is up to.
+enum KitchenTimerState {
+  // Not set.
+  KITCHEN_TIMER_STATE_UNSPECIFIED = 0;
+  // Counting down to ends_at.
+  KITCHEN_TIMER_STATE_RUNNING = 1;
+  // Paused with paused_remaining_seconds left.
+  KITCHEN_TIMER_STATE_PAUSED = 2;
+  // Output only: was running and ends_at has passed. Its alarm sounds until someone dismisses it or adds time.
+  KITCHEN_TIMER_STATE_DONE = 3;
+  // Dismissed: its alarm is silenced and it is no longer listed.
+  KITCHEN_TIMER_STATE_DISMISSED = 4;
+}
+
+// A household kitchen timer. Fields 12 and up are free.
+message KitchenTimer {
+  // The timer's id.
+  string id = 1;
+  // What it times, e.g. "Pasta".
+  string label = 2;
+  // The cook session it was made in. Empty for a standalone timer, or once the session is deleted.
+  string cook_session_id = 3;
+  // Its full length in seconds, including any time added.
+  int32 duration_seconds = 4;
+  // When it was last started or resumed.
+  google.protobuf.Timestamp started_at = 5;
+  // Seconds left while PAUSED. 0 otherwise.
+  int32 paused_remaining_seconds = 6;
+  // When it ends (RUNNING) or ended (DONE). Unset while PAUSED or DISMISSED.
+  google.protobuf.Timestamp ends_at = 7;
+  // Where it is up to, as of the response's now.
+  KitchenTimerState state = 8;
+  // Who made it. Empty if that person has since been removed.
+  string created_by_person_id = 9;
+  // When it was made.
+  google.protobuf.Timestamp create_time = 10;
+  // When it last changed.
+  google.protobuf.Timestamp update_time = 11;
+}
+
+message CreateKitchenTimerRequest {
+  // What it times, 1 to 40 characters once trimmed (label: "Name the timer (up to 40 characters).").
+  string label = 1;
+  // How long, 1 second to 24 hours (duration_seconds: "Give the timer between 1 second and 24 hours.").
+  int32 duration_seconds = 2;
+  // The cook session it belongs to, if any: an existing session (cook_session_id: "No such cook session.").
+  string cook_session_id = 3;
+}
+
+message CreateKitchenTimerResponse {
+  // The new timer, RUNNING.
+  KitchenTimer timer = 1;
+}
+
+message ListKitchenTimersRequest {}
+
+message ListKitchenTimersResponse {
+  // The running, paused and done timers, in the order the screens show them.
+  repeated KitchenTimer timers = 1;
+  // The server's clock when it read them: screens count down from ends_at against this, not their own clock.
+  google.protobuf.Timestamp now = 2;
+  // Goes up with every change to any timer (dismissed ones included); `timersChanged` sends it. 0 before the
+  // first timer.
+  int64 stamp = 3;
+}
+
+message PauseKitchenTimerRequest {
+  // The timer's id.
+  string id = 1;
+}
+
+message PauseKitchenTimerResponse {
+  // The timer.
+  KitchenTimer timer = 1;
+}
+
+message ResumeKitchenTimerRequest {
+  // The timer's id.
+  string id = 1;
+}
+
+message ResumeKitchenTimerResponse {
+  // The timer.
+  KitchenTimer timer = 1;
+}
+
+message AddKitchenTimerTimeRequest {
+  // The timer's id.
+  string id = 1;
+  // Seconds to add, 1 to 3600. 0 means 60.
+  int32 seconds = 2;
+}
+
+message AddKitchenTimerTimeResponse {
+  // The timer.
+  KitchenTimer timer = 1;
+}
+
+message DismissKitchenTimerRequest {
+  // The timer's id.
+  string id = 1;
+}
+
+message DismissKitchenTimerResponse {
+  // The timer, DISMISSED.
+  KitchenTimer timer = 1;
+}

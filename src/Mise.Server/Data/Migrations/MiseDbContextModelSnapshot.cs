@@ -16,7 +16,7 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219075935_FreezerCook";
+    public override string LastMigrationId => "20261219080333_KitchenTimers";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -349,6 +349,71 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("freezer_batches", t =>
                     {
                         t.HasCheckConstraint("ck_freezer_batches_portions", "portions BETWEEN 0 AND 100");
+                    });
+            });
+
+        modelBuilder.Entity("Mise.Server.Data.KitchenTimerEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid?>("CookSessionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("cook_session_id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<Guid?>("CreatedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("created_by");
+
+                b.Property<int>("DurationSeconds")
+                    .HasColumnType("integer")
+                    .HasColumnName("duration_seconds");
+
+                b.Property<DateTimeOffset?>("EndsAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("ends_at");
+
+                b.Property<string>("Label")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("label");
+
+                b.Property<int>("PausedRemainingSeconds")
+                    .HasColumnType("integer")
+                    .HasColumnName("paused_remaining_seconds");
+
+                b.Property<DateTimeOffset>("StartedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("started_at");
+
+                b.Property<short>("State")
+                    .HasColumnType("smallint")
+                    .HasColumnName("state");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CookSessionId");
+
+                b.HasIndex("CreatedBy");
+
+                b.HasIndex("State");
+
+                b.HasIndex("UpdatedAt");
+
+                b.ToTable("kitchen_timers", t =>
+                    {
+                        t.HasCheckConstraint("ck_kitchen_timers_state", "duration_seconds BETWEEN 1 AND 86400 AND state IN (1, 2, 4) AND (state <> 1 OR ends_at IS NOT NULL)");
                     });
             });
 
@@ -1143,6 +1208,19 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("Mise.Server.Data.RecipeEntity", null)
                     .WithMany()
                     .HasForeignKey("RecipeId")
+                    .OnDelete(DeleteBehavior.SetNull);
+            });
+
+        modelBuilder.Entity("Mise.Server.Data.KitchenTimerEntity", b =>
+            {
+                b.HasOne("Mise.Server.Data.CookSessionEntity", null)
+                    .WithMany()
+                    .HasForeignKey("CookSessionId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("Mise.Server.Data.PersonEntity", null)
+                    .WithMany()
+                    .HasForeignKey("CreatedBy")
                     .OnDelete(DeleteBehavior.SetNull);
             });
 
