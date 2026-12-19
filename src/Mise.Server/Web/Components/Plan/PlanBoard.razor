@@ -127,7 +127,8 @@
                 }
                 else
                 {
-                    <IconButton Icon="IconName.Plus" Small="true" Label="@($"Add to {MealText.DayName(day.Date)} {slotWord}")" Href="@Model.AddUrl(day.Date, slot)"
+                    var another = $"Add another {slotWord} on {MealText.DayName(day.Date)}";
+                    <IconButton Icon="IconName.Plus" Small="true" Label="@another" title="@another" Href="@Model.AddUrl(day.Date, slot)"
                                 class="board__more" data-panel hx-get="@Model.AddFragmentUrl(day.Date, slot)" hx-target="#panel-host" hx-swap="innerHTML" />
                 }
             }

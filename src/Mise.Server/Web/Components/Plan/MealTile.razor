@@ -1,5 +1,5 @@
 @* One day on the phone week list. Planned dinner(s): a magnet tile in the first dinner's kind colour that opens the
-   day sheet. Dinner options: a vote tile (as well, when a dinner is planned too). Nothing for dinner: "Nothing yet",
+   day sheet, and for parents "Add another dinner" under it. Dinner options: a vote tile (as well, when a dinner is planned too). Nothing for dinner: "Nothing yet",
    which opens the add sheet for parents (the day sheet when someone's out). Who's out for dinner shows on the line
    ("3 of 4 home · Ella at Nan's"). Several dinners name who's eating each ("Pasta · Ella, Sam"). An allergy among who's eating adds a warning icon. Breakfast, lunch and skipped meals are small lines. *@
 @if (dinners.Count > 0)
@@ -22,6 +22,13 @@
         </span>
         <Icon Name="MealText.Icon(first.Kind)" Size="22" class="tile__icon" />
     </a>
+    @if (Model.IsParent)
+    {
+        @* The tile opens the day sheet; this goes straight to the add sheet for another dinner alongside. *@
+        <Button Href="@Model.AddUrl(Day.Date)" Variant="ButtonVariant.Ghost" Size="UiSize.Sm" Icon="IconName.Plus" class="tile-add"
+                aria-label="@($"Add another dinner on {MealText.DayName(Day.Date)}")"
+                data-panel hx-get="@Model.AddFragmentUrl(Day.Date)" hx-target="#panel-host" hx-swap="innerHTML">Add another dinner</Button>
+    }
 }
 @if (options.Count > 0)
 {

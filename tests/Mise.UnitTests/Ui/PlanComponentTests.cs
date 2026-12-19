@@ -44,6 +44,47 @@ public class PlanComponentTests
     }
 
     [Fact]
+    public async Task A_slot_with_a_meal_offers_add_another_everywhere_for_parents()
+    {
+        var root = await RenderAsync(Model());
+
+        // Tonight (Saturday, Rosso's): beside Change.
+        var tonight = root.QuerySelector(".tonight .tonight__actions")!.QuerySelectorAll("a.btn").Single(a => a.TextContent.Trim() == "Add another");
+        Assert.Equal("/plan/2026-12-19/add?date=2026-12-19&slot=3", tonight.GetAttribute("href"));
+        Assert.Equal("/plan/2026-12-19/_add?date=2026-12-19&slot=3", tonight.GetAttribute("hx-get"));
+        Assert.Equal("#panel-host", tonight.GetAttribute("hx-target"));
+        Assert.True(tonight.HasAttribute("data-panel"));
+
+        // The phone week list: under Tuesday's tile (the tile itself opens the day sheet), not under an empty day's.
+        var tuesday = root.QuerySelector(".week-tiles .tile[data-date='2026-12-22']")!;
+        var more = tuesday.NextElementSibling!;
+        Assert.True(more.ClassList.Contains("tile-add"), more.ClassName);
+        Assert.Equal("Add another dinner", more.TextContent.Trim());
+        Assert.Equal("Add another dinner on Tuesday", more.GetAttribute("aria-label"));
+        Assert.Equal("/plan/2026-12-19/add?date=2026-12-22&slot=3", more.GetAttribute("href"));
+        Assert.Equal("/plan/2026-12-19/_add?date=2026-12-22&slot=3", more.GetAttribute("hx-get"));
+        Assert.Equal(root.QuerySelectorAll(".week-tiles .tile:not(.tile--vote)").Count(t => t.QuerySelector(".dayblock--empty") is null),
+            root.QuerySelectorAll(".week-tiles a.tile-add").Length);
+
+        // The desktop board: an occupied cell's "+" says what it does.
+        var cell = root.QuerySelector(".board__cell[data-date='2026-12-22'][data-slot='3']")!;
+        var plus = cell.QuerySelector("a.board__more")!;
+        Assert.Equal("Add another dinner on Tuesday", plus.GetAttribute("aria-label"));
+        Assert.Equal("Add another dinner on Tuesday", plus.GetAttribute("title"));
+        Assert.Equal("/plan/2026-12-19/add?date=2026-12-22&slot=3", plus.GetAttribute("href"));
+
+        // The day sheet: "Add another dinner" once there is one, "Add lunch" while there's none.
+        var day = await RenderDayAsync(DayPanelModel.From(Model(), new DateOnly(2026, 12, 22), new Dictionary<string, string>()));
+        var adds = day.QuerySelectorAll("a.day-panel__add").Select(a => (a.TextContent.Trim(), a.GetAttribute("href"))).ToArray();
+        Assert.Contains(("Add another dinner", "/plan/2026-12-19/add?date=2026-12-22&slot=3"), adds);
+        Assert.Contains(("Add lunch", "/plan/2026-12-19/add?date=2026-12-22&slot=2"), adds);
+
+        var child = await RenderAsync(Model(isParent: false));
+        Assert.Empty(child.QuerySelectorAll("a.tile-add, a.board__more"));
+        Assert.DoesNotContain(child.QuerySelectorAll(".tonight a"), a => a.TextContent.Trim() == "Add another");
+    }
+
+    [Fact]
     public async Task Tonight_card_for_a_recipe_links_the_recipe()
     {
         var week = Week();

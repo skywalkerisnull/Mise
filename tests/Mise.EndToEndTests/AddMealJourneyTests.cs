@@ -245,6 +245,58 @@ public class AddMealJourneyTests(E2eFixture fixture)
         await ExpectBothPlannedAsync(page, week, friday, pasta, curry);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_second_dinner_is_added_from_the_week_list(bool javaScript)
+    {
+        var page = await fixture.SignInAsync("ashley", javaScript: javaScript, width: 390, height: 844);
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var (pasta, curry) = ($"Kids pasta {tag}", $"Grown-up curry {tag}");
+        await CreateRecipeAsync(page, pasta);
+        await CreateRecipeAsync(page, curry);
+        var week = FreshWeek();
+        var friday = week.AddDays(6);
+        await PlanUi.PlanAsync(page, fixture.BaseUrl, Text(friday), "recipe", pasta);
+
+        await page.Locator($".week-tiles a.tile-add[aria-label='Add another dinner on Friday']").ClickAsync();
+        var panel = PlanUi.Panel(page);
+        await Expect(panel.Locator("#add-panel-title")).ToHaveTextAsync("Friday dinner");
+        if (javaScript) Assert.True(await panel.EvaluateAsync<bool>("d => d.matches(':modal')"));
+        await panel.Locator("#add-q").FillAsync(curry);
+        if (!javaScript) await panel.GetByRole(AriaRole.Button, new() { Name = "Search" }).ClickAsync();
+        await panel.Locator("label.add-choice", new() { HasTextString = curry }).ClickAsync();
+        await panel.Locator("button[name=mode][value=plan]").ClickAsync();
+
+        await ExpectBothPlannedAsync(page, week, friday, pasta, curry);
+    }
+
+    [Fact]
+    public async Task A_second_dinner_is_added_from_the_board()
+    {
+        var page = await fixture.SignInAsync("ashley", width: 1440, height: 900);
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var (pasta, curry) = ($"Kids pasta {tag}", $"Grown-up curry {tag}");
+        await CreateRecipeAsync(page, pasta);
+        await CreateRecipeAsync(page, curry);
+        var week = FreshWeek();
+        var friday = week.AddDays(6);
+        await PlanUi.PlanAsync(page, fixture.BaseUrl, Text(friday), "recipe", pasta);
+
+        var cell = page.Locator($".board__cell[data-date='{Text(friday)}'][data-slot='3']");
+        await cell.GetByRole(AriaRole.Link, new() { Name = "Add another dinner on Friday" }).ClickAsync();
+        var panel = PlanUi.Panel(page);
+        await Expect(panel.Locator("#add-panel-title")).ToHaveTextAsync("Friday dinner");
+        await panel.Locator("#add-q").FillAsync(curry);
+        await panel.Locator("label.add-choice", new() { HasTextString = curry }).ClickAsync();
+        await panel.Locator("button[name=mode][value=plan]").ClickAsync();
+
+        await Expect(PlanUi.Panel(page)).ToHaveCountAsync(0);
+        await Expect(cell.Locator(".board__card")).ToHaveCountAsync(2);
+        await Expect(cell).ToContainTextAsync(pasta);
+        await Expect(cell).ToContainTextAsync(curry);
+    }
+
     [Fact]
     public async Task Switching_kind_keeps_the_day_and_slot()
     {

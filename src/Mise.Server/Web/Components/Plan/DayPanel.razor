@@ -39,7 +39,7 @@
                 @if (Model.IsParent && !emptyDinner)
                 {
                     <Button Href="@PlanLinks.Add(Model.WeekStart, Model.Day.Date, slot)" Variant="ButtonVariant.Ghost" Block="true" Icon="IconName.Plus" class="day-panel__add"
-                            data-panel hx-get="@PlanLinks.AddFragment(Model.WeekStart, Model.Day.Date, slot)" hx-target="#panel-host" hx-swap="innerHTML">Add @name.ToLowerInvariant()</Button>
+                            data-panel hx-get="@PlanLinks.AddFragment(Model.WeekStart, Model.Day.Date, slot)" hx-target="#panel-host" hx-swap="innerHTML">@(planned.Count + options.Count > 0 ? "Add another " : "Add ")@name.ToLowerInvariant()</Button>
                 }
             </section>
         }
