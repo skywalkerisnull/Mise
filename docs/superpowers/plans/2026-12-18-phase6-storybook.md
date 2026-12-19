@@ -159,17 +159,17 @@ Mise.slnx (+ /ui/ folder), Directory.Packages.props, CLAUDE.md
 - Consumes: `StoryCatalogue`, `StoriesFixture.OpenStoryAsync` (Task 1).
 - Produces: `StoriesCatalogueTests.Pending`, a `static readonly string[]` of Ui components not storied yet. Tasks 3 and 4 shrink it, and Task 4 deletes it. `StoryCatalogue.All()` returns `IEnumerable<StoryRow>`, where `record StoryRow(string Title, string Name, bool Phone)`, parsed with regexes from `[Stories("…")]` and `<Story Name="…">`. `Phone` is `Name.StartsWith("Phone ")`.
 
-- [ ] **Step 1: Write the failing guard** `StoriesCatalogueTests`. `Pending` = the 19 components outside this task and Button: TextField, SelectField, Switch, Segmented, Stepper, InputStepper, CheckRow, PersonCheck, PersonToggle, Tabs, ListRow, Table, PageHeader, Overlay, BottomSheet, Drawer, Dialog, Menu, MenuItem.
+- [x] **Step 1: Write the failing guard** `StoriesCatalogueTests`. `Pending` = the 19 components outside this task and Button: TextField, SelectField, Switch, Segmented, Stepper, InputStepper, CheckRow, PersonCheck, PersonToggle, Tabs, ListRow, Table, PageHeader, Overlay, BottomSheet, Drawer, Dialog, Menu, MenuItem.
   - `Every_ui_component_has_a_stories_file`: for each `src/Mise.Server/Web/Components/Ui/*.razor` stem not in `Pending`, `ui/Mise.Stories/Stories/Ui/{stem}.stories.razor` exists, contains `@attribute [Stories("Ui/{stem}")]` and `TComponent="{stem}"`, and holds at least one `<Story Name=`.
   - `Pending_components_have_no_stories_yet`: no file exists for any name in `Pending`, so the list cannot go stale.
   - `Every_stories_file_belongs_to_a_component`: every `Stories/Ui/*.stories.razor` stem is a Ui component.
   - `Every_stories_file_has_exactly_one_stories_block`: `<Stories ` appears exactly once in each `*.stories.razor` file.
   - `Story_names_are_unique_and_sentence_case`: names are unique within a file and start with a capital letter. Words after the first are lower case unless they are in `{ "Mum", "Dad", "Ella", "Sam", "Rosso's", "Coles", "Saturday", "Sunday", "Thursday", "Tuesday" }`, and the leading "Phone"/"Desktop" is allowed.
   - `Stories_use_sample_data`: no story file matches (case-insensitive) `lorem|ipsum|\bfoo\b|\btest\b` or a GUID pattern `[0-9a-f]{8}-[0-9a-f]{4}-`.
-- [ ] **Step 2: Write the failing sweep** `StoriesSweepTests.Every_story_renders_in_both_themes(string title, string name, bool phone)` as a `[Theory]` over `StoryCatalogue.All()`. For each story: open it, check both panes have non-empty `innerText` or contain an `svg`, check `#blazor-error-ui` is not visible in the page or the frame, and check no console message of type `error` was logged. Write the screen test for this task's components into `StoriesHostTests` too:
+- [x] **Step 2: Write the failing sweep** `StoriesSweepTests.Every_story_renders_in_both_themes(string title, string name, bool phone)` as a `[Theory]` over `StoryCatalogue.All()`. For each story: open it, check both panes have non-empty `innerText` or contain an `svg`, check `#blazor-error-ui` is not visible in the page or the frame, and check no console message of type `error` was logged. Write the screen test for this task's components into `StoriesHostTests` too:
   - `Icon_gallery_shows_every_icon`: the story "All icons" has as many `svg` per pane as `Enum.GetValues<IconName>().Length`, each next to its name.
-- [ ] **Step 3: Run them and see them fail** (the files are missing).
-- [ ] **Step 4: Write the ten stories files.** Use the enums in `UiEnums.cs` and the copy from the renders:
+- [x] **Step 3: Run them and see them fail** (the files are missing).
+- [x] **Step 4: Write the ten stories files.** Use the enums in `UiEnums.cs` and the copy from the renders:
   - Icon: "All icons" (a grid of every `IconName`, each with its name), "Large" (Size 32).
   - Avatar: "Mum", "Dad", "Ella", "Sam" (colours 1–4), "Large", "With alert" (Ella, `Alert`).
   - Chip: one story per `ChipVariant`, "Meal kinds" (each `KindTone` with its icon and word: "Recipe", "Freezer", "Leftovers", "Takeaway"), "As a link", "As a button".
@@ -180,9 +180,40 @@ Mise.slnx (+ /ui/ folder), Directory.Packages.props, CLAUDE.md
   - EmptyState: "Empty week" ("Nothing planned yet"), "With actions".
   - Card: one story per `CardVariant`, plus "As a link".
   - IconButton: "Default" (Close, "Close"), "Primary" (Plus, "Add a meal"), "Small", "As a link".
-- [ ] **Step 5: Run the tests until they pass**, then run `dotnet build Mise.slnx`.
-- [ ] **Step 6: Run the tiers.** `scripts/test.sh unit` and `scripts/test.sh e2e`. Record each VERDICT (or "no verdict") in "Notes (Task 2, as built)".
-- [ ] **Step 7: Commit.** Message: "Stories: catalogue guard, all-stories sweep, display components".
+- [x] **Step 5: Run the tests until they pass**, then run `dotnet build Mise.slnx`.
+- [x] **Step 6: Run the tiers.** `scripts/test.sh unit` and `scripts/test.sh e2e`. Record each VERDICT (or "no verdict") in "Notes (Task 2, as built)".
+- [x] **Step 7: Commit.** Message: "Stories: catalogue guard, all-stories sweep, display components".
+
+**Notes (Task 2, as built)**
+
+- Commit `a1a066e` (code and tests). The plan ticks and these notes follow in a second commit.
+- `StoryCatalogue.All()` finds the repository by walking up from the test bin to `Mise.slnx`, as `RepoPaths` does
+  in the unit tests. `StoryRow` sits beside it in `StoryCatalogue.cs`.
+- Fixture correction: `OpenStoryAsync` used to wait for each pane's `innerHTML` to be non-empty. Blazor's
+  `<!--!-->` comment markers satisfy that before the story renders, so the sweep flaked (a different story failed
+  each run). It now waits for `childElementCount > 0`. It also takes an optional
+  `ICollection<string>? errors`, which collects console errors and uncaught page errors from the first request,
+  so the sweep can see errors logged before the frame comes back.
+- Plan correction: the sweep checks panes with `textContent`, not `innerText`. Even with an element in the pane,
+  `innerText` sometimes read empty for markup that was present (`<span class="dayblock …"><span>Sat</span>…`),
+  probably because the explorer had not shown the preview yet and `innerText` skips text that isn't rendered.
+  `Icon_gallery_shows_every_icon` reads each tile's name the same way. After both changes, five local runs were
+  clean. That was a filtered `dotnet test` for diagnosis, not a verdict.
+- The gallery uses `.story-icons`, `.story-icon` and a general `.story-row` (wrapping examples), added to
+  `stories.css` with `var(--s2)`/`var(--s3)`/`var(--muted)` tokens only.
+- Copy comes from the renders: alerts from `m-recipe-roast` (info), `m-coles` (success) and `m-freezer` (warn), and
+  the error is the plan's "Ella is allergic to peanuts.". The empty state is `m-plan-empty` ("Nothing planned yet",
+  "Plan Saturday", "Copy this week's dinners").
+- TDD: the guard failed first on the ten missing files, and `Icon_gallery_shows_every_icon` timed out with no
+  story. The 12 Button stories already passed the sweep before the new files existed.
+- `dotnet build Mise.slnx`: 0 warnings, 0 errors. No proto change, so `buf lint` was not affected.
+- Tiers (VERDICT blocks from Meridian):
+  - unit: launch `2348153732262592078`, execution `9e03f4f5-850c-43cf-8d2e-56d357ae3c20`,
+    `meridian.git.sut-sha: a1a066e686d141fa2baf5a4c7321ee97e5405553ece0b1f3a3269fe0f9f20b94`, declared 682
+    selected, results: none, **RESULT: NO VERDICT** (no `mise` Meridian project for this key).
+  - e2e: launch `248222388393076390`, execution `13beca88-3019-435f-b67d-2f49742cef8d`,
+    `meridian.git.sut-sha: a1a066e686d141fa2baf5a4c7321ee97e5405553ece0b1f3a3269fe0f9f20b94`, declared 281
+    selected, results: none, **RESULT: NO VERDICT**.
 
 ### Task 3: Form, list and navigation control stories
 
