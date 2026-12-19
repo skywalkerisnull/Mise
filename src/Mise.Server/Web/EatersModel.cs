@@ -29,7 +29,13 @@ public sealed record EatersModel(
 
     public string PostUrl => $"/plan/entries/{Uri.EscapeDataString(Entry.Id)}/eaters";
 
-    public string PlanUrl => $"/plan/{WeekStart}";
+    public string PlanUrl => FromShopping ? $"/shopping/{WeekStart}" : $"/plan/{WeekStart}";
+
+    /// <summary>Opened from the shopping list: the form swaps the list back in (or redirects there) and Cancel goes there.</summary>
+    public bool FromShopping { get; init; }
+
+    /// <summary>What the saved form replaces under htmx: the plan, or the shopping list.</summary>
+    public string Target => FromShopping ? "#shopping-list" : "#plan";
 
     public bool IsOut(Person person) => HomeText.AbsenceOf(Absences, person.Id, Date, Entry.Slot) is not null;
 

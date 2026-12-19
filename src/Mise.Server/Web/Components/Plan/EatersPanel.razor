@@ -4,9 +4,10 @@
 <Overlay Kind="OverlayKind.Panel" Id="eaters-panel" Title="@Model.Title" Subtitle="@Model.Subtitle" Open="Open">
     <div class="panel-body">
         @if (!string.IsNullOrEmpty(Model.Error)) { <Alert Tone="AlertTone.Error">@Model.Error</Alert> }
-        <form method="post" action="@Model.PostUrl" class="form-stack" hx-post="@Model.PostUrl" hx-target="#plan" hx-swap="outerHTML">
+        <form method="post" action="@Model.PostUrl" class="form-stack" hx-post="@Model.PostUrl" hx-target="@Model.Target" hx-swap="outerHTML">
             <AntiforgeryToken />
             <input type="hidden" name="week" value="@Model.WeekStart" />
+            @if (Model.FromShopping) { <input type="hidden" name="from" value="shopping" /> }
             <input type="hidden" name="eatersDefault" value="@Eaters.Join(Model.Default)" />
             <input type="hidden" name="eatersPosted" value="true" />
             @foreach (var id in Model.KeptWhileOut)

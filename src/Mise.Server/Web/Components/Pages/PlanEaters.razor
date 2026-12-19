@@ -18,13 +18,16 @@
     [Parameter] public string? Id { get; set; }
     [SupplyParameterFromQuery] public string? Week { get; set; }
     [SupplyParameterFromQuery] public string? Error { get; set; }
+    [SupplyParameterFromQuery] public string? From { get; set; }
 
     private EatersModel? model;
 
     protected override async Task OnInitializedAsync()
     {
         var today = Weeks.Today(Clock, Configuration);
-        model = await EatersModel.LoadAsync(Api, Id ?? "", Week, today, null, null, Error, default);
+        model = await EatersModel.LoadAsync(Api, Id ?? "", Week, today, null, null, Error, default) is { } loaded
+            ? loaded with { FromShopping = From == "shopping" }
+            : null;
         if (model is null) Nav.NavigateTo(PlanPanels.Gone(Week, today));
     }
 }

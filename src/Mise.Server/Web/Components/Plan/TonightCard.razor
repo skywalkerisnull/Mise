@@ -11,7 +11,7 @@
             <p class="t-h3">@Title(more)</p>
         }
         <div class="tonight__kind">
-            <Chip Kind="MealText.Tone(first.Kind)" Icon="MealText.Icon(first.Kind)">@MealText.Word(first.Kind)</Chip>
+            <Chip Kind="MealText.Tone(first)" Icon="MealText.Icon(first)">@MealText.Word(first)</Chip>
             <span class="t-small muted">@(first.Note.Length > 0 ? first.Note : MealText.Detail(first, Model.People.Count))</span>
         </div>
         <FoodAlerts Warnings="@dinners.SelectMany(d => d.Warnings).ToList()" />

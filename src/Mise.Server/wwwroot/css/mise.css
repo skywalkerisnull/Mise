@@ -295,6 +295,14 @@ label.row--disabled { cursor: not-allowed; }
 .add-form[data-several] [data-bulk-hidden] { display: block; }
 .add-form[data-several] .bulk { display: none; }
 .add-form:has(input[name="pick"][value^="f:"]:checked) .bulk__cooking { display: none; }
+/* "Just for the freezer": ticked, the sheet asks only for the portions; nobody eats it, so no who's eating, servings,
+   extra to freeze, other days or vote. */
+.add-freezer-cook { border: 1px solid var(--border); border-radius: var(--r-md); padding: var(--s3); margin: 0; display: flex; flex-direction: column; gap: var(--s3); }
+.add-freezer-cook .check-line { display: flex; align-items: flex-start; gap: var(--s3); min-height: 44px; cursor: pointer; }
+.add-freezer-cook .check-line input { width: 22px; height: 22px; margin-top: 2px; flex: none; accent-color: var(--ink); }
+.add-freezer-cook .check-line > span { display: flex; flex-direction: column; gap: 2px; }
+.add-form:has([data-freezer-cook]:not(:checked)) .add-freezer-cook__portions { display: none; }
+.add-form:has([data-freezer-cook]:checked) :is(.eaters, .bulk, .field--stepper:has([id="add-servings"]), .field--stepper:has([id="add-extra"]), button[name="mode"][value="vote"]) { display: none; }
 .add-choice input:checked ~ .check { background: var(--btn); border-color: var(--btn); }
 .add-choice input:not(:checked) ~ .check svg { visibility: hidden; }
 /* A panel's footer bar (.actionbar.panel-actions, last in the panel's form): sticky to the bottom of the scrolling sheet or
@@ -714,18 +722,35 @@ ul.list { list-style: none; margin: 0; padding: 0; }
 .shopping-main { display: flex; flex-direction: column; gap: var(--s4); min-width: 0; }
 .shopping-meals { display: flex; flex-direction: column; }
 .shopping-meal-list { list-style: none; margin: 0; padding: 0; }
-.shopping-meal { align-items: flex-start; flex-wrap: wrap; padding: 8px 4px; background: transparent; border-radius: 0; border-bottom: 1px solid var(--border); }
-.shopping-meal .row__body { flex: 1 1 10rem; gap: 2px; }
-.shopping-meal .row__trail { margin-left: auto; align-self: center; }
+/* A meal row: the title runs full width; "Extra for the freezer" and "Adjust serves…" sit on their own lines under it,
+   lined up with the title (past the magnet). */
+.shopping-meal { --meal-indent: 52px; align-items: flex-start; flex-wrap: wrap; column-gap: 12px; row-gap: 6px; padding: 10px 4px; background: transparent; border-radius: 0; border-bottom: 1px solid var(--border); }
+.shopping-meal .row__body { flex: 1 1 0; min-width: 0; gap: 2px; }
 .shopping-meal--none { color: var(--muted); }
 .shopping-meal--none .row__title { font-weight: 600; }
-.shopping-meal__servings { font-weight: 700; }
-.shopping-meal__reset { align-self: flex-start; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-decoration: underline; cursor: pointer; }
+.shopping-meal__feeds a { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; display: inline-flex; align-items: center; min-height: 32px; }
+.shopping-meal__changed { display: flex; flex-wrap: wrap; align-items: center; color: var(--ink); }
+.shopping-meal__changed .inline-form { display: inline; margin: 0; }
+.shopping-meal__reset { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.shopping-meal__buying { color: var(--muted); }
+.shopping-meal__buying strong { color: var(--ink); font-weight: 700; }
+.shopping-meal__freezer { flex: 1 0 100%; display: flex; align-items: center; gap: var(--s3); padding-left: var(--meal-indent); }
+.shopping-meal__freezer-label { flex: 1; font-weight: 600; }
+.shopping-meal__freezer .stepper { order: 2; gap: var(--s2); }
+.shopping-meal__freezer .stepper__value { display: none; }
+.shopping-meal__freezer .stepper .btn-icon { width: 44px; height: 44px; }
+.shopping-meal__freezer-value { order: 1; min-width: 6.5em; text-align: right; font-weight: 700; }
+.shopping-meal__adjust { flex: 1 0 100%; padding-left: var(--meal-indent); }
+.shopping-meal__adjust summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; color: var(--muted); text-decoration: underline; }
+.shopping-meal__adjust-form { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
+.shopping-meal__adjust-form .input { width: 5.5em; }
 @media (min-width: 64rem) {
   .shopping-layout { flex-direction: row; align-items: flex-start; }
   .shopping-main { flex: 1; }
   .shopping-meals { order: 2; width: 320px; flex: none; position: sticky; top: 22px; border-left: 1px solid var(--border); padding-left: 20px; }
   .shopping-meal__reset { min-height: 32px; }
+  .shopping-meal__freezer .stepper .btn-icon { width: 36px; height: 36px; }
+  .shopping-meal__adjust summary { min-height: 32px; }
 }
 .page-header__title { flex-basis: 12rem; }
 .item-amount { flex: none; font-weight: 700; }

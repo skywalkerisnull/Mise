@@ -135,7 +135,12 @@ links simply navigate.
 
 - Kind buttons: **Cook** (recipe), **Freezer**, **Leftovers**, **Takeaway**. Choosing one re-renders the sheet body
   (htmx GET with `kind=`; plain link without JS).
-- Cook: recipe search/list, servings, extra to freeze. Freezer: batches oldest first with portions left.
+- Cook: recipe search/list, servings, extra to freeze. Servings stay blank to follow who's eating (the placeholder is
+  what that works out to); the −/+ step from the placeholder, and a step that lands back on it leaves the box blank, so
+  typed servings are only ever stored when a parent changes them. **Just for the freezer** (a tick under the recipes):
+  a bulk cook nobody eats. Ticked, the sheet asks only for **Portions to freeze** (default 8) and hides who's eating,
+  servings, extra to freeze, other days and the vote button. It plans `freezer_cook` (below) on the opened day.
+  Freezer: batches oldest first with portions left.
   Leftovers: planned meals from the previous 6 days (see rules; 4 to 6 days earlier are flagged "freeze some"). Takeaway: saved places, most-ordered first, plus
   "New place" (parents) and an optional note.
 - Two submit buttons: **Plan …** and **Add as an option to vote on** (as today's `mode=plan|vote`).
@@ -183,6 +188,34 @@ entries keep their title snapshot, `takeaway_place_id` is set null (FK SET NULL)
 ### Takeaway on the list
 
 Takeaway nights add nothing to the shopping list.
+
+### This week's meals on the shopping list (2026-12-19)
+
+Replaces the bare servings stepper, which read as ambiguous ("we have the servings AND the people eating, and it's per
+day: pressing + I'm not sure what it means"). Each recipe meal row says, in words:
+
+- **Who it feeds**: "Feeds 4 · Everyone", "Feeds 3 · Mum, Dad and Sam", from who's eating; planned leftovers add
+  "· +3 for leftovers Wed". For a parent it is a link that opens the existing who's-eating sheet for that meal (`from=shopping`:
+  saving swaps the list back in, or redirects to `/shopping/{week}` without JS). That is how the head count changes.
+- **Extra for the freezer**: the row's one stepper, on its own line under the title (44 px −/+, value "None" /
+  "+1 portion" / "+4 portions", `aria-live`), setting `extra_to_freeze` through `SetMealEntryExtraToFreeze`
+  (`POST /v1/meal-entries/{id}:extraToFreeze`). This is how you "make extra for the freezer" for a normal meal.
+- **Buying for 8 serves**: feeds + leftovers + extra for the freezer, the basis of the quantities, then "3 to buy".
+- **Typed servings** only as a secondary "Adjust serves…" (a small inline number, blank or equal to what who's eating
+  works out to = keep following it). When set and different: "Cooking 6 serves (you changed this) · Reset". Never set
+  implicitly; an override equal to who's eating isn't shown as a change.
+- **Freezer cook** rows (below) read "Freezer cook · 8 portions", in the freezer colour, with the stepper on the
+  portions (at least 1).
+
+Children see the same words without links or steppers.
+
+### Freezer cook (bulk cooking for the freezer)
+
+`MealEntry.freezer_cook` (additive, set on create only): a PLANNED RECIPE meal nobody eats. It has no eaters and serves 0,
+and it takes nobody from the slot, so the household's dinner is still the other meal there. It buys for its
+`extra_to_freeze` (at least 1) only. Plan tiles, the board and the day sheet show it as "Freezer cook · 8 portions" with
+the freezer colour block and icon. `:cook` and a cook session's Finish freeze the portions as a batch, as for any
+extra to freeze. Refused: with eaters, servings, no portions, as an option to vote on, or for a kind other than recipe.
 
 ## Roles
 

@@ -3,7 +3,7 @@
    cell that nobody is eating yet ("Curry · No one yet": the first meal took everyone) offers parents "Who's eating?". *@
 <div class="board__card" draggable="@(Model.IsParent ? "true" : null)" data-entry-id="@(Model.IsParent ? Entry.Id : null)">
     <div class="board__card-head">
-        <Magnet Kind="MealText.Tone(Entry.Kind)" Icon="MealText.Icon(Entry.Kind)" Size="UiSize.Sm" />
+        <Magnet Kind="MealText.Tone(Entry)" Icon="MealText.Icon(Entry)" Size="UiSize.Sm" />
         @if (Model.IsParent)
         {
             <Menu Label="@($"Actions for {Entry.RecipeTitle}")" class="board__menu">

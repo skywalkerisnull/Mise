@@ -24,27 +24,45 @@ public static class ShoppingMealText
     }
 
     /// <summary>
-    /// What the meal adds beyond its servings ("+4 to freeze · +3 for leftovers Wed"), or why it buys nothing. Empty for a
-    /// recipe meal bought for just its servings.
+    /// Who the meal feeds, from who's eating: "Feeds 4 · Everyone", "Feeds 2 · Mum and Sam", "Feeds nobody · Nobody's eating";
+    /// with no household, "Feeds 4" (what it serves). A meal cooked just for the freezer: "Freezer cook · 8 portions".
     /// </summary>
-    public static string Adds(ShoppingMeal meal)
+    public static string Feeds(MealEntry entry, IReadOnlyList<Person> people)
     {
-        var entry = meal.Entry;
-        switch (entry.Kind)
-        {
-            case MealKind.Freezer: return "Nothing to buy: it's in the freezer";
-            case MealKind.Takeaway: return "Nothing to buy: takeaway";
-            case MealKind.Leftovers:
-                return Weeks.TryParse(entry.LeftoversSourceDate, out var source) ? $"Bought with {MealText.DayName(source)}'s meal" : "Nothing to buy";
-        }
-
-        if (meal.ServingsToBuy == 0) return "Nothing to buy";
-        var parts = new List<string>();
-        if (entry.ExtraToFreeze > 0) parts.Add($"+{entry.ExtraToFreeze} to freeze");
-        parts.AddRange(entry.Leftovers.Select(l =>
-            Weeks.TryParse(l.Date, out var day) ? $"+{l.Servings} for leftovers {day.ToString("ddd", Au)}" : $"+{l.Servings} for leftovers"));
-        return string.Join(" · ", parts);
+        if (entry.FreezerCook) return $"Freezer cook · {Portions(entry.ExtraToFreeze)}";
+        if (people.Count == 0) return entry.Servings == 0 ? "Feeds nobody" : $"Feeds {entry.Servings}";
+        var needed = entry.ServingsFixed ? entry.ServingsNeeded : entry.Servings;
+        return $"{(needed == 0 ? "Feeds nobody" : $"Feeds {needed}")} · {Eating(entry, people)}";
     }
+
+    /// <summary>"+3 for leftovers Wed" for each planned leftovers meal made from it, joined; empty with none.</summary>
+    public static string Leftovers(MealEntry entry) => string.Join(" · ", entry.Leftovers.Select(l =>
+        Weeks.TryParse(l.Date, out var day) ? $"+{l.Servings} for leftovers {day.ToString("ddd", Au)}" : $"+{l.Servings} for leftovers"));
+
+    /// <summary>Whether a parent typed servings that differ from what who's eating works out to.</summary>
+    public static bool ServingsChanged(MealEntry entry) => entry.ServingsFixed && entry.Servings != entry.ServingsNeeded;
+
+    /// <summary>"Cooking 6 serves (you changed this)".</summary>
+    public static string Cooking(MealEntry entry) => $"Cooking {Serves(entry.Servings)} (you changed this)";
+
+    /// <summary>Extra for the freezer: "None", "+1 portion", "+4 portions".</summary>
+    public static string Freezer(int extra) => extra == 0 ? "None" : $"+{Portions(extra)}";
+
+    /// <summary>"Buying for 8 serves": what it feeds, plus leftovers, plus extra for the freezer.</summary>
+    public static string BuyingFor(ShoppingMeal meal) => $"Buying for {Serves(meal.ServingsToBuy)}";
+
+    /// <summary>Why a meal buys nothing ("Nothing to buy: takeaway"); empty for a recipe meal that buys.</summary>
+    public static string Adds(ShoppingMeal meal) => meal.Entry.Kind switch
+    {
+        MealKind.Freezer => "Nothing to buy: it's in the freezer",
+        MealKind.Takeaway => "Nothing to buy: takeaway",
+        MealKind.Leftovers => Weeks.TryParse(meal.Entry.LeftoversSourceDate, out var source) ? $"Bought with {MealText.DayName(source)}'s meal" : "Nothing to buy",
+        _ => meal.ServingsToBuy == 0 ? "Nothing to buy" : "",
+    };
+
+    private static string Serves(int n) => n == 1 ? "1 serve" : $"{n} serves";
+
+    private static string Portions(int n) => n == 1 ? "1 portion" : $"{n} portions";
 
     /// <summary>Whether the meal buys anything (a recipe meal someone is eating).</summary>
     public static bool Buys(ShoppingMeal meal) => meal.Entry.Kind == MealKind.Recipe && meal.ServingsToBuy > 0;

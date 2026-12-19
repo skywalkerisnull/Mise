@@ -115,21 +115,21 @@ public class ShoppingServingsTests(MiseFixture fixture)
     }
 
     [Fact]
-    public async Task Without_javascript_a_parent_steps_servings_and_is_sent_back_to_the_list()
+    public async Task Without_javascript_a_parent_types_servings_and_is_sent_back_to_the_list()
     {
         var api = await fixture.ApiClientAsync("parent");
         var saturday = FreshSaturday();
-        var (entry, mince) = await PlanMinceAsync(api, saturday, servings: 4);
+        var (entry, mince) = await PlanMinceAsync(api, saturday, servings: 0);
         await ReadAsync(await api.PostAsJsonAsync($"/v1/weeks/{D(saturday)}/shopping-list:check", new { key = mince, @checked = true }, Ct));
         var page = await fixture.PageClientAsync($"Shopper{Tag()}");
         var token = await TokenAsync(page, saturday);
 
-        var stepped = await PostAsync(page, $"/shopping/{D(saturday)}/meals/{entry}/servings", token, htmx: false, ("delta", "1"));
+        var typed = await PostAsync(page, $"/shopping/{D(saturday)}/meals/{entry}/servings", token, htmx: false, ("servings", "9"));
 
-        Assert.Equal(HttpStatusCode.Redirect, stepped.StatusCode);
-        Assert.Equal($"/shopping/{D(saturday)}", stepped.Headers.Location?.OriginalString);
+        Assert.Equal(HttpStatusCode.Redirect, typed.StatusCode);
+        Assert.Equal($"/shopping/{D(saturday)}", typed.Headers.Location?.OriginalString);
         var list = await ListAsync(api, saturday);
-        Assert.Equal(500, Grams(list, mince));
+        Assert.Equal(900, Grams(list, mince));
         Assert.True(Bool(Item(list, mince), "checked")); // the tick is kept
 
         // Reset: back to following who's eating.
@@ -139,7 +139,24 @@ public class ShoppingServingsTests(MiseFixture fixture)
     }
 
     [Fact]
-    public async Task With_htmx_the_step_returns_the_list_with_the_new_servings_and_quantities()
+    public async Task Typing_what_whos_eating_works_out_to_keeps_following_it()
+    {
+        // The bug: servings fixed at just what who's eating works out to (shown "1" with "Reset to who's eating").
+        var api = await fixture.ApiClientAsync("parent");
+        var saturday = FreshSaturday();
+        var (entry, _) = await PlanMinceAsync(api, saturday, servings: 0);
+        var needed = Int(Meal(await ListAsync(api, saturday), entry)["entry"], "servingsNeeded");
+        var page = await fixture.PageClientAsync($"Shopper{Tag()}");
+        var token = await TokenAsync(page, saturday);
+
+        await PostAsync(page, $"/shopping/{D(saturday)}/meals/{entry}/servings", token, htmx: false, ("servings", needed.ToString()));
+        await PostAsync(page, $"/shopping/{D(saturday)}/meals/{entry}/servings", token, htmx: false, ("servings", ""));
+
+        Assert.False(Bool(Meal(await ListAsync(api, saturday), entry)["entry"], "servingsFixed"));
+    }
+
+    [Fact]
+    public async Task With_htmx_extra_for_the_freezer_returns_the_list_with_the_new_quantities()
     {
         var api = await fixture.ApiClientAsync("parent");
         var saturday = FreshSaturday();
@@ -147,20 +164,26 @@ public class ShoppingServingsTests(MiseFixture fixture)
         var page = await fixture.PageClientAsync($"Shopper{Tag()}");
         var token = await TokenAsync(page, saturday);
 
-        var response = await PostAsync(page, $"/shopping/{D(saturday)}/meals/{entry}/servings", token, htmx: true, ("delta", "-1"));
+        var response = await PostAsync(page, $"/shopping/{D(saturday)}/meals/{entry}/freeze", token, htmx: true, ("delta", "1"));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var fragment = new HtmlParser().ParseDocument(await response.Content.ReadAsStringAsync(Ct));
         var list = fragment.QuerySelector("#shopping-list")!;
         var row = list.QuerySelector($".shopping-meal[data-entry-id='{entry}']")!;
-        Assert.Equal("3", row.QuerySelector(".stepper__value")!.TextContent);
-        Assert.NotNull(row.QuerySelector($"form[action='/shopping/{D(saturday)}/meals/{entry}/reset']"));
+        Assert.Equal("+1 portion", row.QuerySelector("[data-freezer-value]")!.TextContent.Trim());
+        Assert.Contains("Buying for 5 serves", row.TextContent);
         var item = list.QuerySelectorAll(".shopping-item").Single(i => i.TextContent.Contains(mince, StringComparison.Ordinal));
-        Assert.Contains("300 g", item.TextContent);
+        Assert.Contains("500 g", item.TextContent);
+
+        // Without htmx it goes back to the list; it never drops below none.
+        await PostAsync(page, $"/shopping/{D(saturday)}/meals/{entry}/freeze", token, htmx: false, ("delta", "-1"));
+        var stepped = await PostAsync(page, $"/shopping/{D(saturday)}/meals/{entry}/freeze", token, htmx: false, ("delta", "-1"));
+        Assert.Equal(HttpStatusCode.Redirect, stepped.StatusCode);
+        Assert.Equal(0, Int(Meal(await ListAsync(api, saturday), entry)["entry"], "extraToFreeze"));
     }
 
     [Fact]
-    public async Task A_child_cannot_change_servings_from_the_shopping_page()
+    public async Task A_child_cannot_change_servings_or_the_freezer_from_the_shopping_page()
     {
         var api = await fixture.ApiClientAsync("parent");
         var saturday = FreshSaturday();
@@ -168,18 +191,20 @@ public class ShoppingServingsTests(MiseFixture fixture)
         var page = await fixture.PageClientAsync($"child-{Tag()}");
         var token = await TokenAsync(page, saturday);
 
-        // The child sees the servings, but no stepper.
+        // The child sees who it feeds, but no stepper.
         var html = new HtmlParser().ParseDocument(await (await page.GetAsync($"/shopping/{D(saturday)}", Ct)).Content.ReadAsStringAsync(Ct));
         var row = html.QuerySelector($".shopping-meal[data-entry-id='{entry}']")!;
-        Assert.Equal("4 servings", row.QuerySelector(".shopping-meal__servings")!.TextContent.Trim());
+        Assert.Contains("Buying for 4 serves", row.TextContent);
         Assert.Null(row.QuerySelector(".stepper"));
 
         // htmx gets a plain 403 (its error toast shows); a form post goes to the "You can't do that" page.
-        var stepped = await PostAsync(page, $"/shopping/{D(saturday)}/meals/{entry}/servings", token, htmx: true, ("delta", "1"));
+        var typed = await PostAsync(page, $"/shopping/{D(saturday)}/meals/{entry}/servings", token, htmx: true, ("servings", "9"));
+        var freeze = await PostAsync(page, $"/shopping/{D(saturday)}/meals/{entry}/freeze", token, htmx: true, ("delta", "1"));
         var reset = await PostAsync(page, $"/shopping/{D(saturday)}/meals/{entry}/reset", token, htmx: true);
-        var posted = await PostAsync(page, $"/shopping/{D(saturday)}/meals/{entry}/servings", token, htmx: false, ("delta", "1"));
+        var posted = await PostAsync(page, $"/shopping/{D(saturday)}/meals/{entry}/freeze", token, htmx: false, ("delta", "1"));
 
-        Assert.Equal(HttpStatusCode.Forbidden, stepped.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, typed.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, freeze.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, reset.StatusCode);
         Assert.Equal(HttpStatusCode.Redirect, posted.StatusCode);
         Assert.Equal("/denied", posted.Headers.Location?.AbsolutePath);

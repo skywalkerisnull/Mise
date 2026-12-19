@@ -50,6 +50,7 @@
                     </div>
                     @TickHint
                     @RecipeChoices
+                    @FreezerCook
                     @Days
                     @WhoIsEating
                     <InputStepper Id="add-servings" Name="servings" Label="Servings" Value="Model.Servings" Min="1"
@@ -209,6 +210,26 @@
                 }
             </div>
         </div>
+    };
+
+    /// <summary>
+    /// "Just for the freezer": a bulk cook nobody eats. Ticked, CSS hides who's eating, servings, extra to freeze, the day
+    /// picker and the vote button and shows "Portions to freeze"; without CSS support (or JS) both show and the tick decides.
+    /// </summary>
+    private RenderFragment FreezerCook => __builder =>
+    {
+        if (Model.Date is null) return;
+        <fieldset class="fieldset add-freezer-cook">
+            <legend class="sr-only">Cooking for the freezer</legend>
+            <label class="check-line" for="add-freezer-cook">
+                <input type="checkbox" id="add-freezer-cook" name="freezerCook" value="true" checked="@Model.FreezerCook" data-freezer-cook />
+                <span><b>Just for the freezer</b><span class="field__hint">A bulk cook nobody eats this @Model.SlotWord: it buys for the portions and freezes them.</span></span>
+            </label>
+            <div class="add-freezer-cook__portions">
+                <InputStepper Id="add-freezer-portions" Name="freezerPortions" Label="Portions to freeze" Value="Model.FreezerPortions" Min="1"
+                              DecreaseLabel="Fewer portions to freeze" IncreaseLabel="More portions to freeze" />
+            </div>
+        </fieldset>
     };
 
     /// <summary>Recipes and freezer meals: several can be ticked, each planned as its own meal in the slot.</summary>

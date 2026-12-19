@@ -91,4 +91,16 @@ public class MealTextTests
         Assert.Equal("Plan it", MealText.PlanButton(MealKind.Recipe, 0, null, friday));
         Assert.Equal("Plan 3 meals", MealText.PlanButton(MealKind.Freezer, 3, "Korma", null));
     }
+
+    [Fact]
+    public void A_freezer_cook_reads_as_one_in_the_freezer_colour()
+    {
+        var bulk = new MealEntry { Kind = MealKind.Recipe, RecipeTitle = "Lasagne", FreezerCook = true, ExtraToFreeze = 8, Servings = 0 };
+
+        Assert.Equal(KindTone.Freezer, MealText.Tone(bulk));
+        Assert.Equal(IconName.Freezer, MealText.Icon(bulk));
+        Assert.Equal("Freezer cook", MealText.Word(bulk));
+        Assert.Equal("Freezer cook · 8 portions", MealText.Detail(bulk, people: 4)); // not "nobody's home"
+        Assert.Equal(KindTone.Recipe, MealText.Tone(new MealEntry { Kind = MealKind.Recipe }));
+    }
 }

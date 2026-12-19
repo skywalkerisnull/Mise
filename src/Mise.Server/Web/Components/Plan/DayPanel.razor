@@ -85,11 +85,11 @@
         var guide = Model.RoastGuides.GetValueOrDefault(e.Id);
         <div class="card card--plain entry planned">
             <div class="entry__head">
-                <Magnet Icon="MealText.Icon(e.Kind)" Kind="MealText.Tone(e.Kind)" Size="UiSize.Lg" />
+                <Magnet Icon="MealText.Icon(e)" Kind="MealText.Tone(e)" Size="UiSize.Lg" />
                 <div class="entry__title">
                     <h3 class="t-h3">@if (e.RecipeId.Length > 0) { <a href="/recipes/@e.RecipeId">@e.RecipeTitle</a> } else { @e.RecipeTitle }</h3>
                     <span class="tags">
-                        <Chip Kind="MealText.Tone(e.Kind)" Icon="MealText.Icon(e.Kind)">@MealText.Word(e.Kind)</Chip>
+                        <Chip Kind="MealText.Tone(e)" Icon="MealText.Icon(e)">@MealText.Word(e)</Chip>
                         @if (e.Cooked) { <Chip Variant="ChipVariant.Success" Icon="IconName.Check">Had it</Chip> }
                     </span>
                 </div>
@@ -138,7 +138,7 @@
     {
         var voters = PlanLinks.Voters(e, Model.MyName);
         <div class="row entry candidate">
-            <Magnet Icon="MealText.Icon(e.Kind)" Kind="MealText.Tone(e.Kind)" Size="UiSize.Sm" />
+            <Magnet Icon="MealText.Icon(e)" Kind="MealText.Tone(e)" Size="UiSize.Sm" />
             <div class="row__body">
                 <span class="row__title">@e.RecipeTitle</span>
                 <span class="row__sub">@(e.VoterNames.Count == 1 ? "1 vote" : $"{e.VoterNames.Count} votes")@(voters.Length > 0 ? " · " + voters : "")</span>

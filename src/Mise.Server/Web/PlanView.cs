@@ -291,6 +291,10 @@ public sealed class AddMealRequest
     public string? BulkWeek { get; set; }
     /// <summary>"once" or "each"; empty follows the recipe's batch cooking flag.</summary>
     public string? Cooking { get; set; }
+    /// <summary>"Just for the freezer": the recipe is cooked for its portions to freeze, and nobody eats it.</summary>
+    public bool FreezerCook { get; set; }
+    /// <summary>The portions to freeze when cooking just for the freezer.</summary>
+    public int? FreezerPortions { get; set; }
 }
 
 /// <summary>Everything the add-meal panel renders. <see cref="LoadAsync"/> asks the API; the rest is pure.</summary>
@@ -309,6 +313,15 @@ public sealed record AddMealModel(
     string? Error)
 {
     public IReadOnlyList<DateOnly> Days => Weeks.TryParse(WeekStart, out var start) ? Weeks.Days(start).ToList() : [];
+
+    /// <summary>"Just for the freezer" is ticked: nobody eats it, it cooks <see cref="FreezerPortions"/> to freeze.</summary>
+    public bool FreezerCook { get; init; }
+
+    /// <summary>The portions a freezer cook makes (8 to begin with).</summary>
+    public int FreezerPortions { get; init; } = DefaultFreezerPortions;
+
+    /// <summary>What "Portions to freeze" starts at.</summary>
+    public const int DefaultFreezerPortions = 8;
 
     /// <summary>Everyone in the household, for "Who's eating" (shown once a day is chosen and there are people).</summary>
     public IReadOnlyList<Person> People { get; init; } = [];
@@ -531,7 +544,12 @@ public sealed record AddMealModel(
         }
 
         var model = new AddMealModel(Weeks.ToText(start), date, slot, kind, query, picks.FirstOrDefault(), choices, unusable,
-            servings, request.ExtraToFreeze, note, request.Error) { Picks = picks }.WithEaters(people, absences, slotEntries,
+            servings, request.ExtraToFreeze, note, request.Error)
+        {
+            Picks = picks,
+            FreezerCook = request.FreezerCook && kind == MealKind.Recipe,
+            FreezerPortions = request.FreezerPortions is >= 1 and <= 100 ? request.FreezerPortions.Value : DefaultFreezerPortions,
+        }.WithEaters(people, absences, slotEntries,
                 request.Eaters is { Length: > 0 } ticked ? ticked : request.EatersPosted ? [] : null);
         if (date is { } opened)
         {

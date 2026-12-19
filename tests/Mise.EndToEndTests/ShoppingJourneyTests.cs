@@ -1,9 +1,13 @@
+using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 using static Microsoft.Playwright.Assertions;
 
 namespace Mise.EndToEndTests;
 
-/// <summary>"This week's meals" on the shopping page: a parent steps a meal's servings and the quantities follow.</summary>
+/// <summary>
+/// "This week's meals" on the shopping page: who each meal feeds (changed through who's eating), extra for the freezer as the
+/// row's stepper, "Adjust serves…" for typed servings, and what it all buys for.
+/// </summary>
 [Collection(E2eCollection.Name)]
 public class ShoppingJourneyTests(E2eFixture fixture)
 {
@@ -28,7 +32,7 @@ public class ShoppingJourneyTests(E2eFixture fixture)
         await Expect(page.Locator("h1")).ToHaveTextAsync(title);
 
         var date = FreshWednesday();
-        await PlanUi.PlanAsync(page, fixture.BaseUrl, date, "recipe", title, servings: "4");
+        await PlanUi.PlanAsync(page, fixture.BaseUrl, date, "recipe", title);
         return (title, mince, date);
     }
 
@@ -36,45 +40,84 @@ public class ShoppingJourneyTests(E2eFixture fixture)
 
     private static ILocator ItemRow(IPage page, string mince) => page.Locator(".shopping-item", new() { HasText = mince });
 
+    /// <summary>"Buying for 6 serves" → 6.</summary>
+    private static async Task<int> BuyingForAsync(ILocator row)
+    {
+        var text = await row.Locator(".shopping-meal__buying strong").InnerTextAsync();
+        return int.Parse(Regex.Match(text, @"\d+").Value);
+    }
+
     [Fact]
-    public async Task A_parent_steps_a_meals_servings_and_the_list_updates_in_place()
+    public async Task A_parent_adds_extra_for_the_freezer_and_the_list_updates_in_place()
     {
         var page = await fixture.SignInAsync("ashley");
         var (title, mince, date) = await PlanBologneseAsync(page);
         await page.GotoAsync($"{fixture.BaseUrl}/shopping/{PlanUi.WeekOf(date)}");
 
         var row = MealRow(page, title);
-        await Expect(row.Locator(".stepper__value")).ToHaveTextAsync("4");
-        await Expect(ItemRow(page, mince)).ToContainTextAsync("400 g");
+        await Expect(row.Locator(".shopping-meal__feeds")).ToContainTextAsync("Feeds ");
+        await Expect(row.Locator("[data-freezer-value]")).ToHaveTextAsync("None");
+        var feeds = await BuyingForAsync(row);
+        await Expect(ItemRow(page, mince)).ToContainTextAsync($"{feeds * 100} g"); // 400 g serves 4
 
-        await row.GetByRole(AriaRole.Button, new() { Name = $"One more serving of {title}" }).ClickAsync();
+        await row.GetByRole(AriaRole.Button, new() { Name = $"One more portion to freeze of {title}" }).ClickAsync();
+        await Expect(MealRow(page, title).Locator("[data-freezer-value]")).ToHaveTextAsync("+1 portion");
+        await MealRow(page, title).GetByRole(AriaRole.Button, new() { Name = $"One more portion to freeze of {title}" }).ClickAsync();
 
-        await Expect(MealRow(page, title).Locator(".stepper__value")).ToHaveTextAsync("5");
-        await Expect(ItemRow(page, mince)).ToContainTextAsync("500 g");
+        await Expect(MealRow(page, title).Locator("[data-freezer-value]")).ToHaveTextAsync("+2 portions");
+        await Expect(MealRow(page, title).Locator(".shopping-meal__buying strong")).ToHaveTextAsync($"Buying for {feeds + 2} serves");
+        await Expect(ItemRow(page, mince)).ToContainTextAsync($"{(feeds + 2) * 100} g");
         Assert.EndsWith($"/shopping/{PlanUi.WeekOf(date)}", page.Url); // swapped in place, no navigation
-
-        // Typed servings (planned as 4): reset goes back to who's eating, and the link goes away.
-        await MealRow(page, title).GetByRole(AriaRole.Button, new() { Name = "Reset to who's eating" }).ClickAsync();
-        await Expect(MealRow(page, title).GetByRole(AriaRole.Button, new() { Name = "Reset to who's eating" })).ToHaveCountAsync(0);
+        await Expect(MealRow(page, title).Locator("[data-servings-changed]")).ToHaveCountAsync(0); // servings untouched
     }
 
     [Fact]
-    public async Task Without_javascript_the_stepper_posts_and_comes_back_to_the_list()
+    public async Task Adjust_serves_types_servings_and_reset_goes_back_to_whos_eating()
+    {
+        var page = await fixture.SignInAsync("ashley");
+        var (title, mince, date) = await PlanBologneseAsync(page);
+        await page.GotoAsync($"{fixture.BaseUrl}/shopping/{PlanUi.WeekOf(date)}");
+        var feeds = await BuyingForAsync(MealRow(page, title));
+
+        // Typing what who's eating works out to changes nothing: it keeps following who's eating.
+        await MealRow(page, title).Locator("summary", new() { HasText = "Adjust serves" }).ClickAsync();
+        await MealRow(page, title).GetByLabel("Cook for").FillAsync(feeds.ToString());
+        await MealRow(page, title).GetByRole(AriaRole.Button, new() { Name = "Set" }).ClickAsync();
+        await Expect(MealRow(page, title).Locator("details.shopping-meal__adjust[open]")).ToHaveCountAsync(0); // the list swapped in
+        await Expect(MealRow(page, title).Locator("[data-servings-changed]")).ToHaveCountAsync(0);
+
+        await MealRow(page, title).Locator("summary", new() { HasText = "Adjust serves" }).ClickAsync();
+        await MealRow(page, title).GetByLabel("Cook for").FillAsync((feeds + 2).ToString());
+        await MealRow(page, title).GetByRole(AriaRole.Button, new() { Name = "Set" }).ClickAsync();
+
+        var changed = MealRow(page, title).Locator("[data-servings-changed]");
+        await Expect(changed).ToContainTextAsync($"Cooking {feeds + 2} serves (you changed this)");
+        await Expect(ItemRow(page, mince)).ToContainTextAsync($"{(feeds + 2) * 100} g");
+        await Expect(MealRow(page, title).Locator("summary", new() { HasText = "Adjust serves" })).ToHaveCountAsync(0);
+
+        await changed.GetByRole(AriaRole.Button, new() { NameRegex = new Regex("^Reset ") }).ClickAsync();
+        await Expect(MealRow(page, title).Locator("[data-servings-changed]")).ToHaveCountAsync(0);
+        await Expect(ItemRow(page, mince)).ToContainTextAsync($"{feeds * 100} g");
+    }
+
+    [Fact]
+    public async Task Without_javascript_the_freezer_stepper_posts_and_comes_back_to_the_list()
     {
         var page = await fixture.SignInAsync("ashley", javaScript: false);
         var (title, mince, date) = await PlanBologneseAsync(page);
         var week = PlanUi.WeekOf(date);
         await page.GotoAsync($"{fixture.BaseUrl}/shopping/{week}");
+        var feeds = await BuyingForAsync(MealRow(page, title));
 
-        await MealRow(page, title).GetByRole(AriaRole.Button, new() { Name = $"One fewer serving of {title}" }).ClickAsync();
+        await MealRow(page, title).GetByRole(AriaRole.Button, new() { Name = $"One more portion to freeze of {title}" }).ClickAsync();
 
         await page.WaitForURLAsync(u => new Uri(u).AbsolutePath == $"/shopping/{week}");
-        await Expect(MealRow(page, title).Locator(".stepper__value")).ToHaveTextAsync("3");
-        await Expect(ItemRow(page, mince)).ToContainTextAsync("300 g");
+        await Expect(MealRow(page, title).Locator("[data-freezer-value]")).ToHaveTextAsync("+1 portion");
+        await Expect(ItemRow(page, mince)).ToContainTextAsync($"{(feeds + 1) * 100} g");
     }
 
     [Fact]
-    public async Task On_a_phone_the_meals_come_first_with_44px_steppers()
+    public async Task On_a_phone_the_freezer_stepper_has_its_own_line_under_a_full_width_title()
     {
         var page = await fixture.SignInAsync("ashley", width: 390, height: 844);
         var (title, _, date) = await PlanBologneseAsync(page);
@@ -83,7 +126,12 @@ public class ShoppingJourneyTests(E2eFixture fixture)
         var meals = await page.Locator(".shopping-meals").BoundingBoxAsync();
         var items = await page.Locator(".shopping-main").BoundingBoxAsync();
         Assert.True(meals!.Y < items!.Y, "This week's meals sit above the list on a phone");
-        foreach (var button in await MealRow(page, title).Locator(".stepper button").AllAsync())
+        var row = MealRow(page, title);
+        var body = await row.Locator(".row__body").BoundingBoxAsync();
+        var freezer = await row.Locator(".shopping-meal__freezer").BoundingBoxAsync();
+        Assert.True(freezer!.Y >= body!.Y + body.Height - 1, $"The stepper ({freezer.Y}) is under the title and meta (ending {body.Y + body.Height})");
+        Assert.True(body.Width > 280, $"The title gets the row's width ({body.Width})");
+        foreach (var button in await row.Locator(".stepper button").AllAsync())
         {
             var box = await button.BoundingBoxAsync();
             Assert.True(box!.Width >= 44 && box.Height >= 44, $"Stepper button is {box.Width}×{box.Height}");
@@ -91,14 +139,86 @@ public class ShoppingJourneyTests(E2eFixture fixture)
     }
 
     [Fact]
-    public async Task A_child_sees_the_servings_without_a_stepper()
+    public async Task Feeds_opens_whos_eating_and_saving_comes_back_to_the_list()
+    {
+        await AddPersonAsync($"Wren {Tag()}");
+        var page = await fixture.SignInAsync("ashley", width: 390, height: 844);
+        var (title, _, date) = await PlanBologneseAsync(page);
+        var week = PlanUi.WeekOf(date);
+        await page.GotoAsync($"{fixture.BaseUrl}/shopping/{week}");
+
+        await MealRow(page, title).Locator(".shopping-meal__feeds a").ClickAsync();
+        var panel = PlanUi.Panel(page);
+        await Expect(panel).ToContainTextAsync($"Who's eating {title}?");
+        await panel.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
+
+        await Expect(PlanUi.Panel(page)).ToHaveCountAsync(0);
+        await Expect(MealRow(page, title)).ToHaveCountAsync(1);
+        Assert.Equal($"/shopping/{week}", new Uri(page.Url).AbsolutePath);
+    }
+
+    [Fact]
+    public async Task A_child_sees_who_a_meal_feeds_without_steppers()
     {
         var parent = await fixture.SignInAsync("ashley");
         var (title, _, date) = await PlanBologneseAsync(parent);
         var child = await fixture.SignInAsync("child-ella");
         await child.GotoAsync($"{fixture.BaseUrl}/shopping/{PlanUi.WeekOf(date)}");
 
-        await Expect(MealRow(child, title).Locator(".shopping-meal__servings")).ToHaveTextAsync("4 servings");
+        await Expect(MealRow(child, title).Locator(".shopping-meal__feeds")).ToContainTextAsync("Feeds ");
+        await Expect(MealRow(child, title).Locator(".shopping-meal__feeds a")).ToHaveCountAsync(0);
         await Expect(MealRow(child, title).Locator(".stepper")).ToHaveCountAsync(0);
+        await Expect(MealRow(child, title).Locator("summary")).ToHaveCountAsync(0);
+    }
+
+    [Fact]
+    public async Task A_parent_plans_a_bulk_cook_just_for_the_freezer()
+    {
+        var page = await fixture.SignInAsync("ashley", width: 390, height: 844);
+        var tag = Tag();
+        var title = $"Lasagne {tag}";
+        var mince = $"mince{tag}";
+        await page.GotoAsync(fixture.BaseUrl + "/recipes/new");
+        await page.FillAsync("#title", title);
+        await page.FillAsync("#servings", "4");
+        await page.FillAsync("#ingredients", $"400 g {mince}");
+        await page.ClickAsync("button:has-text('Save recipe')");
+        await Expect(page.Locator("h1")).ToHaveTextAsync(title);
+        var date = FreshWednesday();
+        var week = PlanUi.WeekOf(date);
+
+        await page.GotoAsync($"{fixture.BaseUrl}/plan/{week}/add?date={date}&slot=3&kind=recipe&q={Uri.EscapeDataString(title)}");
+        var panel = PlanUi.Panel(page);
+        await panel.Locator("label.row", new() { HasText = title }).First.ClickAsync();
+        await panel.GetByText("Just for the freezer").ClickAsync();
+        await Expect(panel.Locator("#add-freezer-portions")).ToHaveValueAsync("8");
+        await Expect(panel.Locator("#add-servings")).ToBeHiddenAsync();
+        await Expect(panel.Locator("button[name=mode][value=vote]")).ToBeHiddenAsync();
+        await panel.Locator("button[name=mode][value=plan]").ClickAsync();
+
+        await page.WaitForURLAsync(u => new Uri(u).AbsolutePath == $"/plan/{week}");
+        var tile = PlanUi.Tile(page, date);
+        await Expect(tile.Locator(".tile__sub")).ToContainTextAsync("Freezer cook · 8 portions");
+        await Expect(tile.Locator(".dayblock.k-freezer")).ToHaveCountAsync(1);
+
+        await page.GotoAsync($"{fixture.BaseUrl}/shopping/{week}");
+        var row = MealRow(page, title);
+        await Expect(row.Locator(".shopping-meal__feeds")).ToHaveTextAsync("Freezer cook · 8 portions");
+        await Expect(row.Locator(".shopping-meal__buying strong")).ToHaveTextAsync("Buying for 8 serves");
+        await Expect(ItemRow(page, mince)).ToContainTextAsync("800 g");
+    }
+
+    /// <summary>Adds a parent with a portion of 1 through the no-JS People page.</summary>
+    private async Task AddPersonAsync(string name)
+    {
+        var page = await fixture.SignInAsync("ashley", javaScript: false, width: 390, height: 844);
+        await page.GotoAsync(fixture.BaseUrl + "/people/new");
+        var panel = PlanUi.Panel(page);
+        await panel.Locator("#p-name").FillAsync(name);
+        await panel.Locator(".segmented--radios label", new() { HasTextRegex = new Regex("^Parent$") }).ClickAsync();
+        await panel.Locator(".segmented--radios label", new() { HasTextRegex = new Regex("^1$") }).ClickAsync();
+        await panel.GetByRole(AriaRole.Button, new() { Name = "Save person" }).ClickAsync();
+        await page.WaitForURLAsync(fixture.BaseUrl + "/people");
+        await page.Context.CloseAsync();
     }
 }

@@ -5,9 +5,9 @@
 @if (dinners.Count > 0)
 {
     var first = dinners[0];
-    <a class="@($"tile {Ui.KindClass(MealText.Tone(first.Kind))}")" href="@Model.DayUrl(Day.Date)" data-date="@Day.DateText"
+    <a class="@($"tile {Ui.KindClass(MealText.Tone(first))}")" href="@Model.DayUrl(Day.Date)" data-date="@Day.DateText"
        data-panel hx-get="@Model.DayFragmentUrl(Day.Date)" hx-target="#panel-host" hx-swap="innerHTML">
-        <DayBlock Date="Day.Date" Kind="MealText.Tone(first.Kind)" />
+        <DayBlock Date="Day.Date" Kind="MealText.Tone(first)" />
         <span class="tile__body">
             @foreach (var dinner in dinners)
             {
@@ -24,7 +24,7 @@
             }
             @Lines
         </span>
-        <Icon Name="MealText.Icon(first.Kind)" Size="22" class="tile__icon" />
+        <Icon Name="MealText.Icon(first)" Size="22" class="tile__icon" />
     </a>
     @if (Model.IsParent)
     {

@@ -149,6 +149,35 @@ internal static class WebEndpoints
 
             var bulk = form.DaysPosted ? BulkDays.Parse(form.Days) : [];
             var isBulk = form.DaysPosted && (bulk.Count != 1 || bulk[0] != new BatchDay(opened, openedSlot));
+            if (form.FreezerCook)
+            {
+                // Just for the freezer: one recipe, planned (not voted on) on the opened day, eaten by nobody.
+                var freezerError = entries.Count == 0 ? "Choose what to plan first."
+                    : entries.Count > 1 || entries[0].Kind != MealKind.Recipe ? "Tick one recipe to cook for the freezer."
+                    : form.Mode == "vote" ? "Cooking for the freezer is planned, not voted on."
+                    : isBulk ? "Cook for the freezer on one day: untick the other days."
+                    : null;
+                if (freezerError is null)
+                {
+                    var cook = entries[0];
+                    cook.FreezerCook = true;
+                    cook.ExtraToFreeze = form.FreezerPortions ?? AddMealModel.DefaultFreezerPortions;
+                    cook.Servings = 0;
+                    cook.EaterIds.Clear();
+                    cook.Status = MealEntryStatus.Planned;
+                    freezerError = await TryAsync(() => api.CreateMealEntryAsync(cook, ct));
+                }
+
+                if (freezerError is null)
+                {
+                    return IsHtmx(http)
+                        ? await PlanBodyAsync(http, api, Weeks.ToText(opened), null, ct)
+                        : Results.Redirect($"/plan/{Weeks.ToText(Weeks.StartOf(opened))}");
+                }
+
+                return await AddPanelAgainAsync(http, api, week, form, freezerError, ct);
+            }
+
             if (isBulk)
             {
                 var bulkError = entries.Count == 0 ? "Choose what to plan first."
@@ -245,28 +274,36 @@ internal static class WebEndpoints
         }).RequireAuthorization(MisePolicies.Parent);
 
         // Who's eating one meal: the panel as a fragment, then its form.
-        app.MapGet("/plan/entries/_eaters", async Task<IResult> (string? id, string? week, HttpContext http, MiseApiClient api, CancellationToken ct) =>
+        app.MapGet("/plan/entries/_eaters", async Task<IResult> (string? id, string? week, string? from, HttpContext http, MiseApiClient api, CancellationToken ct) =>
         {
             var model = await EatersModel.LoadAsync(api, id ?? "", week, Today(http), null, null, null, ct);
-            return model is null ? Results.NotFound() : new RazorComponentResult<EatersPanel>(new { Model = model, Open = false });
+            return model is null ? Results.NotFound()
+                : new RazorComponentResult<EatersPanel>(new { Model = model with { FromShopping = from == "shopping" }, Open = false });
         }).RequireAuthorization(MisePolicies.Parent);
 
         app.MapPost("/plan/entries/{id}/eaters", async Task<IResult> (string id, [FromForm] EatersForm form, HttpContext http, MiseApiClient api,
             CancellationToken ct) =>
         {
             var ticked = form.Eaters ?? [];
+            var fromShopping = form.From == "shopping";
             var error = form.EatersPosted && Eaters.NoneTicked(ticked, form.EatersDefault) ? NobodyTicked
                 : await TryAsync(() => api.SetMealEntryEatersAsync(id, Eaters.ToSend(ticked, form.EatersPosted ? form.EatersDefault ?? "" : null),
                     form.Servings ?? 0, ct));
+            if (error is null && fromShopping && Weeks.TryParse(form.Week, out var shoppingWeek))
+            {
+                var weekStart = Weeks.ToText(Weeks.StartOf(shoppingWeek));
+                return IsHtmx(http) ? await ShoppingListAsync(http, api, weekStart, ct) : Results.Redirect($"/shopping/{weekStart}");
+            }
+
             if (error is null) return await PlanActionAsync(http, api, form.Week, () => Task.CompletedTask, ct);
 
-            if (!IsHtmx(http)) return Results.Redirect($"{PlanLinks.Eaters(form.Week ?? "", id)}&error={Uri.EscapeDataString(error)}");
+            if (!IsHtmx(http)) return Results.Redirect($"{PlanLinks.Eaters(form.Week ?? "", id, fromShopping)}&error={Uri.EscapeDataString(error)}");
             var model = await EatersModel.LoadAsync(api, id, form.Week, Today(http), ticked, form.Servings, error, ct);
             if (model is null) return await PlanBodyAsync(http, api, form.Week ?? "", NoLongerThere, ct);
             // Back into the panel, not the plan.
             http.Response.Headers["HX-Retarget"] = "#panel-host";
             http.Response.Headers["HX-Reswap"] = "innerHTML";
-            return new RazorComponentResult<EatersPanel>(new { Model = model, Open = false });
+            return new RazorComponentResult<EatersPanel>(new { Model = model with { FromShopping = fromShopping }, Open = false });
         }).RequireAuthorization(MisePolicies.Parent);
 
         // Moves a meal (and its leftovers) to another day and slot; swap trades places with the meals planned there.
@@ -419,12 +456,25 @@ internal static class WebEndpoints
             return await ShoppingListAsync(http, api, weekStart, ct);
         }).RequireAuthorization(MisePolicies.Parent);
 
-        // A meal's servings from the shopping page: a step from what it serves now, typed from then on (so it no longer
-        // follows who's eating); reset goes back to following who's eating. Who's eating itself is kept.
-        app.MapPost("/shopping/{week}/meals/{id}/servings", (string week, string id, [FromForm] AdjustForm form, HttpContext http, MiseApiClient api,
+        // A meal's servings from the shopping page ("Adjust serves…"): typed, so they no longer follow who's eating, unless
+        // they're what who's eating works out to anyway (then it keeps following). Reset goes back to following.
+        app.MapPost("/shopping/{week}/meals/{id}/servings", (string week, string id, [FromForm] ServingsForm form, HttpContext http, MiseApiClient api,
                 CancellationToken ct) =>
-            ShoppingMealAsync(http, api, week, id, entry => Math.Clamp(entry.Servings + Math.Clamp(form.Delta, -100, 100), 1, 100), ct))
+            ShoppingMealAsync(http, api, week, id, entry => ShoppingServings.Typed(entry, form.Servings), ct))
             .RequireAuthorization(MisePolicies.Parent);
+
+        // "Extra for the freezer": a step (delta) from the meal's extra to freeze; a freezer cook keeps at least 1.
+        app.MapPost("/shopping/{week}/meals/{id}/freeze", async Task<IResult> (string week, string id, [FromForm] AdjustForm form, HttpContext http,
+            MiseApiClient api, CancellationToken ct) =>
+        {
+            if (!Weeks.TryParse(week, out var date)) return Results.NotFound();
+            var weekStart = Weeks.ToText(Weeks.StartOf(date));
+            var meal = (await api.GetShoppingListAsync(weekStart, ct)).Meals.FirstOrDefault(m => m.Entry.Id == id && m.Entry.Kind == MealKind.Recipe);
+            var error = meal is null ? "That meal isn't on this week's list any more."
+                : await TryAsync(() => api.SetMealEntryExtraToFreezeAsync(id, ShoppingServings.Freezer(meal.Entry, form.Delta), ct));
+            if (!IsHtmx(http)) return Results.Redirect($"/shopping/{weekStart}" + ErrorQuery(error));
+            return await ShoppingListAsync(http, api, weekStart, ct, error);
+        }).RequireAuthorization(MisePolicies.Parent);
 
         app.MapPost("/shopping/{week}/meals/{id}/reset", (string week, string id, HttpContext http, MiseApiClient api, CancellationToken ct) =>
                 ShoppingMealAsync(http, api, week, id, _ => 0, ct))
@@ -759,6 +809,7 @@ internal static class WebEndpoints
                 Date = form.Date, Slot = form.Slot, Kind = form.Kind, Pick = form.Pick, Servings = form.Servings,
                 ExtraToFreeze = form.ExtraToFreeze, Note = form.Note, Error = error, Eaters = form.Eaters, EatersPosted = form.EatersPosted,
                 Days = form.Days, DaysPosted = form.DaysPosted, BulkWeek = form.BulkWeek, Cooking = form.Cooking,
+                FreezerCook = form.FreezerCook, FreezerPortions = form.FreezerPortions,
             };
             var model = await AddMealModel.LoadAsync(api, week, request, Today(http), ct);
             http.Response.Headers["HX-Retarget"] = "#panel-host";
@@ -785,6 +836,8 @@ internal static class WebEndpoints
         if (form.DaysPosted) Add("daysPosted", "true");
         Add("bulkWeek", form.BulkWeek);
         Add("cooking", form.Cooking);
+        if (form.FreezerCook) Add("freezerCook", "true");
+        Add("freezerPortions", form.FreezerPortions?.ToString(CultureInfo.InvariantCulture));
         Add("error", error);
         return Results.Redirect($"/plan/{Uri.EscapeDataString(week)}/add?{string.Join('&', back)}");
     }
@@ -901,11 +954,15 @@ internal static class WebEndpoints
         [FromQuery] public string? DaysPosted { get; set; }
         [FromQuery] public string? BulkWeek { get; set; }
         [FromQuery] public string? Cooking { get; set; }
+        // "Just for the freezer" and its portions.
+        [FromQuery] public string? FreezerCook { get; set; }
+        [FromQuery] public string? FreezerPortions { get; set; }
 
         public AddMealRequest ToRequest() => new()
         {
             Date = Date, Slot = Slot, Kind = Kind, Q = Q, Pick = Pick, Servings = Number(Servings), ExtraToFreeze = Number(ExtraToFreeze), Note = Note,
             Eaters = Eaters, EatersPosted = EatersPosted == "true", Days = Days, DaysPosted = DaysPosted == "true", BulkWeek = BulkWeek, Cooking = Cooking,
+            FreezerCook = FreezerCook == "true", FreezerPortions = Number(FreezerPortions),
         };
 
         private static int? Number(string? text) =>
@@ -939,6 +996,9 @@ internal static class WebEndpoints
         public string? BulkWeek { get; set; }
         /// <summary>"once" or "each"; empty follows the recipe.</summary>
         public string? Cooking { get; set; }
+        /// <summary>"Just for the freezer": nobody eats it; it cooks <see cref="FreezerPortions"/> to freeze.</summary>
+        public bool FreezerCook { get; set; }
+        public int? FreezerPortions { get; set; }
 
         /// <summary>The form to show again once the first picks are planned: just the <paramref name="left"/> ones, on the
         /// slot's defaults (who's eating, servings and extra to freeze went with the first meal).</summary>
@@ -958,6 +1018,8 @@ internal static class WebEndpoints
         public bool EatersPosted { get; set; }
         /// <summary>Typed servings; blank works them out from who's eating.</summary>
         public int? Servings { get; set; }
+        /// <summary>"shopping" when the panel was opened from the shopping list.</summary>
+        public string? From { get; set; }
     }
 
     internal sealed class MarkOutQuery
@@ -1041,6 +1103,13 @@ internal static class WebEndpoints
     internal sealed class AdjustForm
     {
         public int Delta { get; set; }
+    }
+
+    internal sealed class ServingsForm
+    {
+        /// <summary>Typed servings; blank (or what who's eating works out to) follows who's eating. Text, as a blank box
+        /// posts "servings=".</summary>
+        public string? Servings { get; set; }
     }
 
     internal sealed class DayForm

@@ -2,7 +2,7 @@
    opens the panel to move, turn into leftovers or skip it. *@
 <section class="card card--plain morning" aria-labelledby="ask-title">
     <div class="morning__head">
-        <Magnet Icon="MealText.Icon(Entry.Kind)" Kind="MealText.Tone(Entry.Kind)" Size="UiSize.Lg" />
+        <Magnet Icon="MealText.Icon(Entry)" Kind="MealText.Tone(Entry)" Size="UiSize.Lg" />
         <div class="morning__text">
             <span class="tonight__label">Last night · @(Weeks.TryParse(Entry.Date, out var d) ? MealText.DayAndDate(d) : Entry.Date)</span>
             <h2 id="ask-title" class="t-h3">Did you have @Entry.RecipeTitle?</h2>

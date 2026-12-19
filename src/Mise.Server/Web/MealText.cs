@@ -47,6 +47,14 @@ public static class MealText
         _ => "Recipe",
     };
 
+    /// <summary>The meal's colour: a meal cooked just for the freezer takes the freezer's.</summary>
+    public static KindTone Tone(MealEntry entry) => entry.FreezerCook ? KindTone.Freezer : Tone(entry.Kind);
+
+    public static IconName Icon(MealEntry entry) => entry.FreezerCook ? IconName.Freezer : Icon(entry.Kind);
+
+    /// <summary>The kind's word, or "Freezer cook" for a meal cooked just for the freezer.</summary>
+    public static string Word(MealEntry entry) => entry.FreezerCook ? "Freezer cook" : Word(entry.Kind);
+
     /// <summary>"Monday".</summary>
     public static string DayName(DateOnly date) => date.ToString("dddd", Au);
 
@@ -64,6 +72,7 @@ public static class MealText
     /// </summary>
     public static string Detail(MealEntry entry, int people = 0)
     {
+        if (entry.FreezerCook) return $"Freezer cook · {(entry.ExtraToFreeze == 1 ? "1 portion" : $"{entry.ExtraToFreeze} portions")}";
         if (people > 0 && entry.Servings == 0) return $"{Word(entry.Kind)} · nobody's home";
         switch (entry.Kind)
         {

@@ -138,9 +138,12 @@ public static class PlanLinks
 
     public static string DidntHappenFragment(string weekStart, string entryId) => $"/plan/entries/_didnt-happen?id={Uri.EscapeDataString(entryId)}&week={weekStart}";
 
-    public static string Eaters(string weekStart, string entryId) => $"/plan/entries/{Uri.EscapeDataString(entryId)}/eaters?week={weekStart}";
+    /// <param name="fromShopping">Opened from the shopping list: saving or cancelling goes back there.</param>
+    public static string Eaters(string weekStart, string entryId, bool fromShopping = false) =>
+        $"/plan/entries/{Uri.EscapeDataString(entryId)}/eaters?week={weekStart}{(fromShopping ? "&from=shopping" : "")}";
 
-    public static string EatersFragment(string weekStart, string entryId) => $"/plan/entries/_eaters?id={Uri.EscapeDataString(entryId)}&week={weekStart}";
+    public static string EatersFragment(string weekStart, string entryId, bool fromShopping = false) =>
+        $"/plan/entries/_eaters?id={Uri.EscapeDataString(entryId)}&week={weekStart}{(fromShopping ? "&from=shopping" : "")}";
 
     public static string MoveTo(string weekStart, string entryId) => $"/plan/entries/{Uri.EscapeDataString(entryId)}/move-to?week={weekStart}";
 
