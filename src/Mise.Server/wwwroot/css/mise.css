@@ -554,7 +554,12 @@ html.mise body { background: var(--bg); color: var(--ink); }
 .search-form { display: flex; gap: var(--s2); align-items: center; } .search-form .search { flex: 1; min-width: 0; }
 .form-stack { display: flex; flex-direction: column; gap: var(--s4); }
 .form-actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
-.field-inline { display: flex; gap: var(--s2); align-items: flex-end; } .field-inline .field { flex: 1; min-width: 0; }
+/* A field with its button beside the input: label on top, button level with the input, hint and error below. */
+.field-inline { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s2); row-gap: 6px; align-items: center; }
+.field-inline .field { display: contents; }
+.field-inline .field > label { grid-column: 1 / -1; }
+.field-inline .field__hint, .field-inline .field__error { grid-column: 1 / -1; }
+.field-inline > .btn { grid-column: 2; grid-row: 2; min-height: 50px; }
 .danger-zone { padding-top: var(--s4); border-top: 1px solid var(--border); }
 .card__head { display: flex; align-items: center; gap: var(--s3); } .card__head-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .card-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s3); }

@@ -70,6 +70,19 @@ public class LayoutSweepTests(E2eFixture fixture, LayoutSweepTests.SweepRecipe r
         Assert.True(scrollWidth <= 1280, $"{path} scrolls sideways at 1280: {scrollWidth}px wide");
     }
 
+    [Fact]
+    public async Task The_import_button_sits_level_with_the_link_box()
+    {
+        var page = await fixture.SignInAsync("ashley");
+        await page.SetViewportSizeAsync(1440, 900);
+        await page.GotoAsync(fixture.BaseUrl + "/recipes/new");
+        var input = await page.Locator("#import-url").BoundingBoxAsync();
+        var button = await page.Locator("form.import button:has-text('Import')").BoundingBoxAsync();
+        Assert.NotNull(input);
+        Assert.NotNull(button);
+        Assert.InRange(button!.Y + button.Height / 2 - (input!.Y + input.Height / 2), -2, 2);
+    }
+
     [Theory, MemberData(nameof(Pages))]
     public async Task Every_page_renders_dark(string path)
     {
