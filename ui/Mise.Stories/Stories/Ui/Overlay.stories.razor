@@ -1,0 +1,72 @@
+@attribute [Stories("Ui/Overlay")]
+
+<Stories TComponent="Overlay">
+
+    <Story Name="Sheet">
+        <Template>
+            <div class="story-stage">
+                <Overlay Kind="OverlayKind.Sheet" Id="day-sheet" Title="Sunday 20" Subtitle="Rolled rib eye roast" Open="true" @attributes="context.Args">
+                    <ChildContent>@DayBody</ChildContent>
+                    <Actions>@DayActions</Actions>
+                </Overlay>
+            </div>
+        </Template>
+    </Story>
+
+    <Story Name="Drawer">
+        <Template>
+            <div class="story-stage">
+                <Overlay Kind="OverlayKind.Drawer" Id="day-drawer" Title="Sunday 20" Subtitle="Rolled rib eye roast" Open="true" @attributes="context.Args">
+                    <ChildContent>@DayBody</ChildContent>
+                    <Actions>@DayActions</Actions>
+                </Overlay>
+            </div>
+        </Template>
+    </Story>
+
+    <Story Name="Dialog">
+        <Template>
+            <div class="story-stage">
+                <Overlay Kind="OverlayKind.Dialog" Id="day-dialog" Title="Sunday 20" Subtitle="Rolled rib eye roast" Open="true" @attributes="context.Args">
+                    <ChildContent>@DayBody</ChildContent>
+                    <Actions>@DayActions</Actions>
+                </Overlay>
+            </div>
+        </Template>
+    </Story>
+
+    <Story Name="Panel">
+        <Template>
+            <div class="story-stage">
+                <Overlay Kind="OverlayKind.Panel" Id="day-panel" Title="Sunday 20" Subtitle="Rolled rib eye roast" Open="true" @attributes="context.Args">
+                    <ChildContent>@DayBody</ChildContent>
+                    <Actions>@DayActions</Actions>
+                </Overlay>
+            </div>
+        </Template>
+    </Story>
+
+    <Story Name="Closed">
+        <Template>
+            <Button Variant="ButtonVariant.Secondary" Type="button" aria-controls="day-closed">Open Sunday</Button>
+            <Overlay Kind="OverlayKind.Panel" Id="day-closed" Title="Sunday 20" Subtitle="Rolled rib eye roast" @attributes="context.Args">
+                @DayBody
+            </Overlay>
+        </Template>
+    </Story>
+
+</Stories>
+
+@code {
+    private static readonly RenderFragment DayBody =
+        @<text>
+            <p>Serves 6 + 4 for Monday</p>
+            <p class="t-small muted">Roast guide: Beef, rolled rib eye</p>
+        </text>;
+
+    private static readonly RenderFragment DayActions =
+        @<text>
+            <Button Variant="ButtonVariant.Secondary" Type="button">Move</Button>
+            <Button Type="button">Start cooking</Button>
+        </text>;
+}

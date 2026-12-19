@@ -145,4 +145,50 @@ public sealed class StoriesHostTests(StoriesFixture stories)
             Assert.Equal(1, states.Count(s => !s));
         }
     }
+
+    [Fact]
+    public async Task Open_overlays_stay_inside_their_own_theme_pane()
+    {
+        var frame = await stories.OpenStoryAsync("Ui/Dialog", "Open");
+
+        var panes = frame.Locator(".story-theme");
+        await Assertions.Expect(panes).ToHaveCountAsync(2);
+        for (var i = 0; i < 2; i++)
+        {
+            var pane = panes.Nth(i);
+            var dialog = pane.Locator(".dialog");
+            await Assertions.Expect(dialog).ToHaveCountAsync(1);
+            await Assertions.Expect(dialog).ToBeVisibleAsync();
+
+            var outer = await pane.BoundingBoxAsync() ?? throw new InvalidOperationException("The pane has no box.");
+            var inner = await dialog.BoundingBoxAsync() ?? throw new InvalidOperationException("The dialog has no box.");
+            const float slack = 0.5f;
+            Assert.True(
+                inner.X >= outer.X - slack && inner.Y >= outer.Y - slack
+                && inner.X + inner.Width <= outer.X + outer.Width + slack
+                && inner.Y + inner.Height <= outer.Y + outer.Height + slack,
+                $"Pane {i}: dialog ({inner.X}, {inner.Y}, {inner.Width} x {inner.Height}) is outside its pane ({outer.X}, {outer.Y}, {outer.Width} x {outer.Height})");
+        }
+    }
+
+    [Fact]
+    public async Task Menu_lists_its_items()
+    {
+        var frame = await stories.OpenStoryAsync("Ui/Menu", "Meal actions");
+
+        var panes = frame.Locator(".story-theme");
+        await Assertions.Expect(panes).ToHaveCountAsync(2);
+        for (var i = 0; i < 2; i++)
+        {
+            var details = panes.Nth(i).Locator("details.menu-wrap");
+            await Assertions.Expect(details).ToHaveCountAsync(1);
+            await details.Locator("summary").ClickAsync();
+            Assert.True(await details.EvaluateAsync<bool>("d => d.open"));
+
+            var items = details.Locator(".menu .menu__item");
+            await Assertions.Expect(items).ToHaveTextAsync(["Move to another night", "Didn't happen", "Remove"]);
+            await Assertions.Expect(items.Nth(2)).ToHaveClassAsync(new System.Text.RegularExpressions.Regex(@"\bmenu__item--danger\b"));
+            await Assertions.Expect(items.Nth(0)).ToBeVisibleAsync();
+        }
+    }
 }

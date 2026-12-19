@@ -1,0 +1,29 @@
+@attribute [Stories("Ui/BottomSheet")]
+
+<Stories TComponent="BottomSheet">
+
+    <Story Name="Open">
+        <Template>
+            <div class="story-stage">
+                <BottomSheet Id="bottomsheet-open" Title="Sunday 20" Open="true" @attributes="context.Args">
+                    <ChildContent>
+                        <p>Rolled rib eye roast · serves 6 + 4 for Monday</p>
+                    </ChildContent>
+                    <Actions>
+                        <Button Variant="ButtonVariant.Secondary" Type="button">Cancel</Button>
+                        <Button>Save</Button>
+                    </Actions>
+                </BottomSheet>
+            </div>
+        </Template>
+    </Story>
+    <Story Name="Closed">
+        <Template>
+            <Button Variant="ButtonVariant.Secondary" Type="button" aria-controls="bottomsheet-closed">Open Sunday</Button>
+            <BottomSheet Id="bottomsheet-closed" Title="Sunday 20" @attributes="context.Args">
+                <p>Rolled rib eye roast · serves 6 + 4 for Monday</p>
+            </BottomSheet>
+        </Template>
+    </Story>
+
+</Stories>

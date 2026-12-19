@@ -1,0 +1,46 @@
+@attribute [Stories("Ui/Dialog")]
+
+<Stories TComponent="Dialog">
+
+    <Story Name="Open">
+        <Template>
+            <div class="story-stage">
+                <Dialog Id="dialog-open" Title="Sunday 20" Open="true" @attributes="context.Args">
+                    <ChildContent>
+                        <p>Rolled rib eye roast · serves 6 + 4 for Monday</p>
+                    </ChildContent>
+                    <Actions>
+                        <Button Variant="ButtonVariant.Secondary" Type="button">Cancel</Button>
+                        <Button>Save</Button>
+                    </Actions>
+                </Dialog>
+            </div>
+        </Template>
+    </Story>
+
+    <Story Name="Confirm remove">
+        <Template>
+            <div class="story-stage">
+                <Dialog Id="dialog-remove" Title="Remove Chicken tacos?" Open="true" @attributes="context.Args">
+                    <ChildContent>
+                        <p>It comes off Thursday's plan, with its votes.</p>
+                    </ChildContent>
+                    <Actions>
+                        <Button Variant="ButtonVariant.Secondary" Type="button">Cancel</Button>
+                        <Button Variant="ButtonVariant.Danger">Remove</Button>
+                    </Actions>
+                </Dialog>
+            </div>
+        </Template>
+    </Story>
+
+    <Story Name="Closed">
+        <Template>
+            <Button Variant="ButtonVariant.Secondary" Type="button" aria-controls="dialog-closed">Open Sunday</Button>
+            <Dialog Id="dialog-closed" Title="Sunday 20" @attributes="context.Args">
+                <p>Rolled rib eye roast · serves 6 + 4 for Monday</p>
+            </Dialog>
+        </Template>
+    </Story>
+
+</Stories>

@@ -19,3 +19,17 @@ html, body { margin: 0; }
 .story-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: var(--s3); }
 .story-icon { display: flex; flex-direction: column; align-items: center; gap: var(--s2); margin: 0; }
 .story-icon figcaption { font-size: 0.8125rem; color: var(--muted); }
+
+/* A stage for an open overlay. The page renders overlays open but not modal, which the browser positions absolutely
+   (and a Panel fixed): the stage gives the pane room, shows the backdrop the page would have, and keeps each overlay
+   inside it, never wider than the pane. */
+.story-stage { position: relative; min-height: 28rem; background: var(--scrim); border-radius: var(--r-md); overflow: hidden; }
+.story-stage > dialog[open] { inset: 0; max-width: 100%; }
+.story-stage > dialog.drawer-dialog[open] { height: auto; }
+.story-stage > dialog.panel-dialog[open]:not(:modal) { height: auto; max-width: 100%; }
+
+/* Puts a menu trigger at the end of the row, so its right-aligned menu opens inside the pane. */
+.story-end { display: flex; justify-content: flex-end; min-height: 14rem; }
+
+/* A menu shown on its own, in the flow rather than dropped from a trigger. */
+.menu.story-menu { position: static; width: max-content; }

@@ -1,0 +1,19 @@
+@attribute [Stories("Ui/Menu")]
+
+<Stories TComponent="Menu">
+
+    <Story Name="Meal actions">
+        <Template>
+            <div class="story-end">
+                <Menu Label="Actions for Rolled rib eye roast" @attributes="context.Args">
+                    <MenuItem Text="Move to another night" Icon="IconName.Calendar" Href="/plan/2026-12-19/entries/e-roast/move" />
+                    <MenuItem Text="Didn't happen" Icon="IconName.Leftovers" Href="/plan/2026-12-19/entries/e-roast/didnt-happen" />
+                    <form method="post" action="/plan/entries/e-roast/delete">
+                        <MenuItem Text="Remove" Icon="IconName.Trash" Danger="true" />
+                    </form>
+                </Menu>
+            </div>
+        </Template>
+    </Story>
+
+</Stories>

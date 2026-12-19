@@ -1,0 +1,29 @@
+@attribute [Stories("Ui/Drawer")]
+
+<Stories TComponent="Drawer">
+
+    <Story Name="Open">
+        <Template>
+            <div class="story-stage">
+                <Drawer Id="drawer-open" Title="Sunday 20" Open="true" @attributes="context.Args">
+                    <ChildContent>
+                        <p>Rolled rib eye roast · serves 6 + 4 for Monday</p>
+                    </ChildContent>
+                    <Actions>
+                        <Button Variant="ButtonVariant.Secondary" Type="button">Cancel</Button>
+                        <Button>Save</Button>
+                    </Actions>
+                </Drawer>
+            </div>
+        </Template>
+    </Story>
+    <Story Name="Closed">
+        <Template>
+            <Button Variant="ButtonVariant.Secondary" Type="button" aria-controls="drawer-closed">Open Sunday</Button>
+            <Drawer Id="drawer-closed" Title="Sunday 20" @attributes="context.Args">
+                <p>Rolled rib eye roast · serves 6 + 4 for Monday</p>
+            </Drawer>
+        </Template>
+    </Story>
+
+</Stories>

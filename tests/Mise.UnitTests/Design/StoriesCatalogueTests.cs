@@ -9,12 +9,6 @@ namespace Mise.UnitTests.Design;
 /// </summary>
 public partial class StoriesCatalogueTests
 {
-    /// <summary>Ui components not storied yet. Tasks 3 and 4 of phase 6 shrink this; Task 4 deletes it.</summary>
-    internal static readonly string[] Pending =
-    [
-        "Overlay", "BottomSheet", "Drawer", "Dialog", "Menu", "MenuItem",
-    ];
-
     /// <summary>Words that keep their capital after the first word of a story name.</summary>
     private static readonly HashSet<string> ProperWords = new(StringComparer.Ordinal)
     {
@@ -28,7 +22,7 @@ public partial class StoriesCatalogueTests
     public void Every_ui_component_has_a_stories_file()
     {
         var problems = new List<string>();
-        foreach (var stem in ComponentStems().Where(s => !Pending.Contains(s)))
+        foreach (var stem in ComponentStems())
         {
             var path = StoriesPath(stem);
             if (!File.Exists(path))
@@ -47,14 +41,6 @@ public partial class StoriesCatalogueTests
         }
 
         Assert.Empty(problems);
-    }
-
-    [Fact]
-    public void Pending_components_have_no_stories_yet()
-    {
-        var stems = ComponentStems().ToHashSet(StringComparer.Ordinal);
-        Assert.All(Pending, p => Assert.Contains(p, stems));
-        Assert.DoesNotContain(Pending, p => File.Exists(StoriesPath(p)));
     }
 
     [Fact]

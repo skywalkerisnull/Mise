@@ -1,0 +1,37 @@
+@attribute [Stories("Ui/MenuItem")]
+
+<Stories TComponent="MenuItem">
+
+    <Story Name="Default">
+        <Template>
+            <div class="menu story-menu">
+                <MenuItem Text="Didn't happen" @attributes="context.Args" />
+            </div>
+        </Template>
+    </Story>
+
+    <Story Name="With icon">
+        <Template>
+            <div class="menu story-menu">
+                <MenuItem Text="Move to another night" Icon="IconName.Calendar" @attributes="context.Args" />
+            </div>
+        </Template>
+    </Story>
+
+    <Story Name="Danger">
+        <Template>
+            <div class="menu story-menu">
+                <MenuItem Text="Remove" Icon="IconName.Trash" Danger="true" @attributes="context.Args" />
+            </div>
+        </Template>
+    </Story>
+
+    <Story Name="As a link">
+        <Template>
+            <div class="menu story-menu">
+                <MenuItem Text="Move to another night" Icon="IconName.Calendar" Href="/plan/2026-12-19/entries/e-roast/move" @attributes="context.Args" />
+            </div>
+        </Template>
+    </Story>
+
+</Stories>
