@@ -25,21 +25,45 @@
         var listed = Items.Where(i => !ShoppingCheckText.Asks(i)).ToList();
         var toBuy = listed.Where(i => !i.Checked).ToList();
         var have = listed.Where(i => i.Checked).ToList();
-        <section>
-            <h2 class="section-title">To buy <span class="t-num">(@toBuy.Count)</span></h2>
-            <ul class="shopping-items list list--divided">
-                @foreach (var item in toBuy) { @Row(item) }
-            </ul>
-        </section>
-        @if (have.Count > 0)
-        {
-            <section>
-                <h2 class="section-title">Already have <span class="t-num">(@have.Count)</span></h2>
-                <ul class="shopping-items have list list--divided">
-                    @foreach (var item in have) { @Row(item) }
-                </ul>
-            </section>
-        }
+        @* "All items" / "By meal": htmx swaps just this, and the server remembers the choice. *@
+        <div id="shopping-items" class="shopping-items-view">
+            @ViewSwitch
+            @if (View == ShoppingView.Meal)
+            {
+                <section class="shopping-by-meal" aria-labelledby="shopping-to-buy">
+                    <h2 class="section-title" id="shopping-to-buy">To buy <span class="t-num">(@toBuy.Count)</span></h2>
+                    @foreach (var group in ShoppingByMeal.Groups(Items, Meals))
+                    {
+                        var headingId = $"buy-{group.Meal.Entry.Id}";
+                        <section class="shopping-group" aria-labelledby="@headingId" data-entry-id="@group.Meal.Entry.Id">
+                            <h3 class="shopping-group__title" id="@headingId">@group.Heading</h3>
+                            <p class="t-small t-num shopping-group__count">@(group.ToBuy == 0 ? "Nothing left to buy" : $"{group.ToBuy} to buy")</p>
+                            <ul class="shopping-items list list--divided">
+                                @foreach (var row in group.Rows) { @Row(row.Item, row.AlsoIn, row.Amount) }
+                            </ul>
+                        </section>
+                    }
+                </section>
+            }
+            else
+            {
+                <section aria-labelledby="shopping-to-buy">
+                    <h2 class="section-title" id="shopping-to-buy">To buy <span class="t-num">(@toBuy.Count)</span></h2>
+                    <ul class="shopping-items list list--divided">
+                        @foreach (var item in toBuy) { @Row(item) }
+                    </ul>
+                </section>
+                @if (have.Count > 0)
+                {
+                    <section>
+                        <h2 class="section-title">Already have <span class="t-num">(@have.Count)</span></h2>
+                        <ul class="shopping-items have list list--divided">
+                            @foreach (var item in have) { @Row(item) }
+                        </ul>
+                    </section>
+                }
+            }
+        </div>
     }
     @if (IsParent)
     {
@@ -83,6 +107,8 @@
     [Parameter] public IReadOnlyList<Person> People { get; set; } = [];
     /// <summary>Why the last change was refused, if it was.</summary>
     [Parameter] public string? Error { get; set; }
+    /// <summary>All items (one combined list, summed) or By meal.</summary>
+    [Parameter] public ShoppingView View { get; set; }
 
     private string MealAction(MealEntry entry, string what) => $"/shopping/{WeekStart}/meals/{entry.Id}/{what}";
 
@@ -248,17 +274,34 @@
     private static string Sources(ShoppingItem item) =>
         string.Join(", ", item.RecipeTitles) + (item.OnHand.Length > 0 ? $" · in the {item.OnHand.ToLowerInvariant()}" : "");
 
-    private RenderFragment Row(ShoppingItem item) => __builder =>
+    /// <summary>"All items" / "By meal": a GET form (?view=) without JS; with htmx, a swap of #shopping-items that the server remembers.</summary>
+    private RenderFragment ViewSwitch => __builder =>
     {
-        <li class="@(item.Checked ? "shopping-item checked" : "shopping-item")">
+        <form method="get" action="/shopping/@WeekStart" class="shopping-view">
+            <div class="segmented" role="radiogroup" aria-label="Show the list">
+                @foreach (var (view, text) in new[] { (ShoppingView.All, "All items"), (ShoppingView.Meal, "By meal") })
+                {
+                    var name = ShoppingByMeal.Name(view);
+                    <button type="submit" name="view" value="@name" role="radio" aria-checked="@(View == view ? "true" : "false")"
+                            hx-get="/shopping/@WeekStart/_items?view=@name" hx-target="#shopping-items" hx-select="#shopping-items" hx-swap="outerHTML"
+                            hx-push-url="/shopping/@WeekStart?view=@name">@text</button>
+                }
+            </div>
+        </form>
+    };
+
+    /// <summary>An item to tick. By meal, <paramref name="sub"/> names the other meals using it and <paramref name="amount"/> is this meal's share.</summary>
+    private RenderFragment Row(ShoppingItem item, string? sub = null, string? amount = null) => __builder =>
+    {
+        <li class="@(item.Checked ? "shopping-item checked" : "shopping-item")" data-item-key="@item.Key">
             <form method="post" action="/shopping/@WeekStart/check" hx-post="/shopping/@WeekStart/check" hx-target="#shopping-list" hx-swap="outerHTML">
                 <AntiforgeryToken />
                 <input type="hidden" name="key" value="@item.Key" />
                 <input type="hidden" name="checked" value="@(item.Checked ? "false" : "true")" />
                 <CheckRow Dense="true" Checked="item.Checked" Auto="@(item.OnHand.Length > 0)" Title="@item.Name"
-                          Sub="@Sources(item)" SubClass="item-sources"
+                          Sub="@(sub is null ? Sources(item) : sub.Length > 0 ? sub : null)" SubClass="item-sources"
                           CheckedLabel="@($"Need {item.Name} after all")" UncheckedLabel="@($"Already have {item.Name}")">
-                    <Trail><span class="item-amount t-num">@PlanView.FormatAmounts(item)</span></Trail>
+                    <Trail><span class="item-amount t-num">@(amount ?? PlanView.FormatAmounts(item))</span></Trail>
                 </CheckRow>
             </form>
         </li>

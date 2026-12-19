@@ -17,7 +17,7 @@
     </PageHeader>
     <Alert>Tick what we already have at home.</Alert>
     <ShoppingListView WeekStart="@list.WeekStart" Items="list.Items" Meals="list.Meals" People="people" Error="@Error" IsParent="PlanView.IsParent(HttpContext.User)"
-                      ShoppedOn="@(list.ShoppedTime is { } t ? Weeks.LocalDate(t.ToDateTimeOffset(), Configuration) : null)" />
+                      ShoppedOn="@(list.ShoppedTime is { } t ? Weeks.LocalDate(t.ToDateTimeOffset(), Configuration) : null)" View="view" />
     @* "Feeds 4 · Everyone" opens who's eating here as a sheet. *@
     <div id="panel-host"></div>
 }
@@ -25,15 +25,20 @@
 @code {
     [Parameter] public string? Week { get; set; }
     [SupplyParameterFromQuery] public string? Error { get; set; }
+    /// <summary>"all" or "meal" (the view switch without JS): shown, and remembered from here on.</summary>
+    [SupplyParameterFromQuery(Name = "view")] public string? ViewQuery { get; set; }
     [CascadingParameter] public HttpContext HttpContext { get; set; } = null!;
     private ShoppingList? list;
     private IReadOnlyList<Person> people = [];
     private DateOnly start;
     private DateOnly today;
+    private ShoppingView view;
 
     protected override async Task OnInitializedAsync()
     {
         today = Weeks.Today(Clock, Configuration);
+        view = ShoppingByMeal.ViewFrom(ViewQuery, HttpContext.Request.Cookies[ShoppingByMeal.CookieName]);
+        if (ShoppingByMeal.Parse(ViewQuery) is { } chosen && !HttpContext.Response.HasStarted) WebEndpoints.RememberShoppingView(HttpContext, chosen, Clock);
         var requested = Weeks.TryParse(Week, out var w) ? w : today;
         start = Weeks.StartOf(requested);
         list = await Api.GetShoppingListAsync(Weeks.ToText(start));

@@ -789,6 +789,17 @@ details.shopping-check[open] .shopping-check__edit { display: none; }
   .answer, .link-button { min-height: 36px; }
   .shopping-check__remember { grid-column: 1 / -1; }
 }
+/* "All items" / "By meal": the switch above the list; By meal, a group per meal under its own heading. */
+.shopping-items-view { display: flex; flex-direction: column; gap: var(--s4); }
+.shopping-view { margin: 0; }
+.shopping-by-meal { display: flex; flex-direction: column; gap: var(--s4); }
+.shopping-by-meal > .section-title { margin: 0; }
+.shopping-group { display: flex; flex-direction: column; }
+.shopping-group__title { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.3; }
+.shopping-group__count { margin: 2px 0 4px; color: var(--muted); }
+@media (min-width: 64rem) {
+  .shopping-view { max-width: 22rem; }
+}
 .page-header__title { flex-basis: 12rem; }
 .item-amount { flex: none; font-weight: 700; }
 .chip.check-label:has(input:checked) { background: var(--tint); }

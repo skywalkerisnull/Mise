@@ -35,10 +35,17 @@ public static class ShoppingListBuilder
                 }
 
                 acc.Recipes.Add(recipe.Title);
-                if (recipe.EntryId.Length > 0 && !acc.Entries.Contains(recipe.EntryId)) acc.Entries.Add(recipe.EntryId);
+                Share? share = null;
+                if (recipe.EntryId.Length > 0 && !acc.Shares.TryGetValue(recipe.EntryId, out share))
+                {
+                    acc.Entries.Add(recipe.EntryId);
+                    acc.Shares[recipe.EntryId] = share = new Share();
+                }
+
                 if (!ingredient.HasQuantity)
                 {
                     acc.Unquantified = true;
+                    if (share is not null) share.Unquantified = true;
                     continue;
                 }
 
@@ -51,6 +58,7 @@ public static class ShoppingListBuilder
                 }
 
                 acc.Amounts[unit] = acc.Amounts.GetValueOrDefault(unit) + quantity;
+                if (share is not null) share.Amounts[unit] = share.Amounts.GetValueOrDefault(unit) + quantity;
             }
         }
 
@@ -62,6 +70,12 @@ public static class ShoppingListBuilder
                 item.Amounts.AddRange(a.Amounts.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => Display(kv.Key, kv.Value)));
                 item.RecipeTitles.AddRange(a.Recipes.Order(StringComparer.Ordinal));
                 item.EntryIds.AddRange(a.Entries);
+                item.Shares.AddRange(a.Entries.Select(id =>
+                {
+                    var share = new ShoppingItemShare { EntryId = id, HasUnquantified = a.Shares[id].Unquantified };
+                    share.Amounts.AddRange(a.Shares[id].Amounts.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => Display(kv.Key, kv.Value)));
+                    return share;
+                }));
                 return item;
             })
             .ToList();
@@ -104,5 +118,13 @@ public static class ShoppingListBuilder
         public Dictionary<string, decimal> Amounts { get; } = new(StringComparer.Ordinal);
         public HashSet<string> Recipes { get; } = new(StringComparer.Ordinal);
         public List<string> Entries { get; } = [];
+        public Dictionary<string, Share> Shares { get; } = new(StringComparer.Ordinal);
+    }
+
+    /// <summary>One meal's part of an item.</summary>
+    private sealed class Share
+    {
+        public bool Unquantified { get; set; }
+        public Dictionary<string, decimal> Amounts { get; } = new(StringComparer.Ordinal);
     }
 }

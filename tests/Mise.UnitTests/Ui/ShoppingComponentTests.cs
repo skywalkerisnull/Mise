@@ -1,6 +1,7 @@
 using AngleSharp.Dom;
 using Mise.Contracts.Household.V1;
 using Mise.Contracts.Plans.V1;
+using Mise.Server.Web;
 using Mise.Server.Web.Components.Partials;
 using Mise.UnitTests.Web;
 using static Mise.UnitTests.Web.PlanSamples;
@@ -223,5 +224,66 @@ public class ShoppingComponentTests
     {
         var root = await RenderItemsAsync();
         Assert.Null(root.QuerySelector("#shopping-check"));
+    }
+    // ---- All items / By meal ----
+
+    private static Task<IElement> RenderViewAsync(ShoppingView view)
+    {
+        var (meals, items) = Sample();
+        var onion = new ShoppingItem { Key = "onion", Name = "onion", Checked = true };
+        onion.Amounts.Add(new Amount { Quantity = 2 });
+        onion.EntryIds.AddRange(["bolognese", "soup"]);
+        onion.Shares.Add(new ShoppingItemShare { EntryId = "bolognese", Amounts = { new Amount { Quantity = 1 } } });
+        return UiRenderer.RenderAsync<ShoppingListView>(new Dictionary<string, object?>
+        {
+            ["WeekStart"] = WeekStart,
+            ["Items"] = (IReadOnlyList<ShoppingItem>)[.. items, onion],
+            ["Meals"] = meals,
+            ["People"] = (IReadOnlyList<Person>)PeopleTextTests.Household(),
+            ["IsParent"] = true,
+            ["View"] = view,
+        });
+    }
+
+    [Fact]
+    public async Task A_switch_above_the_list_picks_all_items_or_by_meal_with_or_without_htmx()
+    {
+        var root = await RenderViewAsync(ShoppingView.All);
+
+        var items = root.QuerySelector("#shopping-items")!;
+        var form = items.QuerySelector("form.shopping-view")!;
+        Assert.Equal("get", form.GetAttribute("method"));
+        Assert.Equal("/shopping/2026-12-19", form.GetAttribute("action"));
+        var buttons = form.QuerySelectorAll("button[name=view]");
+        Assert.Equal(["All items", "By meal"], buttons.Select(b => b.TextContent.Trim()));
+        Assert.Equal(["all", "meal"], buttons.Select(b => b.GetAttribute("value")));
+        Assert.Equal(["true", "false"], buttons.Select(b => b.GetAttribute("aria-checked")));
+        var meal = buttons[1];
+        Assert.Equal("/shopping/2026-12-19/_items?view=meal", meal.GetAttribute("hx-get"));
+        Assert.Equal("#shopping-items", meal.GetAttribute("hx-target"));
+        Assert.Equal("#shopping-items", meal.GetAttribute("hx-select"));
+        Assert.Equal("/shopping/2026-12-19?view=meal", meal.GetAttribute("hx-push-url"));
+
+        // All items: the combined list, summed.
+        Assert.NotNull(items.QuerySelector(".shopping-items .shopping-item[data-item-key='beef mince']"));
+        Assert.Null(items.QuerySelector(".shopping-group"));
+    }
+
+    [Fact]
+    public async Task By_meal_groups_each_meals_share_under_its_heading()
+    {
+        var root = await RenderViewAsync(ShoppingView.Meal);
+
+        var items = root.QuerySelector("#shopping-items")!;
+        Assert.Equal("true", items.QuerySelector("button[value=meal]")!.GetAttribute("aria-checked"));
+        var group = Assert.Single(items.QuerySelectorAll(".shopping-group"));
+        Assert.Equal("Tue 22 · Dinner · Spaghetti bolognese · Buying for 7", group.QuerySelector("h3")!.TextContent.Trim());
+        Assert.Contains("1 to buy", group.TextContent);
+        var onion = group.QuerySelector(".shopping-item[data-item-key='onion']")!;
+        Assert.Equal("1", onion.QuerySelector(".item-amount")!.TextContent.Trim());
+        Assert.Equal("also in Wed dinner", onion.QuerySelector(".item-sources")!.TextContent.Trim());
+        Assert.Contains("checked", onion.ClassList);
+        // The same tick form as All items, so a tick shows in both.
+        Assert.Equal("/shopping/2026-12-19/check", onion.QuerySelector("form")!.GetAttribute("action"));
     }
 }

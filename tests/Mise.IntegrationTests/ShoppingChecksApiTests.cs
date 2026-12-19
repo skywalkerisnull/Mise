@@ -124,4 +124,34 @@ public class ShoppingChecksApiTests(MiseFixture fixture)
         var item = Item(await ListAsync(parent, saturday), salt);
         Assert.Equal(("SHOPPING_ITEM_CHECK_ON_HAND", "Pantry", true), (Text(item, "check"), Text(item, "onHand"), Bool(item, "checked")));
     }
+    [Fact]
+    public async Task The_view_is_remembered_from_the_query_or_the_htmx_switch()
+    {
+        var parent = await fixture.ApiClientAsync("parent");
+        var saturday = FreshSaturday();
+        await PlanAsync(parent, saturday, $"beef {Tag()}");
+        var page = await fixture.PageClientAsync($"Viewer{Tag()}");
+
+        // Without JS: ?view=meal shows By meal and remembers it.
+        var byMeal = await page.GetAsync($"/shopping/{D(saturday)}?view=meal", Ct);
+        Assert.Contains(byMeal.Headers.GetValues("Set-Cookie"), c => c.StartsWith("mise-shopping-view=meal", StringComparison.Ordinal));
+        var html = new HtmlParser().ParseDocument(await byMeal.Content.ReadAsStringAsync(Ct));
+        Assert.NotNull(html.QuerySelector("#shopping-items .shopping-group"));
+
+        // The cookie (kept by the client) is the page's view from then on.
+        html = new HtmlParser().ParseDocument(await (await page.GetAsync($"/shopping/{D(saturday)}", Ct)).Content.ReadAsStringAsync(Ct));
+        Assert.Equal("true", html.QuerySelector("button[name=view][value=meal]")!.GetAttribute("aria-checked"));
+
+        // htmx: the switch asks for the list in the other view, which it remembers too.
+        using var swap = new HttpRequestMessage(HttpMethod.Get, $"/shopping/{D(saturday)}/_items?view=all");
+        swap.Headers.Add("HX-Request", "true");
+        var swapped = await page.SendAsync(swap, Ct);
+        Assert.Equal(HttpStatusCode.OK, swapped.StatusCode);
+        Assert.Contains(swapped.Headers.GetValues("Set-Cookie"), c => c.StartsWith("mise-shopping-view=all", StringComparison.Ordinal));
+        html = new HtmlParser().ParseDocument(await swapped.Content.ReadAsStringAsync(Ct));
+        Assert.Equal("true", html.QuerySelector("#shopping-items button[value=all]")!.GetAttribute("aria-checked"));
+        Assert.Null(html.QuerySelector(".shopping-group"));
+        html = new HtmlParser().ParseDocument(await (await page.GetAsync($"/shopping/{D(saturday)}", Ct)).Content.ReadAsStringAsync(Ct));
+        Assert.Equal("true", html.QuerySelector("button[name=view][value=all]")!.GetAttribute("aria-checked"));
+    }
 }

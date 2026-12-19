@@ -87,4 +87,35 @@ public class ShoppingListBuilderTests
     [InlineData("peaches", "peach")]
     public void Keys_normalise_case_spacing_and_plurals(string name, string key) =>
         Assert.Equal(key, ShoppingListBuilder.Key(name));
+
+    [Fact]
+    public void Each_meals_share_is_its_recipe_at_that_meals_servings_and_the_shares_add_up()
+    {
+        var items = ShoppingListBuilder.Build(
+        [
+            new("Pie", 4, 8, IngredientParser.ParseLines(["200g butter", "salt"]), "e-pie"),
+            new("Cake", 4, 4, IngredientParser.ParseLines(["100 g butter", "1 tsp salt"]), "e-cake"),
+            new("Pie", 4, 2, IngredientParser.ParseLines(["1.2 kg butter"]), "e-pie-2"),
+        ]);
+
+        var butter = Assert.Single(items, i => i.Key == "butter");
+        Assert.Equal(["e-pie", "e-cake", "e-pie-2"], butter.Shares.Select(s => s.EntryId));
+        Assert.Equal([400d, 100d, 600d], butter.Shares.Select(s => Assert.Single(s.Amounts).Quantity));
+        Assert.All(butter.Shares, s => Assert.Equal("g", s.Amounts[0].Unit));
+        Assert.Equal(1.1, Assert.Single(butter.Amounts).Quantity, 3); // 1100 g, shown in kg
+
+        var salt = Assert.Single(items, i => i.Key == "salt");
+        Assert.True(salt.Shares[0].HasUnquantified);
+        Assert.Empty(salt.Shares[0].Amounts);
+        Assert.Equal(1, Assert.Single(salt.Shares[1].Amounts).Quantity, 3);
+    }
+
+    [Fact]
+    public void The_same_meal_using_an_ingredient_twice_has_one_share()
+    {
+        var items = ShoppingListBuilder.Build([new("Pie", 4, 4, IngredientParser.ParseLines(["100g butter", "50 g butter"]), "e-pie")]);
+
+        var share = Assert.Single(Assert.Single(items).Shares);
+        Assert.Equal(150, Assert.Single(share.Amounts).Quantity, 3);
+    }
 }

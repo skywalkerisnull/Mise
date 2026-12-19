@@ -385,6 +385,19 @@ message ShoppingItem {
   // where; it starts ticked), it's a usual pantry staple, or it grows in the garden but is out of
   // season (both start unticked). Unspecified when it simply needs buying. Output only.
   ShoppingItemCheck check = 10;
+  // Each planned meal's share of it, in entry_ids order: what its recipe needs at that meal's
+  // servings. The item's amounts are these added up. Output only.
+  repeated ShoppingItemShare shares = 11;
+}
+
+// One planned meal's share of a shopping item.
+message ShoppingItemShare {
+  // The planned meal (entry id).
+  string entry_id = 1;
+  // What its recipe needs at the meal's servings, one per unit that could not be merged.
+  repeated Amount amounts = 2;
+  // True when its recipe lists the ingredient without a quantity.
+  bool has_unquantified = 3;
 }
 
 // Why a shopping item is worth checking at home before it's bought.

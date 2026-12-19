@@ -458,6 +458,18 @@ internal static class WebEndpoints
             return await ShoppingListAsync(http, api, weekStart, ct);
         });
 
+        // "All items" / "By meal" under htmx: the list in the view asked for (the switch's hx-select takes #shopping-items),
+        // remembered in a cookie. Without JS the page reads ?view= itself.
+        app.MapGet("/shopping/{week}/_items", async Task<IResult> (string week, string[]? view, HttpContext http, MiseApiClient api, TimeProvider clock,
+            CancellationToken ct) =>
+        {
+            if (!Weeks.TryParse(week, out var date)) return Results.NotFound();
+            // htmx may send the pressed button's view=… as well as the URL's: the first is enough.
+            var asked = ShoppingByMeal.Parse(view?.FirstOrDefault());
+            if (asked is { } chosen) RememberShoppingView(http, chosen, clock);
+            return await ShoppingListAsync(http, api, Weeks.ToText(Weeks.StartOf(date)), ct, view: asked);
+        });
+
         // "Remember it's in the pantry": a staple we have goes on the pantry list (any member may), so next time it's on hand.
         app.MapPost("/shopping/{week}/remember", async Task<IResult> (string week, [FromForm] CheckForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
         {
@@ -888,7 +900,8 @@ internal static class WebEndpoints
         return new RazorComponentResult<PlanBody>(new { Model = model });
     }
 
-    private static async Task<IResult> ShoppingListAsync(HttpContext http, MiseApiClient api, string weekStart, CancellationToken ct, string? error = null)
+    private static async Task<IResult> ShoppingListAsync(HttpContext http, MiseApiClient api, string weekStart, CancellationToken ct, string? error = null,
+        ShoppingView? view = null)
     {
         var list = await api.GetShoppingListAsync(weekStart, ct);
         var people = await api.ListPeopleAsync(ct);
@@ -902,8 +915,13 @@ internal static class WebEndpoints
             Error = error,
             IsParent = PlanView.IsParent(http.User),
             ShoppedOn = list.ShoppedTime is { } t ? Weeks.LocalDate(t.ToDateTimeOffset(), configuration) : (DateOnly?)null,
+            View = view ?? ShoppingByMeal.ViewFrom(null, http.Request.Cookies[ShoppingByMeal.CookieName]),
         });
     }
+
+    /// <summary>Keeps the shopping list's view for a year, like the theme.</summary>
+    internal static void RememberShoppingView(HttpContext http, ShoppingView view, TimeProvider clock) =>
+        http.Response.Cookies.Append(ShoppingByMeal.CookieName, ShoppingByMeal.Name(view), Theme.CookieOptions(http.Request.IsHttps, clock.GetUtcNow()));
 
     /// <summary>
     /// Sets the servings of a recipe meal on <paramref name="week"/>'s list to what <paramref name="servings"/> works out
