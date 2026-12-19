@@ -456,21 +456,50 @@ Mise.slnx (+ /ui/ folder), Directory.Packages.props, CLAUDE.md
 - Consumes: `ShoppingListView` (`WeekStart`, `Items`, `IsParent`, `ShoppedOn`), `PantryList` (`Items`), `FreezerList` (`Batches`, `IsParent`; it injects `TimeProvider` and `IConfiguration`, which Task 1 registers), `PeopleList` (`People`, `IsParent`), `MethodList` (`Steps`, `Profile`, `HasGuide`), and `StorySamples.Freezer()` and `People()` from Task 5. Build `ShoppingItem` and `PantryItem` the way `DidntHappenPanelTests` and the pantry tests do.
 - Produces: `StorySamples.Shopping() : IReadOnlyList<ShoppingItem>`, the 15 SCREENS-SPEC sample lines plus the 6 auto-ticked haves (olive oil, parmesan, eggs, basil, zucchini, plain flour). `StorySamples.Pantry() : IReadOnlyList<PantryItem>`, the SCREENS-SPEC pantry, fridge and garden list, with tomatoes not in season.
 
-- [ ] **Step 1: Write the failing tests** in `ScreenStoriesTests`:
+- [x] **Step 1: Write the failing tests** in `ScreenStoriesTests`:
   - `Freezer_flags_the_korma_as_four_months_old`: in "Screens/Freezer", story "Phone parent", each pane's Chicken korma row contains "4 months old", and Bolognese sauce's row does not.
   - `Shopping_list_ticks_what_we_have`: in "Screens/Shopping", story "Phone parent", each pane has the olive oil row checked and "2.6 kg beef rolled rib eye" unchecked. The child story has no "Send to Coles".
   - `Garden_tomatoes_are_out_of_season`: in "Screens/Pantry", story "Phone", the tomatoes row reads as not in season, using the text from `m-pantry`.
   - Make `Key_screens_have_stories` strict by deleting `PendingScreens`.
-- [ ] **Step 2: Run them and see them fail.**
-- [ ] **Step 3: Write the five files.**
+- [x] **Step 2: Run them and see them fail.**
+- [x] **Step 3: Write the five files.**
   - Shopping: "Phone parent", "Phone child", "Desktop parent".
   - Pantry: "Phone", "Desktop".
   - Freezer: "Phone parent", "Phone child".
   - People: "Phone parent", "Phone child", "Desktop parent".
   - Method: "Bolognese" (`CookSamples.Bolognese().Steps`), "Rib eye with guide" (`RibEye()`, `RibEyeProfile()`, `HasGuide = true`).
-- [ ] **Step 4: Run the tests until they pass**, then run `dotnet build Mise.slnx`.
-- [ ] **Step 5: Run the tiers.** `scripts/test.sh unit` and `scripts/test.sh e2e`. Record the VERDICTs in "Notes (Task 7, as built)".
-- [ ] **Step 6: Commit.** Message: "Stories: shopping, pantry, freezer, people and method screens".
+- [x] **Step 4: Run the tests until they pass**, then run `dotnet build Mise.slnx`.
+- [x] **Step 5: Run the tiers.** `scripts/test.sh unit` and `scripts/test.sh e2e`. Record the VERDICTs in "Notes (Task 7, as built)".
+- [x] **Step 6: Commit.** Message: "Stories: shopping, pantry, freezer, people and method screens".
+
+**Notes (Task 7, as built)**
+
+- Commit `0d20c84` (code and tests). The plan ticks and these notes follow in a second commit.
+- Plan correction: `MethodList` takes `Recipe.Method` (the proto's `repeated RecipeStep method`), not `.Steps`. The
+  Method stories pass `CookSamples.Bolognese().Method` and `CookSamples.RibEye().Method`.
+- Plan correction (`Shopping_list_ticks_what_we_have`): Mise has no "Send to Coles" button yet (the extension is still
+  to come, ADR-0001), so "the child story has no Send to Coles" holds for the parent too and proves nothing. The test
+  still asserts it, and also that the parent has "Done shopping" (the parent-only action that exists) and the child
+  does not. Olive oil is matched by its checkbox's `aria-checked="true"`, the beef by `aria-checked="false"` and its
+  "2.6 kg" amount.
+- Plan correction (`Garden_tomatoes_are_out_of_season`): `m-pantry` reads "Not in season, goes on the list", but
+  `PantryList` shows that state as a "Growing" chip, the `growing` row class and an off "Tomatoes in season" switch
+  (ripe ones read "Ready to pick"). The test asserts what the app renders; changing the copy is a product change,
+  not a catalogue one. The row is matched by its exact title, since "Tinned tomatoes" is in the pantry too.
+- `StorySamples.Shopping()` holds the 15 SCREENS-SPEC lines and the 6 haves, with recipe titles from the sample week
+  and `OnHand` (Pantry, Fridge or Garden) on the haves, ordered by name as the API orders them. `StorySamples.Pantry()`
+  is the 13 SCREENS-SPEC items, by location then name, capitalised as `m-pantry` shows them.
+- TDD: `Key_screens_have_stories` failed first on the five missing files, and the three new screen tests timed out
+  with no story. A filtered `dotnet test` of all Stories e2e tests then came back clean, after a visual check of every
+  new story in screenshots (light and dark). That was for diagnosis, not a verdict.
+- `dotnet build Mise.slnx`: 0 warnings, 0 errors. No proto change, so `buf lint` was not affected.
+- Tiers (VERDICT blocks from Meridian):
+  - unit: launch `3770179822813980183`, execution `313450a2-c7eb-4681-aae0-1aa8ba8f80b6`,
+    `meridian.git.sut-sha: 0d20c84f011b671f63d931a37ed187f549527edecdfe730616345eab7c689015`, declared 682
+    selected, results: none, **RESULT: NO VERDICT** (no `mise` Meridian project for this key).
+  - e2e: launch `3408106912807579338`, execution `35a8dc3f-b7ab-4e2a-be88-8bd9807ece23`,
+    `meridian.git.sut-sha: 0d20c84f011b671f63d931a37ed187f549527edecdfe730616345eab7c689015`, declared 383
+    selected, results: none, **RESULT: NO VERDICT**.
 
 ### Task 8: Docs and phase sweep
 
