@@ -115,7 +115,8 @@
                     break;
             }
 
-            <div class="add-actions">
+            @* The footer bar: sticky, so Plan and vote stay in sight while the list above scrolls. *@
+            <div class="actionbar panel-actions add-actions">
                 <Button Size="UiSize.Lg" Block="true" name="mode" value="plan" data-plan-button>@MealText.PlanButton(Model.Kind, Model.Picked?.Title, Model.Date)</Button>
                 <Button Size="UiSize.Lg" Block="true" Variant="ButtonVariant.Secondary" name="mode" value="vote">Add as an option to vote on</Button>
             </div>

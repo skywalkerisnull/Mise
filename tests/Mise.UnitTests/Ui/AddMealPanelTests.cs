@@ -60,6 +60,17 @@ public class AddMealPanelTests
     }
 
     [Fact]
+    public async Task The_actions_sit_in_a_footer_bar_at_the_end_of_the_form()
+    {
+        // The bar is sticky (mise.css .panel-actions), so Plan and vote stay in sight however long the list is.
+        var root = await RenderAsync(Model(MealKind.Recipe, Fritters, Friday, "r:1"), open: true);
+        var form = root.QuerySelector("form.add-form")!;
+        var bar = form.Children.Last();
+        Assert.True(bar.ClassList.Contains("actionbar") && bar.ClassList.Contains("panel-actions"), bar.ClassName);
+        Assert.Equal(["plan", "vote"], bar.QuerySelectorAll("button[name=mode]").Select(b => b.GetAttribute("value")));
+    }
+
+    [Fact]
     public async Task No_places_yet_says_so()
     {
         var root = await RenderAsync(Model(MealKind.Takeaway, [], Friday));

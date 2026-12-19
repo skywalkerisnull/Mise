@@ -267,6 +267,13 @@ label.row--disabled { cursor: not-allowed; }
 .add-section > h2 { margin: 0; }
 .add-new { align-self: flex-start; }
 .add-actions { display: flex; flex-direction: column; gap: var(--s2); }
+/* A panel's footer bar (.actionbar.panel-actions, last in the panel's form): sticky to the bottom of the scrolling sheet or
+   drawer, edge to edge, so its actions never scroll out of sight; it clears the phone's home indicator. */
+.panel { --panel-pad: var(--s4); }
+.panel:has(.panel-actions) { padding-bottom: 0; }
+.panel .panel-actions { position: sticky; bottom: 0; flex-direction: column; margin: 0 calc(-1 * var(--panel-pad));
+  padding: 12px var(--panel-pad) max(12px, env(safe-area-inset-bottom)); }
+.panel-actions > .btn { flex: none; }
 
 /* Tabs */
 .tabs { display: flex; gap: var(--s1); border-bottom: 2px solid var(--border); }
@@ -460,6 +467,8 @@ html.mise body { background: var(--bg); color: var(--ink); }
   dialog.panel-dialog[open]:not(:modal) { inset: 0 0 0 auto; height: 100dvh; width: min(480px, 100vw); }
   dialog.panel-dialog .panel { height: 100%; max-height: none; border-radius: 0; padding: 28px; gap: 18px; }
   dialog.panel-dialog .sheet__handle { display: none; }
+  dialog.panel-dialog .panel { --panel-pad: 28px; }
+  dialog.panel-dialog .panel:has(.panel-actions) { padding-bottom: 0; }
   .places .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: var(--s4); }
   .places .row { align-items: flex-start; padding: var(--s4); }
   .places__add { align-self: flex-start; width: auto; }

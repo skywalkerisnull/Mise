@@ -143,6 +143,38 @@ public class AddMealJourneyTests(E2eFixture fixture)
         await Expect(parentVote.Locator(".vote-btn", new() { HasTextString = pizza }).Locator("small")).ToHaveCountAsync(0);
     }
 
+    [Theory]
+    [InlineData(390, 560, true)]
+    [InlineData(390, 560, false)]
+    [InlineData(1280, 560, true)]
+    public async Task Plan_and_vote_stay_in_sight_while_the_list_scrolls(int width, int height, bool javaScript)
+    {
+        var page = await fixture.SignInAsync("ashley", javaScript: javaScript, width: width, height: height);
+        var week = FreshWeek();
+        await page.GotoAsync($"{fixture.BaseUrl}/plan/{Text(week)}/add?date={Text(week.AddDays(6))}&slot=3&kind=recipe");
+        var panel = PlanUi.Panel(page);
+        await Expect(panel).ToBeVisibleAsync();
+
+        // The sheet is taller than the screen: its body scrolls.
+        var scroller = panel.Locator(".panel");
+        Assert.True(await scroller.EvaluateAsync<bool>("p => p.scrollHeight > p.clientHeight + 40"), "the add sheet should overflow at this height");
+
+        foreach (var atEnd in new[] { false, true })
+        {
+            if (atEnd) await scroller.EvaluateAsync("p => p.scrollTop = p.scrollHeight");
+            foreach (var mode in new[] { "plan", "vote" })
+            {
+                var button = panel.Locator($"button[name=mode][value={mode}]");
+                var box = (await button.BoundingBoxAsync())!;
+                Assert.True(box.Y >= 0 && box.Y + box.Height <= height + 0.5, $"{mode} at {box.Y}..{box.Y + box.Height}, screen {height} (scrolled to end: {atEnd})");
+                // Nothing in the list paints over it.
+                Assert.True(await button.EvaluateAsync<bool>(
+                    "b => { const r = b.getBoundingClientRect(); const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return b === hit || b.contains(hit); }"),
+                    $"{mode} is covered (scrolled to end: {atEnd})");
+            }
+        }
+    }
+
     [Fact]
     public async Task Switching_kind_keeps_the_day_and_slot()
     {
