@@ -185,14 +185,29 @@ public class ShoppingWeekApiTests(MiseFixture fixture)
     }
 
     [Fact]
-    public async Task The_coles_extension_can_mark_a_week_shopped_via_coles()
+    public async Task The_coles_extension_can_mark_a_week_shopped_via_coles_when_the_integration_is_enabled()
     {
-        var parent = await fixture.ApiClientAsync("parent");
+        var parent = await fixture.ColesEnabledApiClientAsync("parent");
         var saturday = FreshSaturday();
 
         await ReadAsync(await parent.PostAsJsonAsync($"/v1/weeks/{D(saturday)}/shopping-list:shopped", new { shopped = true, via = "SHOPPED_VIA_COLES" }, Ct));
 
         Assert.Equal("SHOPPED_VIA_COLES", Text(await ListAsync(parent, saturday), "shoppedVia"));
+    }
+
+    [Fact]
+    public async Task Marking_a_week_shopped_via_coles_is_refused_while_the_integration_is_off()
+    {
+        // The whole Coles integration is behind the "Coles" feature flag, off by default.
+        var parent = await fixture.ApiClientAsync("parent");
+        var saturday = FreshSaturday();
+
+        var refused = await parent.PostAsJsonAsync($"/v1/weeks/{D(saturday)}/shopping-list:shopped", new { shopped = true, via = "SHOPPED_VIA_COLES" }, Ct);
+        await MessageAsync(refused, HttpStatusCode.BadRequest);
+
+        // Marking it done by hand still works with the integration off.
+        await ReadAsync(await ShoppedAsync(parent, saturday, true));
+        Assert.Equal("SHOPPED_VIA_DONE", Text(await ListAsync(parent, saturday), "shoppedVia"));
     }
 
     [Fact]

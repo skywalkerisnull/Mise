@@ -41,6 +41,10 @@ When the extension fails or is not installed, Mise shows each item as a link to 
 
 The mapping from an ingredient to a preferred Coles product is stored and edited in Mise. It is not re-derived on every run.
 
+### D6 — The whole integration is behind a feature flag
+
+Everything Coles-specific sits behind one flag, the `Coles` configuration section (`ColesOptions`): `Enabled` gates the integration, and `PartnerHost` (default `mise`) carries the partner identity it presents as. The flag is **off by default**: Mise is internet-facing, the extension isn't built, and the Coles terms of service haven't been checked (see "Revisit when"), so a stock install exposes nothing Coles-specific. It is turned on, per environment, once the integration is ready. The first surface behind it is the extension marking a week `SHOPPED_VIA_COLES`; `SetShoppingListShopped` refuses that marker with `FAILED_PRECONDITION` while the flag is off. Any later Coles surface (stockcode output, product links, the trolley push) reads the same flag.
+
 ## Why the deviation from ARCH-070
 
 The trolley can only be filled from inside an authenticated Coles page. Mise's own web UI (ADR-0002) cannot run there. Everything else in Mise stays on the platform defaults.

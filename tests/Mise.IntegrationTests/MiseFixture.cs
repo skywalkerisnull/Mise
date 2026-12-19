@@ -96,6 +96,15 @@ public sealed class MiseFixture : IAsyncLifetime
     /// <summary>A bearer token whose role is chosen by scope (parent or child), for clients that aren't an HttpClient.</summary>
     public Task<string> TokenForAsync(string role) => TokenAsync(role);
 
+    /// <summary>An API client against a host with the Coles integration switched on (the "Coles" feature flag).</summary>
+    public async Task<HttpClient> ColesEnabledApiClientAsync(string role)
+    {
+        var client = Factory.WithWebHostBuilder(b => b.UseSetting("Coles:Enabled", "true"))
+            .CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await TokenAsync(role));
+        return client;
+    }
+
     // The mock provider maps the scope to roles; for the person scopes, sub and name come from the client id.
     private async Task<string> TokenAsync(string scope, string clientId = "mise-tests")
     {

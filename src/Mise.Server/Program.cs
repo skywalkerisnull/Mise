@@ -17,6 +17,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddMiseForwardedHeaders(builder.Configuration);
 builder.Services.AddMiseDataProtection(builder.Configuration);
 builder.Services.AddMiseAuth(builder.Configuration);
+builder.Services.Configure<Mise.Server.Coles.ColesOptions>(builder.Configuration.GetSection(Mise.Server.Coles.ColesOptions.Section));
 builder.Services.AddScoped<Mise.Server.Household.PersonDirectory>();
 builder.Services.AddScoped<Mise.Server.Plans.MealServings>();
 builder.Services.AddScoped<Mise.Server.Plans.MealCooking>();

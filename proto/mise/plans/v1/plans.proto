@@ -217,7 +217,8 @@ enum ShoppedVia {
   SHOPPED_VIA_UNSPECIFIED = 0;
   // A parent pressed "Done shopping".
   SHOPPED_VIA_DONE = 1;
-  // The list was sent to the Coles trolley.
+  // The list was sent to the Coles trolley. Accepted only when the Coles integration is enabled (the
+  // "Coles" feature flag, ADR-0001); otherwise SetShoppingListShopped fails with FAILED_PRECONDITION.
   SHOPPED_VIA_COLES = 2;
 }
 

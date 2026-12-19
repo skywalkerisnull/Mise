@@ -3,8 +3,10 @@ using Google.Protobuf.WellKnownTypes;
 using Grpc.Core;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Mise.Contracts.Plans.V1;
 using Mise.Server.Auth;
+using Mise.Server.Coles;
 using Mise.Server.Data;
 using Mise.Server.Household;
 using Mise.Server.Infrastructure;
@@ -14,7 +16,7 @@ namespace Mise.Server.Plans;
 
 /// <summary>Hand-written handlers behind the generated <c>MealPlanService</c> base.</summary>
 [Authorize(Policy = MisePolicies.Member)]
-public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IConfiguration configuration, PersonDirectory people, MealServings servings, MealCooking cooking) : MealPlanService.MealPlanServiceBase
+public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IConfiguration configuration, IOptions<ColesOptions> coles, PersonDirectory people, MealServings servings, MealCooking cooking) : MealPlanService.MealPlanServiceBase
 {
     private const short Planned = (short)MealEntryStatus.Planned;
     private const short Candidate = (short)MealEntryStatus.Candidate;
@@ -704,6 +706,8 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
         var via = request.Via switch
         {
             ShoppedVia.Unspecified or ShoppedVia.Done => (short)ShoppedVia.Done,
+            // The whole Coles integration is behind a feature flag (ADR-0001); refuse its marker when it's off.
+            ShoppedVia.Coles when !coles.Value.Enabled => throw RpcErrors.FailedPrecondition("The Coles integration is turned off."),
             ShoppedVia.Coles => (short)ShoppedVia.Coles,
             _ => throw RpcErrors.Invalid("via", "Say how the shopping was done."),
         };
