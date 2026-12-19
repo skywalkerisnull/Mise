@@ -284,17 +284,45 @@ Mise.slnx (+ /ui/ folder), Directory.Packages.props, CLAUDE.md
 - Create: `ui/Mise.Stories/Stories/Ui/{Overlay,BottomSheet,Drawer,Dialog,Menu,MenuItem}.stories.razor`
 - Modify: `StoriesCatalogueTests` (delete `Pending` and `Pending_components_have_no_stories_yet`), `StoriesHostTests`
 
-- [ ] **Step 1: Write the failing tests.** Delete `Pending` so the guard covers all 30 components. Add to `StoriesHostTests`:
+- [x] **Step 1: Write the failing tests.** Delete `Pending` so the guard covers all 30 components. Add to `StoriesHostTests`:
   - `Open_overlays_stay_inside_their_own_theme_pane`: in the Dialog story "Open", for each pane, the `.dialog` element's bounding box lies within the pane's bounding box.
   - `Menu_lists_its_items`: in the Menu story "Meal actions", each pane's `details` element, once opened, lists "Move to another night", "Didn't happen" and a Danger "Remove".
-- [ ] **Step 2: Run them and see them fail.**
-- [ ] **Step 3: Write the six files.** All overlay stories pass `Open="true"`, except a "Closed" story that shows only the trigger markup:
+- [x] **Step 2: Run them and see them fail.**
+- [x] **Step 3: Write the six files.** All overlay stories pass `Open="true"`, except a "Closed" story that shows only the trigger markup:
   - Overlay: one story per `OverlayKind` ("Sheet", "Drawer", "Dialog", "Panel"), using day-sheet copy ("Sunday 20", Subtitle "Rolled rib eye roast"), and "Closed".
   - BottomSheet, Drawer, Dialog: "Open" (with Actions "Save" and "Cancel"), "Closed". Dialog also gets "Confirm remove" ("Remove Chicken tacos?").
   - Menu: "Meal actions". MenuItem: "Default", "With icon", "Danger", "As a link".
-- [ ] **Step 4: Run the tests until they pass**, then run `dotnet build Mise.slnx`.
-- [ ] **Step 5: Run the tiers.** `scripts/test.sh unit` and `scripts/test.sh e2e`. Record the VERDICTs in "Notes (Task 4, as built)".
-- [ ] **Step 6: Commit.** Message: "Stories: overlays and menus; every Ui component has stories".
+- [x] **Step 4: Run the tests until they pass**, then run `dotnet build Mise.slnx`.
+- [x] **Step 5: Run the tiers.** `scripts/test.sh unit` and `scripts/test.sh e2e`. Record the VERDICTs in "Notes (Task 4, as built)".
+- [x] **Step 6: Commit.** Message: "Stories: overlays and menus; every Ui component has stories".
+
+**Notes (Task 4, as built)**
+
+- Commit `a51e853` (code and tests). The plan ticks and these notes follow in a second commit.
+- Open overlays sit on a `.story-stage` in `stories.css`: `position: relative`, `min-height: 28rem`, and the app's
+  `var(--scrim)` as the backdrop the page would show. The page renders overlays open but not modal, which the browser
+  positions absolutely, so the stage holds them. The stage also caps them at the pane's width (`dialog-modal` is
+  32rem, wider than a side-by-side pane) and drops the `100dvh` height of the drawer and the desktop panel. A Panel
+  is still `position: fixed`, so it shows the pane's `translateZ(0)` containing block at work.
+- The Menu story puts its trigger in `.story-end` (right-aligned, 14rem tall), because `.menu` opens right-aligned
+  under its trigger and would otherwise hang out of the pane. MenuItem stories show the item inside
+  `<div class="menu story-menu">`, with `.story-menu` putting the menu back in the flow.
+- "Closed" stories render a secondary "Open Sunday" button (`Type="button"`, `aria-controls` the dialog) beside the
+  closed overlay. Nothing opens it: the catalogue doesn't load `panel.js`.
+- Menu "Meal actions" follows `BoardCard`: "Move to another night" (Calendar) and "Didn't happen" (Leftovers) are
+  links, and "Remove" (Trash, Danger) is a submit button in a delete form. Dialog "Confirm remove" ("Remove Chicken
+  tacos?") pairs a secondary "Cancel" with a Danger "Remove".
+- TDD: with the six files moved aside, the guard failed on all six missing files and both new host tests timed out
+  with no story. A filtered `dotnet test` of the Stories e2e tests (120) then came back clean, after a visual check
+  of the overlay and menu stories in screenshots. That was for diagnosis, not a verdict.
+- `dotnet build Mise.slnx`: 0 warnings, 0 errors. No proto change, so `buf lint` was not affected.
+- Tiers (VERDICT blocks from Meridian):
+  - unit: launch `2087932202405724701`, execution `3e7c12f7-2f23-41ca-af59-31306db0ec93`,
+    `meridian.git.sut-sha: a51e8533972e1db8ad4ab6f7a273878ae703c6b10e0acbd11bfd6e552aeffa14`, declared 681
+    selected, results: none, **RESULT: NO VERDICT** (no `mise` Meridian project for this key).
+  - e2e: launch `3513232852629527698`, execution `6a37ef50-c36e-42f7-b59c-6c051a73e8c5`,
+    `meridian.git.sut-sha: a51e8533972e1db8ad4ab6f7a273878ae703c6b10e0acbd11bfd6e552aeffa14`, declared 342
+    selected, results: none, **RESULT: NO VERDICT**.
 
 ### Task 5: Sample data, fixed clock and plan screens
 
