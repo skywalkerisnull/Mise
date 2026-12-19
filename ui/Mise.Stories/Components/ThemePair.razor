@@ -1,0 +1,7 @@
+@* The default story layout: the story twice, light then dark, side by side (wrapping when narrow). Each pane is
+   the containing block for fixed overlays, so a sheet or dialog stays inside its own pane. *@
+@inherits LayoutComponentBase
+<div class="story-themes">
+    <div class="mise story-theme" data-theme="light">@Body</div>
+    <div class="mise story-theme" data-theme="dark">@Body</div>
+</div>

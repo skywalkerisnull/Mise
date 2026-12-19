@@ -30,6 +30,8 @@
     <PackageVersion Include="Aspire.Hosting.AppHost" Version="17.0.2" />
     <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="17.0.2" />
     <PackageVersion Include="Aspire.Hosting.Dotnet" Version="17.0.2" />
+    <!-- Stories (dev-only) -->
+    <PackageVersion Include="BlazingStory" Version="1.0.0-preview.97" />
     <!-- Tests -->
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageVersion Include="xunit.v3.mtp-off" Version="4.0.4" />

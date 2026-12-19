@@ -1,0 +1,20 @@
+@* The explorer page: BlazingStory's sidebar, toolbar and args panel. The only interactive host in the repository
+   (ADR-0005); the render mode is set here, once, and never in a story. *@
+@inject NavigationManager NavigationManager
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mise components</title>
+    <base href="@(new Uri(NavigationManager.BaseUri).AbsolutePath)" />
+    <ResourcePreloader />
+    <ImportMap />
+    <link rel="stylesheet" href="@Assets["Mise.Stories.styles.css"]" />
+    <HeadOutlet @rendermode="InteractiveServer" />
+</head>
+<body>
+    <Mise.Stories.Components.App @rendermode="InteractiveServer" />
+    <script src="@Assets["_framework/blazor.web.js"]"></script>
+</body>
+</html>

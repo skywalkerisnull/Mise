@@ -1,0 +1,80 @@
+@attribute [Stories("Ui/Button")]
+
+<Stories TComponent="Button">
+
+    <Story Name="Primary">
+        <Template>
+            <Button @attributes="context.Args">Save</Button>
+        </Template>
+    </Story>
+
+    <Story Name="Secondary">
+        <Template>
+            <Button Variant="ButtonVariant.Secondary" @attributes="context.Args">Cancel</Button>
+        </Template>
+    </Story>
+
+    <Story Name="Ghost">
+        <Template>
+            <Button Variant="ButtonVariant.Ghost" @attributes="context.Args">Not now</Button>
+        </Template>
+    </Story>
+
+    <Story Name="Danger">
+        <Template>
+            <Button Variant="ButtonVariant.Danger" @attributes="context.Args">Remove meal</Button>
+        </Template>
+    </Story>
+
+    <Story Name="Danger secondary">
+        <Template>
+            <Button Variant="ButtonVariant.DangerSecondary" @attributes="context.Args">Didn't happen</Button>
+        </Template>
+    </Story>
+
+    <Story Name="Accent">
+        <Template>
+            <Button Variant="ButtonVariant.Accent" @attributes="context.Args">Start cooking</Button>
+        </Template>
+    </Story>
+
+    <Story Name="Small">
+        <Template>
+            <Button Size="UiSize.Sm" @attributes="context.Args">Vote</Button>
+        </Template>
+    </Story>
+
+    <Story Name="Large">
+        <Template>
+            <Button Size="UiSize.Lg" @attributes="context.Args">Send to Coles</Button>
+        </Template>
+    </Story>
+
+    <Story Name="Block">
+        <Template>
+            <Button Block="true" @attributes="context.Args">Save</Button>
+        </Template>
+    </Story>
+
+    <Story Name="With icon">
+        <Template>
+            <Button Icon="IconName.Plus" @attributes="context.Args">Add a meal</Button>
+        </Template>
+    </Story>
+
+    <Story Name="As a link">
+        <Template>
+            <Button Href="/recipes" @attributes="context.Args">Recipes</Button>
+        </Template>
+    </Story>
+
+    <Story Name="In a form">
+        <Template>
+            <form method="post" action="/plan/2026-12-19/entries">
+                <Button @attributes="context.Args">Save</Button>
+                <a href="/recipes/r-bolognese">Recipe</a>
+            </form>
+        </Template>
+    </Story>
+
+</Stories>

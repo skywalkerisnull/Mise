@@ -1,0 +1,13 @@
+/* The catalogue's pane layout. Tokens only: raw colours live in mise.css. */
+html, body { margin: 0; }
+.story-themes { display: flex; flex-wrap: wrap; }
+.story-themes--stacked { flex-direction: column; }
+.story-theme {
+  flex: 1 1 22rem;
+  min-height: 12rem;
+  padding: 24px;
+  background: var(--bg);
+  color: var(--ink);
+  /* Makes the pane the containing block for position: fixed overlays, so they stay inside it. */
+  transform: translateZ(0);
+}

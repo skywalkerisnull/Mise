@@ -16,6 +16,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Mise.Server/Mise.Server.csproj" />
+    <ProjectReference Include="../../ui/Mise.Stories/Mise.Stories.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

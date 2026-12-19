@@ -1,0 +1,87 @@
+using System.Net;
+using Microsoft.Playwright;
+
+namespace Mise.EndToEndTests.Stories;
+
+/// <summary>The catalogue host: the app's real stylesheet, the explorer, the theme panes and the click guard.</summary>
+[Collection(StoriesCollection.Name)]
+public sealed class StoriesHostTests(StoriesFixture stories)
+{
+    [Fact]
+    public async Task Mise_stylesheet_and_font_are_served()
+    {
+        using var http = new HttpClient();
+
+        var css = await http.GetAsync(stories.BaseUrl + "/mise-assets/css/mise.css", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, css.StatusCode);
+        Assert.Equal("text/css", css.Content.Headers.ContentType?.MediaType);
+        Assert.Contains(".mise[data-theme=\"dark\"]", await css.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
+
+        var font = await http.GetAsync(stories.BaseUrl + "/mise-assets/fonts/rubik-latin-wght-normal.woff2", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, font.StatusCode);
+        Assert.Equal("font/woff2", font.Content.Headers.ContentType?.MediaType);
+
+        // Nothing on disk is reachable through the asset routes. BlazingStory's catch-all answers every unknown path
+        // with the explorer page, so a miss is either not 200 or that HTML; never the file.
+        var escape = await http.GetAsync(stories.BaseUrl + "/mise-assets/%2e%2e/appsettings.json", TestContext.Current.CancellationToken);
+        Assert.True(
+            escape.StatusCode != HttpStatusCode.OK || escape.Content.Headers.ContentType?.MediaType == "text/html",
+            $"Got {(int)escape.StatusCode} {escape.Content.Headers.ContentType}");
+    }
+
+    [Fact]
+    public async Task Explorer_lists_the_button_stories()
+    {
+        var page = await stories.NewPageAsync();
+        await page.GotoAsync(stories.BaseUrl + "/");
+
+        var button = page.GetByText("Button", new() { Exact = true });
+        await Assertions.Expect(button.First).ToBeVisibleAsync();
+        await button.First.ClickAsync();
+        await Assertions.Expect(page.GetByText("Primary", new() { Exact = true }).First).ToBeVisibleAsync();
+    }
+
+    [Fact]
+    public async Task Button_story_renders_in_light_and_dark()
+    {
+        var frame = await stories.OpenStoryAsync("Ui/Button", "Primary");
+
+        var panes = frame.Locator(".story-theme");
+        await Assertions.Expect(panes).ToHaveCountAsync(2);
+        Assert.Equal("light", await panes.Nth(0).GetAttributeAsync("data-theme"));
+        Assert.Equal("dark", await panes.Nth(1).GetAttributeAsync("data-theme"));
+
+        for (var i = 0; i < 2; i++)
+        {
+            var save = panes.Nth(i).Locator("button.btn.btn--primary");
+            await Assertions.Expect(save).ToHaveCountAsync(1);
+            await Assertions.Expect(save).ToHaveTextAsync("Save");
+        }
+
+        var light = await panes.Nth(0).EvaluateAsync<string>("p => getComputedStyle(p).backgroundColor");
+        var dark = await panes.Nth(1).EvaluateAsync<string>("p => getComputedStyle(p).backgroundColor");
+        Assert.NotEqual(light, dark);
+        Assert.Contains("Rubik", await panes.Nth(0).EvaluateAsync<string>("p => getComputedStyle(p).fontFamily"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_click_or_submit_in_a_story_goes_nowhere()
+    {
+        var frame = await stories.OpenStoryAsync("Ui/Button", "In a form");
+        var messages = new List<string>();
+        frame.Page.Console += (_, m) => messages.Add(m.Text);
+        var before = frame.Url;
+
+        var light = frame.Locator(".story-theme[data-theme=light]");
+        await light.Locator("button[type=submit]").ClickAsync();
+        var recipe = light.GetByRole(AriaRole.Link, new() { Name = "Recipe" });
+        Assert.Equal("/recipes/r-bolognese", await recipe.GetAttributeAsync("href"));
+        await recipe.ClickAsync();
+
+        // Give a navigation, had one started, time to land before checking it didn't.
+        await frame.Page.WaitForTimeoutAsync(500);
+        Assert.Equal(before, frame.Url);
+        Assert.Contains(messages, m => m.StartsWith("Story: would go to", StringComparison.Ordinal));
+        Assert.Equal(2, messages.Count(m => m.StartsWith("Story: would go to", StringComparison.Ordinal)));
+    }
+}

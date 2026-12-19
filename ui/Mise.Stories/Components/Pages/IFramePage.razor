@@ -1,0 +1,24 @@
+@* The story preview, loaded in the explorer's iframe. It links the app's real stylesheet (embedded, see MiseAssets)
+   and the pane layout, and stories.js, which keeps every form post and link click inside the story. htmx and the
+   app's own scripts are not loaded: the catalogue shows how things look; the app's e2e suite tests behaviour. *@
+@inject NavigationManager NavigationManager
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mise components</title>
+    <base href="@(new Uri(NavigationManager.BaseUri).AbsolutePath)" />
+    <ResourcePreloader />
+    <ImportMap />
+    <link rel="stylesheet" href="mise-assets/css/mise.css" />
+    <link rel="stylesheet" href="@Assets["css/stories.css"]" />
+    <link rel="stylesheet" href="@Assets["Mise.Stories.styles.css"]" />
+    <HeadOutlet @rendermode="InteractiveServer" />
+</head>
+<body>
+    <Mise.Stories.Components.App @rendermode="InteractiveServer" />
+    <script src="@Assets["js/stories.js"]"></script>
+    <script src="@Assets["_framework/blazor.web.js"]"></script>
+</body>
+</html>
