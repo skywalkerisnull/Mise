@@ -661,6 +661,24 @@ ul.list { list-style: none; margin: 0; padding: 0; }
 .shopping-items > .shopping-item { border-bottom: 1px solid var(--border); }
 .shopping-item form { margin: 0; }
 .shopping-item .check-row { background: transparent; border-radius: 0; }
+/* "This week's meals": above the list on a phone, a side column beside it on a desktop. */
+.shopping-layout { display: flex; flex-direction: column; gap: var(--s5); }
+.shopping-main { display: flex; flex-direction: column; gap: var(--s4); min-width: 0; }
+.shopping-meals { display: flex; flex-direction: column; }
+.shopping-meal-list { list-style: none; margin: 0; padding: 0; }
+.shopping-meal { align-items: flex-start; flex-wrap: wrap; padding: 8px 4px; background: transparent; border-radius: 0; border-bottom: 1px solid var(--border); }
+.shopping-meal .row__body { flex: 1 1 10rem; gap: 2px; }
+.shopping-meal .row__trail { margin-left: auto; align-self: center; }
+.shopping-meal--none { color: var(--muted); }
+.shopping-meal--none .row__title { font-weight: 600; }
+.shopping-meal__servings { font-weight: 700; }
+.shopping-meal__reset { align-self: flex-start; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-decoration: underline; cursor: pointer; }
+@media (min-width: 64rem) {
+  .shopping-layout { flex-direction: row; align-items: flex-start; }
+  .shopping-main { flex: 1; }
+  .shopping-meals { order: 2; width: 320px; flex: none; position: sticky; top: 22px; border-left: 1px solid var(--border); padding-left: 20px; }
+  .shopping-meal__reset { min-height: 32px; }
+}
 .page-header__title { flex-basis: 12rem; }
 .item-amount { flex: none; font-weight: 700; }
 .chip.check-label:has(input:checked) { background: var(--tint); }

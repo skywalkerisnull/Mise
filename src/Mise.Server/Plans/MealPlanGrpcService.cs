@@ -284,23 +284,34 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
     public override async Task<GetShoppingListResponse> GetShoppingList(GetShoppingListRequest request, ServerCallContext context)
     {
         var start = ParseWeek(request.WeekStart, "week_start");
+        var ct = context.CancellationToken;
         // By the week each meal is bought for, not its date: a meal moved out of a shopped week stays here.
-        var planned = await db.MealEntries.AsNoTracking()
-            .Where(m => m.ShoppingWeek == start && m.Status == Planned && m.Kind == RecipeKind && m.RecipeId != null)
+        var meals = await db.MealEntries.AsNoTracking()
+            .Where(m => m.ShoppingWeek == start && m.Status == Planned)
             .Include(m => m.Recipe!).ThenInclude(r => r.Ingredients)
+            .Include(m => m.FreezerBatch)
+            .Include(m => m.TakeawayPlace)
+            .Include(m => m.LeftoversOf)
+            .Include(m => m.Eaters)
+            .OrderBy(m => m.Date).ThenBy(m => m.Slot).ThenBy(m => m.PlacedAt).ThenBy(m => m.CreatedAt).ThenBy(m => m.Id)
             .AsSplitQuery()
-            .ToListAsync(context.CancellationToken);
+            .ToListAsync(ct);
+        var planned = meals.Where(m => m.Kind == RecipeKind && m.RecipeId != null).ToList();
         var plannedIds = planned.Select(m => m.Id).ToList();
         var leftovers = await db.MealEntries.AsNoTracking()
             .Where(m => m.Status == Planned && m.Kind == LeftoversKind && m.LeftoversOfEntryId != null && plannedIds.Contains(m.LeftoversOfEntryId.Value))
-            .ToListAsync(context.CancellationToken);
-        var eating = await servings.ResolveAsync([.. planned, .. leftovers], context.CancellationToken);
+            .OrderBy(m => m.Date).ThenBy(m => m.Slot).ThenBy(m => m.CreatedAt)
+            .ToListAsync(ct);
+        var eating = await servings.ResolveAsync([.. meals, .. leftovers.Where(l => meals.All(m => m.Id != l.Id))], ct);
         var servingsToBuy = ShoppingSources.ServingsToBuy(start, planned.Concat(leftovers).Select(m => new ShoppingCandidate(
             m.Id, (MealKind)m.Kind, (MealEntryStatus)m.Status, m.ShoppingWeek, m.LeftoversOfEntryId, eating[m.Id].Servings, m.ExtraToFreeze)));
+        var leftoversOf = leftovers.ToLookup(r => r.LeftoversOfEntryId!.Value,
+            r => new LeftoversUse { EntryId = r.Id.ToString(), Date = Weeks.ToText(r.Date), Servings = eating[r.Id].Servings });
+        var warnings = await servings.WarningsAsync(meals, eating, ct);
         var ticks = await db.ShoppingChecks.AsNoTracking()
             .Where(c => c.WeekStart == start)
-            .ToDictionaryAsync(c => c.ItemKey, c => c.Checked, StringComparer.Ordinal, context.CancellationToken);
-        var onHand = (await Pantry.PantryGrpcService.OnHand(db).OrderBy(p => p.Location).ToListAsync(context.CancellationToken))
+            .ToDictionaryAsync(c => c.ItemKey, c => c.Checked, StringComparer.Ordinal, ct);
+        var onHand = (await Pantry.PantryGrpcService.OnHand(db).OrderBy(p => p.Location).ToListAsync(ct))
             .Select(p => (Words: Pantry.IngredientMatch.Words(p.Name), Where: Pantry.PantryGrpcService.LocationName(p.Location)))
             .ToList();
 
@@ -308,11 +319,17 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
         var items = ShoppingListBuilder.Build(planned.Where(m => servingsToBuy[m.Id] > 0).Select(m =>
         {
             var recipe = m.Recipe!.ToContract();
-            return new ShoppingListBuilder.PlannedRecipe(recipe.Title, recipe.Servings, servingsToBuy[m.Id], recipe.Ingredients);
+            return new ShoppingListBuilder.PlannedRecipe(recipe.Title, recipe.Servings, servingsToBuy[m.Id], recipe.Ingredients, m.Id.ToString());
         }));
 
         var list = new ShoppingList { WeekStart = Weeks.ToText(start) };
-        var shopped = await db.ShoppedWeeks.AsNoTracking().FirstOrDefaultAsync(w => w.WeekStart == start, context.CancellationToken);
+        var me = Caller(context).Subject;
+        list.Meals.AddRange(meals.Select(m => new ShoppingMeal
+        {
+            Entry = ToContract(m, me, m.Kind == RecipeKind ? leftoversOf : null, eating[m.Id], warnings[m.Id]),
+            ServingsToBuy = servingsToBuy.GetValueOrDefault(m.Id),
+        }));
+        var shopped = await db.ShoppedWeeks.AsNoTracking().FirstOrDefaultAsync(w => w.WeekStart == start, ct);
         if (shopped is not null)
         {
             list.ShoppedTime = Timestamp.FromDateTimeOffset(shopped.ShoppedAt);

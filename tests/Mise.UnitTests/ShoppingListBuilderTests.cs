@@ -28,6 +28,20 @@ public class ShoppingListBuilderTests
     }
 
     [Fact]
+    public void Each_item_names_the_meals_that_use_it_in_meal_order()
+    {
+        var items = ShoppingListBuilder.Build(
+        [
+            new("Pie", 4, 4, IngredientParser.ParseLines(["200g butter", "2 onions"]), "e-pie"),
+            new("Cake", 4, 4, IngredientParser.ParseLines(["100 g butter"]), "e-cake"),
+            new("Pie", 4, 2, IngredientParser.ParseLines(["200g butter"]), "e-pie-2"),
+        ]);
+
+        Assert.Equal(["e-pie", "e-cake", "e-pie-2"], Assert.Single(items, i => i.Key == "butter").EntryIds);
+        Assert.Equal(["e-pie"], Assert.Single(items, i => i.Key == "onion").EntryIds);
+    }
+
+    [Fact]
     public void Metric_units_merge_and_large_totals_move_up_a_unit()
     {
         var items = ShoppingListBuilder.Build(

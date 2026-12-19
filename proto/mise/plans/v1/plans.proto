@@ -78,7 +78,9 @@ service MealPlanService {
   // this week, scaled to its planned servings plus any extra to freeze, plus servings for
   // planned leftovers made from it (whatever week the leftovers fall in), like ingredients
   // combined. Candidates, skipped meals, freezer meals, takeaway and the leftovers entries
-  // themselves are not included. Carries when the list was marked shopped, if it was.
+  // themselves buy nothing. Carries when the list was marked shopped, if it was, and the
+  // week's planned meals with what each buys for; a parent changes a meal's servings with
+  // SetMealEntryEaters.
   rpc GetShoppingList(GetShoppingListRequest) returns (GetShoppingListResponse) {
     option (google.api.http) = {
       get: "/v1/weeks/{week_start}/shopping-list"
@@ -313,6 +315,8 @@ message ShoppingItem {
   bool checked = 6;
   // Where we have it, when it's on hand: "Pantry", "Fridge" or "Garden". Empty otherwise.
   string on_hand = 7;
+  // The planned meals (entry ids) whose recipes use it, in the list's meal order.
+  repeated string entry_ids = 8;
 }
 
 // A quantity in a unit. An empty unit is a plain count.
@@ -331,6 +335,19 @@ message ShoppingList {
   google.protobuf.Timestamp shopped_time = 3;
   // How it was shopped; unspecified if it hasn't been.
   ShoppedVia shopped_via = 4;
+  // The planned meals whose shopping_week is this week, by day and slot: the recipe meals it
+  // buys for, and the freezer, leftovers and takeaway meals, which buy nothing themselves.
+  repeated ShoppingMeal meals = 5;
+}
+
+// A planned meal as the shopping list sees it.
+message ShoppingMeal {
+  // The meal, with who's eating, its servings and the planned leftovers made from it.
+  MealEntry entry = 1;
+  // The servings its ingredients are bought for: a recipe meal's servings plus extra to freeze
+  // plus its planned leftovers' servings. 0 for a meal that buys nothing (freezer, takeaway,
+  // leftovers, or a recipe meal nobody is eating).
+  int32 servings_to_buy = 2;
 }
 
 message GetWeekRequest {

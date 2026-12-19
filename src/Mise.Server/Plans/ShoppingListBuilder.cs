@@ -9,7 +9,8 @@ namespace Mise.Server.Plans;
 /// </summary>
 public static class ShoppingListBuilder
 {
-    public sealed record PlannedRecipe(string Title, int RecipeServings, int PlannedServings, IReadOnlyList<Ingredient> Ingredients);
+    /// <summary>A planned meal's recipe; <paramref name="EntryId"/> is the meal it is planned as, named on each item it uses.</summary>
+    public sealed record PlannedRecipe(string Title, int RecipeServings, int PlannedServings, IReadOnlyList<Ingredient> Ingredients, string EntryId = "");
 
     // Units that merge: each maps to its family's base unit and the factor to get there.
     private static readonly Dictionary<string, (string Base, decimal Factor)> Convertible = new(StringComparer.OrdinalIgnoreCase)
@@ -34,6 +35,7 @@ public static class ShoppingListBuilder
                 }
 
                 acc.Recipes.Add(recipe.Title);
+                if (recipe.EntryId.Length > 0 && !acc.Entries.Contains(recipe.EntryId)) acc.Entries.Add(recipe.EntryId);
                 if (!ingredient.HasQuantity)
                 {
                     acc.Unquantified = true;
@@ -59,6 +61,7 @@ public static class ShoppingListBuilder
                 var item = new ShoppingItem { Key = a.Key, Name = a.Name, HasUnquantified = a.Unquantified };
                 item.Amounts.AddRange(a.Amounts.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => Display(kv.Key, kv.Value)));
                 item.RecipeTitles.AddRange(a.Recipes.Order(StringComparer.Ordinal));
+                item.EntryIds.AddRange(a.Entries);
                 return item;
             })
             .ToList();
@@ -100,5 +103,6 @@ public static class ShoppingListBuilder
         public bool Unquantified { get; set; }
         public Dictionary<string, decimal> Amounts { get; } = new(StringComparer.Ordinal);
         public HashSet<string> Recipes { get; } = new(StringComparer.Ordinal);
+        public List<string> Entries { get; } = [];
     }
 }

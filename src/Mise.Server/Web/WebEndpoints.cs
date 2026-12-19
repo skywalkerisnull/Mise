@@ -398,6 +398,17 @@ internal static class WebEndpoints
             if (!IsHtmx(http)) return Results.Redirect($"/shopping/{weekStart}");
             return await ShoppingListAsync(http, api, weekStart, ct);
         }).RequireAuthorization(MisePolicies.Parent);
+
+        // A meal's servings from the shopping page: a step from what it serves now, typed from then on (so it no longer
+        // follows who's eating); reset goes back to following who's eating. Who's eating itself is kept.
+        app.MapPost("/shopping/{week}/meals/{id}/servings", (string week, string id, [FromForm] AdjustForm form, HttpContext http, MiseApiClient api,
+                CancellationToken ct) =>
+            ShoppingMealAsync(http, api, week, id, entry => Math.Clamp(entry.Servings + Math.Clamp(form.Delta, -100, 100), 1, 100), ct))
+            .RequireAuthorization(MisePolicies.Parent);
+
+        app.MapPost("/shopping/{week}/meals/{id}/reset", (string week, string id, HttpContext http, MiseApiClient api, CancellationToken ct) =>
+                ShoppingMealAsync(http, api, week, id, _ => 0, ct))
+            .RequireAuthorization(MisePolicies.Parent).WithMetadata(new Microsoft.AspNetCore.Antiforgery.RequireAntiforgeryTokenAttribute());
     }
 
     /// <summary>
@@ -735,17 +746,37 @@ internal static class WebEndpoints
         return new RazorComponentResult<PlanBody>(new { Model = model });
     }
 
-    private static async Task<IResult> ShoppingListAsync(HttpContext http, MiseApiClient api, string weekStart, CancellationToken ct)
+    private static async Task<IResult> ShoppingListAsync(HttpContext http, MiseApiClient api, string weekStart, CancellationToken ct, string? error = null)
     {
         var list = await api.GetShoppingListAsync(weekStart, ct);
+        var people = await api.ListPeopleAsync(ct);
         var configuration = http.RequestServices.GetRequiredService<IConfiguration>();
         return new RazorComponentResult<ShoppingListView>(new
         {
             WeekStart = weekStart,
             Items = list.Items,
+            Meals = list.Meals,
+            People = people,
+            Error = error,
             IsParent = PlanView.IsParent(http.User),
             ShoppedOn = list.ShoppedTime is { } t ? Weeks.LocalDate(t.ToDateTimeOffset(), configuration) : (DateOnly?)null,
         });
+    }
+
+    /// <summary>
+    /// Sets the servings of a recipe meal on <paramref name="week"/>'s list to what <paramref name="servings"/> works out
+    /// from it (0: follow who's eating), keeping who's eating. Without htmx it redirects back to the list (with ?error=).
+    /// </summary>
+    private static async Task<IResult> ShoppingMealAsync(HttpContext http, MiseApiClient api, string week, string id, Func<MealEntry, int> servings,
+        CancellationToken ct)
+    {
+        if (!Weeks.TryParse(week, out var date)) return Results.NotFound();
+        var weekStart = Weeks.ToText(Weeks.StartOf(date));
+        var meal = (await api.GetShoppingListAsync(weekStart, ct)).Meals.FirstOrDefault(m => m.Entry.Id == id && m.Entry.Kind == MealKind.Recipe);
+        var error = meal is null ? "That meal isn't on this week's list any more."
+            : await TryAsync(() => api.SetMealEntryEatersAsync(id, meal.Entry.EaterIds, servings(meal.Entry), ct));
+        if (!IsHtmx(http)) return Results.Redirect($"/shopping/{weekStart}" + ErrorQuery(error));
+        return await ShoppingListAsync(http, api, weekStart, ct, error);
     }
 
     private static async Task<IResult> FreezerActionAsync(HttpContext http, MiseApiClient api, Func<Task> action, CancellationToken ct)

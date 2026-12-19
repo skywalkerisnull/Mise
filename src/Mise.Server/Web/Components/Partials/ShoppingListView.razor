@@ -1,4 +1,19 @@
 <div id="shopping-list" class="shopping-list">
+    @if (Error is not null)
+    {
+        <Alert Tone="AlertTone.Error">@Error</Alert>
+    }
+    <div class="shopping-layout">
+    @if (Meals.Count > 0)
+    {
+        <section class="shopping-meals" aria-labelledby="shopping-meals-title">
+            <h2 class="section-title" id="shopping-meals-title">This week's meals</h2>
+            <ul class="list list--divided shopping-meal-list">
+                @foreach (var meal in Meals) { @MealRow(meal) }
+            </ul>
+        </section>
+    }
+    <div class="shopping-main">
     @if (Items.Count == 0)
     {
         <EmptyState Title="Nothing to buy yet" Icon="IconName.Cart">Plan some meals for this week first.</EmptyState>
@@ -48,6 +63,8 @@
     {
         <Alert Tone="AlertTone.Success">Shopped @MealText.LongDate(on).</Alert>
     }
+    </div>
+    </div>
 </div>
 
 @code {
@@ -57,6 +74,56 @@
     [Parameter] public bool IsParent { get; set; }
     /// <summary>The day the list was marked shopped, in the household's time zone; null if it hasn't been.</summary>
     [Parameter] public DateOnly? ShoppedOn { get; set; }
+    /// <summary>The week's planned meals with what each buys for ("This week's meals").</summary>
+    [Parameter] public IReadOnlyList<ShoppingMeal> Meals { get; set; } = [];
+    /// <summary>The household, for who's eating each meal.</summary>
+    [Parameter] public IReadOnlyList<Person> People { get; set; } = [];
+    /// <summary>Why the last change was refused, if it was.</summary>
+    [Parameter] public string? Error { get; set; }
+
+    private string MealAction(MealEntry entry, string what) => $"/shopping/{WeekStart}/meals/{entry.Id}/{what}";
+
+    private RenderFragment MealRow(ShoppingMeal meal) => __builder =>
+    {
+        var entry = meal.Entry;
+        var buys = ShoppingMealText.Buys(meal);
+        var eating = ShoppingMealText.Eating(entry, People);
+        var adds = ShoppingMealText.Adds(meal);
+        <li class="@(buys ? "row shopping-meal" : "row shopping-meal shopping-meal--none")" data-entry-id="@entry.Id">
+            <Magnet Icon="MealText.Icon(entry.Kind)" Kind="MealText.Tone(entry.Kind)" Size="UiSize.Sm" />
+            <div class="row__body">
+                <span class="row__title">@entry.RecipeTitle</span>
+                <span class="row__sub">@ShoppingMealText.When(entry)@(eating.Length > 0 ? " · " + eating : "")</span>
+                @if (adds.Length > 0) { <span class="row__sub">@adds</span> }
+                @if (buys)
+                {
+                    <span class="t-small t-num muted">@ShoppingMealText.ToBuy(entry.Id, Items)</span>
+                    @if (IsParent && entry.ServingsFixed)
+                    {
+                        <form method="post" action="@MealAction(entry, "reset")" hx-post="@MealAction(entry, "reset")" hx-target="#shopping-list" hx-swap="outerHTML" class="inline-form">
+                            <AntiforgeryToken />
+                            <button type="submit" class="shopping-meal__reset t-small">Reset to who's eating</button>
+                        </form>
+                    }
+                }
+            </div>
+            @if (entry.Kind == MealKind.Recipe)
+            {
+                <div class="row__trail">
+                    @if (IsParent)
+                    {
+                        <Stepper Label="@($"Servings of {entry.RecipeTitle}")" Value="entry.Servings" Min="1" Max="100"
+                                 Action="@MealAction(entry, "servings")" HxTarget="#shopping-list"
+                                 DecreaseLabel="@($"One fewer serving of {entry.RecipeTitle}")" IncreaseLabel="@($"One more serving of {entry.RecipeTitle}")" />
+                    }
+                    else
+                    {
+                        <span class="shopping-meal__servings t-num">@ShoppingMealText.Servings(entry.Servings)</span>
+                    }
+                </div>
+            }
+        </li>
+    };
 
     private static string Sources(ShoppingItem item) =>
         string.Join(", ", item.RecipeTitles) + (item.OnHand.Length > 0 ? $" · in the {item.OnHand.ToLowerInvariant()}" : "");

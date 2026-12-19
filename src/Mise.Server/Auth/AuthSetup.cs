@@ -44,11 +44,12 @@ internal static class AuthSetup
                 c.Cookie.SameSite = SameSiteMode.Lax;
                 c.AccessDeniedPath = "/denied";
                 c.ForwardChallenge = OpenIdConnectDefaults.AuthenticationScheme;
-                // The hub is no page: a member without the role gets 403 there, not the denied page.
+                // The hub is no page, and htmx swaps fragments: a member without the role gets 403 there (htmx shows
+                // its error toast), not the denied page.
                 var deny = c.Events.OnRedirectToAccessDenied;
                 c.Events.OnRedirectToAccessDenied = context =>
                 {
-                    if (!IsHubRequest(context.Request)) return deny(context);
+                    if (!IsHubRequest(context.Request) && !context.Request.Headers.ContainsKey("HX-Request")) return deny(context);
                     context.Response.StatusCode = StatusCodes.Status403Forbidden;
                     return Task.CompletedTask;
                 };
