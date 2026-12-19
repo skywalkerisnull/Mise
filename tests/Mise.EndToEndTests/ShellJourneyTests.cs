@@ -36,7 +36,7 @@ public partial class ShellJourneyTests(E2eFixture fixture)
         var page = await fixture.SignInAsync("ashley", width: 390, height: 844);
         await page.GotoAsync(fixture.BaseUrl + "/plan");
 
-        await Expect(page.Locator(".tabbar a")).ToHaveTextAsync(["Plan", "Recipes", "Cook", "Shopping", "More"]);
+        await Expect(page.Locator(".tabbar a")).ToHaveTextAsync(TabLabels);
         await Expect(page.Locator(".sidebar")).ToBeHiddenAsync();
 
         await Nav.MainNav(page, "More").ClickAsync();
@@ -176,7 +176,8 @@ public partial class ShellJourneyTests(E2eFixture fixture)
             await page.GotoAsync(fixture.BaseUrl + path);
             await Expect(page.Locator(".tabbar")).ToBeVisibleAsync();
             var scrollWidth = await page.EvaluateAsync<int>("document.documentElement.scrollWidth");
-            Assert.True(scrollWidth <= 320, $"{path} scrolls sideways: {scrollWidth}px wide");
+            var culprits = await page.EvaluateAsync<string>("[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>320.5).slice(0,12).map(e=>e.tagName+'.'+e.className+' r='+Math.round(e.getBoundingClientRect().right)+' t='+(e.textContent||'').trim().slice(0,60)).join(' || ')");
+            Assert.True(scrollWidth <= 320, $"{path} scrolls sideways: {scrollWidth}px wide past the edge: {culprits}");
 
             foreach (var tab in await page.Locator(".tabbar a").AllAsync())
             {
@@ -186,6 +187,40 @@ public partial class ShellJourneyTests(E2eFixture fixture)
             }
         }
     }
+
+    [Fact]
+    public async Task The_shell_fits_a_320px_phone_with_a_meal_planned()
+    {
+        var page = await fixture.SignInAsync("ashley", width: 320, height: 640);
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var title = $"Slow-cooked lamb shoulder with rosemary and garlic {tag}";
+        await page.GotoAsync(fixture.BaseUrl + "/recipes/new");
+        await page.FillAsync("#title", title);
+        await page.FillAsync("#servings", "4");
+        await page.FillAsync("#ingredients", $"200 g flour{tag}\n2 apples{tag}");
+        await page.ClickAsync("button:has-text('Save recipe')");
+        await Expect(page.Locator("h1")).ToHaveTextAsync(title);
+
+        var today = PlanUi.Today();
+        await PlanUi.PlanAsync(page, fixture.BaseUrl, today, "recipe", title);
+        try
+        {
+            await page.GotoAsync(fixture.BaseUrl + "/plan");
+            await Expect(page.Locator(".tabbar .count")).ToBeVisibleAsync();
+            var scrollWidth = await page.EvaluateAsync<int>("document.documentElement.scrollWidth");
+            var culprits = await page.EvaluateAsync<string>("[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>320.5).slice(0,12).map(e=>e.tagName+'.'+e.className+' r='+Math.round(e.getBoundingClientRect().right)+' t='+(e.textContent||'').trim().slice(0,60)).join(' || ')");
+            Assert.True(scrollWidth <= 320, $"/plan scrolls sideways: {scrollWidth}px wide past the edge: {culprits}");
+            await Expect(page.Locator(".tabbar a")).ToHaveTextAsync(TabLabels);
+        }
+        finally
+        {
+            await PlanUi.RemoveAsync(page, fixture.BaseUrl, today, title);
+        }
+    }
+
+    /// <summary>The phone tabs; Shopping may carry its to-buy count, depending on what other tests planned.</summary>
+    private static readonly Regex[] TabLabels =
+        [new("^Plan$"), new("^Recipes$"), new("^Cook$"), new(@"^Shopping(, \d+ to buy)?$"), new("^More$")];
 
     /// <summary>The count on the sidebar's Shopping item, or 0 when it shows none.</summary>
     private static async Task<int> ToBuyAsync(IPage page)
