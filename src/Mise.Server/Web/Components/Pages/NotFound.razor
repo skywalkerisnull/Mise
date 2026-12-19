@@ -1,7 +1,11 @@
 @page "/not-found"
 @attribute [AllowAnonymous]
+@* Not found (d-notfound): also what a missing page renders, through the status-code pages (Error.razor). *@
 <PageTitle>Not found · Mise</PageTitle>
-<EmptyState IsPageTitle="true" Title="Nothing here">
-    <ChildContent>That page doesn't exist. The link may be old, or the recipe was deleted.</ChildContent>
-    <Actions><Button Href="/plan">Back to the plan</Button></Actions>
+<EmptyState IsPageTitle="true" Icon="IconName.Search" Title="We couldn't find that page">
+    <ChildContent>The link may be old, or the recipe was deleted.</ChildContent>
+    <Actions>
+        <Button Href="/plan">Go to the plan</Button>
+        <Button Href="/recipes" Variant="ButtonVariant.Secondary">Browse recipes</Button>
+    </Actions>
 </EmptyState>

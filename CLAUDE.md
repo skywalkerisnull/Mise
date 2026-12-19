@@ -41,6 +41,9 @@ One ASP.NET Core host (`src/Mise.Server`) holds both halves; `src/Mise.AppHost` 
   session's access token as a bearer. htmx fragments are minimal-API endpoints returning `RazorComponentResult`
   (`Web/WebEndpoints.cs`). An `async OnInitializedAsync` renders once *before* it completes: guard markup that
   needs loaded state.
+  Outside Development, `ErrorPages.UseMiseErrorPages` renders failures and 404s as `Pages/Error.razor` in the shell
+  (re-executed as GET, so failed form posts get it too) and leaves `/v1`, gRPC, hubs, health and htmx alone; a failed
+  htmx request shows the `#error-toast` popover (`wwwroot/js/errors.js`).
 - **Auth** — a policy scheme picks JWT bearer for `/v1` and gRPC (401, never a redirect) and cookie+OIDC
   (code + PKCE, `response_mode=query`) for pages. `RoleClaimsTransformation` maps the configured claim
   (`Auth:RoleClaimType`, `Auth:RoleMap`) to the `mise_role` claim; the fallback policy requires parent or child.

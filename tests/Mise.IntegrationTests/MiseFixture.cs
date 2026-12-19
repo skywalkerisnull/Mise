@@ -2,7 +2,9 @@ using System.Net.Http.Headers;
 using System.Text.Json;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -73,6 +75,24 @@ public sealed class MiseFixture : IAsyncLifetime
         return client;
     }
 
+    /// <summary>
+    /// A browser-like client signed in to the pages (cookie session) as <paramref name="username"/>, through the real
+    /// code + PKCE sign-in against the mock provider. A username starting "child-" signs in as a child.
+    /// </summary>
+    public async Task<HttpClient> PageClientAsync(string username)
+    {
+        // https, so the Secure session and correlation cookies are kept and sent back.
+        var client = Factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, BaseAddress = new Uri("https://localhost") });
+        var challenge = await client.GetAsync("/plan");
+        var authorize = challenge.Headers.Location ?? throw new InvalidOperationException($"No sign-in redirect: {(int)challenge.StatusCode}");
+        using var provider = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
+        var login = await provider.PostAsync(authorize, new FormUrlEncodedContent(new Dictionary<string, string> { ["username"] = username }));
+        var callback = login.Headers.Location ?? throw new InvalidOperationException($"The provider didn't sign in: {(int)login.StatusCode}");
+        var signedIn = await client.GetAsync(callback.PathAndQuery);
+        if (signedIn.Headers.Location is null) throw new InvalidOperationException($"The callback didn't sign in: {(int)signedIn.StatusCode}");
+        return client;
+    }
+
     /// <summary>A bearer token whose role is chosen by scope (parent or child), for clients that aren't an HttpClient.</summary>
     public Task<string> TokenForAsync(string role) => TokenAsync(role);
 
@@ -104,9 +124,29 @@ public sealed class MiseFactory(string connectionString, string issuer) : WebApp
         builder.UseSetting("Auth:Authority", issuer);
         builder.UseSetting("Auth:RequireHttpsMetadata", "false");
         builder.ConfigureTestServices(services =>
+        {
             // The web front end reaches the API over HTTP; in-process, that's the test server.
             services.AddHttpClient<MiseApiClient>(c => c.BaseAddress = new Uri("http://localhost/"))
-                .ConfigurePrimaryHttpMessageHandler(() => Server.CreateHandler()));
+                .ConfigurePrimaryHttpMessageHandler(() => Server.CreateHandler());
+            services.AddSingleton<IStartupFilter, FailingRouteFilter>();
+        });
+    }
+
+    /// <summary>The message of the failure <see cref="FailingRouteFilter"/> throws: it must never reach the page.</summary>
+    public const string FailureSecret = "kaboom-internal-detail";
+
+    /// <summary>
+    /// Adds <c>/_test/fail</c>, which throws, to the end of the pipeline (after the app's endpoints, so it only runs for
+    /// a request no endpoint takes): the stand-in for any page or form post that fails.
+    /// </summary>
+    private sealed class FailingRouteFilter : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            next(app);
+            app.Use((HttpContext context, RequestDelegate rest) =>
+                context.Request.Path == "/_test/fail" ? throw new InvalidOperationException(FailureSecret) : rest(context));
+        };
     }
 }
 

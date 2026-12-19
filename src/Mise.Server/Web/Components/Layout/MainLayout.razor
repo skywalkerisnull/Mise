@@ -41,6 +41,9 @@
             }
         </nav>
     }
+    @* Shown by js/errors.js when an htmx request fails (an error status, or no answer); without JavaScript a failed
+       form post gets the error page instead. *@
+    <Toast id="error-toast" Icon="IconName.Warning" class="toast--error" popover="manual">Couldn't reach Mise. Your changes weren't saved. Check the Wi-Fi, then try again.</Toast>
 </div>
 
 @code {

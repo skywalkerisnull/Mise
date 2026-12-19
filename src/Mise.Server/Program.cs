@@ -47,12 +47,17 @@ var app = builder.Build();
 
 await app.MigrateDatabaseAsync();
 
-if (!app.Environment.IsProduction())
+app.UseForwardedHeaders();
+if (app.Environment.IsDevelopment())
 {
     app.UseDeveloperExceptionPage();
 }
+else
+{
+    // Mise is internet-facing: a failure renders the styled error page, never its details.
+    app.UseMiseErrorPages();
+}
 
-app.UseForwardedHeaders();
 app.UseStaticFiles();
 app.UseAuthentication();
 app.UseAuthorization();

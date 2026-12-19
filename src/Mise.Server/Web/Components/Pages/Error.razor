@@ -1,0 +1,33 @@
+@page "/error"
+@page "/error/{Status:int}"
+@attribute [AllowAnonymous]
+@* What a failure renders (m-error), through the exception handler and status-code pages (ErrorPages): "Couldn't reach
+   Mise" and Try again, which loads a failed page again or, after a failed form post, goes back to the page it came
+   from. A missing page (404) renders Not found instead. Nothing of the failure itself is shown. *@
+@if (Status == StatusCodes.Status404NotFound)
+{
+    <NotFound />
+}
+else
+{
+    <PageTitle>Couldn't reach Mise · Mise</PageTitle>
+    <div class="error-page">
+        <h1 class="sr-only">Couldn't reach Mise</h1>
+        <Alert Tone="AlertTone.Error" class="error-alert">
+            <span><b>Couldn't reach Mise. Your changes weren't saved.</b><br /><span class="t-small">Check the Wi-Fi, then try again. Nothing else was lost.</span></span>
+            <Button Href="@tryAgain" Variant="ButtonVariant.DangerSecondary" Size="UiSize.Sm">Try again</Button>
+        </Alert>
+    </div>
+}
+
+@code {
+    [Parameter] public int? Status { get; set; }
+    [CascadingParameter] public HttpContext? HttpContext { get; set; }
+
+    private string tryAgain = "/plan";
+
+    protected override void OnInitialized()
+    {
+        if (HttpContext?.Items[ErrorPages.TryAgainKey] is string url) tryAgain = url;
+    }
+}

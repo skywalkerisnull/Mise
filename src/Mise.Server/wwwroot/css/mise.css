@@ -282,6 +282,14 @@ label.row--disabled { cursor: not-allowed; }
 .alert--warn { background: var(--warn-bg); color: var(--ink); }
 .toast { display: inline-flex; align-items: center; gap: var(--s3); padding: 12px 16px; border-radius: var(--r-md); background: var(--btn); color: var(--btn-ink);
   font-weight: 700; box-shadow: var(--shadow); }
+/* A floating toast (popover="manual", js/errors.js): in the top layer, so it shows over an open sheet too; above the tab bar. */
+.toast[popover] { position: fixed; inset: auto auto calc(96px + env(safe-area-inset-bottom)) 50%; transform: translateX(-50%); margin: 0; border: 0;
+  width: max-content; max-width: min(92vw, 32rem); }
+.toast[popover]:not(:popover-open) { display: none; }
+.toast--error { background: var(--danger); color: var(--bg); }
+/* The error page (m-error): the message, then Try again under it. */
+.error-alert > span { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.error-alert .btn { min-height: 44px; }
 .empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--s3); padding: var(--s8) var(--s5); }
 .empty__actions { display: flex; flex-direction: column; gap: var(--s2); width: 100%; max-width: 24rem; }
 .skeleton { background: var(--raised); border-radius: var(--r-sm); min-height: 16px; }
@@ -440,6 +448,7 @@ html.mise body { background: var(--bg); color: var(--ink); }
   .segmented button { min-height: 44px; }
 }
 @media (min-width: 64rem) {
+  .toast[popover] { bottom: var(--s6); }
   .only-phone { display: none !important; }
   .app { flex-direction: row; }
   .app > .sidebar { position: sticky; top: 0; height: 100dvh; overflow-y: auto; }

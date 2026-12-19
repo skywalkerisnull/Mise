@@ -161,10 +161,42 @@ public partial class ShellJourneyTests(E2eFixture fixture)
         var page = await context.NewPageAsync();
         await page.GotoAsync(fixture.BaseUrl + "/not-found");
 
-        await Expect(page.Locator("h1")).ToHaveTextAsync("Nothing here");
+        await Expect(page.Locator("h1")).ToHaveTextAsync("We couldn't find that page");
         await Expect(page.GetByRole(AriaRole.Navigation, new() { Name = "Main", IncludeHidden = true })).ToHaveCountAsync(0);
         await Expect(page.GetByRole(AriaRole.Radiogroup, new() { IncludeHidden = true })).ToHaveCountAsync(0);
         await Expect(page.Locator(".count")).ToHaveCountAsync(0);
+    }
+
+    [Fact]
+    public async Task A_failed_htmx_action_shows_the_error_toast()
+    {
+        const string Message = "Couldn't reach Mise. Your changes weren't saved. Check the Wi-Fi, then try again.";
+        var page = await fixture.SignInAsync("ashley", width: 390, height: 844);
+        await page.GotoAsync(fixture.BaseUrl + "/pantry");
+        var toast = page.Locator("#error-toast");
+        await Expect(toast).ToBeHiddenAsync();
+        var item = $"Errorberry {Guid.NewGuid():N}"[..18];
+
+        // The server answers with an error: the toast says so, and nothing is added.
+        await page.RouteAsync(fixture.BaseUrl + "/pantry", route =>
+            route.Request.Method == "POST" ? route.FulfillAsync(new() { Status = 500, Body = "" }) : route.ContinueAsync());
+        await page.FillAsync("#pt-name", item);
+        await page.ClickAsync("button:has-text('Add')");
+        await Expect(toast).ToBeVisibleAsync();
+        await Expect(toast).ToHaveTextAsync(Message);
+        await Expect(toast).ToHaveAttributeAsync("role", "status");
+        await Expect(page).ToHaveURLAsync(fixture.BaseUrl + "/pantry");
+        await Expect(page.Locator(".pantry-item", new() { HasText = item })).ToHaveCountAsync(0);
+
+        // A tap dismisses it; no answer at all (the Wi-Fi dropped) shows it again.
+        await toast.ClickAsync();
+        await Expect(toast).ToBeHiddenAsync();
+        await page.UnrouteAllAsync();
+        await page.RouteAsync(fixture.BaseUrl + "/pantry", route =>
+            route.Request.Method == "POST" ? route.AbortAsync() : route.ContinueAsync());
+        await page.ClickAsync("button:has-text('Add')");
+        await Expect(toast).ToBeVisibleAsync();
+        await Expect(toast).ToHaveTextAsync(Message);
     }
 
     [Fact]
