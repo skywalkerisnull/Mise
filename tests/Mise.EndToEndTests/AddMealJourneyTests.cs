@@ -93,6 +93,40 @@ public class AddMealJourneyTests(E2eFixture fixture)
     }
 
     [Fact]
+    public async Task Stepping_onto_the_worked_out_servings_keeps_following_whos_eating()
+    {
+        // The bug: with servings left blank (placeholder = what who's eating works out to), pressing − (or + then −) put that
+        // number in the box, so the meal was planned with typed servings and stopped following who's eating.
+        var page = await fixture.SignInAsync("ashley", width: 390, height: 844);
+        var title = Unique("Peanut curry");
+        await CreateRecipeAsync(page, title);
+        var week = FreshWeek();
+        var monday = week.AddDays(2);
+
+        await page.GotoAsync($"{fixture.BaseUrl}/plan/{Text(week)}/add?date={Text(monday)}&slot=3&kind=recipe&q={Uri.EscapeDataString(title)}");
+        var panel = PlanUi.Panel(page);
+        await panel.Locator("label.row", new() { HasText = title }).First.ClickAsync();
+        var servings = panel.Locator("#add-servings");
+        var worked = await servings.GetAttributeAsync("placeholder");
+        Assert.False(string.IsNullOrEmpty(worked));
+
+        await panel.GetByRole(AriaRole.Button, new() { Name = "Fewer servings" }).ClickAsync();
+        if (worked != "1") await panel.GetByRole(AriaRole.Button, new() { Name = "More servings" }).ClickAsync();
+        await Expect(servings).ToHaveValueAsync(""); // back on what who's eating works out to: still blank
+        await panel.GetByRole(AriaRole.Button, new() { Name = "More servings" }).ClickAsync();
+        await Expect(servings).ToHaveValueAsync((int.Parse(worked!) + 1).ToString());
+        await panel.GetByRole(AriaRole.Button, new() { Name = "Fewer servings" }).ClickAsync();
+        await Expect(servings).ToHaveValueAsync("");
+
+        await panel.Locator("button[name=mode][value=plan]").ClickAsync();
+        await page.WaitForURLAsync(u => new Uri(u).AbsolutePath == $"/plan/{Text(week)}");
+        await page.GotoAsync($"{fixture.BaseUrl}/shopping/{Text(week)}");
+        var row = page.Locator(".shopping-meal", new() { HasTextString = title });
+        await Expect(row).ToHaveCountAsync(1);
+        await Expect(row.Locator("[data-servings-changed]")).ToHaveCountAsync(0); // not "you changed this"
+    }
+
+    [Fact]
     public async Task Leftovers_raise_the_source_servings_on_the_shopping_list()
     {
         var page = await fixture.SignInAsync("ashley", width: 390, height: 844);

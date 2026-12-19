@@ -8,7 +8,7 @@
 //   #panel-host is emptied.
 // - A panel rendered open inside #panel-host by a page (the no-JS form) becomes modal on load.
 // - Clicks on [data-step] buttons inside .stepper change the sibling input[type=number] by that step, within its
-//   min and max.
+//   min and max. A blank box steps from its placeholder, and a step that lands on the placeholder leaves it blank.
 // - In the add-meal panel, choosing a row (input[name=pick]) updates the "Plan …" button from its data-plan, the
 //   note (#t-note) from its data-note, the servings placeholder from its data-servings, and the leftovers line from
 //   its data-day. Where rows are checkboxes (several can be ticked), the first ticked row drives them; with none
@@ -81,7 +81,10 @@
     var max = input.max === '' ? Infinity : Number(input.max);
     var current = Number(input.value === '' ? input.placeholder : input.value);
     if (!isFinite(current)) current = 0;
-    input.value = String(Math.min(max, Math.max(min, current + step)));
+    var next = String(Math.min(max, Math.max(min, current + step)));
+    // A placeholder is what a blank box works out to (servings from who's eating): landing on it leaves the box blank,
+    // so a step never turns "follow who's eating" into typed servings by itself.
+    input.value = input.placeholder !== '' && next === input.placeholder ? '' : next;
     input.dispatchEvent(new Event('input', { bubbles: true }));
     input.dispatchEvent(new Event('change', { bubbles: true }));
   });
