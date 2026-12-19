@@ -1,0 +1,22 @@
+@attribute [Stories("Ui/PersonCheck")]
+
+<Stories TComponent="PersonCheck">
+
+    <Story Name="Household">
+        <Template>
+            <div class="story-row">
+                <PersonCheck Name="Mum" FieldName="eaters" Value="p-mum" Colour="1" Checked="true" @attributes="context.Args" />
+                <PersonCheck Name="Dad" FieldName="eaters" Value="p-dad" Colour="2" />
+                <PersonCheck Name="Ella" FieldName="eaters" Value="p-ella" Colour="3" Alert="true" />
+                <PersonCheck Name="Sam" FieldName="eaters" Value="p-sam" Colour="4" />
+            </div>
+        </Template>
+    </Story>
+
+    <Story Name="Disabled">
+        <Template>
+            <PersonCheck Name="Dad" FieldName="eaters" Value="p-dad" Colour="2" Disabled="true" Sub="Out" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+</Stories>

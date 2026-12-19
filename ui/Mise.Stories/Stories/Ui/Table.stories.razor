@@ -1,0 +1,50 @@
+@attribute [Stories("Ui/Table")]
+
+<Stories TComponent="Table">
+
+    <Story Name="People">
+        <Template>
+            <Table Caption="People in the household" @attributes="context.Args">
+                <Head>@PeopleHead</Head>
+                <Body>@PeopleBody</Body>
+                <Foot><tr><td colspan="5" class="muted">All four of us is 3¼ portions, so recipes cook for 4.</td></tr></Foot>
+            </Table>
+        </Template>
+    </Story>
+
+    <Story Name="With caption shown">
+        <Template>
+            <Table Caption="People in the household" ShowCaption="true" @attributes="context.Args">
+                <Head>@PeopleHead</Head>
+                <Body>@PeopleBody</Body>
+            </Table>
+        </Template>
+    </Story>
+
+</Stories>
+
+@code {
+    private sealed record Row(string Name, int Colour, string Role, string Portion, string Allergies, string Dislikes);
+
+    private static readonly Row[] People =
+    [
+        new("Mum", 1, "Parent", "1", "None", "None"),
+        new("Dad", 2, "Parent", "1", "None", "None"),
+        new("Ella", 3, "Child, 9", "¾", "Allergic to peanuts", "None"),
+        new("Sam", 4, "Child, 6", "½", "None", "Doesn't like mushrooms"),
+    ];
+
+    private static readonly RenderFragment PeopleHead =
+        @<text><th scope="col">Person</th><th scope="col">Role</th><th scope="col">Portion</th><th scope="col">Allergies</th><th scope="col">Dislikes</th></text>;
+
+    private static readonly RenderFragment PeopleBody = @<text>@foreach (var p in People)
+        {
+            <tr>
+                <td><span class="person-cell"><Avatar Name="@p.Name" Colour="p.Colour" /><b>@p.Name</b></span></td>
+                <td>@p.Role</td>
+                <td><span class="t-num">@p.Portion</span></td>
+                <td>@p.Allergies</td>
+                <td>@p.Dislikes</td>
+            </tr>
+        }</text>;
+}

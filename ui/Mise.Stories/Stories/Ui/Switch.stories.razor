@@ -1,0 +1,36 @@
+@attribute [Stories("Ui/Switch")]
+
+<Stories TComponent="Switch">
+
+    <Story Name="On and off">
+        <Template>
+            <div class="story-row">
+                <span id="cooked-on-l">Mark as cooked</span>
+                <Switch FieldName="cooked" Value="on" On="true" Label="Mark as cooked" aria-labelledby="cooked-on-l" @attributes="context.Args" />
+            </div>
+            <div class="story-row">
+                <span id="cooked-off-l">Mark as cooked</span>
+                <Switch FieldName="cooked" Value="on" On="false" Label="Mark as cooked" aria-labelledby="cooked-off-l" />
+            </div>
+        </Template>
+    </Story>
+
+    <Story Name="With value">
+        <Template>
+            <div class="story-row">
+                <span id="out-ella-l">Ella is out</span>
+                <Switch FieldName="out" Value="p-ella" On="true" Label="Ella is out" aria-labelledby="out-ella-l" @attributes="context.Args" />
+            </div>
+        </Template>
+    </Story>
+
+    <Story Name="As a submit button">
+        <Template>
+            <form method="post" action="/recipes?kids=1" class="story-row">
+                <span id="kids-l">Kids love only</span>
+                <Switch On="false" Label="Kids love only" aria-labelledby="kids-l" @attributes="context.Args" />
+            </form>
+        </Template>
+    </Story>
+
+</Stories>

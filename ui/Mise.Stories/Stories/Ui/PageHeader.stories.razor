@@ -1,0 +1,33 @@
+@attribute [Stories("Ui/PageHeader")]
+
+<Stories TComponent="PageHeader">
+
+    <Story Name="Title only">
+        <Template>
+            <PageHeader Title="Recipes" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+    <Story Name="With back link">
+        <Template>
+            <PageHeader Title="Spaghetti bolognese" BackHref="/recipes" BackLabel="Back to recipes" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+    <Story Name="With actions">
+        <Template>
+            <PageHeader Title="Recipes" @attributes="context.Args">
+                <Actions>
+                    <Button Href="/recipes/new" Icon="IconName.Plus">Add recipe</Button>
+                </Actions>
+            </PageHeader>
+        </Template>
+    </Story>
+
+    <Story Name="With subtitle">
+        <Template>
+            <PageHeader Title="Shopping" Sub="19 – 25 December" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+</Stories>

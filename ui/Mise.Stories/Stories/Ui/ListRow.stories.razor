@@ -1,0 +1,52 @@
+@attribute [Stories("Ui/ListRow")]
+
+<Stories TComponent="ListRow">
+
+    <Story Name="With chevron">
+        <Template>
+            <div class="list">
+                <ListRow Href="/what-can-we-make" Chevron="true" Title="What can we make?" Sub="Recipes that use what we have" @attributes="context.Args">
+                    <Lead><Magnet Icon="IconName.Search" Kind="KindTone.Recipe" Size="UiSize.Sm" /></Lead>
+                </ListRow>
+            </div>
+        </Template>
+    </Story>
+
+    <Story Name="Selected">
+        <Template>
+            <div class="list">
+                <ListRow Selected="true" Title="Rolled rib eye roast" Sub="Sunday 20 · serves 6 + 4 for Monday" @attributes="context.Args" />
+            </div>
+        </Template>
+    </Story>
+
+    <Story Name="Done">
+        <Template>
+            <div class="list">
+                <ListRow Done="true" Title="Pizza from Rosso's" Sub="Saturday 19 · takeaway" @attributes="context.Args" />
+            </div>
+        </Template>
+    </Story>
+
+    <Story Name="Dense">
+        <Template>
+            <div class="list">
+                <ListRow Dense="true" Title="Rice" Sub="Pantry" @attributes="context.Args" />
+                <ListRow Dense="true" Title="Eggs" Sub="Fridge" />
+                <ListRow Dense="true" Title="Basil" Sub="Garden, in season" />
+            </div>
+        </Template>
+    </Story>
+
+    <Story Name="With lead and trail">
+        <Template>
+            <div class="list">
+                <ListRow Title="Chicken korma" Sub="3 left · frozen 14 August" @attributes="context.Args">
+                    <Lead><Magnet Icon="IconName.Freezer" Kind="KindTone.Freezer" /></Lead>
+                    <Trail><Chip Variant="ChipVariant.Warn" Icon="IconName.Warning">4 months old</Chip></Trail>
+                </ListRow>
+            </div>
+        </Template>
+    </Story>
+
+</Stories>

@@ -1,0 +1,26 @@
+@attribute [Stories("Ui/InputStepper")]
+
+<Stories TComponent="InputStepper">
+
+    <Story Name="Extra to freeze">
+        <Template>
+            <InputStepper Id="extra" Name="extra" Label="Extra to freeze" Value="4" Min="0"
+                          DecreaseLabel="One fewer to freeze" IncreaseLabel="One more to freeze" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+    <Story Name="With hint">
+        <Template>
+            <InputStepper Id="extra" Name="extra" Label="Extra to freeze" Value="4" Min="0" Hint="Plus 4 extra to freeze"
+                          DecreaseLabel="One fewer to freeze" IncreaseLabel="One more to freeze" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+    <Story Name="Empty">
+        <Template>
+            <InputStepper Id="servings" Name="servings" Label="Servings" Min="1" Hint="Serves 4 for everyone eating"
+                          DecreaseLabel="One fewer serving" IncreaseLabel="One more serving" placeholder="4" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+</Stories>

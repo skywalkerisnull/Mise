@@ -1,0 +1,26 @@
+@attribute [Stories("Ui/PersonToggle")]
+
+<Stories TComponent="PersonToggle">
+
+    <Story Name="Home and out">
+        <Template>
+            <div class="story-row">
+                <form method="post" action="/plan/absences/toggle">
+                    <PersonToggle Name="Mum" Colour="1" Pressed="true" Sub="Home" class="person-toggle--home"
+                                  aria-label="Mum, home for dinner. Mark out" @attributes="context.Args" />
+                </form>
+                <form method="post" action="/plan/absences/toggle">
+                    <PersonToggle Name="Dad" Colour="2" Pressed="true" Sub="Home" class="person-toggle--home" aria-label="Dad, home for dinner. Mark out" />
+                </form>
+                <form method="post" action="/plan/absences/toggle">
+                    <PersonToggle Name="Ella" Colour="3" Alert="true" Pressed="false" Sub="Out, at Nan's" class="person-toggle--home"
+                                  aria-label="Ella, out for dinner at Nan's. Mark home" />
+                </form>
+                <form method="post" action="/plan/absences/toggle">
+                    <PersonToggle Name="Sam" Colour="4" Pressed="true" Sub="Home" class="person-toggle--home" aria-label="Sam, home for dinner. Mark out" />
+                </form>
+            </div>
+        </Template>
+    </Story>
+
+</Stories>

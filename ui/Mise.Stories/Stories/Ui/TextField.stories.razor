@@ -1,0 +1,47 @@
+@attribute [Stories("Ui/TextField")]
+
+<Stories TComponent="TextField">
+
+    <Story Name="Default">
+        <Template>
+            <TextField Id="rc-title" Label="Recipe name" Name="title" Value="Spaghetti bolognese" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+    <Story Name="With hint">
+        <Template>
+            <TextField Id="pt-note" Label="Note" Name="note" Hint="Like half a bag" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+    <Story Name="With error">
+        <Template>
+            <TextField Id="rc-title" Label="Recipe name" Name="title" Error="Give the recipe a name" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+    <Story Name="With unit">
+        <Template>
+            <TextField Id="weight" Label="Weight" Name="weight" Value="2.6" Unit="kg" inputmode="decimal" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+    <Story Name="Multiline">
+        <Template>
+            <TextField Id="tk-note" Label="Note" Name="note" Multiline="true" Rows="3" Value="Two large, one garlic bread" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+    <Story Name="Small">
+        <Template>
+            <TextField Id="pt-name" Label="Item" Name="name" Small="true" Value="Tinned tomatoes" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+    <Story Name="Hidden label">
+        <Template>
+            <TextField Id="q" Label="Search recipes" Name="q" Type="search" HideLabel="true" placeholder="Search recipes" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+</Stories>

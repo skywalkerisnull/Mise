@@ -1,0 +1,38 @@
+@attribute [Stories("Ui/SelectField")]
+
+<Stories TComponent="SelectField">
+
+    <Story Name="Default">
+        <Template>
+            <SelectField Id="roast" Label="Roast timer" Name="roast_profile_id" Options="RoastGuides" Value="beef-rolled-rib-eye"
+                         Hint="For recipes built around a roast joint." @attributes="context.Args" />
+        </Template>
+    </Story>
+
+    <Story Name="With error">
+        <Template>
+            <SelectField Id="pt-where" Label="Where" Name="location" Options="Places" Error="Pick where it's kept" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+</Stories>
+
+@code {
+    private static readonly SelectOption[] RoastGuides =
+    [
+        new("", "None"),
+        new("beef-rolled-rib-eye", "Beef, rolled rib eye"),
+        new("beef-scotch-fillet", "Beef, scotch fillet"),
+        new("lamb-leg-bone", "Lamb, leg bone"),
+        new("pork-shoulder", "Pork, shoulder"),
+        new("chicken-whole", "Chicken, whole"),
+    ];
+
+    private static readonly SelectOption[] Places =
+    [
+        new("", "Choose a place"),
+        new("pantry", "Pantry"),
+        new("fridge", "Fridge"),
+        new("garden", "Garden"),
+    ];
+}

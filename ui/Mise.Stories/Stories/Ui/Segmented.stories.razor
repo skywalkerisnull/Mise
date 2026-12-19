@@ -1,0 +1,38 @@
+@attribute [Stories("Ui/Segmented")]
+
+<Stories TComponent="Segmented">
+
+    <Story Name="Doneness">
+        <Template>
+            <form method="post" action="/recipes/r-rib-eye/prep">
+                <Segmented Label="Doneness" Name="doneness" Options="Doneness" Selected="medium-rare" @attributes="context.Args" />
+            </form>
+        </Template>
+    </Story>
+
+    <Story Name="Theme with icons">
+        <Template>
+            <form method="post" action="/theme">
+                <Segmented Label="Theme" Name="theme" Options="Themes" Selected="auto" @attributes="context.Args" />
+            </form>
+        </Template>
+    </Story>
+
+</Stories>
+
+@code {
+    private static readonly SegmentedOption[] Doneness =
+    [
+        new("rare", "Rare"),
+        new("medium-rare", "Medium rare"),
+        new("medium", "Medium"),
+        new("well-done", "Well done"),
+    ];
+
+    private static readonly SegmentedOption[] Themes =
+    [
+        new("auto", "Auto"),
+        new("light", "Light", IconName.Sun),
+        new("dark", "Dark", IconName.Moon),
+    ];
+}

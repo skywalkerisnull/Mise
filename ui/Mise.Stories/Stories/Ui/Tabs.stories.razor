@@ -1,0 +1,19 @@
+@attribute [Stories("Ui/Tabs")]
+
+<Stories TComponent="Tabs">
+
+    <Story Name="Freezer and pantry">
+        <Template>
+            <Tabs Label="What we have" Items="Items" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+</Stories>
+
+@code {
+    private static readonly TabItem[] Items =
+    [
+        new("Freezer", "/freezer", true),
+        new("Pantry", "/pantry", false),
+    ];
+}

@@ -1,0 +1,26 @@
+@attribute [Stories("Ui/Stepper")]
+
+<Stories TComponent="Stepper">
+
+    <Story Name="Servings">
+        <Template>
+            <Stepper Label="Servings" Value="5" Min="1" Action="/plan/2026-12-22/servings"
+                     DecreaseLabel="One fewer serving" IncreaseLabel="One more serving" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+    <Story Name="Small">
+        <Template>
+            <Stepper Label="Portions of Beef and barley soup" Value="5" Small="true" Action="/freezer/f-soup/adjust"
+                     DecreaseLabel="One fewer portion of Beef and barley soup" IncreaseLabel="One more portion of Beef and barley soup" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+    <Story Name="At the minimum">
+        <Template>
+            <Stepper Label="Portions of Pumpkin soup" Value="0" Min="0" Unit="left" Action="/freezer/f-pumpkin/adjust"
+                     DecreaseLabel="One fewer portion of Pumpkin soup" IncreaseLabel="One more portion of Pumpkin soup" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+</Stories>

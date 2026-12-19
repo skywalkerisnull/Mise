@@ -12,9 +12,7 @@ public partial class StoriesCatalogueTests
     /// <summary>Ui components not storied yet. Tasks 3 and 4 of phase 6 shrink this; Task 4 deletes it.</summary>
     internal static readonly string[] Pending =
     [
-        "TextField", "SelectField", "Switch", "Segmented", "Stepper", "InputStepper", "CheckRow", "PersonCheck",
-        "PersonToggle", "Tabs", "ListRow", "Table", "PageHeader", "Overlay", "BottomSheet", "Drawer", "Dialog", "Menu",
-        "MenuItem",
+        "Overlay", "BottomSheet", "Drawer", "Dialog", "Menu", "MenuItem",
     ];
 
     /// <summary>Words that keep their capital after the first word of a story name.</summary>

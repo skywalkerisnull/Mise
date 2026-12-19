@@ -104,4 +104,45 @@ public sealed class StoriesHostTests(StoriesFixture stories)
             Assert.Equal(names, tiles);
         }
     }
+
+    [Fact]
+    public async Task Field_error_state_is_described()
+    {
+        var frame = await stories.OpenStoryAsync("Ui/TextField", "With error");
+
+        var panes = frame.Locator(".story-theme");
+        await Assertions.Expect(panes).ToHaveCountAsync(2);
+        for (var i = 0; i < 2; i++)
+        {
+            var pane = panes.Nth(i);
+            var input = pane.Locator("input");
+            await Assertions.Expect(input).ToHaveCountAsync(1);
+            Assert.Equal("true", await input.GetAttributeAsync("aria-invalid"));
+
+            // Ids repeat once per pane, so the description is looked up inside this pane only.
+            var describedBy = await input.GetAttributeAsync("aria-describedby");
+            Assert.False(string.IsNullOrWhiteSpace(describedBy));
+            var texts = await pane.EvaluateAsync<string[]>(
+                "(p, ids) => ids.split(' ').filter(id => id).map(id => p.querySelector('#' + CSS.escape(id))?.textContent.trim() ?? '')",
+                describedBy);
+            Assert.Contains("Give the recipe a name", texts);
+        }
+    }
+
+    [Fact]
+    public async Task Switch_on_and_off_states()
+    {
+        var frame = await stories.OpenStoryAsync("Ui/Switch", "On and off");
+
+        var panes = frame.Locator(".story-theme");
+        await Assertions.Expect(panes).ToHaveCountAsync(2);
+        for (var i = 0; i < 2; i++)
+        {
+            var switches = panes.Nth(i).Locator("input[type=checkbox][role=switch]");
+            await Assertions.Expect(switches).ToHaveCountAsync(2);
+            var states = await switches.EvaluateAllAsync<bool[]>("s => s.map(x => x.checked)");
+            Assert.Equal(1, states.Count(s => s));
+            Assert.Equal(1, states.Count(s => !s));
+        }
+    }
 }

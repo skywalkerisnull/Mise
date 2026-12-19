@@ -1,0 +1,54 @@
+@attribute [Stories("Ui/CheckRow")]
+
+<Stories TComponent="CheckRow">
+
+    <Story Name="Unticked">
+        <Template>
+            <form method="post" action="/shopping/2026-12-19/check">
+                <CheckRow Title="2.6 kg beef rolled rib eye" Sub="Rolled rib eye roast"
+                          UncheckedLabel="Already have beef rolled rib eye" CheckedLabel="Need beef rolled rib eye after all" @attributes="context.Args" />
+            </form>
+        </Template>
+    </Story>
+
+    <Story Name="Ticked">
+        <Template>
+            <form method="post" action="/shopping/2026-12-19/check">
+                <CheckRow Checked="true" Title="750 g beef mince" Sub="Spaghetti bolognese"
+                          UncheckedLabel="Already have beef mince" CheckedLabel="Need beef mince after all" @attributes="context.Args" />
+            </form>
+        </Template>
+    </Story>
+
+    <Story Name="Auto ticked">
+        <Template>
+            <form method="post" action="/shopping/2026-12-19/check">
+                <CheckRow Checked="true" Auto="true" Title="Olive oil" Sub="In the pantry"
+                          UncheckedLabel="Already have olive oil" CheckedLabel="Need olive oil after all" @attributes="context.Args" />
+            </form>
+        </Template>
+    </Story>
+
+    <Story Name="Dense">
+        <Template>
+            <form method="post" action="/shopping/2026-12-19/check">
+                <CheckRow Dense="true" Title="2 brown onions" Sub="Spaghetti bolognese"
+                          UncheckedLabel="Already have brown onions" CheckedLabel="Need brown onions after all" @attributes="context.Args" />
+                <CheckRow Dense="true" Title="3 carrots" Sub="Spaghetti bolognese"
+                          UncheckedLabel="Already have carrots" CheckedLabel="Need carrots after all" />
+            </form>
+        </Template>
+    </Story>
+
+    <Story Name="With trail">
+        <Template>
+            <form method="post" action="/shopping/2026-12-19/check">
+                <CheckRow Dense="true" Title="Passata" Sub="Spaghetti bolognese"
+                          UncheckedLabel="Already have passata" CheckedLabel="Need passata after all" @attributes="context.Args">
+                    <Trail><span class="item-amount t-num">700 g</span></Trail>
+                </CheckRow>
+            </form>
+        </Template>
+    </Story>
+
+</Stories>
