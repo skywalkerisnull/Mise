@@ -267,6 +267,10 @@ label.row--disabled { cursor: not-allowed; }
 .add-section > h2 { margin: 0; }
 .add-new { align-self: flex-start; }
 .add-actions { display: flex; flex-direction: column; gap: var(--s2); }
+/* Rows that can be ticked several at once (recipes, freezer meals) show a box, ticked with the row. */
+.add-choice > .check { margin-left: auto; }
+.add-choice input:checked ~ .check { background: var(--btn); border-color: var(--btn); }
+.add-choice input:not(:checked) ~ .check svg { visibility: hidden; }
 /* A panel's footer bar (.actionbar.panel-actions, last in the panel's form): sticky to the bottom of the scrolling sheet or
    drawer, edge to edge, so its actions never scroll out of sight; it clears the phone's home indicator. */
 .panel { --panel-pad: var(--s4); }

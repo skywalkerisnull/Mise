@@ -139,6 +139,45 @@ public static class AddMealChoices
         _ => "recipe",
     };
 
+    /// <summary>Whether the panel lets several rows of <paramref name="kind"/> be ticked at once (recipes and freezer meals; a
+    /// leftovers source and a takeaway place are one choice).</summary>
+    public static bool AllowsSeveral(MealKind kind) => kind is MealKind.Recipe or MealKind.Freezer;
+
+    /// <summary>
+    /// The entries one post of the add panel makes: one per distinct pick that names something, in the form's order, each a copy of
+    /// <paramref name="template"/>. Only the first keeps the form's who's eating, servings, extra to freeze and note; the rest
+    /// join the slot with nobody named, so the first of them with nobody named takes whoever's left (see <see cref="Eaters.Defaults"/>)
+    /// and the others show "No one yet" until someone says who's eating them.
+    /// </summary>
+    public static IReadOnlyList<MealEntry> Entries(IEnumerable<string?> picks, MealEntry template)
+    {
+        var entries = new List<MealEntry>();
+        foreach (var pick in picks.Select(p => p?.Trim()).Distinct(StringComparer.Ordinal))
+        {
+            var entry = template.Clone();
+            entry.Kind = MealKind.Unspecified;
+            if (!Apply(pick, entry)) continue;
+            if (entries.Count > 0)
+            {
+                entry.EaterIds.Clear();
+                entry.Servings = 0;
+                entry.ExtraToFreeze = 0;
+                entry.Note = "";
+            }
+            entries.Add(entry);
+        }
+        return entries;
+    }
+
+    /// <summary>The pick naming <paramref name="entry"/>'s meal (the reverse of <see cref="Apply"/>).</summary>
+    public static string PickOf(MealEntry entry) => entry.Kind switch
+    {
+        MealKind.Freezer => "f:" + entry.FreezerBatchId,
+        MealKind.Leftovers => "l:" + entry.LeftoversOfEntryId,
+        MealKind.Takeaway => "t:" + entry.TakeawayPlaceId,
+        _ => "r:" + entry.RecipeId,
+    };
+
     /// <summary>Sets the entry's kind and id from a pick such as <c>t:{placeId}</c>. False when it names nothing.</summary>
     public static bool Apply(string? pick, MealEntry entry)
     {
@@ -220,7 +259,8 @@ public sealed class AddMealRequest
     public int? Slot { get; set; }
     public string? Kind { get; set; }
     public string? Q { get; set; }
-    public string? Pick { get; set; }
+    /// <summary>The ticked rows (several for recipes and freezer meals, see <see cref="AddMealChoices.AllowsSeveral"/>).</summary>
+    public string[]? Pick { get; set; }
     public int? Servings { get; set; }
     public int? ExtraToFreeze { get; set; }
     public string? Note { get; set; }
@@ -261,6 +301,21 @@ public sealed record AddMealModel(
     public IReadOnlyList<string> EatersDefault { get; init; } = [];
 
     public bool ShowsEaters => Date is not null && People.Count > 0;
+
+    /// <summary>Every ticked row's pick, in the order posted; <see cref="Pick"/> is the first.</summary>
+    public IReadOnlyList<string> Picks { get; init; } = Pick is null ? [] : [Pick];
+
+    /// <summary>Rows are checkboxes (tick one or more) rather than one choice.</summary>
+    public bool AllowsSeveral => AddMealChoices.AllowsSeveral(Kind);
+
+    /// <summary>Whether <paramref name="choice"/>'s row renders ticked.</summary>
+    public bool IsPicked(AddChoice choice) => AllowsSeveral ? Picks.Contains(choice.Pick) : choice == Picked;
+
+    /// <summary>The ticked rows, in the list's order.</summary>
+    public IReadOnlyList<AddChoice> PickedChoices => AllowsSeveral ? Choices.Where(c => Picks.Contains(c.Pick)).ToList() : Picked is { } p ? [p] : [];
+
+    /// <summary>"Plan Pasta for Friday", "Plan 2 meals for Friday" or "Plan it".</summary>
+    public string PlanButton => MealText.PlanButton(Kind, PickedChoices.Count, PickedChoices.FirstOrDefault()?.Title, Date);
 
     /// <summary>Allergy and dislike warnings for the recipe rows shown (asked for the ticked eaters).</summary>
     public IReadOnlyList<FoodWarning> Warnings { get; init; } = [];
@@ -313,7 +368,7 @@ public sealed record AddMealModel(
     public string? Subtitle => Date is { } d ? MealText.LongDate(d) : null;
 
     /// <summary>The picked choice: the one asked for, else (leftovers) the latest meal they can come from.</summary>
-    public AddChoice? Picked => Choices.FirstOrDefault(c => c.Pick == Pick) ?? (Kind == MealKind.Leftovers ? Choices.FirstOrDefault() : null);
+    public AddChoice? Picked => Choices.FirstOrDefault(c => Picks.Contains(c.Pick)) ?? (Kind == MealKind.Leftovers ? Choices.FirstOrDefault() : null);
 
     public string PageUrl(MealKind kind, bool withQuery = false) => Url($"/plan/{WeekStart}/add", kind, withQuery);
 
@@ -337,7 +392,8 @@ public sealed record AddMealModel(
         DateOnly? date = Weeks.TryParse(request.Date, out var d) ? d : null;
         var start = date is { } known ? Weeks.StartOf(known) : Weeks.StartOf(Weeks.TryParse(week, out var w) ? w : today);
         var slot = request.Slot is >= 1 and <= 3 ? (MealSlot)request.Slot : MealSlot.Dinner;
-        var kind = AddMealChoices.Kind(request.Kind, request.Pick);
+        var picks = (request.Pick ?? []).Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p.Trim()).Distinct(StringComparer.Ordinal).ToList();
+        var kind = AddMealChoices.Kind(request.Kind, picks.FirstOrDefault());
         var query = string.IsNullOrWhiteSpace(request.Q) ? null : request.Q.Trim();
         IReadOnlyList<AddChoice> choices = [];
         IReadOnlyList<AddChoice> unusable = [];
@@ -369,15 +425,19 @@ public sealed record AddMealModel(
                 break;
             case MealKind.Takeaway:
                 choices = AddMealChoices.Takeaway(await api.ListTakeawayPlacesAsync(ct));
-                note ??= choices.FirstOrDefault(c => c.Pick == request.Pick)?.Note;
+                note ??= choices.FirstOrDefault(c => picks.Contains(c.Pick))?.Note;
                 break;
             case MealKind.Recipe:
-                choices = AddMealChoices.Recipes((await api.ListRecipesAsync(query, ct)).Recipes);
+                var found = (await api.ListRecipesAsync(query, ct)).Recipes;
+                // A search keeps the ticked recipes it doesn't find, listed first, so ticking several across searches works.
+                var missing = picks.Where(p => p.StartsWith("r:", StringComparison.Ordinal) && found.All(r => "r:" + r.Id != p)).ToHashSet(StringComparer.Ordinal);
+                IEnumerable<Contracts.Recipes.V1.Recipe> kept = missing.Count == 0 ? [] : (await api.ListRecipesAsync(null, ct)).Recipes.Where(r => missing.Contains("r:" + r.Id));
+                choices = [.. AddMealChoices.Recipes(kept), .. AddMealChoices.Recipes(found)];
                 break;
         }
 
-        var model = new AddMealModel(Weeks.ToText(start), date, slot, kind, query, request.Pick, choices, unusable,
-            servings, request.ExtraToFreeze, note, request.Error).WithEaters(people, absences, slotEntries,
+        var model = new AddMealModel(Weeks.ToText(start), date, slot, kind, query, picks.FirstOrDefault(), choices, unusable,
+            servings, request.ExtraToFreeze, note, request.Error) { Picks = picks }.WithEaters(people, absences, slotEntries,
                 request.Eaters is { Length: > 0 } ticked ? ticked : request.EatersPosted ? [] : null);
 
         // Recipe rows warn about the ticked eaters' allergies (one call for the rows shown; the API takes up to 200).

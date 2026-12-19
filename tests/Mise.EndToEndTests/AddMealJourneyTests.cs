@@ -175,6 +175,76 @@ public class AddMealJourneyTests(E2eFixture fixture)
         }
     }
 
+    private async Task CreateRecipeAsync(IPage page, string title)
+    {
+        await page.GotoAsync(fixture.BaseUrl + "/recipes/new");
+        await page.FillAsync("#title", title);
+        await page.FillAsync("#servings", "4");
+        await page.FillAsync("#ingredients", "1 onion");
+        await page.ClickAsync("button:has-text('Save recipe')");
+        await Expect(page.Locator("h1")).ToHaveTextAsync(title);
+    }
+
+    private static async Task ExpectBothPlannedAsync(IPage page, DateOnly week, DateOnly day, string first, string second)
+    {
+        await page.WaitForURLAsync(u => new Uri(u).AbsolutePath == $"/plan/{Text(week)}");
+        var titles = Tile(page, day).Locator(".tile__title");
+        await Expect(titles).ToHaveCountAsync(2);
+        await Expect(titles.Filter(new() { HasTextString = first })).ToHaveCountAsync(1);
+        await Expect(titles.Filter(new() { HasTextString = second })).ToHaveCountAsync(1);
+    }
+
+    [Fact]
+    public async Task A_parent_ticks_two_recipes_for_one_dinner_in_the_sheet()
+    {
+        var page = await fixture.SignInAsync("ashley", width: 390, height: 844);
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var pasta = $"Kids pasta {tag}";
+        var curry = $"Grown-up curry {tag}";
+        await CreateRecipeAsync(page, pasta);
+        await CreateRecipeAsync(page, curry);
+        var week = FreshWeek();
+        var friday = week.AddDays(6);
+
+        await page.GotoAsync($"{fixture.BaseUrl}/plan/{Text(week)}/add?date={Text(friday)}&slot=3&kind=recipe&q={Uri.EscapeDataString(pasta)}");
+        var panel = PlanUi.Panel(page);
+        await panel.Locator("label.add-choice", new() { HasTextString = pasta }).ClickAsync();
+        await Expect(panel.Locator("[data-plan-button]")).ToHaveTextAsync($"Plan {pasta} for Friday");
+
+        // Searching for the next one keeps the first ticked.
+        await panel.Locator("#add-q").FillAsync(curry);
+        await Expect(panel.Locator("label.add-choice", new() { HasTextString = curry })).ToHaveCountAsync(1);
+        await Expect(panel.Locator("label.add-choice", new() { HasTextString = pasta }).Locator("input[name=pick]")).ToBeCheckedAsync();
+        await panel.Locator("label.add-choice", new() { HasTextString = curry }).ClickAsync();
+        await Expect(panel.Locator("[data-plan-button]")).ToHaveTextAsync("Plan 2 meals for Friday");
+
+        await panel.Locator("[data-plan-button]").ClickAsync();
+        await ExpectBothPlannedAsync(page, week, friday, pasta, curry);
+        await Expect(PlanUi.Panel(page)).ToHaveCountAsync(0);
+    }
+
+    [Fact]
+    public async Task Two_recipes_can_be_ticked_for_one_dinner_without_javascript()
+    {
+        var page = await fixture.SignInAsync("ashley", javaScript: false, width: 390, height: 844);
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var pasta = $"Kids pasta {tag}";
+        var curry = $"Grown-up curry {tag}";
+        await CreateRecipeAsync(page, pasta);
+        await CreateRecipeAsync(page, curry);
+        var week = FreshWeek();
+        var friday = week.AddDays(6);
+
+        await page.GotoAsync($"{fixture.BaseUrl}/plan/{Text(week)}/add?date={Text(friday)}&slot=3&kind=recipe&q={tag}");
+        var panel = PlanUi.Panel(page);
+        await panel.Locator("label.add-choice", new() { HasTextString = pasta }).ClickAsync();
+        await panel.Locator("label.add-choice", new() { HasTextString = curry }).ClickAsync();
+        await Expect(panel.Locator("input[type=checkbox][name=pick]:checked")).ToHaveCountAsync(2);
+        await panel.Locator("button[name=mode][value=plan]").ClickAsync();
+
+        await ExpectBothPlannedAsync(page, week, friday, pasta, curry);
+    }
+
     [Fact]
     public async Task Switching_kind_keeps_the_day_and_slot()
     {

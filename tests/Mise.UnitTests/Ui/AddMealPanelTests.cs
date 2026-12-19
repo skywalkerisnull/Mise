@@ -70,6 +70,50 @@ public class AddMealPanelTests
         Assert.Equal(["plan", "vote"], bar.QuerySelectorAll("button[name=mode]").Select(b => b.GetAttribute("value")));
     }
 
+    private static readonly AddChoice[] Dinners =
+    [
+        new("r:1", "Pasta", "Serves 4", Servings: 4), new("r:2", "Chicken curry", "Serves 6", Servings: 6), new("r:3", "Tacos", "Serves 4", Servings: 4),
+    ];
+
+    private static (string? Value, bool Checked)[] Picks(AngleSharp.Dom.IElement root, string type) =>
+        root.QuerySelectorAll($"#meal-choices label.add-choice input[type={type}][name=pick]").Select(i => (i.GetAttribute("value"), i.HasAttribute("checked"))).ToArray();
+
+    [Fact]
+    public async Task Several_recipes_can_be_ticked_at_once()
+    {
+        var root = await RenderAsync(Model(MealKind.Recipe, Dinners, Friday) with { Picks = ["r:1", "r:2"] });
+
+        Assert.Equal("group", root.QuerySelector("#meal-choices")!.GetAttribute("role"));
+        Assert.Equal([("r:1", true), ("r:2", true), ("r:3", false)], Picks(root, "checkbox"));
+        Assert.Equal(3, root.QuerySelectorAll("#meal-choices label.add-choice .check[aria-hidden=true]").Length); // a box on each row, ticked or not
+        var plan = root.QuerySelector("[data-plan-button]")!;
+        Assert.Equal("Plan 2 meals for Friday", plan.TextContent.Trim());
+        Assert.Equal("Plan {n} meals for Friday", plan.GetAttribute("data-plan-many"));
+        Assert.Equal("Plan it", plan.GetAttribute("data-plan-none"));
+        Assert.Equal("Plan Tacos for Friday", root.QuerySelector("input[name=pick][value='r:3']")!.GetAttribute("data-plan"));
+        Assert.Contains("Tick one or more", root.QuerySelector("form.add-form")!.TextContent);
+        // A search keeps what's ticked: it sends the ticked rows along.
+        Assert.Equal("#meal-choices", root.QuerySelector("#add-q")!.GetAttribute("hx-include"));
+
+        var one = await RenderAsync(Model(MealKind.Recipe, Dinners, Friday, "r:3"));
+        Assert.Equal([("r:1", false), ("r:2", false), ("r:3", true)], Picks(one, "checkbox"));
+        Assert.Equal("Plan Tacos for Friday", one.QuerySelector("[data-plan-button]")!.TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task Several_freezer_meals_can_be_ticked_but_leftovers_and_takeaway_are_one_choice()
+    {
+        var batches = new[] { new AddChoice("f:a", "Korma", "4 portions left"), new AddChoice("f:b", "Lasagne", "2 portions left") };
+        var freezer = await RenderAsync(Model(MealKind.Freezer, batches, Friday) with { Picks = ["f:b"] });
+        Assert.Equal([("f:a", false), ("f:b", true)], Picks(freezer, "checkbox"));
+
+        var places = await RenderAsync(Model(MealKind.Takeaway, [new AddChoice("t:p1", "Rosso's", "Ordered 6 times")], Friday));
+        Assert.Equal("radiogroup", places.QuerySelector("#meal-choices")!.GetAttribute("role"));
+        Assert.Empty(Picks(places, "checkbox"));
+        Assert.Single(Picks(places, "radio"));
+        Assert.DoesNotContain("Tick one or more", places.TextContent);
+    }
+
     [Fact]
     public async Task No_places_yet_says_so()
     {
@@ -139,7 +183,7 @@ public class AddMealPanelTests
 
         var row = root.QuerySelector("#meal-choices label.add-choice")!;
         Assert.Equal(["Peanuts · Ella"], row.QuerySelectorAll(".chip.chip--danger").Select(c => c.TextContent.Trim()));
-        Assert.False(row.QuerySelector("input[type=radio]")!.HasAttribute("disabled"));
+        Assert.False(row.QuerySelector("input[name=pick]")!.HasAttribute("disabled"));
 
         // Ella unticked: no chip.
         var without = await RenderAsync(WithHousehold(posted: ["mum", "dad", "sam"]) with { Warnings = warnings });

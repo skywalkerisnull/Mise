@@ -95,4 +95,12 @@ public static class MealText
     /// <summary>The add panel's main button: "Plan Rosso's Pizza for Friday" once the choice and day are known, else "Plan it".</summary>
     public static string PlanButton(MealKind kind, string? choiceTitle, DateOnly? date) =>
         !string.IsNullOrWhiteSpace(choiceTitle) && date is { } d ? $"Plan {choiceTitle} for {DayName(d)}" : "Plan it";
+
+    /// <summary>The button for <paramref name="count"/> ticked rows: one names it, several count them ("Plan 2 meals for Friday").</summary>
+    public static string PlanButton(MealKind kind, int count, string? firstTitle, DateOnly? date) =>
+        count > 1 ? PlanMany(date).Replace("{n}", count.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
+            : count == 1 ? PlanButton(kind, firstTitle, date) : PlanButton(kind, null, date);
+
+    /// <summary>The several-rows button with <c>{n}</c> for the count, which panel.js fills in as rows are ticked.</summary>
+    public static string PlanMany(DateOnly? date) => date is { } d ? $"Plan {{n}} meals for {DayName(d)}" : "Plan {n} meals";
 }

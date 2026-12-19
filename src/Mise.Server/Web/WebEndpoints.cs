@@ -102,11 +102,12 @@ internal static class WebEndpoints
             return new RazorComponentResult<AddMealPanel>(new { Model = model, Open = false });
         }).RequireAuthorization(MisePolicies.Parent);
 
-        // The add panel's form (pick = r:/f:/l:/t: + id), and the legacy meal = r:/f: field that Cook's "Plan for
-        // tonight" and the day cards still post. A refused add from the panel goes back to it with what was typed.
+        // The add panel's form (pick = r:/f:/l:/t: + id, repeated when several recipes or freezer meals are ticked: one
+        // entry each, created in turn), and the legacy meal = r:/f: field that Cook's "Plan for tonight" and the day cards
+        // still post. A refused add from the panel goes back to it with what was typed, less anything already added.
         app.MapPost("/plan/{week}/entries", async Task<IResult> (string week, [FromForm] AddEntryForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
         {
-            var entry = new MealEntry
+            var template = new MealEntry
             {
                 Date = form.Date ?? "",
                 Slot = form.Slot is >= 1 and <= 3 ? (MealSlot)form.Slot : MealSlot.Unspecified,
@@ -115,9 +116,11 @@ internal static class WebEndpoints
                 Note = (form.Note ?? "").Trim(),
                 Status = form.Mode == "vote" ? MealEntryStatus.Candidate : MealEntryStatus.Planned,
             };
-            var picked = AddMealChoices.Apply(form.Pick ?? form.Meal, entry);
-            entry.EaterIds.AddRange(Eaters.ToSend(form.Eaters ?? [], form.EatersPosted ? form.EatersDefault ?? "" : null));
-            if (entry.Kind != MealKind.Recipe)
+            template.EaterIds.AddRange(Eaters.ToSend(form.Eaters ?? [], form.EatersPosted ? form.EatersDefault ?? "" : null));
+            // Only the first pick takes who's eating, servings and extra to freeze; the rest join the slot after it.
+            var posted = form.Pick is { Length: > 0 } picks ? picks.AsEnumerable<string?>() : [form.Meal];
+            var entries = AddMealChoices.Entries(posted, template);
+            foreach (var entry in entries.Where(e => e.Kind != MealKind.Recipe))
             {
                 entry.ExtraToFreeze = 0; // only a recipe you cook can have extra to freeze
             }
@@ -126,13 +129,24 @@ internal static class WebEndpoints
             {
                 return await PlanActionAsync(http, api, form.Date, async () =>
                 {
-                    if (picked) await api.CreateMealEntryAsync(entry, ct);
+                    foreach (var entry in entries) await api.CreateMealEntryAsync(entry, ct);
                 }, ct);
             }
 
-            var error = !picked ? "Choose what to plan first."
+            var error = entries.Count == 0 ? "Choose what to plan first."
                 : form.EatersPosted && Eaters.NoneTicked(form.Eaters, form.EatersDefault) ? NobodyTicked
-                : await TryAsync(() => api.CreateMealEntryAsync(entry, ct));
+                : null;
+            var added = new List<string>();
+            foreach (var entry in error is null ? entries : [])
+            {
+                error = await TryAsync(async () => added.Add((await api.CreateMealEntryAsync(entry, ct)).RecipeTitle));
+                if (error is null) continue;
+                if (added.Count > 0) error = $"Added {string.Join(" and ", added)}. {entry.RecipeTitle}{(entry.RecipeTitle.Length > 0 ? ": " : "")}{error}";
+                break;
+            }
+
+            // After a partial add the form's who's eating, servings and extra went with the first meal, which is planned.
+            var rest = added.Count == 0 ? form : form.Rest(entries.Skip(added.Count));
             if (error is null && Weeks.TryParse(form.Date, out var date))
             {
                 return IsHtmx(http)
@@ -146,8 +160,8 @@ internal static class WebEndpoints
                 // A refused add from the open panel: show it again with the reason, rather than closing it.
                 var request = new AddMealRequest
                 {
-                    Date = form.Date, Slot = form.Slot, Kind = form.Kind, Pick = form.Pick, Servings = form.Servings,
-                    ExtraToFreeze = form.ExtraToFreeze, Note = form.Note, Error = error, Eaters = form.Eaters, EatersPosted = form.EatersPosted,
+                    Date = rest.Date, Slot = rest.Slot, Kind = rest.Kind, Pick = rest.Pick, Servings = rest.Servings,
+                    ExtraToFreeze = rest.ExtraToFreeze, Note = rest.Note, Error = error, Eaters = rest.Eaters, EatersPosted = rest.EatersPosted,
                 };
                 var model = await AddMealModel.LoadAsync(api, week, request, Today(http), ct);
                 http.Response.Headers["HX-Retarget"] = "#panel-host";
@@ -161,15 +175,15 @@ internal static class WebEndpoints
                 if (!string.IsNullOrEmpty(value)) back.Add(key + "=" + Uri.EscapeDataString(value.Length > 300 ? value[..300] : value));
             }
 
-            Add("date", form.Date);
-            Add("slot", form.Slot is >= 1 and <= 3 ? form.Slot.ToString(CultureInfo.InvariantCulture) : null);
-            Add("kind", AddMealChoices.KindName(AddMealChoices.Kind(form.Kind, form.Pick)));
-            Add("pick", form.Pick);
-            Add("servings", form.Servings?.ToString(CultureInfo.InvariantCulture));
-            Add("extraToFreeze", form.ExtraToFreeze?.ToString(CultureInfo.InvariantCulture));
-            Add("note", form.Note);
-            foreach (var id in form.Eaters ?? []) Add("eaters", id);
-            if (form.EatersPosted) Add("eatersPosted", "true");
+            Add("date", rest.Date);
+            Add("slot", rest.Slot is >= 1 and <= 3 ? rest.Slot.ToString(CultureInfo.InvariantCulture) : null);
+            Add("kind", AddMealChoices.KindName(AddMealChoices.Kind(rest.Kind, rest.Pick?.FirstOrDefault())));
+            foreach (var pick in rest.Pick ?? []) Add("pick", pick);
+            Add("servings", rest.Servings?.ToString(CultureInfo.InvariantCulture));
+            Add("extraToFreeze", rest.ExtraToFreeze?.ToString(CultureInfo.InvariantCulture));
+            Add("note", rest.Note);
+            foreach (var id in rest.Eaters ?? []) Add("eaters", id);
+            if (rest.EatersPosted) Add("eatersPosted", "true");
             Add("error", error);
             return Results.Redirect($"/plan/{Uri.EscapeDataString(week)}/add?{string.Join('&', back)}");
         }).RequireAuthorization(MisePolicies.Parent);
@@ -779,7 +793,7 @@ internal static class WebEndpoints
         [FromQuery] public int? Slot { get; set; }
         [FromQuery] public string? Kind { get; set; }
         [FromQuery] public string? Q { get; set; }
-        [FromQuery] public string? Pick { get; set; }
+        [FromQuery] public string[]? Pick { get; set; }
         // Sent by "Who's eating" re-rendering the panel from the form, so what was typed stays.
         // Text, as a blank number box sends "servings=" (which an int? refuses with a 400).
         [FromQuery] public string? Servings { get; set; }
@@ -803,8 +817,8 @@ internal static class WebEndpoints
         public string? Date { get; set; }
         public int Slot { get; set; }
         public string? Kind { get; set; }
-        /// <summary>The add panel's choice: r:, f:, l: or t: and an id.</summary>
-        public string? Pick { get; set; }
+        /// <summary>The add panel's ticked rows: r:, f:, l: or t: and an id (several for recipes and freezer meals).</summary>
+        public string[]? Pick { get; set; }
         /// <summary>The older r:/f: field (Cook's "Plan for tonight", the day cards).</summary>
         public string? Meal { get; set; }
         public string? Note { get; set; }
@@ -817,6 +831,14 @@ internal static class WebEndpoints
         public string? EatersDefault { get; set; }
         /// <summary>The form showed "Who's eating" (so no <see cref="Eaters"/> means nobody ticked).</summary>
         public bool EatersPosted { get; set; }
+
+        /// <summary>The form to show again once the first picks are planned: just the <paramref name="left"/> ones, on the
+        /// slot's defaults (who's eating, servings and extra to freeze went with the first meal).</summary>
+        public AddEntryForm Rest(IEnumerable<MealEntry> left) => new()
+        {
+            Date = Date, Slot = Slot, Kind = Kind, Mode = Mode,
+            Pick = [.. left.Select(AddMealChoices.PickOf)],
+        };
     }
 
     internal sealed class EatersForm

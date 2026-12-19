@@ -11,7 +11,9 @@
 //   min and max.
 // - In the add-meal panel, choosing a row (input[name=pick]) updates the "Plan …" button from its data-plan, the
 //   note (#t-note) from its data-note, the servings placeholder from its data-servings, and the leftovers line from
-//   its data-day. All of it is also right without JS after a reload; this only saves one.
+//   its data-day. Where rows are checkboxes (several can be ticked), the first ticked row drives them; with none
+//   ticked the button reads its data-plan-none, with several its data-plan-many ({n} = how many). All of it is also
+//   right without JS after a reload; this only saves one.
 // - A click on [data-close-details] (the step timer's "Set timer") closes its <details>. Opening one step's timer
 //   (details.rule-picker) closes any other that is open. Without JS the summary opens and closes it.
 // - A form marked data-keep-typing (the start sheet) re-renders whole on each change. If the focused field's value
@@ -119,13 +121,19 @@
     var input = event.target;
     if (!(input instanceof HTMLInputElement) || !input.form) return;
     var form = input.form;
-    if (input.name === 'pick' && input.checked) {
+    if (input.name === 'pick' && (input.checked || input.type === 'checkbox')) {
+      var ticked = form.querySelectorAll('input[name=pick]:checked');
+      var first = ticked.length > 0 ? ticked[0] : null;
       var button = form.querySelector('[data-plan-button]');
-      if (button && input.dataset.plan) button.textContent = input.dataset.plan;
+      if (button) {
+        if (ticked.length > 1 && button.dataset.planMany) button.textContent = button.dataset.planMany.replace('{n}', String(ticked.length));
+        else if (first && first.dataset.plan) button.textContent = first.dataset.plan;
+        else if (!first && button.dataset.planNone) button.textContent = button.dataset.planNone;
+      }
       var note = form.querySelector('#t-note');
-      if (note && input.hasAttribute('data-note')) note.value = input.dataset.note;
+      if (note && first && first.hasAttribute('data-note')) note.value = first.dataset.note;
       var servings = form.querySelector('input[name=servings]');
-      if (servings && input.dataset.servings) servings.placeholder = input.dataset.servings;
+      if (servings && first && first.dataset.servings) servings.placeholder = first.dataset.servings;
       leftoversAlert(form);
     } else if (input.name === 'servings') {
       leftoversAlert(form);

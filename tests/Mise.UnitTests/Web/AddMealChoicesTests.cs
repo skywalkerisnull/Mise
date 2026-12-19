@@ -115,4 +115,29 @@ public class AddMealChoicesTests
         Assert.Equal("4 months old", choices[0].Warn);
         Assert.Null(choices[1].Warn);
     }
+
+    [Fact]
+    public void Several_picks_make_one_entry_each_and_only_the_first_takes_the_form()
+    {
+        var template = new MealEntry
+        {
+            Date = "2026-12-25", Slot = MealSlot.Dinner, Status = MealEntryStatus.Planned, Servings = 3, ExtraToFreeze = 2, Note = "Kids",
+        };
+        template.EaterIds.Add("ella");
+        template.EaterIds.Add("sam");
+
+        var entries = AddMealChoices.Entries(["r:pasta", " ", "r:curry", "r:pasta", "f:korma", "x:nope"], template);
+
+        Assert.Equal([(MealKind.Recipe, "pasta", ""), (MealKind.Recipe, "curry", ""), (MealKind.Freezer, "", "korma")],
+            entries.Select(e => (e.Kind, e.RecipeId, e.FreezerBatchId)));
+        Assert.All(entries, e => Assert.Equal(("2026-12-25", MealSlot.Dinner, MealEntryStatus.Planned), (e.Date, e.Slot, e.Status)));
+        // The first carries who's eating, servings, extra to freeze and the note; the rest join the slot with nobody named,
+        // so the first of them with nobody named takes whoever's left (Eaters.Defaults).
+        Assert.Equal((3, 2, "Kids", "ella,sam"), (entries[0].Servings, entries[0].ExtraToFreeze, entries[0].Note, string.Join(',', entries[0].EaterIds)));
+        Assert.All(entries.Skip(1), e => Assert.Equal((0, 0, "", 0), (e.Servings, e.ExtraToFreeze, e.Note, e.EaterIds.Count)));
+        Assert.Empty(template.RecipeId); // the template is left alone
+
+        Assert.Empty(AddMealChoices.Entries([], template));
+        Assert.Empty(AddMealChoices.Entries([null, "r:"], template));
+    }
 }
