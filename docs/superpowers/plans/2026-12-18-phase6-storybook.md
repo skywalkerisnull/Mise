@@ -396,20 +396,55 @@ Mise.slnx (+ /ui/ folder), Directory.Packages.props, CLAUDE.md
 - Consumes: `StartCookingModel.Resolve(StartCookingQuery, Recipe, RoastProfile?, IReadOnlyList<Person>, DateTimeOffset, TimeZoneInfo)` and the `StartCookingModel` constructor, used as `CookingComponentTests.Model` uses them. `CookTimelineView` parameters `Recipe`, `Profile`, `Plan`, `BackHref`, `Now`, `Zone`. `CookSessionModel.Create(CookSession, IReadOnlyList<Person>, CookView, int?, DateTimeOffset, TimeZoneInfo)`. From `CookSamples`: `Bolognese()`, `RibEye()`, `RibEyeProfile()`, `RibEyePlan()`, `FlowSession()`, `AlarmSession()`, `AllDoneSession()`, `FlowPeople()`, `FlowNow`, `Zone`, `At(h, m)`.
 - Produces: `StorySamples.StartCooking(bool roast) : StartCookingModel` and `StorySamples.CookMode(CookSession session, CookView view, int? step = null) : CookSessionModel`.
 
-- [ ] **Step 1: Write the failing tests** in `ScreenStoriesTests`:
+- [x] **Step 1: Write the failing tests** in `ScreenStoriesTests`:
   - `Start_sheet_scales_the_bolognese`: in "Screens/StartCooking", story "Phone bolognese", each pane shows "Start cooking" and the scaled ingredients line from `m-start-cooking`.
   - `Roast_timeline_works_back_from_six_thirty`: in "Screens/RoastTimeline", story "Phone rib eye", each pane contains "3:53 pm", "4:53 pm", "6:10 pm" and "6:30 pm".
   - `Cook_step_matches_m_cook_step`: in "Screens/CookMode", story "Phone step", each pane shows "Step 4 of 9" and "Dad is on this".
   - `Timer_done_offers_stop_alarm`: in the story "Phone timer done", each pane has a "Stop alarm" button.
-- [ ] **Step 2: Run them and see them fail.**
-- [ ] **Step 3: Write the three files.**
+- [x] **Step 2: Run them and see them fail.**
+- [x] **Step 3: Write the three files.**
   - StartCooking (`TComponent="StartCookingPanel"`, `Open="true"`): "Phone bolognese", "Phone rib eye roast", "Desktop rib eye roast".
   - RoastTimeline (`TComponent="CookTimelineView"`, `BackHref="/recipes/r2/prep"`, `Now = CookSamples.At(14, 0)`): "Phone rib eye".
   - CookMode (`TComponent="CookLive"`): "Phone step" (FlowSession, Step, 4), "Phone all steps", "Phone ingredients", "Phone timer done" (AlarmSession), "Phone finished" (AllDoneSession, Finish), "Desktop cook mode".
   - Remove these three from `PendingScreens`.
-- [ ] **Step 4: Run the tests until they pass**, then run `dotnet build Mise.slnx`.
-- [ ] **Step 5: Run the tiers.** `scripts/test.sh unit` and `scripts/test.sh e2e`. Record the VERDICTs in "Notes (Task 6, as built)".
-- [ ] **Step 6: Commit.** Message: "Stories: start sheet, roast timeline and cook mode screens".
+- [x] **Step 4: Run the tests until they pass**, then run `dotnet build Mise.slnx`.
+- [x] **Step 5: Run the tiers.** `scripts/test.sh unit` and `scripts/test.sh e2e`. Record the VERDICTs in "Notes (Task 6, as built)".
+- [x] **Step 6: Commit.** Message: "Stories: start sheet, roast timeline and cook mode screens".
+
+**Notes (Task 6, as built)**
+
+- Commit `45a9d84` (code and tests). The plan ticks and these notes follow in a second commit.
+- Plan correction: `Start_sheet_scales_the_bolognese` checks the line the app renders, not the render's copy.
+  `m-start-cooking` reads "Sauce scaled ×2.25 (5 + 4 to freeze), spaghetti ×1.25", but the app scales the whole
+  recipe, and its preview reads "**Ingredients scaled ×2.25** (5 + 4 to freeze)" (as `CookingComponentTests` pins).
+  The test asserts that, plus "Start cooking" as the panel's heading. Splitting sauce from pasta is a product change,
+  not a catalogue one.
+- `StorySamples.StartCooking(roast)` signs Mum in (`IsMe`) on the household of four, at `CookSamples.At(14, 0)`. The
+  bolognese asks for `Servings = "5", Extra = "4"` and its plan is `BolognesePlan(5 + 4)`, as `DadModel` does. The roast
+  asks for `Kg = "2.6"` and its plan is `RibEyePlan(2600, MediumRare)`. Start stories sit in a `.story-stage`, as the
+  Day stories do.
+- `StorySamples.CookMode(session, view, step)` is `CookSessionModel.Create(session, FlowPeople(), view, step, FlowNow,
+  Zone) with { IsParent = true, Slot = MealSlot.Dinner }`, so Finish shows "Dinner's ready" and Mum's parent controls
+  (mark as cooked, freeze 4 portions). "Phone timer done" passes step 6 (Dad's step, whose simmer timer rang);
+  "Phone all steps" and "Phone ingredients" pass step 4.
+- RoastTimeline passes `BackLabel="Back to the recipe"` beside `BackHref="/recipes/r2/prep"`, since the default
+  "Back" says less. At 2 pm the next row is "Out of the fridge, in 1 h 53 min"; `m-roast-timeline` is drawn nearer
+  4:40 pm. The plan's `Now = At(14, 0)` was kept.
+- Side observation, not changed here: in "Phone finished" the `CookHeader` title wraps mid-word ("Spaghett / i /
+  bolognes / e") in a pane about 358 px wide, because the finished header has no step bar to give the title room
+  beside the Live chip and avatars. It is the app's CSS (a narrow phone would show it too), so it belongs with the
+  CSS gaps, not the catalogue.
+- TDD: `Key_screens_have_stories` failed first on the three missing files, and the four new screen tests timed out
+  with no story. A filtered `dotnet test` of all Stories e2e tests (146) then came back clean, after a visual check of
+  every new story in screenshots. That was for diagnosis, not a verdict.
+- `dotnet build Mise.slnx`: 0 warnings, 0 errors. No proto change, so `buf lint` was not affected.
+- Tiers (VERDICT blocks from Meridian):
+  - unit: launch `4342945452621720669`, execution `dd78d232-a5f8-4d3b-9550-4e04243b9081`,
+    `meridian.git.sut-sha: 45a9d84e961ea68162d903dd96f8e574195ffa46707b38556509c887683444c5`, declared 683
+    selected, results: none, **RESULT: NO VERDICT** (no `mise` Meridian project for this key).
+  - e2e: launch `3372606881244129854`, execution `ac12f144-e3e0-4e45-b2ee-f48e1433903d`,
+    `meridian.git.sut-sha: 45a9d84e961ea68162d903dd96f8e574195ffa46707b38556509c887683444c5`, declared 368
+    selected, results: none, **RESULT: NO VERDICT**.
 
 ### Task 7: List screens (shopping, pantry, freezer, people, method)
 
