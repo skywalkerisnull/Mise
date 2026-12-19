@@ -56,7 +56,7 @@
 ```
 ui/Mise.Stories/
   Mise.Stories.csproj            Web SDK; refs src/Mise.Server; BlazingStory; embedded mise.css + font; linked samples
-  Program.cs                     namespace Mise.Stories; public static class Program { Main => StoriesHost.Build(args).Run() }
+  Program.cs                     namespace Mise.Stories; public sealed class Program (private ctor) { static Main => StoriesHost.Build(args).Run() }
   StoriesHost.cs                 builds the WebApplication (services, FixedClock, config, MiseAssets, BlazingStory endpoints)
   MiseAssets.cs                  serves the two embedded files at /mise-assets/…
   FixedClock.cs                  TimeProvider at 2026-12-19T07:30:00Z
@@ -95,19 +95,19 @@ Mise.slnx (+ /ui/ folder), Directory.Packages.props, CLAUDE.md
 **Interfaces:**
 - Produces: `Mise.Stories.Program` (namespaced, so it does not clash with `Mise.Server`'s global `Program` in the e2e project). `Mise.Stories.StoriesHost.Build(string[] args) : WebApplication`. `Mise.Stories.FixedClock` (`public static readonly DateTimeOffset Now = 2026-12-19T07:30:00Z`). Layouts `ThemePair` and `ThemeStack`, each rendering `<div class="story-themes[ story-themes--stacked]"><div class="mise story-theme" data-theme="light">@Body</div><div class="mise story-theme" data-theme="dark">@Body</div></div>`. E2e: `StoriesFixture` (`[CollectionDefinition(StoriesCollection.Name)]`, `Name = "stories"`) with `BaseUrl`, `Browser`, and `Task<IFrame> OpenStoryAsync(string title, string story, bool phone = false)`. `OpenStoryAsync` opens `/?path=/story/{StoryCatalogue.Slug(title, story)}` in a fresh context (viewport 390×844 if `phone`, else 1440×900), waits for the preview iframe to hold two `.story-theme` panes with content, and returns that frame. `StoryCatalogue.Slug(title, name)` lower-cases, maps space, `/` and `_` to `-`, drops other punctuation, and returns `"{slug(title)}--{slug(name)}"`.
 
-- [ ] **Step 1: Write the failing unit guards** in `StoriesProjectTests` (file scans through `RepoPaths`):
+- [x] **Step 1: Write the failing unit guards** in `StoriesProjectTests` (file scans through `RepoPaths`):
   - `Stories_project_is_in_the_solution`: `Mise.slnx` contains `ui/Mise.Stories/Mise.Stories.csproj`.
   - `Stories_project_is_dev_only`: the `Dockerfile` has no `ui/` and no `Mise.Stories`. `src/Mise.AppHost` has no `Mise.Stories`. `Mise.Stories.csproj` contains `<IsPublishable>false</IsPublishable>`.
   - `The_app_never_references_blazingstory`: no file under `src/` mentions `BlazingStory`.
   - `The_app_never_renders_interactively`: no `.razor` or `.cs` under `src/` contains `@rendermode`, `AddInteractiveServer`, `AddInteractiveWebAssembly` or `InteractiveServer`.
   - `Story_files_never_set_a_render_mode_or_theme`: no `*.stories.razor` contains `@rendermode` or `data-theme`.
-- [ ] **Step 2: Write the failing e2e tests** in `StoriesHostTests` (`[Collection(StoriesCollection.Name)]`):
+- [x] **Step 2: Write the failing e2e tests** in `StoriesHostTests` (`[Collection(StoriesCollection.Name)]`):
   - `Mise_stylesheet_and_font_are_served`: `GET /mise-assets/css/mise.css` is 200 with content type `text/css`, and its body contains `.mise[data-theme="dark"]`. `GET /mise-assets/fonts/rubik-latin-wght-normal.woff2` is 200 with `font/woff2`. `GET /mise-assets/../appsettings.json` is not 200.
   - `Explorer_lists_the_button_stories`: on `/`, the sidebar has the text "Button", and after expanding it, "Primary".
   - `Button_story_renders_in_light_and_dark`: `OpenStoryAsync("Ui/Button", "Primary")`. The frame has exactly two `.story-theme` panes, with `data-theme` "light" then "dark". Each holds one `button.btn.btn--primary` with the text "Save". The panes' computed `background-color`s differ, and the pane font family contains "Rubik".
   - `A_click_or_submit_in_a_story_goes_nowhere`: `OpenStoryAsync("Ui/Button", "In a form")`. Clicking the light pane's submit button and then its link ("Recipe", `href="/recipes/r-bolognese"`) leaves `frame.Url` unchanged, and a console message starts "Story: would go to".
-- [ ] **Step 3: Run both and see them fail.** `dotnet test tests/Mise.UnitTests --filter FullyQualifiedName~StoriesProjectTests` fails on the missing project. The e2e filter `FullyQualifiedName~StoriesHostTests` fails to build until the project exists.
-- [ ] **Step 4: Build the host.** Follow Meridian's `Program.cs`/`App.razor`/`IndexPage`/`IFramePage`, without Mud or the theme sync:
+- [x] **Step 3: Run both and see them fail.** `dotnet test tests/Mise.UnitTests --filter FullyQualifiedName~StoriesProjectTests` fails on the missing project. The e2e filter `FullyQualifiedName~StoriesHostTests` fails to build until the project exists.
+- [x] **Step 4: Build the host.** Follow Meridian's `Program.cs`/`App.razor`/`IndexPage`/`IFramePage`, without Mud or the theme sync:
   - `StoriesHost.Build`: `AddRazorComponents().AddInteractiveServerComponents()`, `AddSingleton<TimeProvider, FixedClock>()`, and in-memory config `Mise:TimeZone=Australia/Brisbane`. Then `UseAntiforgery`, `MapStaticAssets`, `MiseAssets.Map(app)`, and `MapRazorComponents<BlazingStoryServerComponent<IndexPage, IFramePage>>().AddInteractiveServerRenderMode()`.
   - `MiseAssets.Map` maps exactly two `GET` routes from the embedded resources `mise.css` and `rubik-latin-wght-normal.woff2`. Nothing else is served from them.
   - `IFramePage`: `<html lang="en-AU">`, links `mise-assets/css/mise.css` then `css/stories.css`, and loads `js/stories.js` before `_framework/blazor.web.js`. `IndexPage` keeps BlazingStory's defaults and the title "Mise components".
@@ -115,10 +115,39 @@ Mise.slnx (+ /ui/ folder), Directory.Packages.props, CLAUDE.md
   - `stories.js`: `document.addEventListener('submit', e => { e.preventDefault(); console.info('Story: would go to ' + (e.target.action || '')); }, true)`, plus the same for `click` on `a[href]` inside `.story-theme`.
   - `Button.stories.razor`: `<Stories TComponent="Button">` with these stories: "Primary" (child "Save"), "Secondary", "Ghost", "Danger", "Danger secondary", "Accent", "Small", "Large", "Block", "With icon" (`Icon="IconName.Plus"`, "Add a meal"), "As a link" (`Href="/recipes"`, "Recipes"), and "In a form" (`<form method="post" action="/plan/2026-12-19/entries">` holding a Primary "Save" and `<a href="/recipes/r-bolognese">Recipe</a>`).
   - If any of these BlazingStory details differ from the precedent, use what works and record it in the notes: the slug form, `DefaultLayout` taking a `LayoutComponentBase`, or the `/?path=/story/` route.
-- [ ] **Step 5: Write ADR-0005.** Follow ADR-0004's layout: Status Accepted, Date 2026-12-19, **Amends:** ADR-0002 (scope only). Context: spec goal 7 asks for a BlazingStory catalogue, ADR-0002 D1 bans interactive rendering, and BlazingStory has no static-SSR host. Decision: D1, the interactive server host is allowed only in `ui/Mise.Stories`. D2, the catalogue is dev-only and never in the image, Aspire or production. D3, the stories render the same static components with no event handlers added. Consequences: the gap list from Call 1, and the guards (`StoriesProjectTests`). Revisit when: BlazingStory offers static SSR, a Ui component needs interactivity, or the catalogue is wanted on the server.
-- [ ] **Step 6: Run the tests until they pass**, then run `dotnet build Mise.slnx` (0 warnings, 0 errors).
-- [ ] **Step 7: Run the tiers.** `scripts/test.sh unit` and `scripts/test.sh e2e`. Record each VERDICT block (or "no verdict") in "Notes (Task 1, as built)".
-- [ ] **Step 8: Commit.** Message: "Stories: BlazingStory catalogue host with light and dark panes; ADR-0005".
+- [x] **Step 5: Write ADR-0005.** Follow ADR-0004's layout: Status Accepted, Date 2026-12-19, **Amends:** ADR-0002 (scope only). Context: spec goal 7 asks for a BlazingStory catalogue, ADR-0002 D1 bans interactive rendering, and BlazingStory has no static-SSR host. Decision: D1, the interactive server host is allowed only in `ui/Mise.Stories`. D2, the catalogue is dev-only and never in the image, Aspire or production. D3, the stories render the same static components with no event handlers added. Consequences: the gap list from Call 1, and the guards (`StoriesProjectTests`). Revisit when: BlazingStory offers static SSR, a Ui component needs interactivity, or the catalogue is wanted on the server.
+- [x] **Step 6: Run the tests until they pass**, then run `dotnet build Mise.slnx` (0 warnings, 0 errors).
+- [x] **Step 7: Run the tiers.** `scripts/test.sh unit` and `scripts/test.sh e2e`. Record each VERDICT block (or "no verdict") in "Notes (Task 1, as built)".
+- [x] **Step 8: Commit.** Message: "Stories: BlazingStory catalogue host with light and dark panes; ADR-0005".
+
+**Notes (Task 1, as built)**
+
+- Commit `d10bf5a` (code, tests, ADR-0005); the plan ticks and these notes follow in a second commit.
+- `Mise.Stories.Program` is `public sealed class` with a private constructor, not `static`: C# refuses a static
+  class as the type argument of `WebApplicationFactory<Program>` (CS0718). The file tree above is corrected.
+- `App` is ambiguous in `.razor` (both `Mise.Stories.Components.App` and `Mise.Server.Web.Components.App`), so the
+  host pages name `<Mise.Stories.Components.App @rendermode="InteractiveServer" />` in full, as Meridian does.
+- The traversal check could not be "not 200": BlazingStory's catch-all answers every unknown path with the
+  explorer's HTML (200 `text/html`), and `..` is normalised away before routing. `Mise_stylesheet_and_font_are_served`
+  requests `/mise-assets/%2e%2e/appsettings.json` and asserts the response is not 200 or is that `text/html`
+  page, never the file.
+- The slug form, `DefaultLayout="typeof(ThemePair)"` (a `LayoutComponentBase`) and `/?path=/story/<slug>` all work
+  as in the precedent. Button stories pass `@attributes="context.Args"` so the args panel drives them.
+- IFramePage and IndexPage also link `Mise.Stories.styles.css` (the scoped-CSS bundle that carries BlazingStory's
+  own styles). No `NoWarn` was needed: the solution builds at 0 warnings, 0 errors. `buf lint` clean (no proto change).
+- TDD: the unit guards failed first (3 of 5 red on the missing project). The e2e tests were written against the
+  project as it took shape, so their "red" was the build; to check the click guard has teeth, emptying
+  `stories.js` makes `A_click_or_submit_in_a_story_goes_nowhere` fail (the iframe navigates away).
+- Side observation: `Mise.Server`'s wwwroot reaches the catalogue as static web assets (`/js/htmx.min.js` answers
+  200), but the IFramePage does not load any of it. `/css/mise.css` answers the explorer HTML, as Meridian noted.
+- Tiers (VERDICT blocks from Meridian):
+  - unit: launch `1570415118723577820`, execution `afaa4d30-3856-49ce-b713-18efcbad5e03`,
+    `meridian.git.sut-sha: d10bf5a1c38559e833b8f4d87674feed1f9d2311e951dc46ddf89468c9713d2a`, results: none,
+    **RESULT: NO VERDICT** (no `mise` Meridian project for this key). An earlier unit run on the same commit ended
+    without a VERDICT block at all (unverified) and was re-run.
+  - e2e: launch `2965777388412710699`, execution `6af4ff69-fef7-4c10-bfae-3f64b5d29490`,
+    `meridian.git.sut-sha: db915e15e64c67f8cb9cf13aca3d74ec334354a2376ca50db30399d637263039` (the tree carried this
+    plan's uncommitted edit), declared 113 selected, results: none, **RESULT: NO VERDICT**.
 
 ### Task 2: Catalogue guard, all-stories sweep, and the display components
 
