@@ -1,0 +1,12 @@
+@* One kitchen timer action: a plain form post with the token and the address to come back to. htmx sends it instead and
+   swaps the answer into #cook-live (cook mode) or #kitchen-timers (the Cook tab), whichever the screen has
+   (ADR-0002: every action works without JavaScript). *@
+<form method="post" action="@Action" hx-post="@Action" hx-target="@Model.Target" hx-swap="outerHTML" class="@Css.Join(Block ? "cook-form" : "inline-form", Class)"><AntiforgeryToken /><input type="hidden" name="back" value="@Model.Back" />@ChildContent</form>
+
+@code {
+    [Parameter, EditorRequired] public KitchenTimersModel Model { get; set; } = null!;
+    [Parameter, EditorRequired] public string Action { get; set; } = "";
+    [Parameter] public bool Block { get; set; }
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

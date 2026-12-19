@@ -34,6 +34,10 @@ public sealed record CookSessionModel(CookSession Session, IReadOnlyList<Person>
 
     public RoastProfile? Profile { get; init; }
 
+    /// <summary>The household's kitchen timers this screen shows (this session's and the standalone ones), with the current
+    /// step offered on "Add a timer". Null once finished.</summary>
+    public KitchenTimersModel? Kitchen { get; init; }
+
     public string MeId => Me?.Id ?? "";
 
     /// <summary>A roast: the timeline view has something to show.</summary>
@@ -163,6 +167,18 @@ public sealed record CookSessionModel(CookSession Session, IReadOnlyList<Person>
             var recipe = await api.GetRecipeAsync(session.RecipeId, ct);
             var profile = recipe is { RoastProfileId.Length: > 0 } ? await api.GetRoastProfileAsync(recipe.RoastProfileId, ct) : null;
             model = model with { Recipe = recipe, Profile = profile };
+        }
+
+        if (!model.Finished)
+        {
+            var timers = await api.ListKitchenTimersAsync(ct);
+            model = model with
+            {
+                Kitchen = KitchenTimersModel.From(timers, now, zone, session.Id) with
+                {
+                    People = people, MeId = model.MeId, Back = model.BackUrl, Suggestion = KitchenTimersModel.Suggest(model.Current),
+                },
+            };
         }
 
         return model;

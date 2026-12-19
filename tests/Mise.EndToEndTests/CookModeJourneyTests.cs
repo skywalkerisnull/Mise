@@ -192,6 +192,10 @@ public class CookModeJourneyTests(E2eFixture fixture)
         await Expect(timer.Locator(".timer__time")).ToHaveTextAsync(new Regex("^(12:00|11:5\\d)$"));
         await timer.GetByRole(AriaRole.Button, new() { Name = "Pause Garlic bread" }).ClickAsync();
         await Expect(aside.Locator(".timer.timer--paused", new() { HasTextString = "Garlic bread" })).ToHaveCountAsync(1);
+
+        // It is a kitchen timer, so the household sees it on the Cook tab too until it is dismissed.
+        await aside.GetByRole(AriaRole.Button, new() { Name = "Dismiss Garlic bread" }).ClickAsync();
+        await Expect(aside.Locator(".timer", new() { HasTextString = "Garlic bread" })).ToHaveCountAsync(0);
     }
 
     [Theory]

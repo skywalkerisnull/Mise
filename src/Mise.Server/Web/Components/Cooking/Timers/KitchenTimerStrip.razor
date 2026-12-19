@@ -1,0 +1,25 @@
+@* Cook mode's kitchen timers (m-cook-step's mini timers, m-cook-timer-done): any that have run out as alarms, the ones
+   counting as a compact strip, soonest first, then "Add a timer". It sits in #cook-live, so every change swaps it.
+   data-kt-now is the server's clock, which kitchen-timers.js counts against. *@
+<section class="@Css.Join("kt-strip", Class)" aria-label="Kitchen timers" data-kt-now="@Model.NowAttribute" data-kt-stamp="@Model.Stamp">
+    @foreach (var alarm in Model.Alarms)
+    {
+        <KitchenTimerAlarm Model="Model" Timer="alarm" Prefix="@Prefix" />
+    }
+    @if (Model.Counting.Count > 0)
+    {
+        <div class="cook-minis kt-minis">
+            @foreach (var timer in Model.Counting)
+            {
+                <KitchenTimerChip Model="Model" Timer="timer" Prefix="@Prefix" />
+            }
+        </div>
+    }
+    <KitchenTimerAdd Model="Model" Prefix="@Prefix" />
+</section>
+
+@code {
+    [Parameter, EditorRequired] public KitchenTimersModel Model { get; set; } = null!;
+    [Parameter] public string Prefix { get; set; } = "";
+    [Parameter] public string? Class { get; set; }
+}

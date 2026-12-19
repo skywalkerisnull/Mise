@@ -6,7 +6,7 @@ namespace Mise.EndToEndTests;
 
 /// <summary>Live cook mode (ADR-0004, flow-cook-together): two signed-in screens on one session. A change on one reaches
 /// the other through the hub and an htmx re-fetch of #cook-live, without a reload; timers count down from the server's end
-/// times on both; Stop alarm silences every screen; a phone that was offline catches up; the screen is kept awake.</summary>
+/// times on both; dismissing an alarm silences every screen; a phone that was offline catches up; the screen is kept awake.</summary>
 [Collection(E2eCollection.Name)]
 public class CookLiveJourneyTests(E2eFixture fixture)
 {
@@ -148,7 +148,8 @@ public class CookLiveJourneyTests(E2eFixture fixture)
         await Expect(b.Locator(".cook-board__aside .timer--done", new() { HasTextString = "Garlic bread" })).ToHaveCountAsync(1, long_);
         await HtmxIdleAsync(a);
 
-        await aside.GetByRole(AriaRole.Button, new() { Name = "Stop alarm" }).ClickAsync();
+        // "Add a timer" makes a kitchen timer: its alarm is dismissed.
+        await aside.GetByRole(AriaRole.Button, new() { Name = "Dismiss Garlic bread" }).ClickAsync();
         await Expect(a.Locator(".timer--done")).ToHaveCountAsync(0);
         await Expect(b.Locator(".timer--done")).ToHaveCountAsync(0, new() { Timeout = Live });
     }

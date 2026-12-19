@@ -142,8 +142,8 @@ public class CookSessionComponentTests
         var aside = board.Children[2];
         Assert.Equal(["Timers", "Cooks"], aside.QuerySelectorAll("h2").Select(h => h.TextContent));
         Assert.Contains("Step 3 · Heat the oil", Text(aside.QuerySelector(".timer--running")!));
-        Assert.NotNull(aside.QuerySelector("details form[action='/cook/sessions/s1/timers/start'] input[name=label]"));
-        Assert.Contains("Add a timer", aside.QuerySelector("details > summary")!.TextContent);
+        // "Add a timer" makes a kitchen timer now (KitchenTimerComponentTests), not a session's free timer.
+        Assert.Null(aside.QuerySelector("form[action='/cook/sessions/s1/timers/start'] input[name=label]"));
         var cooks = aside.QuerySelectorAll(".row").Select(r => $"{r.QuerySelector(".row__title")!.TextContent}: {r.QuerySelector(".row__sub")!.TextContent}").ToList();
         Assert.Equal(["Mum: Free · claim a step", "Dad: Step 4 · add the mince", "Ella: Step 8 · grate the parmesan"], cooks);
         Assert.Contains("Ticks and claims show up on every screen within a second.", aside.TextContent);

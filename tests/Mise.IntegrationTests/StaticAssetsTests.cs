@@ -39,6 +39,7 @@ public class StaticAssetsTests(MiseFixture fixture)
     [InlineData("/js/signalr.min.js")]
     [InlineData("/js/cook-sound.js")]
     [InlineData("/js/cook-live.js")]
+    [InlineData("/js/kitchen-timers.js")]
     public async Task Cook_mode_scripts_are_served_from_our_own_origin(string path)
     {
         var client = await fixture.ApiClientAsync(null);

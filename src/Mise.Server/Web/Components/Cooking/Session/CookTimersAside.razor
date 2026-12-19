@@ -1,10 +1,10 @@
-@* d-cook's right column: the session's timers (running, paused, done) with their controls, "Add a timer" (a details
-   holding a plain form), a roast's timeline, the cooks and what each is on, and the live note. *@
+@* d-cook's right column: the session's step timers (running, paused, done) with their controls, then the kitchen timers
+   and "Add a timer" (KitchenTimersPanel), a roast's timeline, the cooks and what each is on, and the live note. *@
 @{
     var timers = Model.Session.Timers.Where(t => Model.StateOf(t) is CookTimerState.Running or CookTimerState.Paused or CookTimerState.Done).ToList();
 }
 <h2 class="t-h2">Timers</h2>
-@if (timers.Count == 0)
+@if (timers.Count == 0 && Model.Kitchen is not { Any: true })
 {
     <p class="t-small muted">No timers running.</p>
 }
@@ -35,14 +35,11 @@
         </span>
     </div>
 }
-<details class="cook-add-timer">
-    <summary class="btn btn--ghost" id="d-add-timer"><Icon Name="IconName.Plus" Size="18" />Add a timer</summary>
-    <CookForm Action="@($"{Model.Base}/timers/start")" Back="@Model.BackUrl" Block="true" Class="cook-add-timer__form">
-        <TextField Id="d-timer-label" Label="Name" Name="label" maxlength="40" required="required" autocomplete="off" />
-        <TextField Id="d-timer-minutes" Label="Minutes" Name="minutes" Type="number" min="1" max="1440" inputmode="numeric" required="required" />
-        <Button id="d-timer-add">Start timer</Button>
-    </CookForm>
-</details>
+@if (Model.Kitchen is { } kitchen)
+{
+    @* Kitchen timers (KitchenTimerService): this session's and the household's, then "Add a timer", which makes one. *@
+    <KitchenTimersPanel Model="kitchen" Prefix="d-" ShowEmpty="false" Class="kt-panel--aside" />
+}
 @if (Model.HasRoast)
 {
     <a href="@Model.TimelineUrl" class="row" id="d-roast-timeline">

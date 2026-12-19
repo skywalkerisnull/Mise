@@ -15,6 +15,9 @@
 //   aria-label (data-timer-aria with "{left}" read out) from the server's end time, so every screen agrees. At zero it
 //   turns timer--done, chimes and re-fetches, so the server renders "Stop alarm". A done timer chimes again every 10
 //   seconds while the page is visible, for up to 2 minutes after it ended.
+// - Kitchen timers (ADR-0004 D6): #cook-live holds them too, so it also calls WatchKitchen, and a timersChanged stamp newer
+//   than the region's data-kt-stamp re-fetches it. kitchen-timers.js counts them down and rings, and asks for a
+//   re-fetch (window.miseCookLive.refresh) when one runs out.
 // - Stay awake: a screen wake lock while the session is active, asked for again when the page is visible again.
 // - Finished: once #cook-live says data-state=finished, it stops watching.
 // - Fail quietly: with no htmx nothing happens; with no signalR there are countdowns and chimes but no live updates.
@@ -188,13 +191,18 @@
     }
   }
 
+  window.miseCookLive = { refresh: function () { if (!stopped) refresh(); } };
+
   // ---- Connect --------------------------------------------------------------------------------------------------
 
   var connection = null, stopped = false;
 
   function watching(on) {
     if (on) document.documentElement.setAttribute("data-cook-watching", "true");
-    else document.documentElement.removeAttribute("data-cook-watching");
+    else {
+      document.documentElement.removeAttribute("data-cook-watching");
+      document.documentElement.removeAttribute("data-kitchen-watching");
+    }
   }
 
   function stopWatching() {
@@ -209,6 +217,18 @@
       .withUrl("/hubs/cook")
       .withAutomaticReconnect([0, 2000, 5000, 10000, 30000])
       .build();
+    var timersHeard = 0;
+    function timersShown() {
+      var region = root() && root().querySelector("[data-kt-stamp]");
+      return region ? Number(region.getAttribute("data-kt-stamp")) || 0 : 0;
+    }
+    // A session's timer is announced to the session and to the kitchen, and this page is in both: re-fetch once.
+    connection.on("timersChanged", function (stamp) {
+      stamp = Number(stamp) || 0;
+      if (stamp <= timersHeard) return;
+      timersHeard = stamp;
+      if (stamp > timersShown()) refresh();
+    });
     connection.on("changed", function (id, version) {
       if (id !== sessionId) return;
       version = Number(version) || 0;
@@ -224,7 +244,13 @@
         version = Number(version) || 0;
         if (version > latest) latest = version;
         if (version > versionOf(root())) refresh();
-      }, function () {});
+        return connection.invoke("WatchKitchen").then(function (stamp) {
+          document.documentElement.setAttribute("data-kitchen-watching", "true");
+          stamp = Number(stamp) || 0;
+          if (stamp > timersHeard) timersHeard = stamp;
+          if (stamp > timersShown()) refresh();
+        });
+      }).catch(function () {});
     }
     function start() {
       if (stopped || !connection) return;

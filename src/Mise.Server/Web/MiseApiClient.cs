@@ -312,6 +312,28 @@ public sealed class MiseApiClient(HttpClient http)
 
     private static string Session(string id) => $"v1/cook-sessions/{Uri.EscapeDataString(id)}";
 
+    // Kitchen timers (KitchenTimerService): the household's free-form countdowns.
+    public Task<ListKitchenTimersResponse> ListKitchenTimersAsync(CancellationToken ct = default) =>
+        SendAsync<ListKitchenTimersResponse>(HttpMethod.Get, "v1/kitchen-timers", null, ct);
+
+    public Task<KitchenTimer> CreateKitchenTimerAsync(string label, int seconds, string? cookSessionId, CancellationToken ct = default) =>
+        SendAsync<KitchenTimer>(HttpMethod.Post, "v1/kitchen-timers",
+            new CreateKitchenTimerRequest { Label = label, DurationSeconds = seconds, CookSessionId = cookSessionId ?? "" }, ct);
+
+    public Task<KitchenTimer> PauseKitchenTimerAsync(string id, CancellationToken ct = default) =>
+        SendAsync<KitchenTimer>(HttpMethod.Post, $"{TimerPath(id)}:pause", new PauseKitchenTimerRequest { Id = id }, ct);
+
+    public Task<KitchenTimer> ResumeKitchenTimerAsync(string id, CancellationToken ct = default) =>
+        SendAsync<KitchenTimer>(HttpMethod.Post, $"{TimerPath(id)}:resume", new ResumeKitchenTimerRequest { Id = id }, ct);
+
+    public Task<KitchenTimer> AddKitchenTimerTimeAsync(string id, int seconds, CancellationToken ct = default) =>
+        SendAsync<KitchenTimer>(HttpMethod.Post, $"{TimerPath(id)}:addTime", new AddKitchenTimerTimeRequest { Id = id, Seconds = seconds }, ct);
+
+    public Task<KitchenTimer> DismissKitchenTimerAsync(string id, CancellationToken ct = default) =>
+        SendAsync<KitchenTimer>(HttpMethod.Post, $"{TimerPath(id)}:dismiss", new DismissKitchenTimerRequest { Id = id }, ct);
+
+    private static string TimerPath(string id) => $"v1/kitchen-timers/{Uri.EscapeDataString(id)}";
+
     public Task<ShoppingList> GetShoppingListAsync(string weekStart, CancellationToken ct = default) =>
         SendAsync<ShoppingList>(HttpMethod.Get, $"v1/weeks/{Uri.EscapeDataString(weekStart)}/shopping-list", null, ct);
 

@@ -1,0 +1,40 @@
+@* The household's kitchen timers as a list: on the Cook tab (#kitchen-timers, which kitchen-timers.js re-fetches from
+   data-live-url when the hub says the timers changed) and in d-cook's timers column. Alarms first, then the timers
+   counting, soonest first, then "Add a timer". *@
+<section id="@Id" class="@Css.Join("kt-panel", Class)" aria-labelledby="@(Heading ? $"{Prefix}kt-h" : null)" aria-label="@(Heading ? null : "Kitchen timers")"
+         data-kt-now="@Model.NowAttribute" data-kt-stamp="@Model.Stamp" data-live-url="@(Live ? KitchenTimersModel.LiveUrl : null)">
+    @if (Heading)
+    {
+        <h2 class="t-h2" id="@($"{Prefix}kt-h")">Kitchen timers</h2>
+    }
+    @if (Model.Error is { Length: > 0 } error)
+    {
+        <Alert Tone="AlertTone.Error">@error</Alert>
+    }
+    @foreach (var alarm in Model.Alarms)
+    {
+        <KitchenTimerAlarm Model="Model" Timer="alarm" Prefix="@Prefix" />
+    }
+    @foreach (var timer in Model.Counting)
+    {
+        <KitchenTimerRow Model="Model" Timer="timer" Prefix="@Prefix" />
+    }
+    @if (!Model.Any && ShowEmpty)
+    {
+        <p class="t-small muted">No timers running.</p>
+    }
+    <KitchenTimerAdd Model="Model" Prefix="@Prefix" Open="@OpenAdd" />
+</section>
+
+@code {
+    [Parameter, EditorRequired] public KitchenTimersModel Model { get; set; } = null!;
+    [Parameter] public string? Id { get; set; }
+    [Parameter] public string Prefix { get; set; } = "";
+    [Parameter] public string? Class { get; set; }
+    /// <summary>Shows the "Kitchen timers" heading (the Cook tab); d-cook's column has its own "Timers".</summary>
+    [Parameter] public bool Heading { get; set; }
+    /// <summary>The Cook tab: kitchen-timers.js watches the hub and re-fetches this from its data-live-url.</summary>
+    [Parameter] public bool Live { get; set; }
+    [Parameter] public bool ShowEmpty { get; set; } = true;
+    [Parameter] public bool OpenAdd { get; set; }
+}

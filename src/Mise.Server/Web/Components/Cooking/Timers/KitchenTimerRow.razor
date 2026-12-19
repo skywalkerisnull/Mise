@@ -1,0 +1,38 @@
+@* A kitchen timer in a list (d-cook's timers column, the Cook tab): its name, time left and when it ends, with Pause or
+   Resume, +1 min and Dismiss. Without JavaScript the time is what was left when the page rendered and "Ends 6:42 pm"
+   says when it runs out; kitchen-timers.js counts it down from the server's end time. *@
+@{
+    var state = Model.StateOf(Timer);
+    var seconds = Model.SecondsLeft(Timer);
+    var name = Timer.Label;
+    var live = KitchenTimerLive.Attributes(Model, Timer, name + ", {left} left");
+    var id = $"{Prefix}kt-{Timer.Id}";
+}
+<div class="@Css.Join("timer", "kt-timer", Model.StateClass(Timer))" role="timer" aria-label="@Aria(state, seconds)" @attributes="live">
+    <span class="timer__body">
+        <span class="timer__label">@name@(Model.SetterName(Timer) is { } by ? $" · {by}" : "")</span>
+        <span class="timer__time">@CookText.Countdown(seconds)</span>
+        <span class="t-small muted kt-when">@Model.When(Timer)</span>
+    </span>
+    <span class="timer__actions">
+        @if (state == KitchenTimerState.Running)
+        {
+            <KitchenTimerPost Model="Model" Action="@KitchenTimersModel.ActionUrl(Timer, "pause")"><IconButton Icon="IconName.Pause" Primary="true" Label="@($"Pause {name}")" id="@id" /></KitchenTimerPost>
+        }
+        else
+        {
+            <KitchenTimerPost Model="Model" Action="@KitchenTimersModel.ActionUrl(Timer, "resume")"><IconButton Icon="IconName.Play" Primary="true" Label="@($"Resume {name}")" id="@id" /></KitchenTimerPost>
+        }
+        <KitchenTimerPost Model="Model" Action="@KitchenTimersModel.ActionUrl(Timer, "add")"><IconButton Icon="IconName.Plus" Label="@($"Add a minute to {name}")" id="@($"{id}-more")" /></KitchenTimerPost>
+        <KitchenTimerPost Model="Model" Action="@KitchenTimersModel.ActionUrl(Timer, "dismiss")"><IconButton Icon="IconName.Close" Label="@($"Dismiss {name}")" id="@($"{id}-dismiss")" /></KitchenTimerPost>
+    </span>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public KitchenTimersModel Model { get; set; } = null!;
+    [Parameter, EditorRequired] public KitchenTimer Timer { get; set; } = null!;
+    [Parameter] public string Prefix { get; set; } = "";
+
+    private string Aria(KitchenTimerState state, int seconds) =>
+        $"{Timer.Label}, {CookText.Spoken(seconds)} left{(state == KitchenTimerState.Paused ? ", paused" : "")}";
+}

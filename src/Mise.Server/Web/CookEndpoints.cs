@@ -165,14 +165,27 @@ internal static class CookEndpoints
             error = "That isn't there any more: someone may have reset it. Have another look.";
         }
 
+        return await AnswerAsync(http, id, back, target, error);
+    }
+
+    /// <summary>
+    /// Answers a cook mode action that has been made (or refused with <paramref name="error"/>): without htmx, 303 to
+    /// <paramref name="target"/>; with htmx, <see cref="CookLive"/> for it. Kitchen timer actions in cook mode answer
+    /// the same way.
+    /// </summary>
+    internal static async Task<IResult> AnswerAsync(HttpContext http, string id, (string Url, CookView View, int? Step) back,
+        (string Url, CookView View, int? Step) target, string? error)
+    {
         if (error is not null && error.Length > 300) error = error[..300];
         if (!IsHtmx(http))
         {
             return SeeOther(http, error is null ? target.Url : $"{target.Url}{(target.Url.Contains('?') ? '&' : '?')}error={Uri.EscapeDataString(error)}");
         }
 
-        var model = await CookSessionModel.LoadAsync(api, id, target.View, target.Step, services.GetRequiredService<TimeProvider>().GetUtcNow(),
-            Weeks.Zone(services.GetRequiredService<IConfiguration>()), PlanView.IsParent(http.User), ct);
+        var services = http.RequestServices;
+        var model = await CookSessionModel.LoadAsync(services.GetRequiredService<MiseApiClient>(), id, target.View, target.Step,
+            services.GetRequiredService<TimeProvider>().GetUtcNow(), Weeks.Zone(services.GetRequiredService<IConfiguration>()),
+            PlanView.IsParent(http.User), http.RequestAborted);
         if (model is null) return Results.NotFound();
         if (target.Url != back.Url) http.Response.Headers["HX-Replace-Url"] = target.Url;
         return new RazorComponentResult<CookLive>(new { Model = model with { Error = error } });
@@ -185,11 +198,11 @@ internal static class CookEndpoints
         return Results.NoContent();
     }
 
-    private static IResult SeeOther(HttpContext http, string url)
+    internal static IResult SeeOther(HttpContext http, string url)
     {
         http.Response.Headers.Location = url;
         return Results.StatusCode(StatusCodes.Status303SeeOther);
     }
 
-    private static bool IsHtmx(HttpContext http) => http.Request.Headers.ContainsKey("HX-Request");
+    internal static bool IsHtmx(HttpContext http) => http.Request.Headers.ContainsKey("HX-Request");
 }

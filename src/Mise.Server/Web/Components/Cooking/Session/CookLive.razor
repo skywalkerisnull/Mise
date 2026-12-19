@@ -1,7 +1,7 @@
 @* The single swap target of cook mode: the page renders it, every action's htmx answer replaces it, and cook-live.js
    (Task 8) re-fetches it from data-live-url when the hub says the session changed. It carries the header and the
    view's body. A finished session shows its read-only summary whichever view asked (data-state=finished stops
-   cook-live.js watching). *@
+   cook-live.js watching). Kitchen timers sit in it too, so a timer change (timersChanged on the hub) re-fetches it. *@
 <div id="cook-live" class="cook-live" data-session="@Model.Session.Id" data-version="@Model.Session.Version" data-live-url="@Model.LiveUrl" data-state="@(Model.Finished ? "finished" : "active")">
     @if (Model.Finished)
     {
@@ -15,6 +15,11 @@
             <Alert Tone="AlertTone.Error" class="cook-error">@error</Alert>
         }
         <CookHeader Model="Model" />
+        @if (Model.Kitchen is { } kitchen && Model.View != CookView.Finish)
+        {
+            @* The desktop step view keeps its timers in the right-hand column (CookTimersAside). *@
+            <KitchenTimerStrip Model="kitchen" Class="@(Model.View == CookView.Step ? "only-phone" : null)" />
+        }
         @switch (Model.View)
         {
             case CookView.Steps:

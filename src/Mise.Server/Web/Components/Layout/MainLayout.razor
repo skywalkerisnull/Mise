@@ -14,7 +14,7 @@
                 @foreach (var item in AppNav.Sidebar(parent))
                 {
                     var active = AppNav.IsActive(item, path);
-                    <a class="@(active ? "nav-item nav-item--active" : "nav-item")" href="@item.Href" aria-current="@(active ? "page" : null)"><Icon Name="item.Icon" />@item.Text@if (item.Href == "/shopping"){@ToBuyCount}</a>
+                    <a class="@(active ? "nav-item nav-item--active" : "nav-item")" href="@item.Href" aria-current="@(active ? "page" : null)"><Icon Name="item.Icon" />@item.Text@if (item.Href == "/shopping"){@ToBuyCount}@if (item.Href == "/cook"){@TimerCount}</a>
                 }
             </nav>
             <div class="sidebar__foot">
@@ -37,7 +37,7 @@
         <nav class="tabbar only-phone" aria-label="Main">
             @foreach (var item in AppNav.Tabs)
             {
-                <a href="@item.Href" aria-current="@(AppNav.IsActive(item, path) ? "page" : null)"><Icon Name="item.Icon" Size="22" />@item.Text@if (item.Href == "/shopping"){@ToBuyCount}</a>
+                <a href="@item.Href" aria-current="@(AppNav.IsActive(item, path) ? "page" : null)"><Icon Name="item.Icon" Size="22" />@item.Text@if (item.Href == "/shopping"){@ToBuyCount}@if (item.Href == "/cook"){@TimerCount}</a>
             }
         </nav>
     }
@@ -58,6 +58,8 @@
     private string returnUrl = "/plan";
     private ThemeChoice theme;
     private int? toBuy;
+    private int timersRunning;
+    private int timersDone;
 
     protected override async Task OnInitializedAsync()
     {
@@ -90,8 +92,27 @@
             {
                 toBuy = null;
             }
+
+            // So is the Cook tab's timer indicator.
+            try
+            {
+                var list = await Api.ListKitchenTimersAsync(HttpContext.RequestAborted);
+                var now = list.Now?.ToDateTimeOffset() ?? Clock.GetUtcNow();
+                var timers = new KitchenTimersModel(list.Timers, now, Weeks.Zone(Configuration), list.Stamp);
+                timersDone = timers.Alarms.Count;
+                timersRunning = timers.Counting.Count(t => timers.StateOf(t) == Mise.Contracts.Cooking.V1.KitchenTimerState.Running);
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                timersRunning = timersDone = 0;
+            }
         }
     }
+
+    // The Cook tab's kitchen timer indicator: how many are counting, or that one has run out.
+    private RenderFragment TimerCount => @<text>@if (timersDone > 0){<span class="count count--alarm" title="@TimerTitle"><span class="sr-only">, </span>@timersDone<span class="sr-only"> @(timersDone == 1 ? "timer" : "timers") done</span></span>}else if (timersRunning > 0){<span class="count count--timer" title="@TimerTitle"><span class="sr-only">, </span>@timersRunning<span class="sr-only"> @(timersRunning == 1 ? "timer" : "timers") running</span></span>}</text>;
+
+    private string TimerTitle => timersDone > 0 ? $"{timersDone} kitchen {(timersDone == 1 ? "timer" : "timers")} done" : $"{timersRunning} kitchen {(timersRunning == 1 ? "timer" : "timers")} running";
 
     private RenderFragment ToBuyCount => @<text>@if (toBuy is > 0){<span class="count"><span class="sr-only">, </span>@toBuy<span class="sr-only"> to buy</span></span>}</text>;
 }

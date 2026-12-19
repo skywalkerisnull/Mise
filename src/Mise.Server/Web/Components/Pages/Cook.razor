@@ -5,10 +5,13 @@
 @inject NavigationManager Nav
 
 @* The Cook tab (m-cook): tonight's dinner to start (or, with nothing to cook, the next recipe this week), the cook
-   sessions in progress to join, and a search to cook something else. Rendered when the page loads: only cook mode is
-   live. "Start cooking" opens the start sheet over the page with htmx (#panel-host), else its /recipes/{id}/prep page;
+   sessions in progress to join, the household's kitchen timers (live: kitchen-timers.js re-fetches them when the hub
+   says they changed), and a search to cook something else. Rendered when the page loads: only cook mode is
+   live, besides the timers. "Start cooking" opens the start sheet over the page with htmx (#panel-host), else its /recipes/{id}/prep page;
    "Join" is a plain form post. The old /cook?with= address of "What can we make?" redirects to its new home. *@
 <PageTitle>Cook · Mise</PageTitle>
+@* The kitchen timers hear the hub (ADR-0004 D6): the SignalR client loads here and in cook mode only. *@
+<HeadContent><script src="js/signalr.min.js" defer></script></HeadContent>
 
 @if (loaded)
 {
@@ -104,6 +107,11 @@
         </Card>
     }
 
+    @if (timers is not null)
+    {
+        <KitchenTimersPanel Model="timers" Id="kitchen-timers" Heading="true" Live="true" />
+    }
+
     <section class="cook-else" aria-labelledby="else-h">
         <h2 class="t-h2" id="else-h">Cook something else</h2>
         <form method="get" action="/recipes" class="search-form" role="search">
@@ -128,6 +136,7 @@
 @code {
     [SupplyParameterFromQuery(Name = "with")] public string[]? With { get; set; }
     [SupplyParameterFromQuery(Name = "go")] public string? Go { get; set; }
+    [SupplyParameterFromQuery(Name = "timerError")] public string? TimerError { get; set; }
 
     private bool loaded;
     private DateOnly today;
@@ -138,6 +147,7 @@
     private MealEntry? next;
     private bool nextRoast;
     private int recipeCount;
+    private KitchenTimersModel? timers;
 
     protected override async Task OnInitializedAsync()
     {
@@ -153,10 +163,15 @@
         var peopleTask = Api.ListPeopleAsync();
         var sessionsTask = Api.ListCookSessionsAsync();
         var recipesTask = Api.ListRecipesAsync(null);
+        var timersTask = Api.ListKitchenTimersAsync();
         var week = await weekTask;
         people = await peopleTask;
         sessions = await sessionsTask;
         recipeCount = (await recipesTask).Recipes.Count;
+        timers = KitchenTimersModel.From(await timersTask, Clock.GetUtcNow(), Weeks.Zone(Configuration)) with
+        {
+            People = people, MeId = MyId ?? "", Error = TimerError is { Length: > 0 } e ? (e.Length > 300 ? e[..300] : e) : null,
+        };
 
         var planned = week.Entries.Where(e => e.Status == MealEntryStatus.Planned && Weeks.TryParse(e.Date, out _)).ToList();
         var dinners = planned.Where(e => e.Date == Weeks.ToText(today) && e.Slot == MealSlot.Dinner).ToList();

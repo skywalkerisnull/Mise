@@ -1,0 +1,30 @@
+@* A kitchen timer in cook mode's compact strip (m-cook-step's mini timers): its name, time left and end, with Pause or
+   Resume and Dismiss. *@
+@{
+    var state = Model.StateOf(Timer);
+    var seconds = Model.SecondsLeft(Timer);
+    var name = Timer.Label;
+    var live = KitchenTimerLive.Attributes(Model, Timer, name + " timer, {left} left");
+    var id = $"{Prefix}kt-{Timer.Id}";
+}
+<div class="@Css.Join("timer", "timer--mini", "kt-chip", Model.StateClass(Timer))" role="timer" aria-label="@($"{name} timer, {CookText.Spoken(seconds)} left{(state == KitchenTimerState.Paused ? ", paused" : "")}")"
+     @attributes="live">
+    <Icon Name="IconName.Timer" Size="18" />
+    <span class="kt-chip__body"><span class="timer__label">@name</span><span class="kt-when">@Model.When(Timer)</span></span>
+    <span class="timer__time">@CookText.Countdown(seconds)</span>
+    @if (state == KitchenTimerState.Running)
+    {
+        <KitchenTimerPost Model="Model" Action="@KitchenTimersModel.ActionUrl(Timer, "pause")"><IconButton Icon="IconName.Pause" Small="true" Label="@($"Pause {name}")" id="@id" /></KitchenTimerPost>
+    }
+    else
+    {
+        <KitchenTimerPost Model="Model" Action="@KitchenTimersModel.ActionUrl(Timer, "resume")"><IconButton Icon="IconName.Play" Small="true" Label="@($"Resume {name}")" id="@id" /></KitchenTimerPost>
+    }
+    <KitchenTimerPost Model="Model" Action="@KitchenTimersModel.ActionUrl(Timer, "dismiss")"><IconButton Icon="IconName.Close" Small="true" Label="@($"Dismiss {name}")" id="@($"{id}-dismiss")" /></KitchenTimerPost>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public KitchenTimersModel Model { get; set; } = null!;
+    [Parameter, EditorRequired] public KitchenTimer Timer { get; set; } = null!;
+    [Parameter] public string Prefix { get; set; } = "";
+}

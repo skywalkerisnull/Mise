@@ -1,0 +1,32 @@
+@* A kitchen timer that has run out (m-cook-timer-done): "Pasta is done", when it ended and who set it, its full length,
+   then Dismiss and +1 min. kitchen-timers.js chimes and buzzes while it shows. *@
+@{
+    var heading = $"{Prefix}kt-alarm-{Timer.Id}-h";
+}
+<section class="timer timer--done cook-alarm kt-alarm" role="alert" aria-labelledby="@heading" @attributes="Live">
+    <div class="cook-alarm__head">
+        <span class="mag mag--lg mag--success"><Icon Name="IconName.Timer" Size="28" /></span>
+        <span class="cook-alarm__title"><h2 class="t-h2 cook-alarm__heading" id="@heading">@Timer.Label is done</h2><span class="timer__label">@Sub</span></span>
+    </div>
+    <span class="timer__time" aria-label="@($"{CookText.Spoken(Timer.DurationSeconds)}, finished")">@CookText.Countdown(Timer.DurationSeconds)</span>
+    <div class="kt-alarm__actions">
+        <KitchenTimerPost Model="Model" Action="@KitchenTimersModel.ActionUrl(Timer, "dismiss")" Block="true"><Button Size="UiSize.Lg" Block="true" id="@($"{Prefix}kt-dismiss-{Timer.Id}")">Dismiss<span class="sr-only">@($" {Timer.Label}")</span></Button></KitchenTimerPost>
+        <KitchenTimerPost Model="Model" Action="@KitchenTimersModel.ActionUrl(Timer, "add")" Block="true"><Button Variant="ButtonVariant.Secondary" Size="UiSize.Lg" Block="true" id="@($"{Prefix}kt-more-{Timer.Id}")">+1 min<span class="sr-only">@($" for {Timer.Label}")</span></Button></KitchenTimerPost>
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public KitchenTimersModel Model { get; set; } = null!;
+    [Parameter, EditorRequired] public KitchenTimer Timer { get; set; } = null!;
+    [Parameter] public string Prefix { get; set; } = "";
+
+    private string Sub => string.Join(" · ", new[] { Model.When(Timer), Model.SetBy(Timer) }.Where(s => s.Length > 0));
+
+    private Dictionary<string, object> Live => new()
+    {
+        ["data-kt-id"] = Timer.Id,
+        ["data-kt-state"] = "done",
+        ["data-kt-end"] = KitchenTimersModel.EndAttribute(Timer) ?? "",
+        ["data-kt-label"] = Timer.Label,
+    };
+}

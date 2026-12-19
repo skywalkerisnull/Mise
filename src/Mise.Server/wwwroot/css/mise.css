@@ -906,3 +906,27 @@ a.board__day:hover { background: var(--surface); } a.board__day--today:hover { b
   .plan-desk .board { gap: 8px; }
   .plan-desk .board__cell { padding: 10px; }
 }
+
+/* Kitchen timers (KitchenTimerStrip in cook mode, KitchenTimersPanel on the Cook tab and in d-cook's timers column):
+   the household's free-form timers, built from .timer, .timer--mini and .cook-alarm. */
+.kt-strip, .kt-panel { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
+.kt-strip { padding: 0 var(--s4); }
+.cook-mode .kt-strip { padding-bottom: var(--s2); }
+.kt-chip { min-height: 44px; padding: 4px 4px 4px 12px; max-width: 100%; box-sizing: border-box; }
+.kt-chip__body { display: flex; flex-direction: column; min-width: 0; }
+.kt-chip .timer__label { color: var(--ink); font-weight: 700; overflow-wrap: anywhere; }
+.kt-when { font-size: 12px; color: var(--muted); }
+.kt-timer .timer__label { overflow-wrap: anywhere; }
+.kt-alarm__actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
+.kt-panel--aside .kt-alarm { padding: var(--s4); }
+.kt-panel--aside .kt-alarm__actions { grid-template-columns: minmax(0, 1fr); }
+.kt-presets { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--s2); }
+.kt-presets__list { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.kt-presets__list .btn { min-height: 44px; }
+.kt-custom { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s3); }
+.kt-custom > * { flex: 1 1 9rem; min-width: 0; }
+.count--timer { background: var(--success-bg); color: var(--success); }
+.count--alarm { background: var(--success); color: var(--success-bg); }
+@media (min-width: 64rem) {
+  .kt-strip { width: 100%; max-width: 48rem; margin: 0 auto; padding: 12px 28px 0; box-sizing: border-box; }
+}
