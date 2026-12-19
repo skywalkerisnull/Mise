@@ -71,12 +71,16 @@ internal static class WebEndpoints
         app.MapPlanEndpoints();
 
         // The theme switch: a plain form post that sets the mise-theme cookie and goes back where it came from.
+        // With JavaScript, theme.js switches data-theme in place and posts here in the background (HX-Request: 204).
         // Antiforgery-checked; the fallback member policy applies.
         app.MapPost("/theme", ([FromForm] ThemeForm form, HttpContext http, TimeProvider clock) =>
         {
             var choice = Theme.Parse(form.Theme);
             http.Response.Cookies.Append(Theme.CookieName, Theme.ToAttribute(choice), Theme.CookieOptions(http.Request.IsHttps, clock.GetUtcNow()));
-            return Results.Redirect(Theme.SafeReturnUrl(form.ReturnUrl));
+            // theme.js has already switched the page in place; it only needs the cookie saved.
+            return http.Request.Headers.ContainsKey("HX-Request")
+                ? Results.NoContent()
+                : Results.Redirect(Theme.SafeReturnUrl(form.ReturnUrl));
         });
 
         app.MapPost("/signout", async (HttpContext context, [FromForm] string? _) =>

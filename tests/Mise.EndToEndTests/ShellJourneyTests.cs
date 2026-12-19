@@ -145,6 +145,32 @@ public partial class ShellJourneyTests(E2eFixture fixture)
     }
 
     [Fact]
+    public async Task With_javascript_the_theme_changes_without_reloading_the_page()
+    {
+        var page = await fixture.SignInAsync("ashley");
+        var html = page.Locator("html");
+        await page.GotoAsync(fixture.BaseUrl + "/more");
+        await page.EvaluateAsync("window.__noReload = true");
+
+        var appearance = page.GetByRole(AriaRole.Radiogroup, new() { Name = "Appearance" });
+        await appearance.GetByRole(AriaRole.Radio, new() { Name = "Dark" }).ClickAsync();
+        await Expect(html).ToHaveAttributeAsync("data-theme", "dark");
+        await Expect(appearance.GetByRole(AriaRole.Radio, new() { Name = "Dark" })).ToHaveAttributeAsync("aria-checked", "true");
+        await Expect(page.Locator("meta[name=color-scheme]")).ToHaveAttributeAsync("content", "dark");
+        Assert.True(await page.EvaluateAsync<bool>("window.__noReload === true"));
+
+        // The choice is still saved for the next page, which the server renders.
+        for (var i = 0; i < 50 && !(await page.Context.CookiesAsync()).Any(c => c.Name == "mise-theme" && c.Value == "dark"); i++)
+            await Task.Delay(100, TestContext.Current.CancellationToken);
+        await page.GotoAsync(fixture.BaseUrl + "/recipes");
+        await Expect(html).ToHaveAttributeAsync("data-theme", "dark");
+
+        await page.GotoAsync(fixture.BaseUrl + "/more");
+        await page.GetByRole(AriaRole.Radiogroup, new() { Name = "Appearance" }).GetByRole(AriaRole.Radio, new() { Name = "Auto" }).ClickAsync();
+        await Expect(html).ToHaveAttributeAsync("data-theme", "auto");
+    }
+
+    [Fact]
     public async Task Auto_follows_a_dark_device()
     {
         var page = await fixture.SignInAsync("ashley", colorScheme: ColorScheme.Dark);
