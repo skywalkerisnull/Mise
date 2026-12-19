@@ -1,0 +1,40 @@
+# How taste.com.au sends recipes to Coles (observed 2026-12-19)
+
+Source: live inspection in a real browser (Forge session 26763801-fdcb-45f2-90f9-3cd1969c5681). Read-only; no
+tokens or personal data recorded.
+
+## Mechanism
+
+- **Widget**: a third-party recipe-to-cart vendor, **Northfork** (`widgets.northfork.se/dist/northfork.widgets.js`,
+  `nfw-*` classes). Page anchors: `div.nfw-add-to-cart[data-recipe-id][data-portions][data-customer-id]` and
+  `div.nfw-cart[data-username=taste][data-store-id=<Coles store>][data-cart-type=drawer]`.
+- **Auth**: anonymous, partner-level. `POST https://content-cart-api-prod-au-auth.northfork.se/token` with
+  `{"host":"taste"}` returns a 24 h Cognito JWT (username `taste`, product provider Coles,
+  `pushToCartLinkType: "deep"`). No key or user login. The visitor is just a 32-hex `customerId` on the page.
+- **API** (`https://content-cart-api-prod-au.northfork.se`, Bearer token):
+  `GET /recipes/{id}` (ingredients with `productIds`), `POST /recipes/resolve` (match to a store's products),
+  `GET /products/search`, `GET /stores`, carts: `POST /carts`, `GET /carts?customerId=…`, `PATCH /carts/{id}`,
+  `POST /carts/{id}/recipes`, `DELETE /carts/{id}/recipes/{recipeId}`, `PUT|PATCH /carts/{id}/products`.
+  A cart line carries `externalId` (7-digit, likely the Coles stockcode), `ean`, `quantity`, `size`,
+  `unitOfOrder`, `isCommon` (pantry staple), `strategy`, price.
+- **The shopping list lives in Northfork's cart**, not in Coles. Swap, quantities and "Pantry staples" exclusion
+  are Northfork features.
+- **Handoff**: "Shop now at Coles" opens `…/carts/{cartId}/href/impact`, a 302 redirect through the Impact
+  affiliate network to a **Coles deep link**. Northfork never writes the Coles trolley; coles.com.au does it in the
+  shopper's own session after the redirect.
+
+## Not yet determined
+
+The final Coles deep-link URL and parameter format (following the redirect may change a real trolley, so it waits
+for a deliberate test), whether Coles needs sign-in first, and the swap/pantry request bodies.
+
+## What this means for Mise
+
+- Don't build on Northfork or Taste's partner identity: it is their commercial arrangement, even though the token
+  is anonymous.
+- The reusable idea is the **Coles deep link** (stockcodes + quantities, filled by coles.com.au in the family's own
+  session). If Coles exposes it publicly, Mise could generate that link from its product links instead of (or
+  before) ADR-0001's extension calling `PATCH /api/bff/trolley/store/{storeId}`. Revisit ADR-0001 once the link
+  format is confirmed and the Coles terms are checked.
+- Northfork's model matches Mise's: ingredient → store product with pack size, pantry staples flagged, per-line
+  quantity and swap.
