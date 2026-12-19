@@ -275,6 +275,11 @@ a danger alert ("Contains peanuts — Ella is allergic"), a dislike a muted note
   one step at a time with Previous / All steps / Next, step ingredients, timer, claims, mini timers; desktop/tablet:
   ingredients | steps | timers + cooks), all-steps overview, timer done, finished (freeze extras), roast timeline.
   Wake lock keeps the screen on during a session.
+- **Kitchen timers** (`mise.cooking.v1` `KitchenTimerService`, `/v1/kitchen-timers`): free-form household timers
+  ("Pasta, 10 minutes"), standalone on the Cook tab or made in a session (`cook_session_id`). The server stores the
+  end time and reads DONE once it passes; Pause / Resume / AddTime (+1 min) / Dismiss for any member. The same hub
+  sends `timersChanged(stamp)` (ADR-0004 D6). Cook tab: a "Kitchen timers" area; cook mode: a compact strip (phone)
+  and the timers column (desktop); "Pasta is done" alarm with Dismiss / +1 min; a count on the Cook tab.
 
 ## Style guide and component library
 
