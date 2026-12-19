@@ -1,0 +1,50 @@
+@attribute [Stories("Ui/Card")]
+
+<Stories TComponent="Card">
+
+    <Story Name="Surface">
+        <Template>
+            <Card @attributes="context.Args">
+                <h2 class="t-h3">Spaghetti bolognese</h2>
+                <p class="muted">Serves 5 · 1 hr 15 min</p>
+            </Card>
+        </Template>
+    </Story>
+
+    <Story Name="Outline">
+        <Template>
+            <Card Variant="CardVariant.Outline" @attributes="context.Args">
+                <h2 class="t-h3">Rolled rib eye roast</h2>
+                <p class="muted">Serves 6 · 2.6 kg</p>
+            </Card>
+        </Template>
+    </Story>
+
+    <Story Name="Plain">
+        <Template>
+            <Card Variant="CardVariant.Plain" @attributes="context.Args">
+                <h2 class="t-h3">Rest of the week</h2>
+                <p class="muted">Sunday 20 to Friday 25</p>
+            </Card>
+        </Template>
+    </Story>
+
+    <Story Name="Add">
+        <Template>
+            <Card Variant="CardVariant.Add" @attributes="context.Args">
+                <Icon Name="IconName.Plus" />
+                <span>Add a meal</span>
+            </Card>
+        </Template>
+    </Story>
+
+    <Story Name="As a link">
+        <Template>
+            <Card Href="/recipes/r-bolognese" @attributes="context.Args">
+                <h2 class="t-h3">Spaghetti bolognese</h2>
+                <p class="muted">Serves 5 · 1 hr 15 min</p>
+            </Card>
+        </Template>
+    </Story>
+
+</Stories>

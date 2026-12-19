@@ -11,3 +11,11 @@ html, body { margin: 0; }
   /* Makes the pane the containing block for position: fixed overlays, so they stay inside it. */
   transform: translateZ(0);
 }
+
+/* A row of examples inside a story: wraps, with space between. */
+.story-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); }
+
+/* The icon gallery: every icon over its name. */
+.story-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: var(--s3); }
+.story-icon { display: flex; flex-direction: column; align-items: center; gap: var(--s2); margin: 0; }
+.story-icon figcaption { font-size: 0.8125rem; color: var(--muted); }

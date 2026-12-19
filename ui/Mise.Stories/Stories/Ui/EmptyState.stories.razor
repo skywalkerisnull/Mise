@@ -1,0 +1,25 @@
+@attribute [Stories("Ui/EmptyState")]
+
+<Stories TComponent="EmptyState">
+
+    <Story Name="Empty week">
+        <Template>
+            <EmptyState Title="Nothing planned yet" Icon="IconName.Calendar" @attributes="context.Args">
+                Start with Saturday, or copy this week's dinners and change what you need.
+            </EmptyState>
+        </Template>
+    </Story>
+
+    <Story Name="With actions">
+        <Template>
+            <EmptyState Title="Nothing planned yet" Icon="IconName.Calendar" @attributes="context.Args">
+                <ChildContent>Start with Saturday, or copy this week's dinners and change what you need.</ChildContent>
+                <Actions>
+                    <Button Icon="IconName.Plus" Href="/plan/2026-12-19/add">Plan Saturday</Button>
+                    <Button Variant="ButtonVariant.Secondary">Copy this week's dinners</Button>
+                </Actions>
+            </EmptyState>
+        </Template>
+    </Story>
+
+</Stories>

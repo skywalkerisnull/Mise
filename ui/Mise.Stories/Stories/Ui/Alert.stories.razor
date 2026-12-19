@@ -1,0 +1,29 @@
+@attribute [Stories("Ui/Alert")]
+
+<Stories TComponent="Alert">
+
+    <Story Name="Info">
+        <Template>
+            <Alert @attributes="context.Args">Times depend on the weight you enter when you start. At 2.6 kg it's 77 min in the oven.</Alert>
+        </Template>
+    </Story>
+
+    <Story Name="Success">
+        <Template>
+            <Alert Tone="AlertTone.Success" @attributes="context.Args">21 items in your Coles trolley. Checked against the trolley.</Alert>
+        </Template>
+    </Story>
+
+    <Story Name="Warn">
+        <Template>
+            <Alert Tone="AlertTone.Warn" @attributes="context.Args">Chicken korma has been in for 4 months. Plan it soon or clear it out.</Alert>
+        </Template>
+    </Story>
+
+    <Story Name="Error">
+        <Template>
+            <Alert Tone="AlertTone.Error" @attributes="context.Args">Ella is allergic to peanuts.</Alert>
+        </Template>
+    </Story>
+
+</Stories>

@@ -1,0 +1,49 @@
+@attribute [Stories("Ui/Avatar")]
+
+<Stories TComponent="Avatar">
+
+    <Story Name="Mum">
+        <Template>
+            <Avatar Name="Mum" Colour="1" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+    <Story Name="Dad">
+        <Template>
+            <Avatar Name="Dad" Colour="2" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+    <Story Name="Ella">
+        <Template>
+            <Avatar Name="Ella" Colour="3" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+    <Story Name="Sam">
+        <Template>
+            <Avatar Name="Sam" Colour="4" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+    <Story Name="Large">
+        <Template>
+            <div class="story-row">
+                <Avatar Name="Mum" Colour="1" Large="true" @attributes="context.Args" />
+                <Avatar Name="Dad" Colour="2" Large="true" />
+                <Avatar Name="Ella" Colour="3" Large="true" />
+                <Avatar Name="Sam" Colour="4" Large="true" />
+            </div>
+        </Template>
+    </Story>
+
+    <Story Name="With alert">
+        <Template>
+            <div class="story-row">
+                <Avatar Name="Ella" Colour="3" Alert="true" @attributes="context.Args" />
+                <span>Ella: allergic to peanuts</span>
+            </div>
+        </Template>
+    </Story>
+
+</Stories>

@@ -1,0 +1,30 @@
+@attribute [Stories("Ui/Icon")]
+
+<Stories TComponent="Icon">
+
+    <Story Name="All icons">
+        <Template>
+            <div class="story-icons">
+                @foreach (var name in Enum.GetValues<IconName>())
+                {
+                    <figure class="story-icon">
+                        <Icon Name="name" />
+                        <figcaption>@name</figcaption>
+                    </figure>
+                }
+            </div>
+        </Template>
+    </Story>
+
+    <Story Name="Large">
+        <Template>
+            <div class="story-row">
+                <Icon Name="IconName.Recipe" Size="32" @attributes="context.Args" />
+                <Icon Name="IconName.Freezer" Size="32" />
+                <Icon Name="IconName.Leftovers" Size="32" />
+                <Icon Name="IconName.Takeaway" Size="32" />
+            </div>
+        </Template>
+    </Story>
+
+</Stories>

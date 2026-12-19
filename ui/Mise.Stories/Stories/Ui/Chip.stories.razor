@@ -1,0 +1,76 @@
+@attribute [Stories("Ui/Chip")]
+
+<Stories TComponent="Chip">
+
+    <Story Name="Default">
+        <Template>
+            <Chip @attributes="context.Args">Serves 5</Chip>
+        </Template>
+    </Story>
+
+    <Story Name="Kind">
+        <Template>
+            <Chip Variant="ChipVariant.Kind" Kind="KindTone.Recipe" Icon="IconName.Recipe" @attributes="context.Args">Recipe</Chip>
+        </Template>
+    </Story>
+
+    <Story Name="Accent">
+        <Template>
+            <Chip Variant="ChipVariant.Accent" @attributes="context.Args">Tonight</Chip>
+        </Template>
+    </Story>
+
+    <Story Name="Outline">
+        <Template>
+            <Chip Variant="ChipVariant.Outline" @attributes="context.Args">Pasta</Chip>
+        </Template>
+    </Story>
+
+    <Story Name="Selected">
+        <Template>
+            <Chip Variant="ChipVariant.Selected" Icon="IconName.Check" @attributes="context.Args">Dinner</Chip>
+        </Template>
+    </Story>
+
+    <Story Name="Danger">
+        <Template>
+            <Chip Variant="ChipVariant.Danger" Icon="IconName.Warning" @attributes="context.Args">Contains peanuts</Chip>
+        </Template>
+    </Story>
+
+    <Story Name="Success">
+        <Template>
+            <Chip Variant="ChipVariant.Success" Icon="IconName.Check" @attributes="context.Args">Cooked</Chip>
+        </Template>
+    </Story>
+
+    <Story Name="Warn">
+        <Template>
+            <Chip Variant="ChipVariant.Warn" Icon="IconName.Warning" @attributes="context.Args">4 months old</Chip>
+        </Template>
+    </Story>
+
+    <Story Name="Meal kinds">
+        <Template>
+            <div class="story-row">
+                <Chip Kind="KindTone.Recipe" Icon="IconName.Recipe">Recipe</Chip>
+                <Chip Kind="KindTone.Freezer" Icon="IconName.Freezer">Freezer</Chip>
+                <Chip Kind="KindTone.Leftovers" Icon="IconName.Leftovers">Leftovers</Chip>
+                <Chip Kind="KindTone.Takeaway" Icon="IconName.Takeaway">Takeaway</Chip>
+            </div>
+        </Template>
+    </Story>
+
+    <Story Name="As a link">
+        <Template>
+            <Chip Element="ChipElement.Link" Href="/recipes?tag=pasta" Variant="ChipVariant.Outline" @attributes="context.Args">Pasta</Chip>
+        </Template>
+    </Story>
+
+    <Story Name="As a button">
+        <Template>
+            <Chip Element="ChipElement.Button" Icon="IconName.Vote" @attributes="context.Args">Vote</Chip>
+        </Template>
+    </Story>
+
+</Stories>

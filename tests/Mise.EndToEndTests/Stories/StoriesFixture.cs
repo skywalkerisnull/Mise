@@ -77,11 +77,20 @@ public sealed class StoriesFixture : IAsyncLifetime
     }
 
     /// <summary>
-    /// Opens one story in a fresh context and returns its preview frame once both theme panes hold content.
+    /// Opens one story in a fresh context and returns its preview frame once both theme panes hold an element (not
+    /// just Blazor's comment markers, which arrive before the story renders). When
+    /// <paramref name="errors"/> is given, every console error and uncaught page error from the explorer or the
+    /// preview, from the first request on, is added to it.
     /// </summary>
-    public async Task<IFrame> OpenStoryAsync(string title, string story, bool phone = false)
+    public async Task<IFrame> OpenStoryAsync(string title, string story, bool phone = false, ICollection<string>? errors = null)
     {
         var page = await NewPageAsync(phone);
+        if (errors is not null)
+        {
+            page.Console += (_, m) => { if (m.Type == "error") lock (errors) errors.Add($"console: {m.Text}"); };
+            page.PageError += (_, e) => { lock (errors) errors.Add($"page error: {e}"); };
+        }
+
         await page.GotoAsync($"{BaseUrl}/?path=/story/{StoryCatalogue.Slug(title, story)}");
 
         var iframe = page.Locator("iframe").First;
@@ -93,7 +102,7 @@ public sealed class StoriesFixture : IAsyncLifetime
             """
             () => {
               const panes = document.querySelectorAll('.story-theme');
-              return panes.length === 2 && [...panes].every(p => p.innerHTML.trim().length > 0);
+              return panes.length === 2 && [...panes].every(p => p.childElementCount > 0);
             }
             """,
             null,

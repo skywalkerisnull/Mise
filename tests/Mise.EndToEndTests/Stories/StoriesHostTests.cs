@@ -1,5 +1,6 @@
 using System.Net;
 using Microsoft.Playwright;
+using Mise.Server.Web.Components.Ui;
 
 namespace Mise.EndToEndTests.Stories;
 
@@ -83,5 +84,24 @@ public sealed class StoriesHostTests(StoriesFixture stories)
         Assert.Equal(before, frame.Url);
         Assert.Contains(messages, m => m.StartsWith("Story: would go to", StringComparison.Ordinal));
         Assert.Equal(2, messages.Count(m => m.StartsWith("Story: would go to", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task Icon_gallery_shows_every_icon()
+    {
+        var frame = await stories.OpenStoryAsync("Ui/Icon", "All icons");
+        var names = Enum.GetValues<IconName>().Select(n => n.ToString()).ToArray();
+
+        var panes = frame.Locator(".story-theme");
+        for (var i = 0; i < 2; i++)
+        {
+            var pane = panes.Nth(i);
+            await Assertions.Expect(pane.Locator("svg")).ToHaveCountAsync(names.Length);
+
+            // Each icon sits in its own tile with its name beside it.
+            var tiles = await pane.Locator(".story-icon").EvaluateAllAsync<string[]>(
+                "tiles => tiles.map(t => t.querySelectorAll('svg').length === 1 ? t.textContent.trim() : '')");
+            Assert.Equal(names, tiles);
+        }
     }
 }

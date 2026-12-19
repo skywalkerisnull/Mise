@@ -1,0 +1,23 @@
+@attribute [Stories("Ui/DayBlock")]
+
+<Stories TComponent="DayBlock">
+
+    <Story Name="Filled">
+        <Template>
+            <DayBlock Date="new DateOnly(2026, 12, 19)" Kind="KindTone.Takeaway" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+    <Story Name="Empty">
+        <Template>
+            <DayBlock Date="new DateOnly(2026, 12, 25)" State="DayBlockState.Empty" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+    <Story Name="Vote">
+        <Template>
+            <DayBlock Date="new DateOnly(2026, 12, 24)" State="DayBlockState.Vote" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+</Stories>

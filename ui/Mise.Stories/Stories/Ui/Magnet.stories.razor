@@ -1,0 +1,34 @@
+@attribute [Stories("Ui/Magnet")]
+
+<Stories TComponent="Magnet">
+
+    <Story Name="Meal kinds">
+        <Template>
+            <div class="story-row">
+                <Magnet Icon="IconName.Recipe" Kind="KindTone.Recipe" @attributes="context.Args" />
+                <Magnet Icon="IconName.Freezer" Kind="KindTone.Freezer" />
+                <Magnet Icon="IconName.Leftovers" Kind="KindTone.Leftovers" />
+                <Magnet Icon="IconName.Takeaway" Kind="KindTone.Takeaway" />
+            </div>
+        </Template>
+    </Story>
+
+    <Story Name="Small">
+        <Template>
+            <Magnet Icon="IconName.Recipe" Kind="KindTone.Recipe" Size="UiSize.Sm" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+    <Story Name="Large">
+        <Template>
+            <Magnet Icon="IconName.Takeaway" Kind="KindTone.Takeaway" Size="UiSize.Lg" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+    <Story Name="Success">
+        <Template>
+            <Magnet Icon="IconName.Check" Success="true" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+</Stories>

@@ -1,0 +1,29 @@
+@attribute [Stories("Ui/IconButton")]
+
+<Stories TComponent="IconButton">
+
+    <Story Name="Default">
+        <Template>
+            <IconButton Icon="IconName.Close" Label="Close" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+    <Story Name="Primary">
+        <Template>
+            <IconButton Icon="IconName.Plus" Label="Add a meal" Primary="true" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+    <Story Name="Small">
+        <Template>
+            <IconButton Icon="IconName.Edit" Label="Edit" Small="true" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+    <Story Name="As a link">
+        <Template>
+            <IconButton Icon="IconName.ChevronLeft" Label="Back to recipes" Href="/recipes" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+</Stories>
