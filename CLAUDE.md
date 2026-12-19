@@ -19,6 +19,7 @@ scripts/test.sh unit|integration|e2e|all     # THE way to run tests: streams to 
 dotnet run --project src/Mise.AppHost        # local: Postgres + mock OIDC + server via Aspire
 dotnet ef migrations add <Name> --project src/Mise.Server --output-dir Data/Migrations   # dotnet tool restore first
 docker build -t mise:<sha> .                 # the one all-in-one runtime image
+dotnet run --project ui/Mise.Stories   # component catalogue (BlazingStory, dev-only) on :5610
 ```
 
 Plain `dotnet test --filter ...` is fine for diagnosing a failure, but it is never the verdict (see Test verdicts).
@@ -85,6 +86,7 @@ One ASP.NET Core host (`src/Mise.Server`) holds both halves; `src/Mise.AppHost` 
   `/what-can-we-make`.
 - **Step timing rules** — `Recipe.method` (`RecipeStep` + `StepTiming`) stored as `recipe_steps.timing_*`: none /
   fixed / per kg / roast guide stage (bench, oven, rest). `steps` stays a read/write text mirror for old clients.
+- **Stories** — `ui/Mise.Stories` is the dev-only BlazingStory catalogue (ADR-0005): never in the `Dockerfile`, Aspire or the runtime image. One file per Ui component at `Stories/Ui/<Component>.stories.razor`, key screens under `Stories/Screens` (names start "Phone" or "Desktop"), each file holding exactly one `<Stories>` block. The `ThemePair` layout renders every story twice, light and dark side by side; screens use `ThemeStack` (stacked). The real `mise.css` and Rubik font are embedded from `src/Mise.Server/wwwroot` and served at `/mise-assets/…`. Data comes from the unit tests' `PlanSamples`/`CookSamples` (linked files) plus `StorySamples` (SCREENS-SPEC values), and `FixedClock` stops time at 5:30 pm Saturday 19 December 2026 Brisbane. A new `Web/Components/Ui` component fails `StoriesCatalogueTests` until it has a stories file.
 - **Import** — `RecipeImporter` reads schema.org Recipe JSON-LD. Outbound fetches go through `SafeHttp`, which
   refuses private/loopback addresses at connect time (including redirects): Mise is internet-facing.
 
@@ -122,7 +124,7 @@ These are the platform defaults, adopted as-is with no deviation. The API comes 
 
 ## Web UI: static SSR + htmx
 
-Decided in `docs/adr/0002-static-ssr-with-htmx.md`. Razor components render with Blazor **static SSR** only: never add `@rendermode`, a SignalR circuit or WebAssembly. Partial updates are htmx attributes hitting endpoints that return component fragments (`RazorComponentResult`). Every action must also work as a plain form post without JavaScript. No MudBlazor: it needs interactivity.
+Decided in `docs/adr/0002-static-ssr-with-htmx.md`. Razor components render with Blazor **static SSR** only: never add `@rendermode`, a SignalR circuit or WebAssembly. Partial updates are htmx attributes hitting endpoints that return component fragments (`RazorComponentResult`). Every action must also work as a plain form post without JavaScript. No MudBlazor: it needs interactivity. The only interactive render mode in the repo is the component catalogue's host in `ui/Mise.Stories` (ADR-0005), never anything under `src/`.
 
 ## Coles trolley integration
 

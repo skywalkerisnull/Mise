@@ -67,6 +67,15 @@ public class StoriesProjectTests
         Assert.Empty(offenders);
     }
 
+    [Fact]
+    public void Claude_md_documents_the_catalogue()
+    {
+        var claudeMd = File.ReadAllText(RepoPaths.Of("CLAUDE.md"));
+        Assert.Contains("dotnet run --project ui/Mise.Stories", claudeMd, StringComparison.Ordinal);
+        Assert.Contains("ADR-0005", claudeMd, StringComparison.Ordinal);
+        Assert.Contains("ui/Mise.Stories", claudeMd, StringComparison.Ordinal);
+    }
+
     /// <summary>Files below a repository folder, skipping build output.</summary>
     private static IEnumerable<string> SourceFiles(string folder, string pattern)
     {

@@ -3,6 +3,7 @@
 ## Status
 
 Accepted. Amended by ADR-0004
+See also: ADR-0005 (the dev-only component catalogue's interactive host, outside the app)
 **Date:** 2026-12-17
 **Deviates from:** ARCH-070 (Blazor Server + MudBlazor by default)
 
