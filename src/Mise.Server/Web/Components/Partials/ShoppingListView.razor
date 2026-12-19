@@ -140,7 +140,7 @@
             @if (recipe && !entry.Cooked)
             {
                 <div class="shopping-meal__freezer">
-                    <span class="t-small shopping-meal__freezer-label" id="@($"freeze-{entry.Id}")">@(entry.FreezerCook ? "Portions for the freezer" : "Extra for the freezer")</span>
+                    <span class="t-small shopping-meal__freezer-label" id="@($"freeze-{entry.Id}")">@(entry.FreezerCook ? "To freeze" : "Extra for the freezer")</span>
                     @if (IsParent)
                     {
                         <Stepper Label="@($"Extra for the freezer: {entry.RecipeTitle}")" Value="entry.ExtraToFreeze" Min="@(entry.FreezerCook ? 1 : 0)" Max="100"
@@ -148,7 +148,7 @@
                                  DecreaseLabel="@($"One fewer portion to freeze of {entry.RecipeTitle}")" IncreaseLabel="@($"One more portion to freeze of {entry.RecipeTitle}")"
                                  aria-describedby="@($"freeze-{entry.Id}")" data-freezer-stepper />
                     }
-                    <span class="shopping-meal__freezer-value t-num" aria-live="polite" data-freezer-value>@ShoppingMealText.Freezer(entry.ExtraToFreeze)</span>
+                    <span class="shopping-meal__freezer-value t-num" aria-live="polite" data-freezer-value>@(entry.FreezerCook ? ShoppingMealText.Freezer(entry.ExtraToFreeze).TrimStart('+') : ShoppingMealText.Freezer(entry.ExtraToFreeze))</span>
                 </div>
                 @if (IsParent && !entry.FreezerCook && !changed)
                 {

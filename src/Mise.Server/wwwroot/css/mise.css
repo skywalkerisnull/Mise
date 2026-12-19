@@ -724,7 +724,7 @@ ul.list { list-style: none; margin: 0; padding: 0; }
 .shopping-meal-list { list-style: none; margin: 0; padding: 0; }
 /* A meal row: the title runs full width; "Extra for the freezer" and "Adjust serves…" sit on their own lines under it,
    lined up with the title (past the magnet). */
-.shopping-meal { --meal-indent: 52px; align-items: flex-start; flex-wrap: wrap; column-gap: 12px; row-gap: 6px; padding: 10px 4px; background: transparent; border-radius: 0; border-bottom: 1px solid var(--border); }
+.shopping-meal { align-items: flex-start; flex-wrap: wrap; column-gap: 12px; row-gap: 6px; padding: 10px 4px; background: transparent; border-radius: 0; border-bottom: 1px solid var(--border); }
 .shopping-meal .row__body { flex: 1 1 0; min-width: 0; gap: 2px; }
 .shopping-meal--none { color: var(--muted); }
 .shopping-meal--none .row__title { font-weight: 600; }
@@ -734,13 +734,13 @@ ul.list { list-style: none; margin: 0; padding: 0; }
 .shopping-meal__reset { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
 .shopping-meal__buying { color: var(--muted); }
 .shopping-meal__buying strong { color: var(--ink); font-weight: 700; }
-.shopping-meal__freezer { flex: 1 0 100%; display: flex; align-items: center; gap: var(--s3); padding-left: var(--meal-indent); }
-.shopping-meal__freezer-label { flex: 1; font-weight: 600; }
+.shopping-meal__freezer { flex: 1 0 100%; display: flex; align-items: center; gap: var(--s2); padding: 6px 0 0; border-top: 1px dashed var(--border); }
+.shopping-meal__freezer-label { flex: 1; font-weight: 600; white-space: nowrap; }
 .shopping-meal__freezer .stepper { order: 2; gap: var(--s2); }
 .shopping-meal__freezer .stepper__value { display: none; }
 .shopping-meal__freezer .stepper .btn-icon { width: 44px; height: 44px; }
-.shopping-meal__freezer-value { order: 1; min-width: 6.5em; text-align: right; font-weight: 700; }
-.shopping-meal__adjust { flex: 1 0 100%; padding-left: var(--meal-indent); }
+.shopping-meal__freezer-value { order: 1; text-align: right; font-weight: 700; white-space: nowrap; }
+.shopping-meal__adjust { flex: 1 0 100%; margin-top: -6px; }
 .shopping-meal__adjust summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; color: var(--muted); text-decoration: underline; }
 .shopping-meal__adjust-form { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
 .shopping-meal__adjust-form .input { width: 5.5em; }
@@ -750,6 +750,7 @@ ul.list { list-style: none; margin: 0; padding: 0; }
   .shopping-meals { order: 2; width: 320px; flex: none; position: sticky; top: 22px; border-left: 1px solid var(--border); padding-left: 20px; }
   .shopping-meal__reset { min-height: 32px; }
   .shopping-meal__freezer .stepper .btn-icon { width: 36px; height: 36px; }
+  .shopping-meal__freezer-label { white-space: normal; }
   .shopping-meal__adjust summary { min-height: 32px; }
 }
 .page-header__title { flex-basis: 12rem; }
