@@ -4,9 +4,7 @@
 <div class="board-main">
     <div class="toolbar">
         <h1 class="t-h1">@Model.WeekTitle</h1>
-        <IconButton Icon="IconName.ChevronLeft" Label="Previous week" Href="@Model.WeekUrl(-1)" />
-        <Button Href="@Model.ThisWeekUrl" Variant="ButtonVariant.Ghost" Size="UiSize.Sm" aria-current="@(Model.IsThisWeek ? "date" : null)">This week</Button>
-        <IconButton Icon="IconName.ChevronRight" Label="Next week" Href="@Model.WeekUrl(1)" />
+        <WeekNav BasePath="/plan" Start="Model.Start" Today="Model.Today" />
         <Button Href="@Model.ShoppingUrl" Variant="ButtonVariant.Secondary" Icon="IconName.Cart"><span>Shopping list</span>@ToBuy</Button>
     </div>
 

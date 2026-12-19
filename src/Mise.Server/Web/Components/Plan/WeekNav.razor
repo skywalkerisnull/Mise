@@ -1,0 +1,35 @@
+@* Planning ahead: Previous / This week / Next week, and "Week of…" (a disclosure of links to each of the next four
+   weeks). Plain links, so it needs no JavaScript. Used by the plan (phone and board) and the shopping page, each with
+   its own BasePath (/plan, /shopping): every week keeps its own plan and its own list. *@
+<nav class="week-nav" aria-label="Weeks">
+    <Button Href="@Url(Start.AddDays(-7))" Variant="ButtonVariant.Ghost" Size="UiSize.Sm" Icon="IconName.ChevronLeft" aria-label="Previous week">Previous</Button>
+    <Button Href="@Url(ThisWeek)" Variant="ButtonVariant.Ghost" Size="UiSize.Sm" aria-current="@(Start == ThisWeek ? "date" : null)">This week</Button>
+    <Button Href="@Url(Start.AddDays(7))" Variant="ButtonVariant.Ghost" Size="UiSize.Sm" TrailingIcon="IconName.ChevronRight" aria-label="Next week">Next week</Button>
+    <details class="menu-wrap week-nav__jump">
+        <summary class="btn btn--ghost btn--sm"><Icon Name="IconName.Calendar" Size="16" />Week of…</summary>
+        <div class="menu">
+            @for (var i = 1; i <= JumpWeeks; i++)
+            {
+                var week = ThisWeek.AddDays(7 * i);
+                <MenuItem Text="@($"Week of {week.ToString("d MMMM", Au)}")" Href="@Url(week)" aria-current="@(week == Start ? "date" : null)" />
+            }
+        </div>
+    </details>
+</nav>
+
+@code {
+    /// <summary>How far ahead "Week of…" reaches.</summary>
+    public const int JumpWeeks = 4;
+
+    private static readonly System.Globalization.CultureInfo Au = System.Globalization.CultureInfo.GetCultureInfo("en-AU");
+
+    /// <summary>Where a week lives: "/plan" or "/shopping", followed by its Saturday.</summary>
+    [Parameter, EditorRequired] public string BasePath { get; set; } = "";
+    /// <summary>The Saturday of the week shown.</summary>
+    [Parameter, EditorRequired] public DateOnly Start { get; set; }
+    [Parameter, EditorRequired] public DateOnly Today { get; set; }
+
+    private DateOnly ThisWeek => Weeks.StartOf(Today);
+
+    private string Url(DateOnly week) => $"{BasePath}/{Weeks.ToText(week)}";
+}

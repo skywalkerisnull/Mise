@@ -26,14 +26,7 @@
                     @if (Model.WeekLabel is { } label) { <span class="t-small muted">@label</span> }
                 }
             </div>
-            <nav class="week-head__nav" aria-label="Weeks">
-                @if (Model.WeekLabel != "This week")
-                {
-                    <Button Href="@Model.ThisWeekUrl" Variant="ButtonVariant.Ghost" Size="UiSize.Sm">This week</Button>
-                }
-                <IconButton Icon="IconName.ChevronLeft" Label="Previous week" Href="@Model.WeekUrl(-1)" />
-                <IconButton Icon="IconName.ChevronRight" Label="Next week" Href="@Model.WeekUrl(1)" />
-            </nav>
+            <WeekNav BasePath="/plan" Start="Model.Start" Today="Model.Today" />
         </div>
 
         @if (Model.IsEmpty && !Model.ContainsToday && !Model.AnyoneOut)

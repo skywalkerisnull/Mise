@@ -11,8 +11,7 @@
     <PageHeader Title="Shopping" Sub="@PlanView.WeekRange(start)">
         <Actions>
             <nav class="toolbar" aria-label="Weeks">
-                <IconButton Icon="IconName.ChevronLeft" Label="Previous week" Href="@($"/shopping/{Weeks.ToText(start.AddDays(-7))}")" />
-                <IconButton Icon="IconName.ChevronRight" Label="Next week" Href="@($"/shopping/{Weeks.ToText(start.AddDays(7))}")" />
+                <WeekNav BasePath="/shopping" Start="start" Today="today" />
                 <Button Href="@($"/plan/{list.WeekStart}")" Variant="ButtonVariant.Secondary" Size="UiSize.Sm" Icon="IconName.Calendar">Back to the plan</Button>
             </nav>
         </Actions>
@@ -29,10 +28,12 @@
     private ShoppingList? list;
     private IReadOnlyList<Person> people = [];
     private DateOnly start;
+    private DateOnly today;
 
     protected override async Task OnInitializedAsync()
     {
-        var requested = Weeks.TryParse(Week, out var w) ? w : Weeks.Today(Clock, Configuration);
+        today = Weeks.Today(Clock, Configuration);
+        var requested = Weeks.TryParse(Week, out var w) ? w : today;
         start = Weeks.StartOf(requested);
         list = await Api.GetShoppingListAsync(Weeks.ToText(start));
         people = await Api.ListPeopleAsync();
