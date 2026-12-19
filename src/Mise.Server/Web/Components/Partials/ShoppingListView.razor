@@ -65,6 +65,10 @@
             }
         </div>
     }
+    @if (IsParent && Items.Count > 0)
+    {
+        <p class="t-small"><a class="product-link" href="/products?week=@WeekStart">Link items to shop products</a></p>
+    }
     @if (IsParent)
     {
         <section class="shopped" aria-label="Done shopping">
@@ -304,6 +308,11 @@
                     <Trail><span class="item-amount t-num">@(amount ?? PlanView.FormatAmounts(item))</span></Trail>
                 </CheckRow>
             </form>
+            @if (item.Product is { } product)
+            {
+                @* A meal's share is only part of the item, so the packs are for all the meals together. *@
+                <a class="product-link shopping-item__product" href="@product.Url" rel="noopener noreferrer nofollow" target="_blank">@(amount is null ? ProductText.ToBuy(product) : ProductText.Named(product.Store, product.Name))</a>
+            }
         </li>
     };
 }

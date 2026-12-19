@@ -14,7 +14,7 @@ public class LayoutSweepTests(E2eFixture fixture, LayoutSweepTests.SweepRecipe r
     [
         "/plan", "/recipes", "/recipes/new", "/recipes/{id}", "/recipes/{warned}", "/recipes/{id}/edit", "/recipes/{id}/prep",
         "/recipes/{id}/prep?kg=2&start=1", "/recipes/{id}/prep?when=now&kg=2&start=1", "/cook", "/what-can-we-make",
-        "/pantry", "/freezer", "/takeaway", "/takeaway/new", "/people", "/people/new", "/plan/{week}/add?date={today}&slot=3", "/plan/{week}/day/{today}", "/plan/{week}/out?date={today}&slot=3",
+        "/pantry", "/products", "/products/new", "/recipes/{id}/products", "/freezer", "/takeaway", "/takeaway/new", "/people", "/people/new", "/plan/{week}/add?date={today}&slot=3", "/plan/{week}/day/{today}", "/plan/{week}/out?date={today}&slot=3",
         "/plan/entries/{entry}/didnt-happen?week={week}", "{session}", "{session}/steps", "{session}/ingredients", "{session}/finish", "{session}/timeline", "/shopping", "/roasts", "/roasts/new", "/more", "/denied", "/not-found",
     ];
 

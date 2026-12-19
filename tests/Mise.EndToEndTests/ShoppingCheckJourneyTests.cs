@@ -32,7 +32,8 @@ public class ShoppingCheckJourneyTests(E2eFixture fixture)
         await page.GotoAsync(fixture.BaseUrl + "/recipes/new");
         await page.FillAsync("#title", title);
         await page.FillAsync("#servings", "4");
-        await page.FillAsync("#ingredients", $"700 g {passata}\n1 tsp {salt}\n500 g {beef}");
+        // 10 g a serve: it stays in grams whatever household the other tests have made.
+        await page.FillAsync("#ingredients", $"40 g {passata}\n1 tsp {salt}\n500 g {beef}");
         await page.ClickAsync("button:has-text('Save recipe')");
         await Expect(page.Locator("h1")).ToHaveTextAsync(title);
         var date = FreshWednesday();
@@ -60,7 +61,9 @@ public class ShoppingCheckJourneyTests(E2eFixture fixture)
         await Expect(Check(page).Locator(".shopping-check__count")).ToHaveTextAsync("2 to check");
         await Expect(CheckRow(page, passata).Locator(".shopping-check__where")).ToHaveTextAsync("Pantry");
         await Expect(CheckRow(page, salt).Locator(".shopping-check__where")).ToHaveTextAsync("Usually in the pantry");
-        await Expect(CheckRow(page, passata).Locator(".item-amount")).ToHaveTextAsync("700 g");
+        var buying = await page.Locator(".shopping-meal__buying strong").InnerTextAsync(); // "Buying for 4 serves"
+        var serves = int.Parse(new string([.. buying.Where(char.IsDigit)]));
+        await Expect(CheckRow(page, passata).Locator(".item-amount")).ToHaveTextAsync($"{serves * 10} g");
         await Expect(ToBuy(page, beef)).ToHaveCountAsync(1);
         await Expect(page.Locator(".shopping-item", new() { HasText = salt })).ToHaveCountAsync(0); // asked about, not listed yet
 

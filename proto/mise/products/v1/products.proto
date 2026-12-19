@@ -1,0 +1,120 @@
+syntax = "proto3";
+
+package mise.products.v1;
+
+import "google/api/annotations.proto";
+
+option csharp_namespace = "Mise.Contracts.Products.V1";
+
+// Which shop product an ingredient is bought as. A link is the household's default for an
+// ingredient, or one recipe's own choice ("canned tomatoes" is the 400 g can, but the lasagne
+// uses the 700 g passata). An ingredient can be linked at several stores; one is the usual.
+// Coles links are part of the Coles integration (the "Coles" feature flag, ADR-0001): while it's
+// off they are refused, and any already stored are left out everywhere.
+service ProductLinkService {
+  // Lists the links, by ingredient: every one, or one recipe's own.
+  rpc ListProductLinks(ListProductLinksRequest) returns (ListProductLinksResponse) {
+    option (google.api.http) = {get: "/v1/product-links"};
+  }
+
+  // Links an ingredient to a product. The store and stockcode are read from the address, and the
+  // name and pack size too when they're left empty. Linking the same ingredient (for the same recipe)
+  // at the same store again replaces that link. Parents only.
+  rpc CreateProductLink(CreateProductLinkRequest) returns (CreateProductLinkResponse) {
+    option (google.api.http) = {
+      post: "/v1/product-links"
+      body: "link"
+      response_body: "link"
+    };
+  }
+
+  // Changes a link's address, name, pack size and usual flag. Its ingredient and recipe stay. Parents only.
+  rpc UpdateProductLink(UpdateProductLinkRequest) returns (UpdateProductLinkResponse) {
+    option (google.api.http) = {
+      put: "/v1/product-links/{link.id}"
+      body: "link"
+      response_body: "link"
+    };
+  }
+
+  // Removes a link. Parents only.
+  rpc DeleteProductLink(DeleteProductLinkRequest) returns (DeleteProductLinkResponse) {
+    option (google.api.http) = {delete: "/v1/product-links/{id}"};
+  }
+}
+
+// The shop a product is sold at.
+enum Store {
+  STORE_UNSPECIFIED = 0;
+  STORE_COLES = 1;
+  STORE_WOOLWORTHS = 2;
+  STORE_ALDI = 3;
+  STORE_IGA = 4;
+  // Any other shop: an address and a name only.
+  STORE_OTHER = 5;
+}
+
+// An ingredient linked to a product.
+message ProductLink {
+  // Server-assigned identifier (UUID). Empty on create.
+  string id = 1;
+  // The ingredient, e.g. "canned tomatoes". Required on create.
+  string ingredient = 2;
+  // The ingredient as recipes and the shopping list match it: lower case, singular. Output only.
+  string ingredient_key = 3;
+  // The recipe this link is for; empty for the household's default.
+  string recipe_id = 4;
+  // The store, read from the address. Output only.
+  Store store = 5;
+  // The product's page, http or https. Required.
+  string url = 6;
+  // The store's product code, for Coles and Woolworths; empty otherwise. Output only.
+  string stockcode = 7;
+  // The product's name. Read from the address when empty.
+  string name = 8;
+  // How much one pack holds, in pack_unit. 0 when not known: the list can't say how many to buy.
+  double pack_quantity = 9;
+  // g, kg, ml or l; empty when the pack is counted (12 eggs).
+  string pack_unit = 10;
+  // The one to buy when the ingredient is linked at several stores. The first link is it.
+  bool usual = 11;
+  // The recipe's title, for a recipe's own link. Output only.
+  string recipe_title = 12;
+}
+
+message ListProductLinksRequest {
+  // Only this recipe's own links; empty lists every link.
+  string recipe_id = 1;
+}
+
+message ListProductLinksResponse {
+  // The links, by ingredient, the household's default first, then the usual store first.
+  repeated ProductLink links = 1;
+}
+
+message CreateProductLinkRequest {
+  // The link.
+  ProductLink link = 1;
+}
+
+message CreateProductLinkResponse {
+  // The link as stored.
+  ProductLink link = 1;
+}
+
+message UpdateProductLinkRequest {
+  // The link, with its id.
+  ProductLink link = 1;
+}
+
+message UpdateProductLinkResponse {
+  // The link as stored.
+  ProductLink link = 1;
+}
+
+message DeleteProductLinkRequest {
+  // The link's id.
+  string id = 1;
+}
+
+message DeleteProductLinkResponse {}

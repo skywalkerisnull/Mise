@@ -14,8 +14,9 @@ public class DidntHappenJourneyTests(E2eFixture fixture)
     private static int weekOffset;
 
     // Each test works in its own far-future week (a Saturday) so tests never share a plan.
+    // Two weeks apart: a test may move a meal into the week after its own.
     private static DateOnly FreshWeek() =>
-        DateOnly.Parse(PlanUi.WeekOf("2033-01-05")).AddDays(7 * Interlocked.Increment(ref weekOffset));
+        DateOnly.Parse(PlanUi.WeekOf("2033-01-05")).AddDays(14 * Interlocked.Increment(ref weekOffset));
 
     private static string Text(DateOnly d) => d.ToString("yyyy-MM-dd");
 

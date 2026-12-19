@@ -14,8 +14,7 @@ public sealed class ColesOptions
     public bool Enabled { get; set; }
 
     /// <summary>
-    /// The partner identity the integration presents itself as. Mise's own; defaults to "mise". Configuration,
-    /// so it can change per environment without a code change.
+    /// The partner identity the integration would present itself as: Mise's own. Reserved: nothing reads it yet.
     /// </summary>
     public string PartnerHost { get; set; } = "mise";
 }

@@ -73,6 +73,7 @@ app.MapGrpcService<MealPlanGrpcService>();
 app.MapGrpcService<FreezerGrpcService>();
 app.MapGrpcService<TakeawayGrpcService>();
 app.MapGrpcService<Mise.Server.Pantry.PantryGrpcService>();
+app.MapGrpcService<Mise.Server.Products.ProductLinkGrpcService>();
 app.MapGrpcService<Mise.Server.Cooking.CookingGrpcService>();
 app.MapGrpcService<Mise.Server.Cooking.CookSessionGrpcService>();
 app.MapGrpcService<Mise.Server.Cooking.KitchenTimerGrpcService>();

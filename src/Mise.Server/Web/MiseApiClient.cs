@@ -9,6 +9,7 @@ using Mise.Contracts.Cooking.V1;
 using Mise.Contracts.Household.V1;
 using Mise.Contracts.Pantry.V1;
 using Mise.Contracts.Plans.V1;
+using Mise.Contracts.Products.V1;
 using Mise.Contracts.Recipes.V1;
 
 namespace Mise.Server.Web;
@@ -165,6 +166,27 @@ public sealed class MiseApiClient(HttpClient http)
         try
         {
             await SendAsync<DeleteTakeawayPlaceResponse>(HttpMethod.Delete, $"v1/takeaway-places/{Uri.EscapeDataString(id)}", null, ct);
+        }
+        catch (ApiNotFoundException)
+        {
+            // Already gone.
+        }
+    }
+
+    public async Task<IReadOnlyList<ProductLink>> ListProductLinksAsync(CancellationToken ct = default) =>
+        (await SendAsync<ListProductLinksResponse>(HttpMethod.Get, "v1/product-links", null, ct)).Links;
+
+    public Task<ProductLink> CreateProductLinkAsync(ProductLink link, CancellationToken ct = default) =>
+        SendAsync<ProductLink>(HttpMethod.Post, "v1/product-links", link, ct);
+
+    public Task<ProductLink> UpdateProductLinkAsync(ProductLink link, CancellationToken ct = default) =>
+        SendAsync<ProductLink>(HttpMethod.Put, $"v1/product-links/{Uri.EscapeDataString(link.Id)}", link, ct);
+
+    public async Task DeleteProductLinkAsync(string id, CancellationToken ct = default)
+    {
+        try
+        {
+            await SendAsync<DeleteProductLinkResponse>(HttpMethod.Delete, $"v1/product-links/{Uri.EscapeDataString(id)}", null, ct);
         }
         catch (ApiNotFoundException)
         {

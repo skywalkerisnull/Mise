@@ -9,7 +9,7 @@ public sealed record NavItem(string Text, string Href, IconName Icon, string[] C
 
 /// <summary>
 /// The app's navigation: the desktop sidebar, the phone tab bar and the More page. Lists only the pages that exist;
-/// roast guides are for parents (the server still checks every action).
+/// products and roast guides are for parents (the server still checks every action).
 /// </summary>
 public static class AppNav
 {
@@ -19,6 +19,7 @@ public static class AppNav
     private static readonly NavItem Cook = new("Cook", "/cook", IconName.Flame, ["/cook"]);
     private static readonly NavItem Shopping = new("Shopping", "/shopping", IconName.Cart, ["/shopping"]);
     private static readonly NavItem Pantry = new("Pantry", "/pantry", IconName.Pantry, ["/pantry"]);
+    private static readonly NavItem Products = new("Products", "/products", IconName.Link, ["/products"]);
     private static readonly NavItem Freezer = new("Freezer", "/freezer", IconName.Freezer, ["/freezer"]);
     private static readonly NavItem Takeaway = new("Takeaway places", "/takeaway", IconName.Takeaway, ["/takeaway"]);
     private static readonly NavItem People = new("People", "/people", IconName.People, ["/people"]);
@@ -26,10 +27,10 @@ public static class AppNav
 
     private static readonly NavItem[] ParentSidebar =
     [
-        Plan, Recipes, WhatCanWeMake, Cook, Shopping, Pantry, Freezer, Takeaway, People, RoastGuides,
+        Plan, Recipes, WhatCanWeMake, Cook, Shopping, Pantry, Products, Freezer, Takeaway, People, RoastGuides,
     ];
 
-    private static readonly NavItem[] ChildSidebar = [.. ParentSidebar.Where(i => i != RoastGuides)];
+    private static readonly NavItem[] ChildSidebar = [.. ParentSidebar.Where(i => i != RoastGuides && i != Products)];
 
     private static readonly NavItem[] TabItems =
     [
@@ -38,10 +39,10 @@ public static class AppNav
         Recipes with { Covers = ["/recipes", "/what-can-we-make"] },
         Cook,
         Shopping,
-        new("More", "/more", IconName.Menu, ["/more", "/settings", "/pantry", "/freezer", "/takeaway", "/people", "/roasts"]),
+        new("More", "/more", IconName.Menu, ["/more", "/settings", "/pantry", "/products", "/freezer", "/takeaway", "/people", "/roasts"]),
     ];
 
-    private static readonly NavItem[] ParentMore = [Pantry, Freezer, Takeaway, People, RoastGuides];
+    private static readonly NavItem[] ParentMore = [Pantry, Products, Freezer, Takeaway, People, RoastGuides];
     private static readonly NavItem[] ChildMore = [Pantry, Freezer, Takeaway, People];
 
     public static IReadOnlyList<NavItem> Sidebar(bool isParent) => isParent ? ParentSidebar : ChildSidebar;

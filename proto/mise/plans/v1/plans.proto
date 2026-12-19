@@ -5,6 +5,7 @@ package mise.plans.v1;
 import "google/api/annotations.proto";
 import "google/protobuf/timestamp.proto";
 import "mise/plans/v1/food_warning.proto";
+import "mise/products/v1/products.proto";
 
 option csharp_namespace = "Mise.Contracts.Plans.V1";
 
@@ -388,6 +389,27 @@ message ShoppingItem {
   // Each planned meal's share of it, in entry_ids order: what its recipe needs at that meal's
   // servings. The item's amounts are these added up. Output only.
   repeated ShoppingItemShare shares = 11;
+  // The shop product it's bought as, when it's linked to one (see ProductLinkService). The same
+  // ingredient is a line of its own for each product: the lasagne's passata isn't the curry's
+  // diced tomatoes. Output only.
+  ShoppingProduct product = 12;
+}
+
+// The shop product a shopping item is bought as.
+message ShoppingProduct {
+  // The product link's id.
+  string link_id = 1;
+  // The shop.
+  mise.products.v1.Store store = 2;
+  // The product's name.
+  string name = 3;
+  // The product's page, http or https.
+  string url = 4;
+  // The store's product code, for Coles and Woolworths; empty otherwise.
+  string stockcode = 5;
+  // How many packs cover the item's amounts, rounded up after adding the meals together. 0 when
+  // that can't be worked out (no pack size, or amounts it can't be compared with).
+  int32 packs = 6;
 }
 
 // One planned meal's share of a shopping item.

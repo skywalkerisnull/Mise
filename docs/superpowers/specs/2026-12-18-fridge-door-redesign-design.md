@@ -351,3 +351,29 @@ My calls (builder may revisit):
   `docs/design/css-gaps-from-review.md` (the `.mise a` specificity bug, `.sr-only`, `.table`, `.menu`,
   `.person-toggle`, `.check-row`, `.actionbar`, minus/info icons, wider sidebar).
 - Recipe steps already are rows (`RecipeStepEntity`); the timing-rule columns are added to that table.
+
+## Shopping list: All items / By meal
+
+A segmented switch above the list: **All items** (default: the combined, de-duplicated list, quantities summed across
+meals, To buy then Already have) and **By meal** (a group per meal that buys something, in day order, headed
+"Sat 19 · Dinner · Beef curry · Buying for 8", then that meal's items at its own share, with "also in Mon dinner" on an
+item other meals use too). `ShoppingItem.shares` (additive) carries each meal's share; the item's amounts are their
+sum. Ticks are per item, so a tick under one meal shows under every meal and in All items. Items still to check stay
+in the check section in both views.
+
+The choice is remembered in the `mise-shopping-view` cookie (a year, like `mise-theme`); `/shopping/{week}?view=meal|all`
+picks it without JS (a GET form) and remembers it; under htmx each button GETs `/shopping/{week}/_items?view=` (which
+sets the cookie), swaps the list only and pushes `?view=` to the URL.
+
+## Product links
+
+Each ingredient can be linked to the shop product we buy: the household's default, or one recipe's own (the lasagne's
+passata is not the curry's diced tomatoes). An ingredient can have one product per store, with one the usual.
+
+- **Linking:** paste the product's web address. The store, product code, name and pack size are read from the address
+  itself; nothing is fetched. If the pack size isn't in it, the form asks.
+- **Shopping list:** under an item, "Woolworths · Beef mince 500g × 2", linking to the product. Amounts are added across
+  the meals, then rounded up to whole packs. Items group by product. By meal shows the product without the pack count.
+- **Pages (parents):** `/products` (from the shopping list, its items without a product come first) and
+  `/recipes/{id}/products`. Plain forms throughout.
+- Coles links exist only while the Coles flag is on (ADR-0001 D6).

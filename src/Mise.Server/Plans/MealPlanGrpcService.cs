@@ -457,12 +457,15 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
             pantry.Where(p => p.Location == garden && !p.InSeason).Select(p => p.Name),
             Pantry.PantryStaples.Default);
 
+        var links = await db.ProductLinks.AsNoTracking().ToListAsync(ct);
+        var products = new Products.ProductChooser(links.Where(l => Products.ProductChooser.Allowed((Contracts.Products.V1.Store)l.Store, coles.Value)));
+
         // A meal nobody is home for buys nothing.
         var items = ShoppingListBuilder.Build(planned.Where(m => servingsToBuy[m.Id] > 0).Select(m =>
         {
             var recipe = m.Recipe!.ToContract();
-            return new ShoppingListBuilder.PlannedRecipe(recipe.Title, recipe.Servings, servingsToBuy[m.Id], recipe.Ingredients, m.Id.ToString());
-        }));
+            return new ShoppingListBuilder.PlannedRecipe(recipe.Title, recipe.Servings, servingsToBuy[m.Id], recipe.Ingredients, m.Id.ToString(), m.RecipeId);
+        }), products);
 
         var list = new ShoppingList { WeekStart = Weeks.ToText(start) };
         var me = Caller(context).Subject;

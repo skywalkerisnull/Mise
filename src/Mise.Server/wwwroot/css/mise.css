@@ -977,3 +977,7 @@ a.board__day:hover { background: var(--surface); } a.board__day--today:hover { b
 @media (min-width: 64rem) {
   .kt-strip { width: 100%; max-width: 48rem; margin: 0 auto; padding: 12px 28px 0; box-sizing: border-box; }
 }
+/* The shop product an item is bought as: a link under the item's tick row, lined up with its name. */
+.product-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); overflow-wrap: anywhere; text-underline-offset: 3px; }
+.shopping-item__product { margin-left: 44px; font-size: .875rem; }
+.product-row a.row__sub { overflow-wrap: anywhere; text-decoration: underline; }

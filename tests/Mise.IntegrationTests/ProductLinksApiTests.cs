@@ -1,0 +1,115 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json.Nodes;
+
+namespace Mise.IntegrationTests;
+
+[Collection(MiseCollection.Name)]
+public class ProductLinksApiTests(MiseFixture fixture)
+{
+    private static readonly CancellationToken Ct = TestContext.Current.CancellationToken;
+    private static int weekOffset;
+
+    private static DateOnly FreshSaturday() => new DateOnly(2051, 1, 7).AddDays(7 * Interlocked.Increment(ref weekOffset));
+
+    private static string Tag() => Guid.NewGuid().ToString("N")[..8];
+
+    private static string Text(JsonNode node, string name) => node[name]?.GetValue<string>() ?? "";
+
+    private static async Task<JsonNode> ReadAsync(HttpResponseMessage response)
+    {
+        var text = await response.Content.ReadAsStringAsync(Ct);
+        Assert.True(response.IsSuccessStatusCode, $"{(int)response.StatusCode}: {text}");
+        return JsonNode.Parse(text)!;
+    }
+
+    private static Task<HttpResponseMessage> LinkAsync(HttpClient client, string ingredient, string url, string? recipeId = null) =>
+        client.PostAsJsonAsync("/v1/product-links", new { ingredient, url, recipeId = recipeId ?? "" }, Ct);
+
+    private static async Task<List<JsonNode>> LinksAsync(HttpClient client, string ingredient) =>
+        [.. (await ReadAsync(await client.GetAsync("/v1/product-links", Ct)))["links"]!.AsArray().Where(l => Text(l!, "ingredient") == ingredient).Select(l => l!)];
+
+    private static string Woolworths(string slug, int code = 123456) => $"https://www.woolworths.com.au/shop/productdetails/{code}/{slug}";
+
+    private static string Coles(string slug, int code = 7654321) => $"https://www.coles.com.au/product/{slug}-{code}";
+
+    [Fact]
+    public async Task A_pasted_address_is_enough_and_the_shopping_list_says_how_many_packs()
+    {
+        var parent = await fixture.ApiClientAsync("parent");
+        var tag = Tag();
+        var recipe = Text(await ReadAsync(await parent.PostAsJsonAsync("/v1/recipes",
+            new { title = $"Pie {tag}", servings = 4, ingredients = new[] { new { name = $"mince {tag}", quantity = 900, unit = "g" } } }, Ct)), "id");
+        var saturday = FreshSaturday().ToString("yyyy-MM-dd");
+        await ReadAsync(await parent.PostAsJsonAsync("/v1/meal-entries", new { date = saturday, slot = "MEAL_SLOT_DINNER", recipeId = recipe, servings = 4 }, Ct));
+
+        var link = await ReadAsync(await LinkAsync(parent, $"mince {tag}", Woolworths("beef-mince-500g")));
+        Assert.Equal(("STORE_WOOLWORTHS", "123456", "Beef mince 500g", "g"), (Text(link, "store"), Text(link, "stockcode"), Text(link, "name"), Text(link, "packUnit")));
+        Assert.True(link["usual"]!.GetValue<bool>());
+
+        var product = await ProductAsync();
+        Assert.Equal("Beef mince 500g", Text(product, "name"));
+        Assert.Equal(2, product["packs"]!.GetValue<int>());
+
+        // The recipe's own choice wins.
+        await ReadAsync(await LinkAsync(parent, $"mince {tag}", Woolworths("lean-mince-1kg", 99), recipe));
+        product = await ProductAsync();
+        Assert.Equal(("99", 1), (Text(product, "stockcode"), product["packs"]!.GetValue<int>()));
+
+        async Task<JsonNode> ProductAsync() =>
+            Assert.Single((await ReadAsync(await parent.GetAsync($"/v1/weeks/{saturday}/shopping-list", Ct)))["items"]!.AsArray())!["product"]!;
+    }
+
+    [Fact]
+    public async Task Linking_again_at_a_store_replaces_and_another_store_is_kept_beside_it()
+    {
+        var parent = await fixture.ApiClientAsync("parent");
+        var rice = $"rice {Tag()}";
+        await ReadAsync(await LinkAsync(parent, rice, Woolworths("rice-1kg", 1)));
+        await ReadAsync(await LinkAsync(parent, rice, Woolworths("rice-2kg", 2)));
+        var aldi = await ReadAsync(await LinkAsync(parent, rice, "https://www.aldi.com.au/product/rice-5kg-00001"));
+
+        var links = await LinksAsync(parent, rice);
+        Assert.Equal(["2", ""], links.Select(l => Text(l, "stockcode")));
+        Assert.Equal([true, false], links.Select(l => l["usual"]!.GetValue<bool>()));
+
+        // Making Aldi the usual takes it off the other.
+        await ReadAsync(await parent.PutAsJsonAsync($"/v1/product-links/{Text(aldi, "id")}",
+            new { url = Text(aldi, "url"), name = "Big rice", packQuantity = 5, packUnit = "kg", usual = true }, Ct));
+        links = await LinksAsync(parent, rice);
+        Assert.Equal(["Big rice", "Rice 2kg"], links.Select(l => Text(l, "name")));
+
+        await ReadAsync(await parent.DeleteAsync($"/v1/product-links/{Text(aldi, "id")}", Ct));
+        Assert.Single(await LinksAsync(parent, rice));
+    }
+
+    [Fact]
+    public async Task Coles_links_are_refused_and_hidden_while_the_integration_is_off()
+    {
+        var off = await fixture.ApiClientAsync("parent");
+        var on = await fixture.ColesEnabledApiClientAsync("parent");
+        var beef = $"beef {Tag()}";
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await LinkAsync(off, beef, Coles("beef-500g"))).StatusCode);
+
+        var link = await ReadAsync(await LinkAsync(on, beef, Coles("beef-500g")));
+        Assert.Equal(("STORE_COLES", "7654321"), (Text(link, "store"), Text(link, "stockcode")));
+        Assert.Single(await LinksAsync(on, beef));
+        Assert.Empty(await LinksAsync(off, beef));
+        Assert.Equal(HttpStatusCode.NotFound, (await off.DeleteAsync($"/v1/product-links/{Text(link, "id")}", Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Bad_links_are_refused_and_children_only_look()
+    {
+        var parent = await fixture.ApiClientAsync("parent");
+        var child = await fixture.ApiClientAsync("child");
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await LinkAsync(parent, "oil", "olive oil")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await LinkAsync(parent, "oil", "https://www.woolworths.com.au/")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await LinkAsync(parent, " ", Woolworths("oil-1l"))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await LinkAsync(parent, "oil", Woolworths("oil-1l"), Guid.NewGuid().ToString())).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await LinkAsync(child, "oil", Woolworths("oil-1l"))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await child.GetAsync("/v1/product-links", Ct)).StatusCode);
+    }
+}

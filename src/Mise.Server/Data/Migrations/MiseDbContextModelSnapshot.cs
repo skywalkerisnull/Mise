@@ -16,7 +16,7 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219080333_KitchenTimers";
+    public override string LastMigrationId => "20261219100959_ProductLinks";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -750,6 +750,84 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("Mise.Server.Data.ProductLinkEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Ingredient")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("ingredient");
+
+                b.Property<string>("IngredientKey")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("ingredient_key");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("name");
+
+                b.Property<decimal?>("PackQuantity")
+                    .HasPrecision(12, 3)
+                    .HasColumnType("numeric(12,3)")
+                    .HasColumnName("pack_quantity");
+
+                b.Property<string>("PackUnit")
+                    .IsRequired()
+                    .HasMaxLength(8)
+                    .HasColumnType("character varying(8)")
+                    .HasColumnName("pack_unit");
+
+                b.Property<Guid?>("RecipeId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("recipe_id");
+
+                b.Property<string>("Stockcode")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("stockcode");
+
+                b.Property<short>("Store")
+                    .HasColumnType("smallint")
+                    .HasColumnName("store");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<string>("Url")
+                    .IsRequired()
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)")
+                    .HasColumnName("url");
+
+                b.Property<bool>("Usual")
+                    .HasColumnType("boolean")
+                    .HasColumnName("usual");
+
+                b.HasKey("Id");
+
+                var index = b.HasIndex("RecipeId", "IngredientKey", "Store")
+                    .IsUnique()
+                    .HasFilter("store < 5");
+
+                NpgsqlIndexBuilderExtensions.AreNullsDistinct(index, false);
+
+                b.ToTable("product_links", t =>
+                    {
+                        t.HasCheckConstraint("ck_product_links_store", "store BETWEEN 1 AND 5");
+                    });
+            });
+
         modelBuilder.Entity("Mise.Server.Data.RecipeEntity", b =>
             {
                 b.Property<Guid>("Id")
@@ -1284,6 +1362,16 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.SetNull);
 
                 b.Navigation("Person");
+            });
+
+        modelBuilder.Entity("Mise.Server.Data.ProductLinkEntity", b =>
+            {
+                b.HasOne("Mise.Server.Data.RecipeEntity", "Recipe")
+                    .WithMany()
+                    .HasForeignKey("RecipeId")
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                b.Navigation("Recipe");
             });
 
         modelBuilder.Entity("Mise.Server.Data.RecipeEntity", b =>

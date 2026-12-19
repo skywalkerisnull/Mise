@@ -64,6 +64,14 @@ One ASP.NET Core host (`src/Mise.Server`) holds both halves; `src/Mise.AppHost` 
   items count only while `in_season`. Any member may edit it. `IngredientMatch` (whole words, plurals folded) drives
   `RecipeService.MatchRecipes` ("what can we make") and pre-ticks the shopping list; a stored tick or untick for
   the week overrides it (`shopping_checks.checked`).
+- **Product links** — `ProductLinkService` (`mise.products.v1`, `/v1/product-links`): the shop product an ingredient is bought
+  as, the household's default or one recipe's own, one per store with one marked usual. `ProductAddress` reads store, stockcode,
+  name and pack size from the pasted address alone (nothing is fetched). `ShoppingListBuilder` groups by product, so a recipe's
+  own product is a separate line (key `ingredient#product`), and `ProductPacks` rounds up to packs. Pages: `/products`,
+  `/recipes/{id}/products`.
+- **Coles flag** — `Coles:Enabled` (`ColesOptions`, off by default, ADR-0001 D6) gates everything Coles: `SHOPPED_VIA_COLES`
+  and Coles product links (refused, and stored ones hidden). New Coles code must check it. `Coles:PartnerHost` (default
+  `mise`) is reserved: nothing reads it yet.
 - **People** — `PeopleService` (`mise.household.v1`, `people.proto`): who eats here, with portion, allergies, dislikes and a
   descriptive role (permissions still come from the sign-in's claims). A sign-in is claimed onto the oldest unlinked person
   with its first name at sign-in (else a person is created); parents unlink, link and merge. Absences mark someone out for a

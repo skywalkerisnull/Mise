@@ -1,16 +1,19 @@
 using Mise.Contracts.Plans.V1;
 using Mise.Contracts.Recipes.V1;
+using Mise.Server.Products;
 
 namespace Mise.Server.Plans;
 
 /// <summary>
 /// Combines the week's planned recipes into one list: each recipe scaled to its planned servings,
-/// ingredients matched by normalised name, and amounts summed where their units allow.
+/// ingredients matched by normalised name (or by the shop product they're linked to), and amounts summed where their
+/// units allow.
 /// </summary>
 public static class ShoppingListBuilder
 {
     /// <summary>A planned meal's recipe; <paramref name="EntryId"/> is the meal it is planned as, named on each item it uses.</summary>
-    public sealed record PlannedRecipe(string Title, int RecipeServings, int PlannedServings, IReadOnlyList<Ingredient> Ingredients, string EntryId = "");
+    public sealed record PlannedRecipe(string Title, int RecipeServings, int PlannedServings, IReadOnlyList<Ingredient> Ingredients, string EntryId = "",
+        Guid? RecipeId = null);
 
     // Units that merge: each maps to its family's base unit and the factor to get there.
     private static readonly Dictionary<string, (string Base, decimal Factor)> Convertible = new(StringComparer.OrdinalIgnoreCase)
@@ -19,8 +22,9 @@ public static class ShoppingListBuilder
         ["ml"] = ("ml", 1m), ["l"] = ("ml", 1000m),
     };
 
-    public static IReadOnlyList<ShoppingItem> Build(IEnumerable<PlannedRecipe> recipes)
+    public static IReadOnlyList<ShoppingItem> Build(IEnumerable<PlannedRecipe> recipes, ProductChooser? products = null)
     {
+        products ??= ProductChooser.None;
         var items = new Dictionary<string, Accumulator>(StringComparer.Ordinal);
         foreach (var recipe in recipes)
         {
@@ -29,10 +33,17 @@ public static class ShoppingListBuilder
             {
                 var key = Key(ingredient.Name);
                 if (key.Length == 0) continue;
-                if (!items.TryGetValue(key, out var acc))
+                // Lines bought as the same product are one item, whatever the recipes call it; the same ingredient bought as
+                // two products is two.
+                var product = products.For(recipe.RecipeId, ingredient.Name);
+                var group = product is null ? "i:" + key : "p:" + product.Identity;
+                if (!items.TryGetValue(group, out var acc))
                 {
-                    items[key] = acc = new Accumulator(key, ingredient.Name.Trim());
+                    items[group] = acc = new Accumulator(ingredient.Name.Trim(), product);
                 }
+
+                // An item keeps its plain key (ticks are stored by it) unless it's only ever a recipe's own choice.
+                (product == products.For(null, ingredient.Name) ? acc.Keys : acc.OwnKeys).Add(key);
 
                 acc.Recipes.Add(recipe.Title);
                 Share? share = null;
@@ -66,7 +77,7 @@ public static class ShoppingListBuilder
             .OrderBy(a => a.Key, StringComparer.Ordinal)
             .Select(a =>
             {
-                var item = new ShoppingItem { Key = a.Key, Name = a.Name, HasUnquantified = a.Unquantified };
+                var item = new ShoppingItem { Key = a.Key, Name = a.Name, HasUnquantified = a.Unquantified, Product = Product(a) };
                 item.Amounts.AddRange(a.Amounts.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => Display(kv.Key, kv.Value)));
                 item.RecipeTitles.AddRange(a.Recipes.Order(StringComparer.Ordinal));
                 item.EntryIds.AddRange(a.Entries);
@@ -102,6 +113,20 @@ public static class ShoppingListBuilder
         return word;
     }
 
+    private static ShoppingProduct? Product(Accumulator a) => a.Product is not { Link: var link } ? null : new ShoppingProduct
+    {
+        LinkId = link.Id.ToString(),
+        Store = (Contracts.Products.V1.Store)link.Store,
+        Name = link.Name,
+        Url = link.Url,
+        Stockcode = link.Stockcode,
+        Packs = ProductPacks.Needed([.. a.Amounts.Select(kv => new Amount { Unit = kv.Key, Quantity = (double)kv.Value })], link.PackQuantity, link.PackUnit),
+    };
+
+    // A key is a column of 200: what doesn't fit (a long address) is hashed.
+    private static string OwnKey(string key, string identity) =>
+        $"{(key.Length > 150 ? key[..150] : key)}#{(identity.Length <= 40 ? identity : Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(identity)))[..40])}";
+
     // Big base-unit totals read better in the larger unit: 1500 g → 1.5 kg.
     private static Amount Display(string unit, decimal quantity) => unit switch
     {
@@ -110,10 +135,14 @@ public static class ShoppingListBuilder
         _ => new Amount { Quantity = (double)Math.Round(quantity, 3), Unit = unit },
     };
 
-    private sealed class Accumulator(string key, string name)
+    private sealed class Accumulator(string name, ChosenProduct? product)
     {
-        public string Key { get; } = key;
+        public SortedSet<string> Keys { get; } = new(StringComparer.Ordinal);
+        /// <summary>Ingredients that are this product only because a recipe says so.</summary>
+        public SortedSet<string> OwnKeys { get; } = new(StringComparer.Ordinal);
+        public string Key => Keys.Min ?? OwnKey(OwnKeys.Min!, Product!.Identity);
         public string Name { get; } = name;
+        public ChosenProduct? Product { get; } = product;
         public bool Unquantified { get; set; }
         public Dictionary<string, decimal> Amounts { get; } = new(StringComparer.Ordinal);
         public HashSet<string> Recipes { get; } = new(StringComparer.Ordinal);

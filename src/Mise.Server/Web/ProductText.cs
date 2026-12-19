@@ -1,0 +1,45 @@
+using System.Globalization;
+using Mise.Contracts.Plans.V1;
+using Mise.Contracts.Products.V1;
+using Mise.Server.Plans;
+using Mise.Server.Products;
+
+namespace Mise.Server.Web;
+
+/// <summary>Product links in words, and the addresses of their pages.</summary>
+public static class ProductText
+{
+    /// <summary>"Coles · Beef mince 500g", or just the name at a shop we have no name for.</summary>
+    public static string Named(Store store, string name) =>
+        ProductChooser.StoreName(store) is { Length: > 0 } shop ? $"{shop} · {name}" : name;
+
+    /// <summary>The shopping list's line: the product, and how many packs when that's known.</summary>
+    public static string ToBuy(ShoppingProduct product) =>
+        Named(product.Store, product.Name) + (product.Packs > 0 ? $" × {product.Packs}" : "");
+
+    /// <summary>"500 g a pack", "12 a pack", or what's missing.</summary>
+    public static string Pack(ProductLink link) => link.PackQuantity <= 0 ? "Pack size not set"
+        : $"{link.PackQuantity.ToString("0.###", CultureInfo.InvariantCulture)}{(link.PackUnit.Length > 0 ? " " + link.PackUnit : "")} a pack";
+
+    /// <summary>The shops a link can be to, for the hint under the address: Coles only while its integration is on.</summary>
+    public static string Shops(bool coles) => coles ? "From Coles, Woolworths, Aldi, IGA or any other shop's website." : "From Woolworths, Aldi, IGA or any other shop's website.";
+
+    /// <summary>The page to link <paramref name="ingredient"/> on, for a recipe or the household, remembering the list it came from.</summary>
+    public static string New(string ingredient, string? recipe = null, string? week = null) =>
+        "/products/new?ingredient=" + Uri.EscapeDataString(ingredient) + Extra(recipe, week);
+
+    public static string Edit(string id, string? recipe = null, string? week = null)
+    {
+        var extra = Extra(recipe, week);
+        return $"/products/{Uri.EscapeDataString(id)}/edit" + (extra.Length > 0 ? "?" + extra[1..] : "");
+    }
+
+    /// <summary>Where a saved link goes back to: the shopping list, the recipe's products, or all the products.</summary>
+    public static string Back(string? recipe, string? week) =>
+        Weeks.TryParse(week, out var date) ? $"/shopping/{Weeks.ToText(Weeks.StartOf(date))}"
+        : Guid.TryParse(recipe, out var id) ? $"/recipes/{id}/products"
+        : "/products";
+
+    private static string Extra(string? recipe, string? week) =>
+        (string.IsNullOrEmpty(recipe) ? "" : "&recipe=" + Uri.EscapeDataString(recipe)) + (string.IsNullOrEmpty(week) ? "" : "&week=" + Uri.EscapeDataString(week));
+}

@@ -39,11 +39,11 @@ When the extension fails or is not installed, Mise shows each item as a link to 
 
 ### D5 — Stockcode mapping is Mise data
 
-The mapping from an ingredient to a preferred Coles product is stored and edited in Mise. It is not re-derived on every run.
+The mapping from an ingredient to a preferred Coles product is stored and edited in Mise. It is not re-derived on every run. This is `ProductLinkService`: a household default per ingredient, which a recipe can override.
 
 ### D6 — The whole integration is behind a feature flag
 
-Everything Coles-specific sits behind one flag, the `Coles` configuration section (`ColesOptions`): `Enabled` gates the integration, and `PartnerHost` (default `mise`) carries the partner identity it presents as. The flag is **off by default**: Mise is internet-facing, the extension isn't built, and the Coles terms of service haven't been checked (see "Revisit when"), so a stock install exposes nothing Coles-specific. It is turned on, per environment, once the integration is ready. The first surface behind it is the extension marking a week `SHOPPED_VIA_COLES`; `SetShoppingListShopped` refuses that marker with `FAILED_PRECONDITION` while the flag is off. Any later Coles surface (stockcode output, product links, the trolley push) reads the same flag.
+Everything Coles-specific sits behind one flag, the `Coles` configuration section (`ColesOptions`): `Enabled` gates the integration, and `PartnerHost` (default `mise`) is the partner identity it would present as (reserved: nothing reads it yet). The flag is **off by default**: Mise is internet-facing, the extension isn't built, and the Coles terms of service haven't been checked (see "Revisit when"), so a stock install exposes nothing Coles-specific. It is turned on, per environment, once the integration is ready. Behind it so far: the extension marking a week `SHOPPED_VIA_COLES` (`SetShoppingListShopped` refuses it with `FAILED_PRECONDITION` while the flag is off), and Coles product links (refused while it is off; any already stored are left out of every list). Links to other shops are not affected. Any later Coles surface (the trolley push) reads the same flag.
 
 ## Why the deviation from ARCH-070
 

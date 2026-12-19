@@ -12,6 +12,7 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
     public DbSet<FreezerBatchEntity> FreezerBatches => Set<FreezerBatchEntity>();
     public DbSet<TakeawayPlaceEntity> TakeawayPlaces => Set<TakeawayPlaceEntity>();
     public DbSet<PantryItemEntity> PantryItems => Set<PantryItemEntity>();
+    public DbSet<ProductLinkEntity> ProductLinks => Set<ProductLinkEntity>();
     public DbSet<RoastProfileEntity> RoastProfiles => Set<RoastProfileEntity>();
     public DbSet<PersonEntity> People => Set<PersonEntity>();
     public DbSet<AbsenceEntity> Absences => Set<AbsenceEntity>();
@@ -235,6 +236,27 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             e.Property(p => p.InSeason).HasColumnName("in_season");
             e.Property(p => p.UpdatedAt).HasColumnName("updated_at");
             e.HasIndex(p => new { p.Key, p.Location }).IsUnique();
+        });
+
+        model.Entity<ProductLinkEntity>(e =>
+        {
+            e.ToTable("product_links", t => t.HasCheckConstraint("ck_product_links_store", "store BETWEEN 1 AND 5"));
+            e.HasKey(p => p.Id);
+            e.Property(p => p.Id).HasColumnName("id");
+            e.Property(p => p.RecipeId).HasColumnName("recipe_id");
+            e.Property(p => p.Ingredient).HasColumnName("ingredient").HasMaxLength(200);
+            e.Property(p => p.IngredientKey).HasColumnName("ingredient_key").HasMaxLength(200);
+            e.Property(p => p.Store).HasColumnName("store");
+            e.Property(p => p.Url).HasColumnName("url").HasMaxLength(2000).IsRequired();
+            e.Property(p => p.Stockcode).HasColumnName("stockcode").HasMaxLength(20).IsRequired();
+            e.Property(p => p.Name).HasColumnName("name").HasMaxLength(200).IsRequired();
+            e.Property(p => p.PackQuantity).HasColumnName("pack_quantity").HasPrecision(12, 3);
+            e.Property(p => p.PackUnit).HasColumnName("pack_unit").HasMaxLength(8).IsRequired();
+            e.Property(p => p.Usual).HasColumnName("usual");
+            e.Property(p => p.UpdatedAt).HasColumnName("updated_at");
+            e.HasOne(p => p.Recipe).WithMany().HasForeignKey(p => p.RecipeId).OnDelete(DeleteBehavior.Cascade);
+            // One per store (other shops, 5, are told apart by address). The household's default has no recipe, so nulls count as equal.
+            e.HasIndex(p => new { p.RecipeId, p.IngredientKey, p.Store }).IsUnique().AreNullsDistinct(false).HasFilter("store < 5");
         });
 
         model.Entity<ShoppingCheckEntity>(e =>

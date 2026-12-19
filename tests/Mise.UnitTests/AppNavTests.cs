@@ -21,7 +21,7 @@ public class AppNavTests
     public void Sidebar_lists_the_pages_that_exist()
     {
         Assert.Equal(
-            ["Plan", "Recipes", "What can we make", "Cook", "Shopping", "Pantry", "Freezer", "Takeaway places", "People", "Roast guides"],
+            ["Plan", "Recipes", "What can we make", "Cook", "Shopping", "Pantry", "Products", "Freezer", "Takeaway places", "People", "Roast guides"],
             AppNav.Sidebar(isParent: true).Select(i => i.Text));
         var sidebar = AppNav.Sidebar(isParent: false);
         Assert.Equal(("/what-can-we-make", IconName.Search), sidebar.Where(i => i.Text == "What can we make").Select(i => (i.Href, i.Icon)).Single());

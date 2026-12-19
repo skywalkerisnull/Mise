@@ -1,0 +1,70 @@
+@page "/recipes/{Id}/products"
+@attribute [Authorize(Policy = MisePolicies.Parent)]
+@inject MiseApiClient Api
+
+<PageTitle>Products · Mise</PageTitle>
+
+@if (recipe is not null)
+{
+    <PageHeader Title="@($"Products for {recipe.Title}")" BackHref="@($"/recipes/{recipe.Id}")" BackLabel="Back to the recipe"
+                Sub="What the shopping list buys for each ingredient. This recipe can have its own choice; otherwise it uses our usual one." />
+    @if (rows.Count == 0) { <p class="muted">No ingredients listed.</p> }
+    <ul class="list list--divided">
+        @foreach (var (name, link) in rows)
+        {
+            <li class="row product-row">
+                <div class="row__body">
+                    <span class="row__title">@name</span>
+                    @if (link is not null)
+                    {
+                        <a class="row__sub" href="@link.Url" rel="noopener noreferrer nofollow" target="_blank">@ProductText.Named(link.Store, link.Name)</a>
+                        <span class="row__sub">@(link.RecipeId.Length > 0 ? "Only in this recipe" : "Our usual")</span>
+                    }
+                </div>
+                <div class="row__trail">
+                    @if (link is { RecipeId.Length: > 0 })
+                    {
+                        <Button Href="@ProductText.Edit(link.Id, recipe.Id)" Variant="ButtonVariant.Secondary" Size="UiSize.Sm" aria-label="@($"Edit the product for {name}")">Edit</Button>
+                    }
+                    else
+                    {
+                        <Button Href="@ProductText.New(name, recipe.Id)" Variant="ButtonVariant.Secondary" Size="UiSize.Sm"
+                                aria-label="@(link is null ? $"Link {name}" : $"Use another product for {name} here")">@(link is null ? "Link" : "Change here")</Button>
+                    }
+                </div>
+            </li>
+        }
+    </ul>
+}
+else if (loaded)
+{
+    <EmptyState Title="Recipe not found" Icon="IconName.Book" IsPageTitle="true">
+        <Actions><Button Href="/recipes" Variant="ButtonVariant.Secondary">Back to the recipes</Button></Actions>
+    </EmptyState>
+}
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+    private Recipe? recipe;
+    private bool loaded;
+    private IReadOnlyList<(string Name, ProductLink? Link)> rows = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var found = await Api.GetRecipeAsync(Id);
+        if (found is not null)
+        {
+            // Listed usual first within the recipe's own and the household's, so the first match is the one bought.
+            var links = await Api.ListProductLinksAsync();
+            rows = [.. found.Ingredients.DistinctBy(i => ShoppingListBuilder.Key(i.Name)).Select(i =>
+            {
+                var key = ShoppingListBuilder.Key(i.Name);
+                return (i.Name, links.FirstOrDefault(l => l.IngredientKey == key && l.RecipeId == found.Id)
+                    ?? links.FirstOrDefault(l => l.IngredientKey == key && l.RecipeId.Length == 0));
+            })];
+        }
+
+        recipe = found;
+        loaded = true;
+    }
+}

@@ -1,0 +1,105 @@
+@page "/products/new"
+@page "/products/{Id}/edit"
+@attribute [Authorize(Policy = MisePolicies.Parent)]
+@inject MiseApiClient Api
+@inject NavigationManager Navigation
+@inject Microsoft.Extensions.Options.IOptions<Mise.Server.Coles.ColesOptions> Coles
+
+@* Link an ingredient to a product, or edit a link. Pasting the address is enough: the store, name and pack size are read
+   from it. When the size isn't in it, saving comes back here to ask (see WebEndpoints' /products/save). *@
+<PageTitle>@Heading · Mise</PageTitle>
+
+@if (link is not null)
+{
+    <PageHeader Title="@Heading" BackHref="@ProductText.Back(Recipe, Week)" BackLabel="Back" />
+    @if (Error is not null) { <Alert Tone="AlertTone.Error">@Error</Alert> }
+    else if (Ask) { <Alert>Linked. The address doesn't say how much a pack holds: add it and the list can say how many to buy.</Alert> }
+    <Card Variant="CardVariant.Plain">
+        <form method="post" action="/products/save" class="form-stack">
+            <AntiforgeryToken />
+            <input type="hidden" name="id" value="@Id" />
+            <input type="hidden" name="recipe" value="@Recipe" />
+            <input type="hidden" name="week" value="@Week" />
+            @if (Id is null)
+            {
+                <TextField Id="p-ingredient" Name="ingredient" Label="Ingredient" Value="@link.Ingredient" required maxlength="200" autocomplete="off" />
+                @if (recipeTitle is not null)
+                {
+                    <label class="check-label">
+                        <input type="checkbox" name="onlyRecipe" value="true" checked="@(Everywhere != true)" class="sr-only" />
+                        <span class="check" aria-hidden="true"><Icon Name="IconName.Check" Size="16" /></span>
+                        Only in @recipeTitle
+                    </label>
+                }
+            }
+            else
+            {
+                <p>For <strong>@link.Ingredient</strong>@(link.RecipeTitle.Length > 0 ? $", only in {link.RecipeTitle}" : "")</p>
+            }
+            <TextField Id="p-url" Name="url" Label="Product's web address" Type="url" Value="@link.Url" Hint="@ProductText.Shops(Coles.Value.Enabled)" required maxlength="2000" inputmode="url" autocomplete="off" />
+            <TextField Id="p-name" Name="name" Label="Product name" Value="@link.Name" Hint="@(Id is null ? "Leave blank to read it from the address." : null)" maxlength="200" autocomplete="off" />
+            <div class="field-row">
+                <TextField Id="p-pack" Name="packQuantity" Label="One pack holds" Value="@(link.PackQuantity > 0 ? link.PackQuantity.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) : "")"
+                           Type="number" min="0" max="100000" step="any" inputmode="decimal" placeholder="Like 500" />
+                <SelectField Id="p-unit" Name="packUnit" Label="Unit" Value="@link.PackUnit" Options="Units" />
+            </div>
+            @if (Id is not null)
+            {
+                <label class="check-label">
+                    <input type="checkbox" name="usual" value="true" checked="@link.Usual" class="sr-only" />
+                    <span class="check" aria-hidden="true"><Icon Name="IconName.Check" Size="16" /></span>
+                    The one we usually buy
+                </label>
+            }
+            <div class="form-actions"><Button Size="UiSize.Lg">Save</Button></div>
+        </form>
+    </Card>
+    @if (Id is not null)
+    {
+        <form method="post" action="/products/@Uri.EscapeDataString(Id)/delete" class="form-stack">
+            <AntiforgeryToken />
+            <input type="hidden" name="recipe" value="@Recipe" />
+            <input type="hidden" name="week" value="@Week" />
+            <Button Variant="ButtonVariant.DangerSecondary" Icon="IconName.Trash">Remove this link</Button>
+        </form>
+    }
+}
+
+@code {
+    private static readonly IReadOnlyList<SelectOption> Units = [new("g", "g"), new("kg", "kg"), new("ml", "ml"), new("l", "L"), new("", "items")];
+
+    [Parameter] public string? Id { get; set; }
+    /// <summary>The recipe whose products page this was opened from.</summary>
+    [SupplyParameterFromQuery] public string? Recipe { get; set; }
+    /// <summary>The week's shopping list this was opened from.</summary>
+    [SupplyParameterFromQuery] public string? Week { get; set; }
+    [SupplyParameterFromQuery] public string? Error { get; set; }
+    /// <summary>Just linked without a pack size: ask for it.</summary>
+    [SupplyParameterFromQuery] public bool Ask { get; set; }
+    // What was typed, carried back after a refused save.
+    [SupplyParameterFromQuery] public string? Ingredient { get; set; }
+    [SupplyParameterFromQuery] public string? Url { get; set; }
+    [SupplyParameterFromQuery] public string? Name { get; set; }
+    [SupplyParameterFromQuery] public bool? Everywhere { get; set; }
+
+    private ProductLink? link;
+    private string? recipeTitle;
+    private string Heading => Id is null ? "Link a product" : "Edit product";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var found = Id is null ? new ProductLink { PackUnit = "g" } : (await Api.ListProductLinksAsync()).FirstOrDefault(l => l.Id == Id);
+        if (found is null)
+        {
+            Navigation.NavigateTo("/products?error=" + Uri.EscapeDataString("That's no longer there: someone else may have changed it."));
+            return;
+        }
+
+        if (Id is null && Guid.TryParse(Recipe, out _)) recipeTitle = (await Api.GetRecipeAsync(Recipe!))?.Title;
+        if (Id is null && Ingredient is not null) found.Ingredient = Ingredient;
+        if (Url is not null) found.Url = Url;
+        if (Name is not null) found.Name = Name;
+        if (found.PackQuantity <= 0 && found.PackUnit.Length == 0) found.PackUnit = "g";
+        link = found;
+    }
+}

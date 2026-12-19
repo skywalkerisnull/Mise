@@ -77,6 +77,12 @@ else
                 <div id="ingredients">
                     <IngredientList Ingredients="recipe.Ingredients" Factor="Factor" Warnings="eatersWarnings" />
                 </div>
+                @if (recipe.Ingredients.Count > 0)
+                {
+                    <AuthorizeView Policy="@MisePolicies.Parent">
+                        <p class="t-small"><a class="product-link" href="@($"/recipes/{recipe.Id}/products")">Products we buy for this</a></p>
+                    </AuthorizeView>
+                }
             </section>
 
             <MethodList Steps="recipe.Method" Profile="roast" HasGuide="@(roast is not null)" />

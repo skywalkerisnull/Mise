@@ -8,6 +8,7 @@ using Mise.Contracts.Cooking.V1;
 using Mise.Contracts.Household.V1;
 using Mise.Contracts.Pantry.V1;
 using Mise.Contracts.Plans.V1;
+using Mise.Contracts.Products.V1;
 using Mise.Server.Auth;
 using Mise.Server.Household;
 using Mise.Server.Plans;
@@ -428,6 +429,44 @@ internal static class WebEndpoints
 
         app.MapPost("/pantry/{id}/delete", async (string id, HttpContext http, MiseApiClient api, CancellationToken ct) =>
             await PantryActionAsync(http, api, () => api.DeletePantryItemAsync(id, ct), ct));
+
+        // Product links: a save goes back to where it was opened from, or stays on the form to ask for a pack size the
+        // address doesn't give; a refused one keeps what was typed.
+        app.MapPost("/products/save", async ([FromForm] ProductForm form, MiseApiClient api, CancellationToken ct) =>
+        {
+            var creating = string.IsNullOrEmpty(form.Id);
+            var link = new ProductLink
+            {
+                Id = form.Id ?? "",
+                Ingredient = form.Ingredient ?? "",
+                RecipeId = creating && form.OnlyRecipe ? form.Recipe ?? "" : "",
+                Url = form.Url ?? "",
+                Name = form.Name ?? "",
+                PackQuantity = form.PackQuantity ?? 0,
+                PackUnit = form.PackQuantity > 0 ? form.PackUnit ?? "" : "",
+                Usual = form.Usual,
+            };
+            var error = await TryAsync(async () => link = creating ? await api.CreateProductLinkAsync(link, ct) : await api.UpdateProductLinkAsync(link, ct));
+            if (error is null)
+            {
+                return Results.Redirect(creating && link.PackQuantity <= 0
+                    ? With(ProductText.Edit(link.Id, form.Recipe, form.Week), "ask=true")
+                    : ProductText.Back(form.Recipe, form.Week));
+            }
+
+            var typed = $"url={Uri.EscapeDataString(link.Url)}&name={Uri.EscapeDataString(link.Name)}&error={Uri.EscapeDataString(error)}";
+            return Results.Redirect(creating
+                ? With(ProductText.New(link.Ingredient, form.Recipe, form.Week), typed + (form.OnlyRecipe ? "" : "&everywhere=true"))
+                : With(ProductText.Edit(link.Id, form.Recipe, form.Week), typed));
+
+            static string With(string path, string query) => path + (path.Contains('?', StringComparison.Ordinal) ? "&" : "?") + query;
+        }).RequireAuthorization(MisePolicies.Parent);
+
+        app.MapPost("/products/{id}/delete", async (string id, [FromForm] ProductForm form, MiseApiClient api, CancellationToken ct) =>
+        {
+            await api.DeleteProductLinkAsync(id, ct);
+            return Results.Redirect(ProductText.Back(form.Recipe, form.Week));
+        }).RequireAuthorization(MisePolicies.Parent);
 
         app.MapPost("/roasts/save", async ([FromForm] RoastForm form, MiseApiClient api, CancellationToken ct) =>
         {
@@ -1094,6 +1133,21 @@ internal static class WebEndpoints
         public string? Date { get; set; }
         public int? Slot { get; set; }
         public string? Week { get; set; }
+    }
+
+    internal sealed class ProductForm
+    {
+        public string? Id { get; set; }
+        public string? Ingredient { get; set; }
+        /// <summary>The recipe the form was opened from; the link is its own only with <see cref="OnlyRecipe"/>.</summary>
+        public string? Recipe { get; set; }
+        public bool OnlyRecipe { get; set; }
+        public string? Week { get; set; }
+        public string? Url { get; set; }
+        public string? Name { get; set; }
+        public double? PackQuantity { get; set; }
+        public string? PackUnit { get; set; }
+        public bool Usual { get; set; }
     }
 
     internal sealed class FreezerForm

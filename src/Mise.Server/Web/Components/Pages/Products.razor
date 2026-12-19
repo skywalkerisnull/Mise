@@ -1,0 +1,81 @@
+@page "/products"
+@attribute [Authorize(Policy = MisePolicies.Parent)]
+@inject MiseApiClient Api
+
+<PageTitle>Products · Mise</PageTitle>
+
+<PageHeader Title="Products" Sub="The shop products we buy for our ingredients. The shopping list links to them and works out how many packs to get.">
+    <Actions><Button Href="/products/new" Icon="IconName.Plus">Link a product</Button></Actions>
+</PageHeader>
+
+@if (links is not null)
+{
+    @if (Error is not null) { <Alert Tone="AlertTone.Error">@Error</Alert> }
+    @if (Week is not null)
+    {
+        <section aria-labelledby="unlinked">
+            <h2 class="section-title" id="unlinked">On the list without a product <span class="t-num">(@unlinked.Count)</span></h2>
+            @if (unlinked.Count == 0) { <p class="muted">Everything on the list has one.</p> }
+            else
+            {
+                <ul class="list list--divided">
+                    @foreach (var name in unlinked)
+                    {
+                        <li class="row product-row">
+                            <div class="row__body"><span class="row__title">@name</span></div>
+                            <div class="row__trail"><Button Href="@ProductText.New(name, week: Week)" Variant="ButtonVariant.Secondary" Size="UiSize.Sm" aria-label="@($"Link {name}")">Link</Button></div>
+                        </li>
+                    }
+                </ul>
+            }
+            <p><a href="@ProductText.Back(null, Week)">Back to the shopping list</a></p>
+        </section>
+    }
+    @if (links.Count == 0)
+    {
+        <EmptyState Title="No products yet" Icon="IconName.Link">Paste a product's web address to link it to an ingredient.</EmptyState>
+    }
+    else
+    {
+        <section aria-labelledby="linked">
+            <h2 class="section-title" id="linked">Linked <span class="t-num">(@links.Count)</span></h2>
+            <ul class="list list--divided">
+                @foreach (var link in links)
+                {
+                    <li class="row product-row" data-link-id="@link.Id">
+                        <div class="row__body">
+                            <span class="row__title">@link.Ingredient</span>
+                            @if (link.RecipeTitle.Length > 0) { <span class="row__sub">Only in @link.RecipeTitle</span> }
+                            <a class="row__sub" href="@link.Url" rel="noopener noreferrer nofollow" target="_blank">@ProductText.Named(link.Store, link.Name)</a>
+                            <span class="row__sub">@ProductText.Pack(link)@(link.Usual ? "" : " · not the usual")</span>
+                        </div>
+                        <div class="row__trail"><Button Href="@ProductText.Edit(link.Id)" Variant="ButtonVariant.Secondary" Size="UiSize.Sm" aria-label="@($"Edit {link.Name} for {link.Ingredient}")">Edit</Button></div>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+}
+
+@code {
+    [SupplyParameterFromQuery] public string? Error { get; set; }
+    /// <summary>Opened from this week's shopping list: its items without a product come first.</summary>
+    [SupplyParameterFromQuery] public string? Week { get; set; }
+    private IReadOnlyList<ProductLink>? links;
+    private IReadOnlyList<string> unlinked = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Weeks.TryParse(Week, out var date))
+        {
+            Week = Weeks.ToText(Weeks.StartOf(date));
+            unlinked = [.. (await Api.GetShoppingListAsync(Week)).Items.Where(i => i.Product is null).Select(i => i.Name)];
+        }
+        else
+        {
+            Week = null;
+        }
+
+        links = await Api.ListProductLinksAsync();
+    }
+}
