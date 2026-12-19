@@ -401,12 +401,24 @@ public sealed class MiseApiClient(HttpClient http)
         (await SendAsync<ListAbsencesResponse>(HttpMethod.Get,
             $"v1/absences?startDate={Uri.EscapeDataString(start)}&endDate={Uri.EscapeDataString(end)}", null, ct)).Absences;
 
-    /// <summary>Allergy and dislike warnings for the recipes, for the given people or, when none are given, everyone.</summary>
+    /// <summary>How many recipes one food-warnings GET asks about, so its query stays well inside the server's request line limit.</summary>
+    private const int FoodWarningsBatch = 40;
+
+    /// <summary>
+    /// Allergy and dislike warnings for the recipes, for the given people or, when none are given, everyone. Many recipes
+    /// are asked about in batches (one GET each), so the query never outgrows the request line (414).
+    /// </summary>
     public async Task<IReadOnlyList<FoodWarning>> ListFoodWarningsAsync(IEnumerable<string> recipeIds, IEnumerable<string>? personIds, CancellationToken ct = default)
     {
-        var query = string.Join('&', recipeIds.Select(id => "recipeIds=" + Uri.EscapeDataString(id))
-            .Concat((personIds ?? []).Select(id => "personIds=" + Uri.EscapeDataString(id))));
-        return (await SendAsync<ListFoodWarningsResponse>(HttpMethod.Get, "v1/food-warnings?" + query, null, ct)).Warnings;
+        var people = string.Concat((personIds ?? []).Select(id => "&personIds=" + Uri.EscapeDataString(id)));
+        var warnings = new List<FoodWarning>();
+        foreach (var batch in recipeIds.Chunk(FoodWarningsBatch))
+        {
+            var query = string.Join('&', batch.Select(id => "recipeIds=" + Uri.EscapeDataString(id))) + people;
+            warnings.AddRange((await SendAsync<ListFoodWarningsResponse>(HttpMethod.Get, "v1/food-warnings?" + query, null, ct)).Warnings);
+        }
+
+        return warnings;
     }
 
     private async Task<T> SendAsync<T>(HttpMethod method, string url, IMessage? body, CancellationToken ct, string? accessToken = null) where T : IMessage, new()
