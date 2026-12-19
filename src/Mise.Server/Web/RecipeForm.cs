@@ -28,6 +28,8 @@ public sealed class RecipeForm
     public List<StepRow> Steps { get; set; } = [];
     public string TagsText { get; set; } = "";
     public string RoastProfileId { get; set; } = "";
+    /// <summary>Good for batch cooking: cook once, eat over several days.</summary>
+    public bool Batchable { get; set; }
 
     /// <summary>A step command from the button pressed: "add", "up:{i}", "down:{i}" or "delete:{i}" (0-based). Null on Save.</summary>
     public string? Command { get; set; }
@@ -48,6 +50,7 @@ public sealed class RecipeForm
             IngredientsText = string.Join('\n', r.Ingredients.Select(ToLine)),
             TagsText = string.Join(", ", r.Tags),
             RoastProfileId = r.RoastProfileId,
+            Batchable = r.Batchable,
         };
         // An imported draft (or an old client's recipe) has only the steps strings: they become untimed rows.
         form.Steps.AddRange(r.Method.Count > 0
@@ -109,6 +112,7 @@ public sealed class RecipeForm
             CookMinutes = CookMinutes,
             SourceUrl = SourceUrl.Trim(),
             RoastProfileId = RoastProfileId.Trim(),
+            Batchable = Batchable,
         };
         r.Ingredients.AddRange(parsedIngredients);
         // Only method is sent: the API fills the steps mirror from it.

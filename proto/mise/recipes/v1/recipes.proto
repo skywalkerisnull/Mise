@@ -111,6 +111,10 @@ message Recipe {
   // Update output (omitted by ListRecipes, like steps). On input a non-empty method wins and
   // steps is ignored; blank steps are dropped. At most 200 steps of 4000 characters.
   repeated RecipeStep method = 14;
+  // Good for batch cooking: cooked once and eaten over several days. When the meal planner
+  // spreads this recipe over several days it suggests cooking once (the later days become
+  // leftovers); a parent can still choose to cook it each time. Defaults to false.
+  bool batchable = 15;
 }
 
 // One step of a recipe's method.

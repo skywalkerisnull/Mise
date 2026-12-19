@@ -39,6 +39,10 @@ else
                     <span><Icon Name="IconName.Link" Size="16" /><a href="@recipe.SourceUrl" rel="noopener noreferrer nofollow" target="_blank">Source</a></span>
                 }
             </div>
+            @if (recipe.Batchable)
+            {
+                <Chip Variant="ChipVariant.Accent" Icon="IconName.Freezer" class="recipe__batchable">Good for batch cooking</Chip>
+            }
             @if (recipe.Tags.Count > 0)
             {
                 <div class="tags">@foreach (var t in recipe.Tags) { <Chip Element="ChipElement.Link" Href="@($"/recipes?q={Uri.EscapeDataString(t)}")">@t</Chip> }</div>

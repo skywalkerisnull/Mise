@@ -11,6 +11,8 @@ public sealed class RecipeEntity
     public string SourceUrl { get; set; } = "";
     public string[] Tags { get; set; } = [];
     public Guid? RoastProfileId { get; set; }
+    /// <summary>Good for batch cooking: planned over several days, it defaults to cooking once (the rest are leftovers).</summary>
+    public bool Batchable { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
     public List<RecipeIngredientEntity> Ingredients { get; set; } = [];

@@ -42,6 +42,7 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             e.Property(r => r.SourceUrl).HasColumnName("source_url").HasMaxLength(2000).IsRequired();
             e.Property(r => r.Tags).HasColumnName("tags").HasColumnType("text[]").IsRequired();
             e.Property(r => r.RoastProfileId).HasColumnName("roast_profile_id");
+            e.Property(r => r.Batchable).HasColumnName("batchable").HasDefaultValue(false);
             // Deleting a roasting profile just removes the recipe's timer.
             e.HasOne<RoastProfileEntity>().WithMany().HasForeignKey(r => r.RoastProfileId).OnDelete(DeleteBehavior.SetNull);
             e.Property(r => r.CreatedAt).HasColumnName("created_at");

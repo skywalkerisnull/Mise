@@ -179,4 +179,23 @@ public class RecipeApiTests(MiseFixture fixture)
         Assert.Equal(HttpStatusCode.OK, ready.StatusCode);
         Assert.Equal("Healthy", await ready.Content.ReadAsStringAsync(Ct));
     }
+
+    [Fact]
+    public async Task A_recipe_can_be_marked_good_for_batch_cooking()
+    {
+        var parent = await fixture.ApiClientAsync("parent");
+        var title = $"Lasagne {Guid.NewGuid():N}"[..20];
+
+        var created = await ReadAsync(await parent.PostAsJsonAsync("/v1/recipes", new { title, servings = 6, batchable = true }, Ct));
+        var id = created["id"]!.GetValue<string>();
+        Assert.True(created["batchable"]?.GetValue<bool>());
+
+        var fetched = await ReadAsync(await parent.GetAsync($"/v1/recipes/{id}", Ct));
+        Assert.True(fetched["batchable"]?.GetValue<bool>());
+        var listed = (await ReadAsync(await parent.GetAsync($"/v1/recipes?query={Uri.EscapeDataString(title)}", Ct)))["recipes"]!.AsArray();
+        Assert.True(listed.Single(r => r!["id"]!.GetValue<string>() == id)!["batchable"]?.GetValue<bool>());
+
+        var updated = await ReadAsync(await parent.PutAsJsonAsync($"/v1/recipes/{id}", new { id, title, servings = 6, batchable = false }, Ct));
+        Assert.False(updated["batchable"]?.GetValue<bool>() ?? false);
+    }
 }

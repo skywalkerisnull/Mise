@@ -141,4 +141,16 @@ public class RecipeFormTests
     {
         Assert.Equal([("", StepTimingKind.None, null)], Shape(RecipeForm.New()));
     }
+
+    [Fact]
+    public void The_batch_cooking_flag_travels_through_the_form()
+    {
+        var form = RecipeForm.From(new Recipe { Title = "Lasagne", Servings = 6, Batchable = true });
+        Assert.True(form.Batchable);
+
+        form.Batchable = false;
+        Assert.False(form.ToRecipe("id", []).Batchable);
+        form.Batchable = true;
+        Assert.True(form.ToRecipe("id", []).Batchable);
+    }
 }

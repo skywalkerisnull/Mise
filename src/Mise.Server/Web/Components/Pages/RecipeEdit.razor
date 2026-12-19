@@ -91,6 +91,12 @@ else
                 </InputSelect>
             </SelectField>
 
+            <label class="check-label recipe-batchable">
+                <InputCheckbox id="batchable" class="sr-only" @bind-Value="Form!.Batchable" />
+                <span class="check" aria-hidden="true"><Icon Name="IconName.Check" Size="16" /></span>
+                Good for batch cooking — cook once, eat over several days
+            </label>
+
             <div class="form-actions">
                 <Button>Save recipe</Button>
                 <Button Href="@(IsNew ? "/recipes" : $"/recipes/{Id}")" Variant="ButtonVariant.Secondary">Cancel</Button>
