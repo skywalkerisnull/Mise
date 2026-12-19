@@ -143,14 +143,17 @@ public class ShoppingComponentTests
         Assert.Equal(["Sat 19", "Mon 21"], row.QuerySelectorAll(".shopping-meal__badges .chip").Select(c => c.TextContent.Trim()));
         Assert.Equal("Buying for 3 serves · 1 to buy", row.QuerySelector(".shopping-meal__buying")!.TextContent.Trim());
 
-        // Each day's own serves and freezer are folded away, each control naming its day.
+        // Each day's own serves and freezer are folded away, each serves control naming its day.
         var more = row.QuerySelector("details.shopping-meal__more")!;
         Assert.False(more.HasAttribute("open"));
         Assert.StartsWith(isParent ? "Change serves or freezer" : "Details", more.QuerySelector("summary")!.TextContent.Trim());
         Assert.Equal(["Sat 19 · Dinner", "Mon 21 · Dinner"], more.QuerySelectorAll("h3").Select(h => h.TextContent.Trim()));
         Assert.Null(row.QuerySelector(".row__body .shopping-meal__feeds"));
         Assert.Contains("Cooking 1 serve (you changed this)", more.QuerySelector("[data-day-entry=mon]")!.TextContent);
-        Assert.Equal(isParent ? 1 : 0, more.QuerySelectorAll("button[aria-label='One more portion to freeze of Beef curry, Mon 21 · Dinner']").Length);
+        // The freezer extra is the dish's: one stepper, not one a day.
+        Assert.Single(more.QuerySelectorAll("[data-freezer-value]"));
+        Assert.Empty(more.QuerySelectorAll(".shopping-meal__day [data-freezer-value]"));
+        Assert.Equal(isParent ? 1 : 0, more.QuerySelectorAll("button[aria-label='One more portion to freeze of Beef curry']").Length);
         if (!isParent) Assert.Empty(row.QuerySelectorAll("form"));
     }
 

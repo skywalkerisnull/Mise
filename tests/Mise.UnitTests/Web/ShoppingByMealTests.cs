@@ -87,6 +87,27 @@ public class ShoppingByMealTests
     }
 
     [Fact]
+    public void The_freezer_extra_is_the_dishes_and_a_step_lands_on_one_of_its_days()
+    {
+        var (sat, mon, bulk) = (Curry("sat", "2026-12-19", 2), Curry("mon", "2026-12-21", 2), Curry("bulk", "2026-12-22", 0));
+        ShoppingDish Dish(params ShoppingMeal[] meals) => Assert.Single(ShoppingDish.From(meals));
+
+        Assert.Equal((0, "sat", null), (Dish(sat, mon).ExtraToFreeze, Dish(sat, mon).FreezeTarget(1)!.Id, Dish(sat, mon).FreezeTarget(-1)?.Id));
+
+        mon.Entry.ExtraToFreeze = 2;
+        Assert.Equal((2, "mon", "mon"), (Dish(sat, mon).ExtraToFreeze, Dish(sat, mon).FreezeTarget(1)!.Id, Dish(sat, mon).FreezeTarget(-1)!.Id));
+
+        // A cooked meal's extra is already frozen.
+        mon.Entry.Cooked = true;
+        Assert.Equal((0, "sat", null), (Dish(sat, mon).ExtraToFreeze, Dish(sat, mon).FreezeTarget(1)!.Id, Dish(sat, mon).FreezeTarget(-1)?.Id));
+
+        // A meal cooked just for the freezer keeps a portion.
+        bulk.Entry.FreezerCook = true;
+        bulk.Entry.ExtraToFreeze = 1;
+        Assert.Equal((1, 1, null), (Dish(sat, bulk).ExtraToFreeze, Dish(sat, bulk).MinToFreeze, Dish(sat, bulk).FreezeTarget(-1)?.Id));
+    }
+
+    [Fact]
     public void Leftovers_join_the_dish_they_are_made_from()
     {
         var leftovers = Entry("left", "2026-12-20", "Beef curry", MealKind.Leftovers, slot: MealSlot.Lunch);

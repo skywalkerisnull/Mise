@@ -24,6 +24,23 @@ public sealed record ShoppingDish(IReadOnlyList<ShoppingMeal> Meals)
     /// <summary>Extra for the freezer over every time it's cooked.</summary>
     public int ToFreeze => Meals.Where(m => m.Entry.Kind == MealKind.Recipe).Sum(m => m.Entry.ExtraToFreeze);
 
+    /// <summary>The meals still to be cooked from the recipe: the ones whose serves and freezer extra can change.</summary>
+    public IReadOnlyList<MealEntry> ToCook => Meals.Select(m => m.Entry).Where(e => e.Kind == MealKind.Recipe && !e.Cooked).ToList();
+
+    /// <summary>Extra for the freezer over the meals still to be cooked: the dish's one stepper.</summary>
+    public int ExtraToFreeze => ToCook.Sum(e => e.ExtraToFreeze);
+
+    /// <summary>The least the stepper goes to: a meal cooked just for the freezer keeps a portion.</summary>
+    public int MinToFreeze => ToCook.Count(e => e.FreezerCook);
+
+    /// <summary>
+    /// The meal a step of the dish's freezer extra changes. More goes with the meal that already has some (else the first
+    /// cooked); fewer comes off the last that has any to spare, a freezer cook last of all. Null when there's nothing to take.
+    /// </summary>
+    public MealEntry? FreezeTarget(int delta) => delta >= 0
+        ? ToCook.FirstOrDefault(e => e.ExtraToFreeze > 0) ?? ToCook.FirstOrDefault()
+        : ToCook.Where(e => e.ExtraToFreeze > (e.FreezerCook ? 1 : 0)).OrderBy(e => e.FreezerCook).ThenByDescending(e => e.Date, StringComparer.Ordinal).FirstOrDefault();
+
     /// <summary>"Sat 19 · Dinner", "Sat 19 and Mon 21 · Dinner", "Sat 19 dinner and Mon 21 lunch (leftovers)".</summary>
     public string When
     {

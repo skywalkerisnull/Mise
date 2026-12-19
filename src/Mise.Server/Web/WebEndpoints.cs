@@ -556,15 +556,17 @@ internal static class WebEndpoints
             ShoppingMealAsync(http, api, week, id, entry => ShoppingServings.Typed(entry, form.Servings), ct))
             .RequireAuthorization(MisePolicies.Parent);
 
-        // "Extra for the freezer": a step (delta) from the meal's extra to freeze; a freezer cook keeps at least 1.
+        // "Extra for the freezer": a step (delta) from the dish's extra to freeze; a freezer cook keeps at least 1.
         app.MapPost("/shopping/{week}/meals/{id}/freeze", async Task<IResult> (string week, string id, [FromForm] AdjustForm form, HttpContext http,
             MiseApiClient api, CancellationToken ct) =>
         {
             if (!Weeks.TryParse(week, out var date)) return Results.NotFound();
             var weekStart = Weeks.ToText(Weeks.StartOf(date));
-            var meal = (await api.GetShoppingListAsync(weekStart, ct)).Meals.FirstOrDefault(m => m.Entry.Id == id && m.Entry.Kind == MealKind.Recipe);
-            var error = meal is null ? "That meal isn't on this week's list any more."
-                : await TryAsync(() => api.SetMealEntryExtraToFreezeAsync(id, ShoppingServings.Freezer(meal.Entry, form.Delta), ct));
+            // The stepper is the dish's, so the step may land on another of its days (id is any of its meals).
+            var dish = ShoppingDish.From((await api.GetShoppingListAsync(weekStart, ct)).Meals).FirstOrDefault(d => d.EntryIds.Contains(id));
+            var error = dish is null || dish.ToCook.Count == 0 ? "That meal isn't on this week's list any more."
+                : dish.FreezeTarget(form.Delta) is not { } meal ? null
+                : await TryAsync(() => api.SetMealEntryExtraToFreezeAsync(meal.Id, ShoppingServings.Freezer(meal, form.Delta), ct));
             if (!IsHtmx(http)) return Results.Redirect($"/shopping/{weekStart}" + ErrorQuery(error));
             return await ShoppingListAsync(http, api, weekStart, ct, error);
         }).RequireAuthorization(MisePolicies.Parent);

@@ -164,12 +164,12 @@ public class ShoppingJourneyTests(E2eFixture fixture)
         await Expect(page.Locator(".shopping-group", new() { HasText = title })).ToHaveCountAsync(1);
         var total = await BuyingForAsync(row);
 
-        // Friday alone gets extra for the freezer; the total follows and the dish stays open.
+        // Extra for the freezer is the dish's, not a day's; the total follows and the dish stays open.
         await ChangeAsync(page, title);
         await Expect(row.Locator(".shopping-meal__day")).ToHaveCountAsync(2);
-        await row.Locator(".shopping-meal__day").Nth(1).GetByRole(AriaRole.Button, new() { NameRegex = new Regex("^One more portion") }).ClickAsync();
-        await Expect(row.Locator("[data-freezer-value]").Nth(1)).ToHaveTextAsync("+1 portion");
-        await Expect(row.Locator("[data-freezer-value]").First).ToHaveTextAsync("None");
+        await Expect(row.Locator(".stepper")).ToHaveCountAsync(1);
+        await row.GetByRole(AriaRole.Button, new() { Name = $"One more portion to freeze of {title}" }).ClickAsync();
+        await Expect(row.Locator("[data-freezer-value]")).ToHaveTextAsync("+1 portion");
         await Expect(row.Locator(".shopping-meal__buying")).ToContainTextAsync($"Buying for {total + 1} serves, 1 for the freezer");
         await Expect(ItemRow(page, mince)).ToContainTextAsync($"{(total + 1) * 10} g");
         if (Environment.GetEnvironmentVariable("MISE_SHOTS") is { Length: > 0 } shots)

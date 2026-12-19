@@ -144,6 +144,23 @@
                 <details class="shopping-meal__more" id="@($"dish-{entry.Id}")" data-keep-open>
                     <summary class="t-small">@(canChange ? "Change serves or freezer" : "Details")<span class="sr-only">: @entry.RecipeTitle</span></summary>
                     @foreach (var meal in dish.Meals) { @Day(meal, one) }
+                    @if (dish.ToCook.Count > 0)
+                    {
+                        // One for the dish, whatever days it's on.
+                        var onlyFreezer = dish.ToCook.All(e => e.FreezerCook);
+                        var extra = ShoppingMealText.Freezer(dish.ExtraToFreeze);
+                        <div class="shopping-meal__freezer">
+                            <span class="t-small shopping-meal__freezer-label" id="@($"freeze-{entry.Id}")">@(onlyFreezer ? "To freeze" : "Extra for the freezer")</span>
+                            @if (IsParent)
+                            {
+                                <Stepper Label="@($"Extra for the freezer: {entry.RecipeTitle}")" Value="dish.ExtraToFreeze" Min="dish.MinToFreeze" Max="100"
+                                         Action="@MealAction(entry, "freeze")" HxTarget="#shopping-list"
+                                         DecreaseLabel="@($"One fewer portion to freeze of {entry.RecipeTitle}")" IncreaseLabel="@($"One more portion to freeze of {entry.RecipeTitle}")"
+                                         aria-describedby="@($"freeze-{entry.Id}")" data-freezer-stepper />
+                            }
+                            <span class="shopping-meal__freezer-value t-num" aria-live="polite" data-freezer-value>@(onlyFreezer ? extra.TrimStart('+') : extra)</span>
+                        </div>
+                    }
                 </details>
             }
         </li>
@@ -176,7 +193,7 @@
         </span>
     };
 
-    /// <summary>One day of a dish, inside the expander: who it feeds, its serves and its extra for the freezer.</summary>
+    /// <summary>One day of a dish, inside the expander: who it feeds and its serves.</summary>
     private RenderFragment Day(ShoppingMeal meal, bool only) => __builder =>
     {
         var entry = meal.Entry;
@@ -204,29 +221,15 @@
                     }
                 </span>
             }
-            @if (CanChange(meal))
+            @if (IsParent && CanChange(meal) && !entry.FreezerCook && !changed)
             {
-                @if (IsParent && !entry.FreezerCook && !changed)
-                {
-                    <form method="post" action="@MealAction(entry, "servings")" hx-post="@MealAction(entry, "servings")" hx-target="#shopping-list" hx-swap="outerHTML" class="inline-form shopping-meal__adjust-form">
-                        <AntiforgeryToken />
-                        <label class="t-small" for="@($"serves-{entry.Id}")">Cook for</label>
-                        <input id="@($"serves-{entry.Id}")" class="input input--sm" type="number" name="servings" min="1" max="100" inputmode="numeric"
-                               placeholder="@entry.ServingsNeeded" />
-                        <Button Variant="ButtonVariant.Secondary" Size="UiSize.Sm" aria-label="@($"Set serves of {named}")">Set</Button>
-                    </form>
-                }
-                <div class="shopping-meal__freezer">
-                    <span class="t-small shopping-meal__freezer-label" id="@($"freeze-{entry.Id}")">@(entry.FreezerCook ? "To freeze" : "Extra for the freezer")</span>
-                    @if (IsParent)
-                    {
-                        <Stepper Label="@($"Extra for the freezer: {named}")" Value="entry.ExtraToFreeze" Min="@(entry.FreezerCook ? 1 : 0)" Max="100"
-                                 Action="@MealAction(entry, "freeze")" HxTarget="#shopping-list"
-                                 DecreaseLabel="@($"One fewer portion to freeze of {named}")" IncreaseLabel="@($"One more portion to freeze of {named}")"
-                                 aria-describedby="@($"freeze-{entry.Id}")" data-freezer-stepper />
-                    }
-                    <span class="shopping-meal__freezer-value t-num" aria-live="polite" data-freezer-value>@(entry.FreezerCook ? ShoppingMealText.Freezer(entry.ExtraToFreeze).TrimStart('+') : ShoppingMealText.Freezer(entry.ExtraToFreeze))</span>
-                </div>
+                <form method="post" action="@MealAction(entry, "servings")" hx-post="@MealAction(entry, "servings")" hx-target="#shopping-list" hx-swap="outerHTML" class="inline-form shopping-meal__adjust-form">
+                    <AntiforgeryToken />
+                    <label class="t-small" for="@($"serves-{entry.Id}")">Cook for</label>
+                    <input id="@($"serves-{entry.Id}")" class="input input--sm" type="number" name="servings" min="1" max="100" inputmode="numeric"
+                           placeholder="@entry.ServingsNeeded" />
+                    <Button Variant="ButtonVariant.Secondary" Size="UiSize.Sm" aria-label="@($"Set serves of {named}")">Set</Button>
+                </form>
             }
         </div>
     };
