@@ -115,11 +115,27 @@ public class LeftoversApiTests(MiseFixture fixture)
         var source = Text(await ReadAsync(await PlanAsync(parent, new { date = D(sunday), slot = "MEAL_SLOT_DINNER", recipeId = recipe })), "id");
 
         Assert.Contains("leftovers_of_entry_id", await FieldViolationsAsync(await LeftoversAsync(parent, sunday, source)));
-        Assert.Contains("leftovers_of_entry_id", await FieldViolationsAsync(await LeftoversAsync(parent, sunday.AddDays(4), source)));
+        Assert.Contains("leftovers_of_entry_id", await FieldViolationsAsync(await LeftoversAsync(parent, sunday.AddDays(7), source)));
         Assert.Contains("leftovers_of_entry_id", await FieldViolationsAsync(await LeftoversAsync(parent, sunday.AddDays(-1), source)));
         Assert.Contains("leftovers_of_entry_id", await FieldViolationsAsync(await LeftoversAsync(parent, sunday.AddDays(1), Guid.NewGuid().ToString())));
         Assert.Contains("leftovers_of_entry_id", await FieldViolationsAsync(await LeftoversAsync(parent, sunday.AddDays(1), "not-an-id")));
-        await ReadAsync(await LeftoversAsync(parent, sunday.AddDays(3), source));
+        var fresh = await ReadAsync(await LeftoversAsync(parent, sunday.AddDays(3), source));
+        Assert.False(fresh["leftoversPastFridge"]?.GetValue<bool>() ?? false);
+    }
+
+    [Fact]
+    public async Task Leftovers_four_to_six_days_on_are_allowed_but_flagged_for_the_freezer()
+    {
+        var parent = await fixture.ApiClientAsync("parent");
+        var sunday = FreshSaturday().AddDays(1);
+        var recipe = await RecipeAsync(parent, $"Chilli {Tag()}", 6);
+        var source = Text(await ReadAsync(await PlanAsync(parent, new { date = D(sunday), slot = "MEAL_SLOT_DINNER", recipeId = recipe })), "id");
+
+        var late = await ReadAsync(await LeftoversAsync(parent, sunday.AddDays(6), source));
+
+        Assert.True(late["leftoversPastFridge"]?.GetValue<bool>());
+        var week = await ReadAsync(await parent.GetAsync($"/v1/weeks/{D(sunday.AddDays(6))}", Ct));
+        Assert.True(week["entries"]!.AsArray().Single(e => Text(e!, "id") == Text(late, "id"))!["leftoversPastFridge"]?.GetValue<bool>());
     }
 
     [Fact]

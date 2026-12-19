@@ -114,7 +114,7 @@ service MealPlanService {
   // meal moved into a slot with open options closes that vote. Each moved meal stays on its
   // shopping list if that week was shopped, otherwise it moves to its new week's list. reason
   // records why ("Didn't happen"). Refused (FAILED_PRECONDITION) if any leftovers would end up
-  // outside 1 to 3 days after their meal.
+  // outside 1 to 6 days after their meal.
   rpc MoveMealEntry(MoveMealEntryRequest) returns (MoveMealEntryResponse) {
     option (google.api.http) = {
       post: "/v1/meal-entries/{id}:move"
@@ -239,7 +239,8 @@ message MealEntry {
   // always set on output.
   MealKind kind = 14;
   // The planned meal these are the leftovers of, for a LEFTOVERS meal. It must be a PLANNED
-  // RECIPE meal 1 to 3 days earlier (fridge safety), in any week. A leftovers meal's servings
+  // RECIPE meal 1 to 6 days earlier, in any week; more than 3 days on, some portions should be
+  // frozen (see leftovers_past_fridge). A leftovers meal's servings
   // (default 4) are added to that meal's on the shopping list once the leftovers are planned.
   string leftovers_of_entry_id = 15;
   // The saved takeaway place, for a TAKEAWAY meal. Empty once the place is deleted.
@@ -286,6 +287,10 @@ message MealEntry {
   // When it was put in its day and slot (added, chosen or moved there): the slot's order, which
   // decides the first planned meal with nobody named, who gets everyone else. Output only.
   google.protobuf.Timestamp place_time = 31;
+  // For a LEFTOVERS meal, whether it's more than 3 days after the meal it comes from (the
+  // fridge's limit), so some portions should be frozen: worth adding extra_to_freeze to that
+  // meal. A flag, never a refusal. Output only.
+  bool leftovers_past_fridge = 32;
 }
 
 // A planned leftovers meal made from a cooked meal.

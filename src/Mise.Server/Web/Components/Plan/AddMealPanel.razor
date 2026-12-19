@@ -72,7 +72,7 @@
                 case MealKind.Leftovers:
                     <section class="add-section" aria-labelledby="add-from">
                         <h2 id="add-from" class="t-h3">Leftovers from</h2>
-                        @Choices(null, "add-from", Model.Choices, "Nothing planned in the 3 days before to use up.")
+                        @Choices(null, "add-from", Model.Choices, "Nothing planned in the 6 days before to use up.")
                         @if (Model.Unusable.Count > 0)
                         {
                             <h3 class="section-title">Can't use these</h3>

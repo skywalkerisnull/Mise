@@ -136,7 +136,7 @@ links simply navigate.
 - Kind buttons: **Cook** (recipe), **Freezer**, **Leftovers**, **Takeaway**. Choosing one re-renders the sheet body
   (htmx GET with `kind=`; plain link without JS).
 - Cook: recipe search/list, servings, extra to freeze. Freezer: batches oldest first with portions left.
-  Leftovers: planned meals from the previous 3 days (see rules). Takeaway: saved places, most-ordered first, plus
+  Leftovers: planned meals from the previous 6 days (see rules; 4 to 6 days earlier are flagged "freeze some"). Takeaway: saved places, most-ordered first, plus
   "New place" (parents) and an optional note.
 - Two submit buttons: **Plan …** and **Add as an option to vote on** (as today's `mode=plan|vote`).
 
@@ -152,7 +152,7 @@ links simply navigate.
 
 New RPC `MoveMealEntry` (`POST /v1/meal-entries/{id}:move`, body `date`, `slot`): parents only; moves an entry
 (and keeps its votes) to another day/slot. Moving a leftovers source later than its leftovers, or leftovers more than
-3 days after the source, is refused (FAILED_PRECONDITION).
+6 days after the source, is refused (FAILED_PRECONDITION).
 
 Exactly one of recipe_id / freezer_batch_id / leftovers_of_entry_id / takeaway_place_id is set, matching `kind`
 (INVALID_ARGUMENT otherwise). A DB check constraint enforces the same.
@@ -166,7 +166,12 @@ entries keep their title snapshot, `takeaway_place_id` is set null (FK SET NULL)
 ### Leftovers rules
 
 - The source must be a **PLANNED** entry of kind RECIPE (cooked food; takeaway leftovers can be planned as takeaway
-  with a note) on an **earlier date, at most 3 days before** (fridge safety), in any week.
+  with a note) on an **earlier date, at most 6 days before**, in any week. *(Was 3; widened 2026-12-19 for cook-once
+  batches, e.g. Monday's pasta bake eaten as every weekday lunch.)* Up to **3 days** is the fridge window. **4 to 6
+  days** after is allowed but flagged: `MealEntry.leftovers_past_fridge` (output only) is true and the plan shows the
+  non-blocking warning "Cooked 4+ days earlier — freeze some portions", suggesting `extra_to_freeze` on the source.
+  The other rules are unchanged: the source must be a PLANNED recipe, deleting or skipping it is refused while
+  leftovers depend on it, and moves re-check the window (now 1 to 6 days).
 - A leftovers entry's `servings` (default 4) are **added to the source recipe's servings on the shopping list**,
   in the week the source is in. The source tile shows "serves 6 + 4 for Monday".
 - Removing or un-choosing the source is refused with FAILED_PRECONDITION ("Monday's leftovers come from this meal;

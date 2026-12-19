@@ -24,10 +24,10 @@ public static class MovePlanner
     public const int FreeNightSearchDays = 14;
     public const string CannotMove = "Only planned meals and options can be moved.";
     public const string CannotSwap = "Only planned meals can swap.";
-    public const string LeftoversWindow = "Leftovers have to stay 1 to 3 days after the meal they come from.";
+    public const string LeftoversWindow = "Leftovers have to stay 1 to 6 days after the meal they come from.";
 
     /// <param name="entryId">The meal to move.</param>
-    /// <param name="items">Every non-skipped entry from (min(from, to, today) − 3 days) to (max(from, to, today) + 21 days).</param>
+    /// <param name="items">Every non-skipped entry from (min(from, to, today) − 6 days) to (max(from, to, today) + 21 days).</param>
     /// <param name="today">The household's today: a swap never sends meals to a night before it.</param>
     /// <param name="titles">Meal titles for refusal messages, where known.</param>
     public static MovePlan Plan(Guid entryId, DateOnly toDate, MealSlot toSlot, bool swap, IReadOnlyList<PlanItem> items, DateOnly today,

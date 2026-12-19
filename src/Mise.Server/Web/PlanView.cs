@@ -208,8 +208,8 @@ public static class AddMealChoices
             .ToList();
 
     /// <summary>
-    /// Meals leftovers can come from for <paramref name="date"/>: planned recipe meals 1 to 3 days earlier, latest
-    /// first. The ones that can't (recipe meals 4 to 6 days earlier, and meals that are leftovers already) come back
+    /// Meals leftovers can come from for <paramref name="date"/>: planned recipe meals 1 to 6 days earlier, latest
+    /// first; those 4 to 6 days earlier are flagged to freeze some portions. Meals that are leftovers already come back
     /// separately so the panel can say why.
     /// </summary>
     public static (IReadOnlyList<AddChoice> Usable, IReadOnlyList<AddChoice> Unusable) Leftovers(DateOnly date, IEnumerable<MealEntry> entries)
@@ -219,7 +219,7 @@ public static class AddMealChoices
         var earlier = entries
             .Where(e => e.Status == MealEntryStatus.Planned)
             .Select(e => (Entry: e, Date: Weeks.TryParse(e.Date, out var d) ? d : (DateOnly?)null))
-            .Where(x => x.Date is { } d && d < date && date.DayNumber - d.DayNumber <= 6)
+            .Where(x => x.Date is { } d && d < date && date.DayNumber - d.DayNumber <= LeftoversRules.MaxDays)
             .OrderByDescending(x => x.Date).ThenBy(x => x.Entry.Slot)
             .ToList();
         foreach (var (entry, day) in earlier)
@@ -234,7 +234,7 @@ public static class AddMealChoices
                     usable.Add(new AddChoice("l:" + entry.Id, entry.RecipeTitle, when + ago + ", within the fridge window", Day: MealText.DayName(d)));
                     break;
                 case MealKind.Recipe:
-                    unusable.Add(new AddChoice("l:" + entry.Id, entry.RecipeTitle, when + ago + ", past the fridge window"));
+                    usable.Add(new AddChoice("l:" + entry.Id, entry.RecipeTitle, when + ago + ": freeze some portions", Warn: "Freeze some", Day: MealText.DayName(d)));
                     break;
                 case MealKind.Leftovers:
                     unusable.Add(new AddChoice("l:" + entry.Id, entry.RecipeTitle, when + "already leftovers"));
@@ -417,7 +417,7 @@ public sealed record AddMealModel(
                 break;
             case MealKind.Leftovers when date is { } day:
                 var entries = new List<MealEntry>((await api.GetWeekAsync(Weeks.ToText(start), ct)).Entries);
-                var earliest = Weeks.StartOf(day.AddDays(-6));
+                var earliest = Weeks.StartOf(day.AddDays(-LeftoversRules.MaxDays));
                 if (earliest < start) entries.AddRange((await api.GetWeekAsync(Weeks.ToText(earliest), ct)).Entries);
                 (choices, unusable) = AddMealChoices.Leftovers(day, entries);
                 // With people, leftovers serve whoever's eating them unless typed.

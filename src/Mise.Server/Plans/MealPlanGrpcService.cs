@@ -414,7 +414,7 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
         // Locked so leftovers can't be added to it, or it be removed, while it moves.
         var locked = await LockAsync(id, ct) ?? throw RpcErrors.NotFound("Meal");
         var today = Weeks.Today(clock, configuration);
-        var from = Min(Min(locked.Date, toDate), today).AddDays(-LeftoversRules.FridgeDays);
+        var from = Min(Min(locked.Date, toDate), today).AddDays(-LeftoversRules.MaxDays);
         var until = Max(Max(locked.Date, toDate), today).AddDays(21);
         var rows = await db.MealEntries
             .Where(m => m.Date >= from && m.Date <= until && m.Status != Skipped)
@@ -665,6 +665,7 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
             Kind = (MealKind)e.Kind,
             LeftoversOfEntryId = e.LeftoversOfEntryId?.ToString() ?? "",
             LeftoversSourceDate = e.LeftoversOf is { } source ? Weeks.ToText(source.Date) : "",
+            LeftoversPastFridge = e.LeftoversOf is { } from && LeftoversRules.PastFridge(from.Date, e.Date),
             TakeawayPlaceId = e.TakeawayPlaceId?.ToString() ?? "",
             Note = e.Note,
             MenuUrl = e.TakeawayPlace?.MenuUrl ?? "",

@@ -206,10 +206,10 @@ public class MealPlanMoveApiTests(MiseFixture fixture)
         var rolls = await LeftoversAsync(parent, saturday.AddDays(2), roast);
         var before = (await EntriesAsync(parent, saturday)).ToJsonString();
 
-        var response = await MoveAsync(parent, rolls, saturday.AddDays(6));
+        var response = await MoveAsync(parent, rolls, saturday.AddDays(8));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Contains("1 to 3 days after", await response.Content.ReadAsStringAsync(Ct));
+        Assert.Contains("1 to 6 days after", await response.Content.ReadAsStringAsync(Ct));
         Assert.Equal(before, (await EntriesAsync(parent, saturday)).ToJsonString());
     }
 

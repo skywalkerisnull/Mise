@@ -177,9 +177,9 @@ public sealed class MovePlannerTests
     public void Moving_leftovers_outside_the_window_is_refused()
     {
         var refused = Assert.Throws<MoveRefusedException>(() =>
-            MovePlanner.Plan(Rolls, Dec(25), MealSlot.Dinner, swap: false, Week(), Saturday19));
+            MovePlanner.Plan(Rolls, Dec(27), MealSlot.Dinner, swap: false, Week(), Saturday19));
 
-        Assert.Equal("Leftovers have to stay 1 to 3 days after the meal they come from.", refused.Message);
+        Assert.Equal("Leftovers have to stay 1 to 6 days after the meal they come from.", refused.Message);
     }
 
     [Fact]

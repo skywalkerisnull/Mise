@@ -10,10 +10,12 @@ public class LeftoversRulesTests
     [Theory]
     [InlineData(1, true)]
     [InlineData(3, true)]
-    [InlineData(4, false)]
+    [InlineData(4, true)]
+    [InlineData(6, true)]
+    [InlineData(7, false)]
     [InlineData(0, false)]
     [InlineData(-1, false)]
-    public void The_fridge_window_is_one_to_three_days_after(int daysAfter, bool allowed)
+    public void Leftovers_may_be_one_to_six_days_after(int daysAfter, bool allowed)
     {
         var message = LeftoversRules.CheckSource(MealKind.Recipe, MealEntryStatus.Planned, Sunday, Sunday.AddDays(daysAfter));
 
@@ -25,8 +27,19 @@ public class LeftoversRulesTests
     {
         Assert.Equal("Leftovers have to come after the meal.",
             LeftoversRules.CheckSource(MealKind.Recipe, MealEntryStatus.Planned, Sunday, Sunday));
-        Assert.Equal("That's more than 3 days after the meal: too long in the fridge.",
-            LeftoversRules.CheckSource(MealKind.Recipe, MealEntryStatus.Planned, Sunday, Sunday.AddDays(4)));
+        Assert.Equal("That's more than 6 days after the meal: too long, even with some frozen.",
+            LeftoversRules.CheckSource(MealKind.Recipe, MealEntryStatus.Planned, Sunday, Sunday.AddDays(7)));
+    }
+
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(3, false)]
+    [InlineData(4, true)]
+    [InlineData(6, true)]
+    public void Past_three_days_the_leftovers_should_be_frozen(int daysAfter, bool freeze)
+    {
+        Assert.Equal(freeze, LeftoversRules.PastFridge(Sunday, Sunday.AddDays(daysAfter)));
+        Assert.Equal("Cooked 4+ days earlier — freeze some portions", LeftoversRules.FreezeWarning);
     }
 
     [Fact]

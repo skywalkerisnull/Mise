@@ -369,6 +369,8 @@ input.switch:disabled { cursor: not-allowed; opacity: 0.5; }
 .ing__name { min-width: 0; overflow-wrap: anywhere; }
 .ing__warn { margin-left: auto; align-self: center; flex: 0 1 auto; min-width: 0; max-width: 50%; white-space: normal; overflow-wrap: anywhere; }
 .tile__warn { display: inline-flex; align-items: center; color: var(--danger); }
+/* Leftovers 4 to 6 days after their meal: flagged to freeze some portions (never refused). */
+.leftovers-freeze { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
 .add-choice .chip--danger, .board__card .chip--danger { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .board__card .chip--danger { font-size: 12px; }
 

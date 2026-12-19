@@ -22,6 +22,10 @@
     </div>
     <span class="board__title">@EatersText.Title(Entry, inSlot, Model.People)</span>
     <span class="board__sub">@MealText.Detail(Entry, Model.People.Count)</span>
+    @if (Entry.LeftoversPastFridge)
+    {
+        <Chip Variant="ChipVariant.Warn" Icon="IconName.Freezer" class="leftovers-freeze">@LeftoversRules.FreezeWarning</Chip>
+    }
     @if (Model.IsParent && inSlot > 1 && Model.People.Count > 0 && Entry.EatingIds.Count == 0)
     {
         <a class="t-small board__eaters" href="@PlanLinks.Eaters(Model.WeekStart, Entry.Id)" aria-label="@($"Who's eating {Entry.RecipeTitle}?")"
