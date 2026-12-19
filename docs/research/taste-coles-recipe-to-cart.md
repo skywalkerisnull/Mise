@@ -23,6 +23,15 @@ tokens or personal data recorded.
   affiliate network to a **Coles deep link**. Northfork never writes the Coles trolley; coles.com.au does it in the
   shopper's own session after the redirect.
 
+## Product search (observed)
+
+`GET /products/search?storeId={colesStoreId}&storeProvider=coles&query={text}` (or `externalProductIds=a,b`)
+returns up to 25 items: `external_id` (Coles stockcode), `ean`, title/brand, `grocery_name` (Northfork's normalised
+ingredient, e.g. "Chicken breast skinless fillet"), images, price in cents with unit price, pack `size`, dietary
+attributes, and a `substitute_identifier` (likely the Swap group). It is a curated, ingredient-tagged subset, not
+the full Coles catalogue (5 results for chicken breast fillets, 9 for balsamic vinegar). `POST /recipes/resolve`
+exists (body not observed). Same caveat: this is Taste's partner access, not something Mise should depend on.
+
 ## Not yet determined
 
 The final Coles deep-link URL and parameter format (following the redirect may change a real trolley, so it waits
