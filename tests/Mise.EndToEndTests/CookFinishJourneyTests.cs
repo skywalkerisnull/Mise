@@ -8,8 +8,23 @@ namespace Mise.EndToEndTests;
 /// tonight's dinner cooked and freezes the extra; the other cook's screen turns into the summary; a child finishes
 /// without freezing; and a roast's timeline opens inside cook mode (m-roast-timeline). With htmx and as plain form posts.</summary>
 [Collection(E2eCollection.Name)]
-public class CookFinishJourneyTests(E2eFixture fixture)
+public class CookFinishJourneyTests(E2eFixture fixture) : IAsyncLifetime
 {
+    // Dinners planned tonight by this test, taken off again afterwards: left there, a later test's dinner tonight
+    // starts with nobody eating (the others have everyone) and buys nothing.
+    private readonly List<string> plannedTonight = [];
+
+    public ValueTask InitializeAsync() => ValueTask.CompletedTask;
+
+    public async ValueTask DisposeAsync()
+    {
+        if (plannedTonight.Count == 0) return;
+        var page = await fixture.SignInAsync("ashley", javaScript: false);
+        foreach (var title in plannedTonight) await PlanUi.RemoveAsync(page, fixture.BaseUrl, PlanUi.Today(), title);
+        await page.Context.CloseAsync();
+        GC.SuppressFinalize(this);
+    }
+
     private static string Tag() => Guid.NewGuid().ToString("N")[..6];
 
     private static ILocator Phone(IPage page) => page.Locator(".cook-phone");
@@ -50,6 +65,7 @@ public class CookFinishJourneyTests(E2eFixture fixture)
         await panel.Locator("#add-extra").FillAsync(extra.ToString(System.Globalization.CultureInfo.InvariantCulture));
         await panel.Locator("button[name=mode][value=plan]").ClickAsync();
         await page.WaitForURLAsync(u => new Uri(u).AbsolutePath == $"/plan/{week}");
+        plannedTonight.Add(title);
 
         await page.GotoAsync(fixture.BaseUrl + "/cook");
         var href = await page.Locator($".tonight a[href^='/recipes/{id}/prep?entry=']").GetAttributeAsync("href");
