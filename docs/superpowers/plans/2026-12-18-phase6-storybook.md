@@ -19,7 +19,7 @@
 - Warnings are errors: every task ends with `dotnet build Mise.slnx` at 0 warnings and 0 errors. If BlazingStory's generated code or package raises a warning, suppress **that code only** in `ui/Mise.Stories/Mise.Stories.csproj` (`<NoWarn>$(NoWarn);CODE</NoWarn>`), with a comment saying why. Never suppress one in `Directory.Build.props`.
 - Stories render the **real** components with SCREENS-SPEC data. Copy is the renders' copy: sentence case, Australian English, no emoji, no lorem, no `test`/`foo`, no GUIDs. People are Mum, Dad, Ella and Sam. Story names are sentence case ("Primary", "With icon", "Child view") and unique within their file.
 - Raw colours stay in `mise.css` custom-property declarations only. `stories.css` uses `var(--…)` tokens and spacing literals, and no colour literals.
-- One stories file per component, holding **exactly one** `<Stories>` block (BlazingStory indexes only the last block in a file). Ui component stories live at `ui/Mise.Stories/Stories/Ui/<Component>.stories.razor` with `@attribute [Stories("Ui/<Component>")]`. Screen stories live at `ui/Mise.Stories/Stories/Screens/<Name>.stories.razor` with `@attribute [Stories("Screens/<Name>")]` and `@layout ThemeStack`.
+- One stories file per component, holding **exactly one** `<Stories>` block (BlazingStory indexes only the last block in a file). Ui component stories live at `ui/Mise.Stories/Stories/Ui/<Component>.stories.razor` with `@attribute [Stories("Ui/<Component>")]`. Screen stories live at `ui/Mise.Stories/Stories/Screens/<Name>.stories.razor` with `@attribute [Stories("Screens/<Name>")]` and `<Stories … Layout="typeof(ThemeStack)">` (BlazingStory ignores `@layout`; see Task 5 notes).
 - Commits go on branch `fridge-door` only. Never push, never deploy, never touch `main`. Commit messages end with:
   ```
   Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -334,17 +334,57 @@ Mise.slnx (+ /ui/ folder), Directory.Packages.props, CLAUDE.md
 - Consumes: `PlanView.Build(Week week, Week? previous, DateOnly today, bool isParent, IReadOnlyList<FreezerBatch> freezer, …)` and `DayPanelModel.From(PlanModel, DateOnly, IReadOnlyDictionary<string,string>)`, used exactly as `tests/Mise.UnitTests/Ui/PlanComponentTests.cs` uses them. `PlanSamples.Week()`, `PlanSamples.Saturday`.
 - Produces: `StorySamples.Plan(bool isParent = true, Week? week = null) : PlanModel`, which is `PlanView.Build(week ?? PlanSamples.Week(), PlanSamples.PreviousWeek(), PlanSamples.Saturday, isParent, Freezer(), null) with { MyName = isParent ? "Mum" : "Ella" }`. `StorySamples.Freezer() : IReadOnlyList<FreezerBatch>` holds the four SCREENS-SPEC batches: Beef and barley soup (5, 2026-10-03), Chicken korma (3, 2026-08-14), Bolognese sauce (4, 2026-12-02), Pumpkin soup (2, 2026-11-20). `StorySamples.People() : IReadOnlyList<Person>` is `CookSamples.People()` plus Ella's peanut allergy and Sam's mushroom dislike, in the `Person` fields phase 3 uses. `StorySamples.RoastGuides` maps `{ ["roast"] = "Beef, rolled rib eye" }`.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - Add `Key_screens_have_stories` to `StoriesCatalogueTests`. It expects `Stories/Screens/{Plan,Day,StartCooking,RoastTimeline,CookMode,Shopping,Pantry,Freezer,People,Method}.stories.razor`, each with `@layout ThemeStack`. This task makes Plan and Day exist. Keep a `PendingScreens` list on the same pattern as Task 2, and Task 7 deletes it.
   - `ScreenStoriesTests.Tonight_is_rossos_pizza_in_both_themes`: in "Screens/Plan", story "Phone parent" at phone size, each pane's `.tonight .tonight__label` reads "Tonight · Saturday 19" and its `h1` reads "Rosso's Pizza".
   - `Phone_plan_shows_tonight_and_desktop_plan_shows_the_board`: in "Phone parent" at 390 px, `.plan-phone` is visible and `.only-desktop` is hidden. In "Desktop board" at 1440 px, `.only-desktop` is visible and shows seven day columns, with "Rolled rib eye roast" under Sunday.
   - `Child_plan_has_no_change_button`: in "Phone child", no `.tonight a.btn` has the text "Change".
   - `Day_sheet_for_the_roast_names_its_guide`: in "Screens/Day", story "Phone Sunday roast", each pane contains "Beef, rolled rib eye".
-- [ ] **Step 2: Run them and see them fail.**
-- [ ] **Step 3: Add the linked samples and `StorySamples`.** Then write `Plan.stories.razor` (`TComponent="PlanBody"`) with the stories "Phone parent", "Phone child", "Phone empty week" (a `Week { WeekStart = "2026-12-19" }` with no entries) and "Desktop board". Write `Day.stories.razor` (`TComponent="DayPanel"`, `Open="true"`) with "Phone Sunday roast" (2026-12-20), "Phone Thursday vote" (2026-12-24) and "Desktop Sunday roast".
-- [ ] **Step 4: Run the tests until they pass**, then run `dotnet build Mise.slnx`.
-- [ ] **Step 5: Run the tiers.** `scripts/test.sh unit` and `scripts/test.sh e2e`. Record the VERDICTs in "Notes (Task 5, as built)".
-- [ ] **Step 6: Commit.** Message: "Stories: SCREENS-SPEC samples, fixed clock, plan and day screens".
+- [x] **Step 2: Run them and see them fail.**
+- [x] **Step 3: Add the linked samples and `StorySamples`.** Then write `Plan.stories.razor` (`TComponent="PlanBody"`) with the stories "Phone parent", "Phone child", "Phone empty week" (a `Week { WeekStart = "2026-12-19" }` with no entries) and "Desktop board". Write `Day.stories.razor` (`TComponent="DayPanel"`, `Open="true"`) with "Phone Sunday roast" (2026-12-20), "Phone Thursday vote" (2026-12-24) and "Desktop Sunday roast".
+- [x] **Step 4: Run the tests until they pass**, then run `dotnet build Mise.slnx`.
+- [x] **Step 5: Run the tiers.** `scripts/test.sh unit` and `scripts/test.sh e2e`. Record the VERDICTs in "Notes (Task 5, as built)".
+- [x] **Step 6: Commit.** Message: "Stories: SCREENS-SPEC samples, fixed clock, plan and day screens".
+
+**Notes (Task 5, as built)**
+
+- Commit `ea701ee` (code and tests). The plan ticks and these notes follow in a second commit.
+- Plan correction (affects Tasks 6 and 7 and the Global Constraints): BlazingStory 1.0.0-preview.97 ignores `@layout`
+  on a stories file. It reads `<Stories Layout="typeof(…)">` (and `<Story Layout>`) and nests that layout *inside*
+  the `DefaultLayout`, so a `ThemeStack` that rendered its own panes would give four. `ThemeStack` is now a marker
+  (`<div class="story-stack">@Body</div>`), and `stories.css` stacks `ThemePair`'s two panes when a pane holds one
+  (`.story-themes:has(> .story-theme > .story-stack)`, with `flex: none` so a pane is as tall as its screen).
+  Screen files declare `<Stories TComponent="…" Layout="typeof(ThemeStack)">`, and `Key_screens_have_stories`
+  checks for `Layout="typeof(ThemeStack)"` instead of `@layout ThemeStack`. Pinned by
+  `ScreenStoriesTests.Screen_panes_stack_light_above_dark` (red first: the panes sat side by side). ADR-0005 and
+  `App.razor`'s comment are worded to match.
+- Fixture correction (Review Focus 3): at 390 px BlazingStory's explorer keeps its sidebar, which left the preview
+  iframe 210 px wide, so "Phone …" stories were checked narrower than any phone. `OpenStoryAsync(phone: true)` now
+  opens the preview page itself (`/iframe.html?viewMode=story&id=<slug>`) and returns `page.MainFrame`.
+  `Phone_plan_shows_tonight_and_desktop_plan_shows_the_board` asserts the frame is 390 px wide (red before the change).
+  Desktop stories still go through the explorer.
+- Plan correction: "Phone empty week" uses next week, `Week { WeekStart = "2026-12-26" }`, as `m-plan-empty` does
+  ("26 December – 1 January", "Nothing planned yet", the korma "Use soon" alert). An empty *this* week holds today, so
+  `PlanBody` shows Tonight and the rest of the week instead of the empty state.
+- `StorySamples.Plan` also sets `People` (the household of four, with roles, ages, Ella's peanuts and Sam's mushrooms,
+  and `IsMe` on Mum or Ella) so the day sheet shows "Who's home for dinner". For parents it adds `ToBuy = 23` (the
+  nav's shopping count) and the desktop shelf (`Shelf.Build` with the freezer and Rosso's Pizza), as `d-plan` shows.
+  `StorySamples.Day(date, isParent)` is `DayPanelModel.From(Plan(isParent), date, RoastGuides)`. The freezer marks
+  the korma `Stale`, which the API sets as output. No `InternalsVisibleTo` was needed for the linked samples.
+- Day stories sit in a `.story-stage`, as the Task 4 overlay stories do.
+- TDD: `Key_screens_have_stories` failed first on the missing Plan and Day files, and the four screen tests timed out
+  with no story. A filtered `dotnet test` of all Stories e2e tests (132) then came back clean, after a visual check of
+  every new story in screenshots. That was for diagnosis, not a verdict.
+- Side observation: run on its own in a cold fixture, the first story open sometimes times out (15 s) waiting for
+  the panes; in the full Stories run it did not recur. Not changed here.
+- `dotnet build Mise.slnx`: 0 warnings, 0 errors. No proto change, so `buf lint` was not affected.
+- Tiers (VERDICT blocks from Meridian):
+  - unit: launch `2720327095303982962`, execution `b7b13370-1a26-4030-9e48-7cfd8965adb4`,
+    `meridian.git.sut-sha: ea701ee8dde13a887f8ff17922b68e833516dda83a95f7993e73f68202069915`, declared 683
+    selected, results: none, **RESULT: NO VERDICT** (no `mise` Meridian project for this key).
+  - e2e: launch `4247887349492785291`, execution `3c64db93-b07d-4556-a3ca-6dde71d9efeb`,
+    `meridian.git.sut-sha: ea701ee8dde13a887f8ff17922b68e833516dda83a95f7993e73f68202069915`, declared 354
+    selected, results: none, **RESULT: NO VERDICT**.
 
 ### Task 6: Cooking screens
 
