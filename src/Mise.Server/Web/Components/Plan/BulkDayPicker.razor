@@ -1,0 +1,103 @@
+@* "Which days?" in the add sheet: one recipe or freezer meal on several days and meals. A checkbox per day and slot of
+   the week shown (posted as days=YYYY-MM-DD:slot, so it works without JS), quick picks ("2 nights", "3 nights",
+   "Weekday lunches") and "Next week ›" as submit buttons that re-render the sheet with the days changed. For a recipe,
+   cook once (the first day cooks for every day, the rest are leftovers, bought once) or cook each time, defaulting to
+   the recipe's "good for batch cooking" (panel.js sets it as a recipe is ticked; CSS hides it for a freezer meal). Under
+   htmx a change here re-renders just this section from the form, so the warnings and the freezer check follow without
+   touching what's typed elsewhere in the sheet. *@
+<section id="bulk-days" class="add-section bulk" aria-labelledby="add-days" data-bulk
+         hx-get="@Model.FragmentPath" hx-trigger="change" hx-sync="this:replace" hx-include="closest form" hx-params="not __RequestVerificationToken"
+         hx-target="this" hx-select="#bulk-days" hx-swap="outerHTML">
+    <h2 id="add-days" class="t-h3">Which days?</h2>
+    <p id="add-days-hint" class="t-small muted">Tick every day and meal this is for. Ticking several meals above puts them all in this one slot instead.</p>
+    <input type="hidden" name="daysPosted" value="true" />
+    @if (Model.BulkWeek is { } shown) { <input type="hidden" name="bulkWeek" value="@Weeks.ToText(shown)" /> }
+
+    <div class="bulk__quick" role="group" aria-label="Quick picks">
+        <Button Variant="ButtonVariant.Secondary" Size="UiSize.Sm" name="mode" value="@BulkDays.TwoNights" formnovalidate>2 nights</Button>
+        <Button Variant="ButtonVariant.Secondary" Size="UiSize.Sm" name="mode" value="@BulkDays.ThreeNights" formnovalidate>3 nights</Button>
+        <Button Variant="ButtonVariant.Secondary" Size="UiSize.Sm" name="mode" value="@BulkDays.WeekdayLunches" formnovalidate>Weekday lunches (Mon–Fri)</Button>
+    </div>
+
+    <div class="bulk__week">
+        @if (Model.CanStepBack)
+        {
+            <Button Variant="ButtonVariant.Ghost" Size="UiSize.Sm" Icon="IconName.ChevronLeft" name="mode" value="@BulkDays.PreviousWeek" formnovalidate>Back a week</Button>
+        }
+        <span class="bulk__range t-small">@PlanView.WeekRange(Model.PickerDays[0])</span>
+        @if (Model.CanStepOn)
+        {
+            <Button Variant="ButtonVariant.Ghost" Size="UiSize.Sm" TrailingIcon="IconName.ChevronRight" name="mode" value="@BulkDays.NextWeek" formnovalidate>Next week</Button>
+        }
+    </div>
+
+    <div class="bulk-grid" role="group" aria-labelledby="add-days" aria-describedby="add-days-hint">
+        <span class="bulk-grid__corner" aria-hidden="true"></span>
+        @foreach (var day in Model.PickerDays)
+        {
+            <span class="bulk-grid__day" aria-hidden="true">@day.ToString("ddd", Au)<b>@day.Day</b></span>
+        }
+        @foreach (var slot in Model.PickerSlots)
+        {
+            var slotName = PlanView.SlotName(slot);
+            <span class="bulk-grid__slot" aria-hidden="true">@slotName</span>
+            @foreach (var day in Model.PickerDays)
+            {
+                var id = $"day-{Weeks.ToText(day)}-{(int)slot}";
+                <label class="bulk-grid__cell" for="@id">
+                    <input type="checkbox" id="@id" name="days" value="@BulkDays.Format(new BatchDay(day, slot))" checked="@Model.IsTicked(day, slot)" />
+                    <span class="sr-only">@MealText.DayAndDate(day) @slotName.ToLowerInvariant()</span>
+                    <Icon Name="IconName.Check" Size="16" />
+                </label>
+            }
+        }
+    </div>
+
+    @foreach (var other in Model.TickedElsewhere)
+    {
+        <input type="hidden" name="days" value="@BulkDays.Format(other)" />
+    }
+    @if (Model.TickedElsewhere.Count > 0)
+    {
+        <p class="t-small muted bulk__elsewhere">Also ticked: @string.Join(", ", Model.TickedElsewhere.Select(BulkDays.Short))</p>
+    }
+
+    @if (Model.Kind == MealKind.Recipe && Model.Choices.Any(c => c.Kind == MealKind.Recipe))
+    {
+        @* Until a recipe is ticked neither is chosen, which plans by the recipe's own flag; panel.js picks it as one is ticked. *@
+        var known = Model.PickedRecipe is not null || Model.Cooking is not null;
+        <fieldset class="fieldset bulk__cooking" data-cooking-set="@(Model.Cooking is not null ? "" : null)">
+            <legend class="field__label">Cook once or each time?</legend>
+            <div class="segmented segmented--radios">
+                <label><input type="radio" name="cooking" value="once" checked="@(known && Model.CookOnce)" />Cook once</label>
+                <label><input type="radio" name="cooking" value="each" checked="@(known && !Model.CookOnce)" />Cook each time</label>
+            </div>
+            <p class="t-small muted">@CookingHint</p>
+        </fieldset>
+        @if (Model.CookOnceProblem is { } problem)
+        {
+            <Alert Tone="AlertTone.Warn" data-cook-once-problem>@problem</Alert>
+        }
+        else if (Model.PastFridge)
+        {
+            <Alert Tone="AlertTone.Warn" data-freeze-warning>@LeftoversRules.FreezeWarning: add them to “Extra to freeze” below.</Alert>
+        }
+    }
+    @if (Model.PickedFreezer is { Portions: { } left })
+    {
+        <p class="t-small muted" data-freezer-left>@PlanView.Portions(left) left in the freezer: each day takes its own.</p>
+    }
+    @if (Model.FreezerShort is { } shortOf)
+    {
+        <Alert Tone="AlertTone.Warn" data-freezer-short>@shortOf</Alert>
+    }
+</section>
+
+@code {
+    private static readonly System.Globalization.CultureInfo Au = System.Globalization.CultureInfo.GetCultureInfo("en-AU");
+
+    [Parameter, EditorRequired] public AddMealModel Model { get; set; } = null!;
+
+    private const string CookingHint = "Cook once: cooked on the first day for every day ticked and bought once; the other days are its "
+        + "leftovers. Cook each time: cooked fresh each day. Recipes good for batch cooking start on cook once.";
+}

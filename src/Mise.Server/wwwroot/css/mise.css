@@ -269,6 +269,30 @@ label.row--disabled { cursor: not-allowed; }
 .add-actions { display: flex; flex-direction: column; gap: var(--s2); }
 /* Rows that can be ticked several at once (recipes, freezer meals) show a box, ticked with the row. */
 .add-choice > .check { margin-left: auto; }
+/* The add sheet's "Which days?": one meal ticked on several days (a checkbox per day and meal). */
+.meal-choices--groups { display: flex; flex-direction: column; gap: var(--s2); }
+.meal-choices--groups > .section-title { margin: var(--s2) 0 0; }
+.bulk__quick { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.bulk__week { display: flex; align-items: center; gap: var(--s2); }
+.bulk__range { flex: 1; text-align: center; font-weight: 700; }
+.bulk-grid { display: grid; grid-template-columns: auto repeat(7, minmax(0, 1fr)); gap: 4px; align-items: center; }
+.bulk-grid__day { display: flex; flex-direction: column; align-items: center; font-size: 12px; color: var(--muted); line-height: 1.1; }
+.bulk-grid__day b { font-size: 15px; font-weight: 800; color: var(--ink); }
+.bulk-grid__slot { font-size: 12px; font-weight: 700; color: var(--muted); padding-right: 4px; }
+.bulk-grid__cell { position: relative; min-height: 44px; border-radius: var(--r-sm); border: 2px solid var(--border); background: var(--surface);
+  display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.bulk-grid__cell input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+.bulk-grid__cell svg { visibility: hidden; }
+.bulk-grid__cell:has(input:checked) { background: var(--btn); border-color: var(--btn); color: var(--btn-ink); }
+.bulk-grid__cell:has(input:checked) svg { visibility: visible; }
+.bulk-grid__cell:has(input:focus-visible) { outline: 3px solid var(--outline); outline-offset: 2px; }
+.bulk__cooking { display: flex; flex-direction: column; gap: var(--s2); }
+/* Several meals ticked go in one slot: panel.js marks the form, the day picker hides and the hint says why. A freezer
+   meal is never cooked, so cook once or each time hides for one. */
+.add-form [data-bulk-hidden] { display: none; }
+.add-form[data-several] [data-bulk-hidden] { display: block; }
+.add-form[data-several] .bulk { display: none; }
+.add-form:has(input[name="pick"][value^="f:"]:checked) .bulk__cooking { display: none; }
 .add-choice input:checked ~ .check { background: var(--btn); border-color: var(--btn); }
 .add-choice input:not(:checked) ~ .check svg { visibility: hidden; }
 /* A panel's footer bar (.actionbar.panel-actions, last in the panel's form): sticky to the bottom of the scrolling sheet or

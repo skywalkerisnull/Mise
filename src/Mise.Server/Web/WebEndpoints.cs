@@ -133,6 +133,57 @@ internal static class WebEndpoints
                 }, ct);
             }
 
+            Weeks.TryParse(form.Date, out var opened);
+            var openedSlot = template.Slot;
+            if (BulkDays.IsStep(form.Mode) && form.Date is not null)
+            {
+                // "2 nights", "Weekday lunches", "Next week ›": the sheet again with the days changed, nothing planned.
+                var openedWeek = Weeks.StartOf(opened);
+                var shown = BulkDays.Clamp(Weeks.TryParse(form.BulkWeek, out var w) ? w : openedWeek, openedWeek);
+                var stepped = BulkDays.StepWeek(form.Mode, shown, openedWeek);
+                var quick = BulkDays.Quick(form.Mode, opened, shown, Today(http));
+                var days = quick is null ? (form.DaysPosted ? form.Days ?? [] : [BulkDays.Format(new BatchDay(opened, openedSlot))])
+                    : [.. quick.Select(BulkDays.Format)];
+                return await AddPanelAgainAsync(http, api, week, form with { Days = days, DaysPosted = true, BulkWeek = Weeks.ToText(stepped) }, null, ct);
+            }
+
+            var bulk = form.DaysPosted ? BulkDays.Parse(form.Days) : [];
+            var isBulk = form.DaysPosted && (bulk.Count != 1 || bulk[0] != new BatchDay(opened, openedSlot));
+            if (isBulk)
+            {
+                var bulkError = entries.Count == 0 ? "Choose what to plan first."
+                    : bulk.Count == 0 ? "Tick at least one day."
+                    : entries.Count > 1 ? "To plan one meal on several days, tick just that one."
+                    : entries[0].Kind is not (MealKind.Recipe or MealKind.Freezer) ? "Only a recipe or a freezer meal can go on several days."
+                    : form.Mode == "vote" ? "Options to vote on go in one slot: untick the other days."
+                    : form.EatersPosted && Eaters.NoneTicked(form.Eaters, form.EatersDefault) ? NobodyTicked
+                    : null;
+                if (bulkError is null)
+                {
+                    var request = new PlanMealAcrossDaysRequest
+                    {
+                        RecipeId = entries[0].Kind == MealKind.Recipe ? entries[0].RecipeId : "",
+                        FreezerBatchId = entries[0].Kind == MealKind.Freezer ? entries[0].FreezerBatchId : "",
+                        Cooking = form.Cooking switch { "once" => BatchCooking.CookOnce, "each" => BatchCooking.EachTime, _ => BatchCooking.Unspecified },
+                        Servings = template.Servings,
+                        ExtraToFreeze = entries[0].Kind == MealKind.Recipe ? template.ExtraToFreeze : 0,
+                        Note = template.Note,
+                    };
+                    request.Days.AddRange(bulk.Select(b => new MealDay { Date = Weeks.ToText(b.Date), Slot = b.Slot }));
+                    request.EaterIds.AddRange(template.EaterIds);
+                    bulkError = await TryAsync(() => api.PlanMealAcrossDaysAsync(request, ct));
+                }
+
+                if (bulkError is null)
+                {
+                    return IsHtmx(http)
+                        ? await PlanBodyAsync(http, api, Weeks.ToText(opened), null, ct)
+                        : Results.Redirect($"/plan/{Weeks.ToText(Weeks.StartOf(opened))}");
+                }
+
+                return await AddPanelAgainAsync(http, api, week, form, bulkError, ct);
+            }
+
             var error = entries.Count == 0 ? "Choose what to plan first."
                 : form.EatersPosted && Eaters.NoneTicked(form.Eaters, form.EatersDefault) ? NobodyTicked
                 : null;
@@ -154,38 +205,7 @@ internal static class WebEndpoints
                     : Results.Redirect($"/plan/{Weeks.ToText(Weeks.StartOf(date))}");
             }
 
-            error ??= "Choose a day first.";
-            if (IsHtmx(http))
-            {
-                // A refused add from the open panel: show it again with the reason, rather than closing it.
-                var request = new AddMealRequest
-                {
-                    Date = rest.Date, Slot = rest.Slot, Kind = rest.Kind, Pick = rest.Pick, Servings = rest.Servings,
-                    ExtraToFreeze = rest.ExtraToFreeze, Note = rest.Note, Error = error, Eaters = rest.Eaters, EatersPosted = rest.EatersPosted,
-                };
-                var model = await AddMealModel.LoadAsync(api, week, request, Today(http), ct);
-                http.Response.Headers["HX-Retarget"] = "#panel-host";
-                http.Response.Headers["HX-Reswap"] = "innerHTML";
-                return new RazorComponentResult<AddMealPanel>(new { Model = model, Open = false });
-            }
-
-            var back = new List<string>();
-            void Add(string key, string? value)
-            {
-                if (!string.IsNullOrEmpty(value)) back.Add(key + "=" + Uri.EscapeDataString(value.Length > 300 ? value[..300] : value));
-            }
-
-            Add("date", rest.Date);
-            Add("slot", rest.Slot is >= 1 and <= 3 ? rest.Slot.ToString(CultureInfo.InvariantCulture) : null);
-            Add("kind", AddMealChoices.KindName(AddMealChoices.Kind(rest.Kind, rest.Pick?.FirstOrDefault())));
-            foreach (var pick in rest.Pick ?? []) Add("pick", pick);
-            Add("servings", rest.Servings?.ToString(CultureInfo.InvariantCulture));
-            Add("extraToFreeze", rest.ExtraToFreeze?.ToString(CultureInfo.InvariantCulture));
-            Add("note", rest.Note);
-            foreach (var id in rest.Eaters ?? []) Add("eaters", id);
-            if (rest.EatersPosted) Add("eatersPosted", "true");
-            Add("error", error);
-            return Results.Redirect($"/plan/{Uri.EscapeDataString(week)}/add?{string.Join('&', back)}");
+            return await AddPanelAgainAsync(http, api, week, rest, error ?? "Choose a day first.", ct);
         }).RequireAuthorization(MisePolicies.Parent);
 
         app.MapPost("/plan/entries/{id}/delete", async (string id, [FromForm] DayForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
@@ -726,6 +746,50 @@ internal static class WebEndpoints
     }
 
     /// <summary>
+    /// The add sheet shown again from what was posted: after a refused add (with the reason) or a "Which days?" step. Under
+    /// htmx the sheet comes back into #panel-host; without it, a redirect to the add page carries the form in its query.
+    /// </summary>
+    private static async Task<IResult> AddPanelAgainAsync(HttpContext http, MiseApiClient api, string week, AddEntryForm form, string? error,
+        CancellationToken ct)
+    {
+        if (IsHtmx(http))
+        {
+            var request = new AddMealRequest
+            {
+                Date = form.Date, Slot = form.Slot, Kind = form.Kind, Pick = form.Pick, Servings = form.Servings,
+                ExtraToFreeze = form.ExtraToFreeze, Note = form.Note, Error = error, Eaters = form.Eaters, EatersPosted = form.EatersPosted,
+                Days = form.Days, DaysPosted = form.DaysPosted, BulkWeek = form.BulkWeek, Cooking = form.Cooking,
+            };
+            var model = await AddMealModel.LoadAsync(api, week, request, Today(http), ct);
+            http.Response.Headers["HX-Retarget"] = "#panel-host";
+            http.Response.Headers["HX-Reswap"] = "innerHTML";
+            return new RazorComponentResult<AddMealPanel>(new { Model = model, Open = false });
+        }
+
+        var back = new List<string>();
+        void Add(string key, string? value)
+        {
+            if (!string.IsNullOrEmpty(value)) back.Add(key + "=" + Uri.EscapeDataString(value.Length > 300 ? value[..300] : value));
+        }
+
+        Add("date", form.Date);
+        Add("slot", form.Slot is >= 1 and <= 3 ? form.Slot.ToString(CultureInfo.InvariantCulture) : null);
+        Add("kind", AddMealChoices.KindName(AddMealChoices.Kind(form.Kind, form.Pick?.FirstOrDefault())));
+        foreach (var pick in form.Pick ?? []) Add("pick", pick);
+        Add("servings", form.Servings?.ToString(CultureInfo.InvariantCulture));
+        Add("extraToFreeze", form.ExtraToFreeze?.ToString(CultureInfo.InvariantCulture));
+        Add("note", form.Note);
+        foreach (var id in form.Eaters ?? []) Add("eaters", id);
+        if (form.EatersPosted) Add("eatersPosted", "true");
+        foreach (var day in form.Days ?? []) Add("days", day);
+        if (form.DaysPosted) Add("daysPosted", "true");
+        Add("bulkWeek", form.BulkWeek);
+        Add("cooking", form.Cooking);
+        Add("error", error);
+        return Results.Redirect($"/plan/{Uri.EscapeDataString(week)}/add?{string.Join('&', back)}");
+    }
+
+    /// <summary>
     /// Runs a plan change. A plain post redirects to the week holding <paramref name="dateText"/>, with the API's
     /// reason for a refusal (not enough left in the freezer, already chosen, gone) in ?error=. Under htmx the week's
     /// <see cref="PlanBody"/> comes back, carrying that reason.
@@ -832,18 +896,23 @@ internal static class WebEndpoints
         [FromQuery] public string? Note { get; set; }
         [FromQuery] public string[]? Eaters { get; set; }
         [FromQuery] public string? EatersPosted { get; set; }
+        // "Which days?": the ticked days (YYYY-MM-DD:slot), that the form carried them, the week shown, cook once or each time.
+        [FromQuery] public string[]? Days { get; set; }
+        [FromQuery] public string? DaysPosted { get; set; }
+        [FromQuery] public string? BulkWeek { get; set; }
+        [FromQuery] public string? Cooking { get; set; }
 
         public AddMealRequest ToRequest() => new()
         {
             Date = Date, Slot = Slot, Kind = Kind, Q = Q, Pick = Pick, Servings = Number(Servings), ExtraToFreeze = Number(ExtraToFreeze), Note = Note,
-            Eaters = Eaters, EatersPosted = EatersPosted == "true",
+            Eaters = Eaters, EatersPosted = EatersPosted == "true", Days = Days, DaysPosted = DaysPosted == "true", BulkWeek = BulkWeek, Cooking = Cooking,
         };
 
         private static int? Number(string? text) =>
             int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : null;
     }
 
-    internal sealed class AddEntryForm
+    internal sealed record AddEntryForm
     {
         public string? Date { get; set; }
         public int Slot { get; set; }
@@ -862,6 +931,14 @@ internal static class WebEndpoints
         public string? EatersDefault { get; set; }
         /// <summary>The form showed "Who's eating" (so no <see cref="Eaters"/> means nobody ticked).</summary>
         public bool EatersPosted { get; set; }
+        /// <summary>"Which days?": the ticked days, as YYYY-MM-DD:slot (see <see cref="BulkDays"/>).</summary>
+        public string[]? Days { get; set; }
+        /// <summary>The form showed "Which days?" (so no <see cref="Days"/> means none ticked).</summary>
+        public bool DaysPosted { get; set; }
+        /// <summary>The Saturday of the week "Which days?" showed.</summary>
+        public string? BulkWeek { get; set; }
+        /// <summary>"once" or "each"; empty follows the recipe.</summary>
+        public string? Cooking { get; set; }
 
         /// <summary>The form to show again once the first picks are planned: just the <paramref name="left"/> ones, on the
         /// slot's defaults (who's eating, servings and extra to freeze went with the first meal).</summary>

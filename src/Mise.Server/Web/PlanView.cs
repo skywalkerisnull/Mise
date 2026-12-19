@@ -107,7 +107,20 @@ public static class PlanView
 /// <param name="Warn">A warning chip, e.g. "4 months old" for a stale freezer batch.</param>
 /// <param name="Day">For leftovers: the day the source is cooked ("Tuesday").</param>
 /// <param name="Servings">For recipes: what the recipe serves, when the servings are left empty.</param>
-public sealed record AddChoice(string Pick, string Title, string Sub, string? Note = null, string? Warn = null, string? Day = null, int? Servings = null);
+/// <param name="Batchable">For recipes: good for batch cooking, so several days default to cooking once.</param>
+/// <param name="Portions">For freezer batches: the portions left.</param>
+public sealed record AddChoice(string Pick, string Title, string Sub, string? Note = null, string? Warn = null, string? Day = null, int? Servings = null,
+    bool Batchable = false, int? Portions = null)
+{
+    /// <summary>The kind of meal the row is, from its pick's prefix.</summary>
+    public MealKind Kind => Pick.Length > 0 ? Pick[0] switch
+    {
+        'f' => MealKind.Freezer,
+        'l' => MealKind.Leftovers,
+        't' => MealKind.Takeaway,
+        _ => MealKind.Recipe,
+    } : MealKind.Recipe;
+}
 
 /// <summary>What the add-meal panel offers for each kind, and how its form maps onto a <see cref="MealEntry"/>. Pure.</summary>
 public static class AddMealChoices
@@ -196,7 +209,8 @@ public static class AddMealChoices
 
     public static IReadOnlyList<AddChoice> Recipes(IEnumerable<Contracts.Recipes.V1.Recipe> recipes) =>
         recipes.OrderBy(r => r.Title, StringComparer.OrdinalIgnoreCase)
-            .Select(r => new AddChoice("r:" + r.Id, r.Title, $"Serves {r.Servings}", Servings: r.Servings))
+            .Select(r => new AddChoice("r:" + r.Id, r.Title, r.Batchable ? $"Serves {r.Servings} · good for batch cooking" : $"Serves {r.Servings}",
+                Servings: r.Servings, Batchable: r.Batchable))
             .ToList();
 
     /// <summary>Batches with portions left, oldest first: "4 portions left · Frozen 3 October", stale ones flagged with their age.</summary>
@@ -204,7 +218,7 @@ public static class AddMealChoices
         batches.Where(b => b.Portions > 0)
             .OrderBy(b => b.FrozenOn, StringComparer.Ordinal).ThenBy(b => b.Name, StringComparer.OrdinalIgnoreCase)
             .Select(b => new AddChoice("f:" + b.Id, b.Name, $"{PlanView.Portions(b.Portions)} left · {PlanView.Frozen(b.FrozenOn, today)}",
-                Warn: b.Stale && Weeks.TryParse(b.FrozenOn, out var frozen) ? PlanView.Age(frozen, today) : null))
+                Warn: b.Stale && Weeks.TryParse(b.FrozenOn, out var frozen) ? PlanView.Age(frozen, today) : null, Portions: b.Portions))
             .ToList();
 
     /// <summary>
@@ -269,6 +283,14 @@ public sealed class AddMealRequest
     public string[]? Eaters { get; set; }
     /// <summary>The form carried "Who's eating", so no <see cref="Eaters"/> means nobody is ticked (not the defaults).</summary>
     public bool EatersPosted { get; set; }
+    /// <summary>The days ticked under "Which days?" (<c>YYYY-MM-DD:slot</c>, see <see cref="BulkDays"/>).</summary>
+    public string[]? Days { get; set; }
+    /// <summary>The form carried "Which days?", so no <see cref="Days"/> means none ticked (not the opened day).</summary>
+    public bool DaysPosted { get; set; }
+    /// <summary>The Saturday of the week the day picker shows.</summary>
+    public string? BulkWeek { get; set; }
+    /// <summary>"once" or "each"; empty follows the recipe's batch cooking flag.</summary>
+    public string? Cooking { get; set; }
 }
 
 /// <summary>Everything the add-meal panel renders. <see cref="LoadAsync"/> asks the API; the rest is pure.</summary>
@@ -314,8 +336,76 @@ public sealed record AddMealModel(
     /// <summary>The ticked rows, in the list's order.</summary>
     public IReadOnlyList<AddChoice> PickedChoices => AllowsSeveral ? Choices.Where(c => Picks.Contains(c.Pick)).ToList() : Picked is { } p ? [p] : [];
 
-    /// <summary>"Plan Pasta for Friday", "Plan 2 meals for Friday" or "Plan it".</summary>
-    public string PlanButton => MealText.PlanButton(Kind, PickedChoices.Count, PickedChoices.FirstOrDefault()?.Title, Date);
+    /// <summary>"Plan Pasta for Friday", "Plan 2 meals for Friday", "Plan Pasta for 3 nights" or "Plan it".</summary>
+    public string PlanButton => IsBulk && PickedChoices.Count == 1
+        ? $"Plan {PickedChoices[0].Title} for {BulkDays.Count(BulkDaysTicked)}"
+        : MealText.PlanButton(Kind, PickedChoices.Count, PickedChoices.FirstOrDefault()?.Title, Date);
+
+    /// <summary>The Saturday of the week "Which days?" shows: the opened day's week unless stepped on.</summary>
+    public DateOnly? BulkWeek { get; init; }
+
+    /// <summary>The days ticked under "Which days?" (the opened day and slot until changed), in order.</summary>
+    public IReadOnlyList<BatchDay> BulkDaysTicked { get; init; } = Date is { } d ? [new BatchDay(d, Slot)] : [];
+
+    /// <summary>"once", "each" or null (follow the picked recipe's batch cooking flag).</summary>
+    public string? Cooking { get; init; }
+
+    /// <summary>
+    /// "Which days?" shows for a recipe or freezer meal once a day is chosen: one meal, many days. While several rows are
+    /// ticked it is hidden (panel.js marks the form, CSS hides it) and they all go in the one slot, as before.
+    /// </summary>
+    public bool ShowsDays => Date is not null && Kind is MealKind.Recipe or MealKind.Freezer && Choices.Count > 0;
+
+    /// <summary>More than the opened day and slot is ticked, for one meal: planned with PlanMealAcrossDays.</summary>
+    public bool IsBulk => ShowsDays && Picks.Count <= 1 && (BulkDaysTicked.Count > 1 || (BulkDaysTicked.Count == 1 && Date is { } d && BulkDaysTicked[0] != new BatchDay(d, Slot)));
+
+    /// <summary>The seven days "Which days?" shows.</summary>
+    public IReadOnlyList<DateOnly> PickerDays => BulkWeek is { } w ? Weeks.Days(w).ToList() : Days;
+
+    /// <summary>The slots "Which days?" has a row for: lunch and dinner, and breakfast when it's the meal opened or ticked.</summary>
+    public IReadOnlyList<MealSlot> PickerSlots =>
+        Slot == MealSlot.Breakfast || BulkDaysTicked.Any(b => b.Slot == MealSlot.Breakfast)
+            ? [MealSlot.Breakfast, MealSlot.Lunch, MealSlot.Dinner]
+            : [MealSlot.Lunch, MealSlot.Dinner];
+
+    /// <summary>Ticked days outside the week shown (kept as hidden fields and listed).</summary>
+    public IReadOnlyList<BatchDay> TickedElsewhere => BulkDaysTicked.Where(b => !PickerDays.Contains(b.Date) || !PickerSlots.Contains(b.Slot)).ToList();
+
+    public bool IsTicked(DateOnly date, MealSlot slot) => BulkDaysTicked.Contains(new BatchDay(date, slot));
+
+    /// <summary>Whether the picker can step back to an earlier week (not before the opened day's).</summary>
+    public bool CanStepBack => BulkWeek is { } w && Date is { } d && w > Weeks.StartOf(d);
+
+    public bool CanStepOn => BulkWeek is { } w && Date is { } d && w < Weeks.StartOf(d).AddDays(7 * BulkDays.WeeksAhead);
+
+    /// <summary>The one ticked row, when it's a recipe (cook once or each time applies).</summary>
+    public AddChoice? PickedRecipe => PickedChoices is [{ Kind: MealKind.Recipe } one] ? one : null;
+
+    /// <summary>The one ticked row, when it's a freezer batch.</summary>
+    public AddChoice? PickedFreezer => PickedChoices is [{ Kind: MealKind.Freezer } one] ? one : null;
+
+    /// <summary>Cook once (the first day is cooked for every day; the rest are leftovers): as chosen, else the recipe's flag.</summary>
+    public bool CookOnce => Cooking switch
+    {
+        "once" => true,
+        "each" => false,
+        _ => PickedRecipe?.Batchable ?? false,
+    };
+
+    /// <summary>Cooked once over the ticked days, some leftovers come 4 or more days after the cooking day.</summary>
+    public bool PastFridge => PickedRecipe is not null && CookOnce
+        && MealBatches.Plan(MealKind.Recipe, cookOnce: true, BulkDaysTicked).Any(p => p.PastFridge);
+
+    /// <summary>Why cooking once can't cover the ticked days (null when it can, or when cooking each time).</summary>
+    public string? CookOnceProblem => PickedRecipe is not null && CookOnce ? MealBatches.CookOnceProblem(BulkDaysTicked) : null;
+
+    /// <summary>The servings each ticked day is reckoned at: typed, else what who's eating on the opened day works out to.</summary>
+    public int PerDayServings => Servings ?? BlankServings ?? (Kind == MealKind.Freezer ? MealServings.DefaultServings : 1);
+
+    /// <summary>"Only 4 portions of Lasagne left — enough for 2 nights.", when the ticked freezer meal won't cover the ticked days.</summary>
+    public string? FreezerShort => PickedFreezer is { Portions: { } left } batch && BulkDaysTicked.Count > 0
+        ? MealBatches.FreezerShort(batch.Title, left, [.. BulkDaysTicked.Select(_ => PerDayServings)], BulkDaysTicked.All(b => b.Slot == MealSlot.Dinner))
+        : null;
 
     /// <summary>Allergy and dislike warnings for the recipe rows shown (asked for the ticked eaters).</summary>
     public IReadOnlyList<FoodWarning> Warnings { get; init; } = [];
@@ -428,23 +518,39 @@ public sealed record AddMealModel(
                 note ??= choices.FirstOrDefault(c => picks.Contains(c.Pick))?.Note;
                 break;
             case MealKind.Recipe:
+                // Freezer meals are offered alongside the recipes: searched by name too, oldest first.
+                var inFreezer = api.ListFreezerBatchesAsync(false, ct);
                 var found = (await api.ListRecipesAsync(query, ct)).Recipes;
                 // A search keeps the ticked recipes it doesn't find, listed first, so ticking several across searches works.
                 var missing = picks.Where(p => p.StartsWith("r:", StringComparison.Ordinal) && found.All(r => "r:" + r.Id != p)).ToHashSet(StringComparer.Ordinal);
                 IEnumerable<Contracts.Recipes.V1.Recipe> kept = missing.Count == 0 ? [] : (await api.ListRecipesAsync(null, ct)).Recipes.Where(r => missing.Contains("r:" + r.Id));
-                choices = [.. AddMealChoices.Recipes(kept), .. AddMealChoices.Recipes(found)];
+                var frozen = AddMealChoices.Freezer(await inFreezer, today)
+                    .Where(c => query is null || picks.Contains(c.Pick) || c.Title.Contains(query, StringComparison.CurrentCultureIgnoreCase));
+                choices = [.. frozen, .. AddMealChoices.Recipes(kept), .. AddMealChoices.Recipes(found)];
                 break;
         }
 
         var model = new AddMealModel(Weeks.ToText(start), date, slot, kind, query, picks.FirstOrDefault(), choices, unusable,
             servings, request.ExtraToFreeze, note, request.Error) { Picks = picks }.WithEaters(people, absences, slotEntries,
                 request.Eaters is { Length: > 0 } ticked ? ticked : request.EatersPosted ? [] : null);
+        if (date is { } opened)
+        {
+            // "Which days?": what was ticked (the opened day and slot to begin with), in the week stepped to.
+            var openedWeek = Weeks.StartOf(opened);
+            model = model with
+            {
+                BulkWeek = BulkDays.Clamp(Weeks.TryParse(request.BulkWeek, out var shown) ? shown : openedWeek, openedWeek),
+                BulkDaysTicked = request.DaysPosted ? BulkDays.Parse(request.Days) : [new BatchDay(opened, slot)],
+                Cooking = request.Cooking is "once" or "each" ? request.Cooking : null,
+            };
+        }
 
         // Recipe rows warn about the ticked eaters' allergies (one call for the rows shown; the API takes up to 200).
         var eaters = model.ShowsEaters ? model.Eating.Select(p => p.Id).ToList() : [];
-        if (kind == MealKind.Recipe && choices.Count > 0 && eaters.Count > 0)
+        // Only recipe rows: the freezer meals listed with them have none to ask about.
+        var ids = choices.Select(c => c.Pick).Where(p => p.StartsWith("r:", StringComparison.Ordinal)).Select(p => p[2..]).Take(200).ToList();
+        if (kind == MealKind.Recipe && ids.Count > 0 && eaters.Count > 0)
         {
-            var ids = choices.Select(c => c.Pick).Where(p => p.StartsWith("r:", StringComparison.Ordinal)).Select(p => p[2..]).Take(200);
             model = model with { Warnings = await api.ListFoodWarningsAsync(ids, eaters, ct) };
         }
         return model;

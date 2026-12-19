@@ -14,6 +14,11 @@
 //   its data-day. Where rows are checkboxes (several can be ticked), the first ticked row drives them; with none
 //   ticked the button reads its data-plan-none, with several its data-plan-many ({n} = how many). All of it is also
 //   right without JS after a reload; this only saves one.
+// - "Which days?" (section.bulk): while two or more rows are ticked the form is marked data-several (CSS hides the
+//   day picker and shows why). With one row ticked and more than the opened day and slot ticked under it, the Plan
+//   button reads its data-plan-days ("Plan {title} for {count}": "3 nights", or "5 days" when not all dinners).
+//   Ticking a recipe chooses cook once or each time from its data-batchable, unless that was already chosen
+//   (data-cooking-set, or the person changed it). Without JS the server renders the same after each step.
 // - A click on [data-close-details] (the step timer's "Set timer") closes its <details>. Opening one step's timer
 //   (details.rule-picker) closes any other that is open. Without JS the summary opens and closes it.
 // - A form marked data-keep-typing (the start sheet) re-renders whole on each change. If the focused field's value
@@ -117,10 +122,43 @@
     alert.textContent = picked.dataset.day + ' will cook ' + n + " more so there's enough.";
   }
 
+  function tickedDays(form) {
+    var days = [];
+    form.querySelectorAll('input[name=days]').forEach(function (d) {
+      if (d.type === 'hidden' || d.checked) days.push(d.value);
+    });
+    return days;
+  }
+
+  // The Plan button for one meal on several days; false when it isn't that (the usual text stands).
+  function bulkButton(form) {
+    var button = form.querySelector('[data-plan-button]');
+    var ticked = form.querySelectorAll('input[name=pick]:checked');
+    if (!button || !button.dataset.planDays || ticked.length !== 1 || !ticked[0].dataset.title) return false;
+    var days = tickedDays(form);
+    if (days.length === 0 || (days.length === 1 && days[0] === button.dataset.planOne)) return false;
+    var nights = days.every(function (d) { return /:3$/.test(d); });
+    var count = days.length + ' ' + (nights ? (days.length === 1 ? 'night' : 'nights') : (days.length === 1 ? 'day' : 'days'));
+    button.textContent = button.dataset.planDays.replace('{title}', ticked[0].dataset.title).replace('{count}', count);
+    return true;
+  }
+
+  function chooseCooking(form, row) {
+    var set = form.querySelector('.bulk__cooking');
+    if (!set || set.hasAttribute('data-cooking-set') || !row || !row.dataset.batchable) return;
+    var radio = set.querySelector('input[name=cooking][value=' + (row.dataset.batchable === 'true' ? 'once' : 'each') + ']');
+    if (radio) radio.checked = true;
+  }
+
   document.addEventListener('change', function (event) {
     var input = event.target;
     if (!(input instanceof HTMLInputElement) || !input.form) return;
     var form = input.form;
+    if (input.name === 'cooking' && event.isTrusted) {
+      var cooking = form.querySelector('.bulk__cooking');
+      if (cooking) cooking.setAttribute('data-cooking-set', '');
+    }
+    if (input.name === 'days') bulkButton(form);
     if (input.name === 'pick' && (input.checked || input.type === 'checkbox')) {
       var ticked = form.querySelectorAll('input[name=pick]:checked');
       var first = ticked.length > 0 ? ticked[0] : null;
@@ -134,6 +172,9 @@
       if (note && first && first.hasAttribute('data-note')) note.value = first.dataset.note;
       var servings = form.querySelector('input[name=servings]');
       if (servings && first && first.dataset.servings) servings.placeholder = first.dataset.servings;
+      form.toggleAttribute('data-several', ticked.length > 1);
+      if (ticked.length === 1) chooseCooking(form, first);
+      bulkButton(form);
       leftoversAlert(form);
     } else if (input.name === 'servings') {
       leftoversAlert(form);

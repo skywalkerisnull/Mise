@@ -16,9 +16,11 @@
             </form>
         }
 
-        <form method="post" action="/plan/@Model.WeekStart/entries" class="form-stack add-form"
+        <form method="post" action="/plan/@Model.WeekStart/entries" class="form-stack add-form" data-several="@(Model.Picks.Count > 1 ? "" : null)"
               hx-post="/plan/@Model.WeekStart/entries" hx-target="#plan" hx-swap="outerHTML">
             <AntiforgeryToken />
+            @* First in the form, so Enter in a field plans (it is the default button), not the day picker's quick picks. *@
+            <button type="submit" name="mode" value="enter" class="sr-only" tabindex="-1" aria-hidden="true">Plan</button>
             <input type="hidden" name="kind" value="@AddMealChoices.KindName(Model.Kind)" />
             @if (Model.Date is { } date)
             {
@@ -39,7 +41,7 @@
                             <div class="search">
                                 <Icon Name="IconName.Search" Size="18" />
                                 <input id="add-q" class="input" type="search" name="q" value="@Model.Query" form="add-search" autocomplete="off"
-                                       placeholder="@(Model.Query is null && Model.Choices.Count > 0 ? $"Search {Model.Choices.Count} recipes" : "Search recipes")"
+                                       placeholder="@(Model.Query is null && RecipeCount > 0 ? $"Search {RecipeCount} recipes" : "Search recipes")"
                                        hx-get="@Model.FragmentUrl(MealKind.Recipe)" hx-trigger="input changed delay:300ms, search"
                                        hx-target="#meal-choices" hx-select="#meal-choices" hx-swap="outerHTML" hx-include="#meal-choices" />
                             </div>
@@ -47,7 +49,8 @@
                         </div>
                     </div>
                     @TickHint
-                    @Choices("Recipes", null, Model.Choices, Model.Query is null ? "No recipes yet." : "No recipes match. Try another word.")
+                    @RecipeChoices
+                    @Days
                     @WhoIsEating
                     <InputStepper Id="add-servings" Name="servings" Label="Servings" Value="Model.Servings" Min="1"
                                   Hint="@Model.ServingsHint("Leave as is for the recipe's servings")" DecreaseLabel="Fewer servings" IncreaseLabel="More servings"
@@ -59,6 +62,7 @@
                 case MealKind.Freezer:
                     @TickHint
                     @Choices("In the freezer", null, Model.Choices, "Nothing in the freezer.")
+                    @Days
                     @WhoIsEating
                     <InputStepper Id="add-servings" Name="servings" Label="Portions" Value="Model.Servings" Min="1"
                                   Hint="@Model.ServingsHint("Leave empty for up to 4")" DecreaseLabel="Fewer portions" IncreaseLabel="More portions"
@@ -119,9 +123,13 @@
 
             @* The footer bar: sticky, so Plan and vote stay in sight while the list above scrolls. *@
             <div class="actionbar panel-actions add-actions">
-                <Button Size="UiSize.Lg" Block="true" name="mode" value="plan" data-plan-button
+                <Button Size="UiSize.Lg" Block="true" name="mode" value="plan" data-plan-button data-plan-days="@(Model.ShowsDays ? "Plan {title} for {count}" : null)"
+                        data-plan-one="@(Model.Date is { } on ? Weeks.ToText(on) + ":" + (int)Model.Slot : null)"
                         data-plan-none="@MealText.PlanButton(Model.Kind, null, Model.Date)" data-plan-many="@MealText.PlanMany(Model.Date)">@Model.PlanButton</Button>
-                <Button Size="UiSize.Lg" Block="true" Variant="ButtonVariant.Secondary" name="mode" value="vote">Add as an option to vote on</Button>
+                @if (!Model.IsBulk)
+                {
+                    <Button Size="UiSize.Lg" Block="true" Variant="ButtonVariant.Secondary" name="mode" value="vote">Add as an option to vote on</Button>
+                }
             </div>
         </form>
     </div>
@@ -132,6 +140,53 @@
     [Parameter] public bool Open { get; set; }
 
     private string? BlankServings => Model.BlankServings?.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    private int RecipeCount => Model.Choices.Count(c => c.Kind == MealKind.Recipe);
+
+    /// <summary>"Which days?" for the one ticked meal, or why it's hidden while several are ticked.</summary>
+    private RenderFragment Days => __builder =>
+    {
+        if (!Model.ShowsDays) return;
+        @* panel.js marks the form data-several while two or more are ticked: CSS then hides the day picker and shows this. *@
+        <p class="t-small muted" data-bulk-hidden>Several meals ticked go in this one slot. To plan one meal on several days, tick just that one.</p>
+        <BulkDayPicker Model="Model" />
+    };
+
+    /// <summary>
+    /// Cook's list: freezer meals and recipes in one #meal-choices (so the search swaps both). Without a search, the
+    /// freezer comes first as "From the freezer" (oldest first), then "Recipes"; a search lists the matching recipes, then
+    /// the matching freezer meals.
+    /// </summary>
+    private RenderFragment RecipeChoices => __builder =>
+    {
+        var frozen = Model.Choices.Where(c => c.Kind == MealKind.Freezer).ToList();
+        var recipes = Model.Choices.Where(c => c.Kind != MealKind.Freezer).ToList();
+        <div id="meal-choices" class="meal-choices meal-choices--groups" role="group" aria-label="Recipes and freezer meals"
+             aria-describedby="@(Model.Choices.Count > 0 ? "add-many" : null)">
+            @if (Model.Choices.Count == 0)
+            {
+                <p class="muted">@(Model.Query is null ? "No recipes yet." : "No recipes or freezer meals match. Try another word.")</p>
+            }
+            @if (Model.Query is null)
+            {
+                @Group("add-freezer", "From the freezer", frozen, true)
+                @Group("add-recipes", "Recipes", recipes, frozen.Count > 0)
+            }
+            else
+            {
+                @* A search finds recipes first, then any freezer meals by that name. *@
+                @Group("add-recipes", "Recipes", recipes, frozen.Count > 0)
+                @Group("add-freezer", "From the freezer", frozen, true)
+            }
+        </div>
+    };
+
+    private RenderFragment Group(string id, string title, IReadOnlyList<AddChoice> rows, bool heading) => __builder =>
+    {
+        if (rows.Count == 0) return;
+        if (heading) { <h3 class="section-title" id="@id">@title</h3> }
+        <div class="list" role="group" aria-labelledby="@(heading ? id : null)">@foreach (var c in rows) { @Row(c) }</div>
+    };
 
     /// <summary>
     /// "Who's eating": a ticked tile per person (out people unticked and disabled), for planning and for the vote. Under htmx a
@@ -159,7 +214,7 @@
     /// <summary>Recipes and freezer meals: several can be ticked, each planned as its own meal in the slot.</summary>
     private RenderFragment TickHint => __builder =>
     {
-        if (Model.Choices.Count > 0) { <p id="add-many" class="t-small muted">Tick one or more. Each is its own meal@(Model.ShowsEaters ? "; who's eating below goes with the first" : "").</p> }
+        if (Model.Choices.Count > 0) { <p id="add-many" class="t-small muted">Tick one or more. Each is its own meal@(Model.ShowsEaters ? "; who's eating below goes with the first" : ""). Tick just one to plan it on several days.</p> }
     };
 
     private RenderFragment Choices(string? label, string? labelledBy, IReadOnlyList<AddChoice> choices, string empty) => __builder =>
@@ -172,20 +227,27 @@
             }
             @foreach (var c in choices)
             {
-                <label class="row add-choice">
-                    <input type="@(Model.AllowsSeveral ? "checkbox" : "radio")" name="pick" value="@c.Pick" class="sr-only" checked="@Model.IsPicked(c)"
-                           data-plan="@MealText.PlanButton(Model.Kind, c.Title, Model.Date)" data-note="@c.Note" data-day="@c.Day"
-                           data-servings="@(Model.ShowsEaters ? null : c.Servings)" />
-                    @Body(c)
-                    @if (Model.AllowsSeveral) { <span class="check" aria-hidden="true"><Icon Name="IconName.Check" Size="18" /></span> }
-                </label>
+                @Row(c)
             }
         </div>
     };
 
+    private RenderFragment Row(AddChoice c) => __builder =>
+    {
+        <label class="row add-choice">
+            <input type="@(Model.AllowsSeveral ? "checkbox" : "radio")" name="pick" value="@c.Pick" class="sr-only" checked="@Model.IsPicked(c)"
+                   id="@(Model.AllowsSeveral ? "pick-" + c.Pick.Replace(':', '-') : null)"
+                   data-plan="@MealText.PlanButton(c.Kind, c.Title, Model.Date)" data-note="@c.Note" data-day="@c.Day"
+                   data-title="@(Model.ShowsDays ? c.Title : null)" data-batchable="@(Model.ShowsDays && c.Kind == MealKind.Recipe ? (c.Batchable ? "true" : "false") : null)"
+                   data-servings="@(Model.ShowsEaters ? null : c.Servings)" />
+            @Body(c)
+            @if (Model.AllowsSeveral) { <span class="check" aria-hidden="true"><Icon Name="IconName.Check" Size="18" /></span> }
+        </label>
+    };
+
     private RenderFragment Body(AddChoice c) => __builder =>
     {
-        <Magnet Kind="MealText.Tone(Model.Kind)" Icon="MealText.Icon(Model.Kind)" Size="UiSize.Sm" />
+        <Magnet Kind="MealText.Tone(c.Kind)" Icon="MealText.Icon(c.Kind)" Size="UiSize.Sm" />
         <span class="row__body"><span class="row__title">@c.Title</span><span class="row__sub">@c.Sub</span></span>
         @if (c.Warn is not null) { <Chip Variant="ChipVariant.Warn">@c.Warn</Chip> }
         @foreach (var chip in Model.RowChips(c)) { <Chip Variant="ChipVariant.Danger" Icon="IconName.Warning">@chip</Chip> }

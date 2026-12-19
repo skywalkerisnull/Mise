@@ -247,4 +247,127 @@ public class AddMealPanelTests
         Assert.Null(root.QuerySelector(".eaters"));
         Assert.Equal("6", root.QuerySelector("input#add-servings")!.GetAttribute("placeholder"));
     }
+
+    private static readonly AddChoice[] Cookable =
+    [
+        new("f:old", "Beef stew", "2 portions left · Frozen 3 August", Warn: "4 months old", Portions: 2),
+        new("f:new", "Lasagne", "4 portions left · Frozen 3 October", Portions: 4),
+        new("r:bake", "Pasta bake", "Serves 4 · good for batch cooking", Servings: 4, Batchable: true),
+        new("r:tacos", "Tacos", "Serves 4", Servings: 4),
+    ];
+
+    [Fact]
+    public async Task Cook_lists_the_freezer_first_then_the_recipes()
+    {
+        var root = await RenderAsync(Model(MealKind.Recipe, Cookable, Friday));
+
+        var choices = root.QuerySelector("#meal-choices")!;
+        Assert.Equal(["From the freezer", "Recipes"], choices.QuerySelectorAll("h3.section-title").Select(h => h.TextContent.Trim()));
+        Assert.Equal(["f:old", "f:new", "r:bake", "r:tacos"], choices.QuerySelectorAll("input[name=pick]").Select(i => i.GetAttribute("value")));
+        Assert.NotNull(choices.QuerySelector("label:has(input[value='f:old']) .mag.k-freezer"));
+        Assert.NotNull(choices.QuerySelector("label:has(input[value='r:tacos']) .mag.k-recipe"));
+        Assert.Equal("4 months old", choices.QuerySelector("label:has(input[value='f:old']) .chip--warn")!.TextContent.Trim());
+        Assert.Equal("Search 2 recipes", root.QuerySelector("#add-q")!.GetAttribute("placeholder"));
+        // Nothing ticked yet: neither way of cooking is chosen, so the recipe's own flag decides.
+        Assert.Equal(2, root.QuerySelectorAll("input[name=cooking]").Length);
+        Assert.Empty(root.QuerySelectorAll("input[name=cooking][checked]"));
+    }
+
+    [Fact]
+    public async Task One_meal_ticked_offers_which_days_with_quick_picks_and_a_week_step()
+    {
+        var root = await RenderAsync(Model(MealKind.Recipe, Cookable, Friday, "r:tacos") with { BulkWeek = new DateOnly(2026, 12, 19) });
+
+        var bulk = root.QuerySelector("section.bulk[data-bulk]")!;
+        Assert.Equal("Which days?", bulk.QuerySelector("h2")!.TextContent.Trim());
+        // Lunch and dinner for each of the seven days, the day opened ticked.
+        var boxes = bulk.QuerySelectorAll(".bulk-grid input[type=checkbox][name=days]");
+        Assert.Equal(14, boxes.Length);
+        Assert.Equal(["2026-12-25:3"], boxes.Where(b => b.HasAttribute("checked")).Select(b => b.GetAttribute("value")));
+        Assert.Equal("Friday 25 dinner", bulk.QuerySelector("label[for='day-2026-12-25-3'] .sr-only")!.TextContent.Trim());
+        Assert.Equal(["quick:2", "quick:3", "quick:lunch"], bulk.QuerySelectorAll(".bulk__quick button[name=mode]").Select(b => b.GetAttribute("value")));
+        Assert.Equal(["2 nights", "3 nights", "Weekday lunches (Mon–Fri)"], bulk.QuerySelectorAll(".bulk__quick button").Select(b => b.TextContent.Trim()));
+        Assert.Equal("week:next", bulk.QuerySelector(".bulk__week button")!.GetAttribute("value"));
+        Assert.Equal("Next week", bulk.QuerySelector(".bulk__week button")!.TextContent.Trim());
+        Assert.Equal("true", bulk.QuerySelector("input[type=hidden][name=daysPosted]")!.GetAttribute("value"));
+        // Enter in a field plans: a plan button comes first in the form, before the quick picks.
+        var first = root.QuerySelector("form.add-form button[type=submit]")!;
+        Assert.Equal(("mode", "enter"), (first.GetAttribute("name"), first.GetAttribute("value")));
+        Assert.Equal("true", first.GetAttribute("aria-hidden"));
+        // Not good for batch cooking: cook each time unless changed.
+        Assert.True(bulk.QuerySelector("input[name=cooking][value=each]")!.HasAttribute("checked"));
+        Assert.False(bulk.QuerySelector("input[name=cooking][value=once]")!.HasAttribute("checked"));
+    }
+
+    [Fact]
+    public async Task A_batchable_recipe_defaults_to_cook_once_and_warns_past_three_days()
+    {
+        var model = Model(MealKind.Recipe, Cookable, new DateOnly(2026, 12, 19), "r:bake") with
+        {
+            BulkWeek = new DateOnly(2026, 12, 19),
+            BulkDaysTicked = BulkDays.Nights(new DateOnly(2026, 12, 19), 5),
+        };
+        var root = await RenderAsync(model);
+
+        Assert.True(root.QuerySelector("input[name=cooking][value=once]")!.HasAttribute("checked"));
+        Assert.Contains("Cooked 4+ days earlier — freeze some portions", root.QuerySelector("[data-freeze-warning]")!.TextContent);
+        Assert.Equal("Plan Pasta bake for 5 nights", root.QuerySelector("[data-plan-button]")!.TextContent.Trim());
+        // Several days aren't one slot to vote on.
+        Assert.Null(root.QuerySelector(".add-actions button[value=vote]"));
+
+        var each = await RenderAsync(model with { Cooking = "each" });
+        Assert.Null(each.QuerySelector("[data-freeze-warning]"));
+        Assert.True(each.QuerySelector("input[name=cooking][value=each]")!.HasAttribute("checked"));
+    }
+
+    [Fact]
+    public async Task Days_ticked_in_another_week_are_kept_and_listed()
+    {
+        var model = Model(MealKind.Recipe, Cookable, Friday, "r:tacos") with
+        {
+            BulkWeek = new DateOnly(2026, 12, 19),
+            BulkDaysTicked = [new(Friday, MealSlot.Dinner), new(new DateOnly(2026, 12, 26), MealSlot.Dinner)],
+        };
+        var root = await RenderAsync(model);
+
+        Assert.Equal("2026-12-26:3", root.QuerySelector("section.bulk input[type=hidden][name=days]")!.GetAttribute("value"));
+        Assert.Equal("Also ticked: Sat 26 dinner", root.QuerySelector(".bulk__elsewhere")!.TextContent.Trim());
+        Assert.Equal("Plan Tacos for 2 nights", root.QuerySelector("[data-plan-button]")!.TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task A_freezer_meal_short_for_the_days_ticked_says_how_far_it_goes()
+    {
+        var model = Model(MealKind.Recipe, Cookable, new DateOnly(2026, 12, 19), "f:new", servings: 2) with
+        {
+            BulkWeek = new DateOnly(2026, 12, 19),
+            BulkDaysTicked = BulkDays.Nights(new DateOnly(2026, 12, 19), 3),
+        };
+        var root = await RenderAsync(model);
+
+        Assert.Equal("Only 4 portions of Lasagne left — enough for 2 nights.", root.QuerySelector("[data-freezer-short]")!.TextContent.Trim());
+        Assert.Equal("4 portions left in the freezer: each day takes its own.", root.QuerySelector("[data-freezer-left]")!.TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task Several_meals_ticked_hide_which_days_and_say_why()
+    {
+        var root = await RenderAsync(Model(MealKind.Recipe, Cookable, Friday) with { Picks = ["r:bake", "r:tacos"] });
+
+        // Marked so CSS hides the day picker (panel.js keeps the mark in step as rows are ticked) and shows why.
+        Assert.True(root.QuerySelector("form.add-form")!.HasAttribute("data-several"));
+        Assert.NotNull(root.QuerySelector("section.bulk"));
+        Assert.Contains("tick just that one", root.QuerySelector("[data-bulk-hidden]")!.TextContent);
+        Assert.Equal("Plan 2 meals for Friday", root.QuerySelector("[data-plan-button]")!.TextContent.Trim());
+        // Ticking doesn't re-render the sheet (what's typed stays); only the day picker re-renders itself.
+        Assert.Null(root.QuerySelector("#meal-choices")!.GetAttribute("hx-trigger"));
+        Assert.Equal("this", root.QuerySelector("section.bulk")!.GetAttribute("hx-target"));
+
+        var one = await RenderAsync(Model(MealKind.Recipe, Cookable, Friday, "r:bake"));
+        Assert.False(one.QuerySelector("form.add-form")!.HasAttribute("data-several"));
+        Assert.Equal("true", one.QuerySelector("input[name=pick][value='r:bake']")!.GetAttribute("data-batchable"));
+        Assert.Equal("Pasta bake", one.QuerySelector("input[name=pick][value='r:bake']")!.GetAttribute("data-title"));
+        Assert.Equal("Plan {title} for {count}", one.QuerySelector("[data-plan-button]")!.GetAttribute("data-plan-days"));
+        Assert.Equal("2026-12-25:3", one.QuerySelector("[data-plan-button]")!.GetAttribute("data-plan-one"));
+    }
 }
