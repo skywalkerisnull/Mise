@@ -99,7 +99,8 @@ inline in the page. Keyboard: show a focus ring on one control per screen where 
   frozen 3 October, 5 portions left); Thu 24 vote: **Chicken tacos** (Ella, Sam) vs **Zucchini fritters** (Mum);
   Fri 25 empty.
 - Freezer: Beef and barley soup (5 left, frozen 3 Oct), Chicken korma (3 left, frozen 14 Aug — over 3 months,
-  flagged "4 months old"), Bolognese sauce (4 left, frozen 2 Dec), Pumpkin soup (2 left, 20 Nov).
+  flagged "4 months old"), Bolognese sauce (4 left in 2 containers of 2,
+  part: "Just the ragu, no pasta", frozen 2 Dec), Pumpkin soup (2 left, 20 Nov).
 - Pantry: pantry — rice, pasta, plain flour, olive oil, tinned tomatoes; fridge — eggs, milk, parmesan, butter;
   garden — zucchini (in season), basil (in season), lemons (in season), tomatoes (not in season).
 - Takeaway places: **Rosso's Pizza** (ordered 6 times, menu link), **Thai Orchid** (4 times), **Fish and chips at

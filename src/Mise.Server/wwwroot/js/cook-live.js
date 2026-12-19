@@ -8,8 +8,8 @@
 //   an answer older than what is on screen is not swapped in, and the address bar is never changed. A page that turns
 //   visible again, or a browser that comes back online, re-fetches once, so a phone that slept catches up. While
 //   someone is typing in a field inside #cook-live (the add-a-timer form) the re-fetch waits until they leave it. The
-//   finish form (form.cook-finish) keeps what this cook has set through a re-fetch: its ticks (Mark as cooked, Freeze)
-//   and its note, so another cook's change never puts back a freeze they declined or blanks a note (Call 10/13).
+//   finish form (form.cook-finish) keeps what this cook has set through a re-fetch: its ticks (Mark as cooked, Freeze),
+//   what's being frozen and its note, so another cook's change never puts back a freeze they declined or blanks a note (Call 10/13).
 // - Count down: four times a second (so each new second shows within 250 ms), every
 //   [data-timer-state=running][data-timer-end] gets its .timer__time ("m:ss", or "h:mm:ss" from an hour) and its
 //   aria-label (data-timer-aria with "{left}" read out) from the server's end time, so every screen agrees. At zero it
@@ -107,7 +107,7 @@
   // The finish form's fields by id, taken just before a re-fetch is swapped in and put back just after.
   var kept = null;
   function keepFinishForm(r) {
-    var fields = r.querySelectorAll("form.cook-finish input[type=checkbox][id], form.cook-finish textarea[id]");
+    var fields = r.querySelectorAll("form.cook-finish input[id], form.cook-finish textarea[id]");
     if (fields.length === 0) return null;
     var state = {};
     Array.prototype.forEach.call(fields, function (el) { state[el.id] = el.type === "checkbox" ? el.checked : el.value; });

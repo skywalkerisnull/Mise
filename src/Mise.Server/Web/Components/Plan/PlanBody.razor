@@ -42,7 +42,7 @@
             </EmptyState>
             @foreach (var batch in Model.UseSoonFreezer)
             {
-                <Alert Tone="AlertTone.Warn"><b>Use soon:</b> @batch.Name in the freezer is @Age(batch) (@PlanView.Portions(batch.Portions)).</Alert>
+                <Alert Tone="AlertTone.Warn"><b>Use soon:</b> @batch.Name@(batch.Part.Length > 0 ? $" ({batch.Part})" : "") in the freezer is @Age(batch) (@PlanView.Portions(batch.Portions)).</Alert>
             }
         }
         else

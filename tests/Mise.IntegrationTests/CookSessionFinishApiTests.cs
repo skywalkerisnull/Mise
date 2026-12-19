@@ -104,7 +104,7 @@ public class CookSessionFinishApiTests(MiseFixture fixture)
         var entry = await EntryAsync(parent, recipe);
         var session = Text(await StartAsync(parent, new { mealEntryId = entry }), "id");
 
-        var finished = await ReadAsync(await FinishAsync(parent, session, new { markCooked = true, freezePortions = 4 }));
+        var finished = await ReadAsync(await FinishAsync(parent, session, new { markCooked = true, freezePortions = 4, freezePortionsPerContainer = 2, freezePart = " Just the ragu " }));
 
         Assert.Equal("COOK_SESSION_STATE_FINISHED", Text(finished, "state"));
         Assert.True(Bool(finished, "markedCooked"));
@@ -112,6 +112,7 @@ public class CookSessionFinishApiTests(MiseFixture fixture)
         Assert.True(Bool(await EntryReadAsync(parent, entry), "cooked"));
         var batch = Assert.Single(await BatchesAsync(parent, title));
         Assert.Equal(4, Int(batch, "portions"));
+        Assert.Equal((2, "Just the ragu"), (Int(batch, "portionsPerContainer"), Text(batch, "part")));
         Assert.Equal(recipe, Text(batch, "recipeId"));
         Assert.Equal(Today(), Text(batch, "frozenOn"));
         Assert.Equal(Text(batch, "id"), Text(finished, "frozenBatchId"));
@@ -176,6 +177,10 @@ public class CookSessionFinishApiTests(MiseFixture fixture)
 
         Assert.Contains("freeze_portions", fields);
         Assert.Contains("note", fields);
+        var packed = await FieldViolationsAsync(await FinishAsync(parent, session,
+            new { freezePortions = 2, freezePortionsPerContainer = 101, freezePart = new string('a', 101) }));
+        Assert.Contains("freeze_portions_per_container", packed);
+        Assert.Contains("freeze_part", packed);
         Assert.Equal(HttpStatusCode.BadRequest, (await FinishAsync(parent, session, new { freezePortions = -1 })).StatusCode);
         Assert.Equal("COOK_SESSION_STATE_ACTIVE", Text(await ReadAsync(await parent.GetAsync($"/v1/cook-sessions/{session}", Ct)), "state"));
     }

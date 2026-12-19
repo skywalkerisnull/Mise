@@ -1,0 +1,29 @@
+@attribute [Stories("Ui/SearchSelect")]
+
+@* The search box shows once search-select.js has run in the app; here the list opens without it. *@
+<Stories TComponent="SearchSelect">
+
+    <Story Name="Default">
+        <Template>
+            <SearchSelect Id="recipe" Label="Recipe" Name="recipeId" Options="Recipes" Hint="Optional" SearchLabel="Search recipes" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+    <Story Name="With a choice">
+        <Template>
+            <SearchSelect Id="recipe-chosen" Label="Recipe" Name="recipeId" Options="Recipes" Value="bolognese" SearchLabel="Search recipes" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+</Stories>
+
+@code {
+    private static readonly SelectOption[] Recipes =
+    [
+        new("", "Not from a recipe"),
+        new("soup", "Beef and barley soup"),
+        new("korma", "Chicken korma"),
+        new("bolognese", "Spaghetti bolognese"),
+        new("slice", "Zucchini slice"),
+    ];
+}

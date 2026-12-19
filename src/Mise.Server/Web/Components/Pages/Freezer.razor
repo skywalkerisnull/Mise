@@ -17,10 +17,14 @@
             <h2 class="t-h3">Put something in the freezer</h2>
             <form method="post" action="/freezer" class="form-stack">
                 <AntiforgeryToken />
-                <SelectField Id="fz-recipe" Label="Recipe" Name="recipeId" Hint="Optional" Options="RecipeOptions" />
+                <SearchSelect Id="fz-recipe" Label="Recipe" Name="recipeId" Hint="Optional" Options="RecipeOptions" SearchLabel="Search recipes" />
                 <TextField Id="fz-name" Label="Name" Name="name" Hint="Leave it blank to use the recipe's name." maxlength="200" placeholder="Like Mum's lasagne" />
+                <TextField Id="fz-part" Label="What part is frozen?" Name="part" Hint="Leave it blank for the whole meal." maxlength="100" placeholder="Like just the ragu, no pasta" />
                 <div class="field-row">
-                    <TextField Id="fz-portions" Label="Portions" Name="portions" Type="number" Value="4" min="1" max="100" required />
+                    <TextField Id="fz-containers" Label="Containers" Name="containers" Type="number" Value="1" min="1" max="100" inputmode="numeric" required />
+                    <TextField Id="fz-portions" Label="Portions in each" Name="portions" Type="number" Value="4" min="1" max="100" inputmode="numeric" required />
+                </div>
+                <div class="field-row">
                     <TextField Id="fz-frozen" Label="Frozen on" Name="frozenOn" Type="date" Value="@Weeks.ToText(today)" max="@Weeks.ToText(today)" />
                 </div>
                 <TextField Id="fz-note" Label="Note" Name="note" maxlength="500" placeholder="Like blue lid, top shelf" />

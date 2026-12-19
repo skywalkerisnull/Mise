@@ -16,7 +16,7 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219100959_ProductLinks";
+    public override string LastMigrationId => "20261219102848_FreezerContainersAndPart";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -328,9 +328,19 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(500)")
                     .HasColumnName("note");
 
+                b.Property<string>("Part")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("part");
+
                 b.Property<int>("Portions")
                     .HasColumnType("integer")
                     .HasColumnName("portions");
+
+                b.Property<int>("PortionsPerContainer")
+                    .HasColumnType("integer")
+                    .HasColumnName("portions_per_container");
 
                 b.Property<Guid?>("RecipeId")
                     .HasColumnType("uuid")
@@ -349,6 +359,8 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("freezer_batches", t =>
                     {
                         t.HasCheckConstraint("ck_freezer_batches_portions", "portions BETWEEN 0 AND 100");
+
+                        t.HasCheckConstraint("ck_freezer_batches_portions_per_container", "portions_per_container BETWEEN 0 AND 100");
                     });
             });
 

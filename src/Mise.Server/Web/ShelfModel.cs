@@ -49,13 +49,15 @@ public static class Shelf
         var q = string.IsNullOrWhiteSpace(query) ? null : query.Trim();
         var orderedPlaces = places.OrderByDescending(p => p.OrderCount).ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList();
 
+        static string PartOf(FreezerBatch b) => b.Part.Length > 0 ? b.Part + " · " : "";
+
         if (q is not null)
         {
             bool Has(string name) => name.Contains(q, StringComparison.OrdinalIgnoreCase);
             var results = searchRecipes.Where(r => Has(r.Title)).OrderBy(r => r.Title, StringComparer.OrdinalIgnoreCase).Select(RecipeItem)
                 .Concat(orderedPlaces.Where(p => Has(p.Name)).Select(PlaceItem))
-                .Concat(freezer.Where(b => b.Portions > 0 && Has(b.Name)).OrderBy(b => b.Name, StringComparer.OrdinalIgnoreCase)
-                    .Select(b => new ShelfItem("f:" + b.Id, KindTone.Freezer, IconName.Freezer, b.Name, $"{PlanView.Portions(b.Portions)} left")))
+                .Concat(freezer.Where(b => b.Portions > 0 && (Has(b.Name) || Has(b.Part))).OrderBy(b => b.Name, StringComparer.OrdinalIgnoreCase)
+                    .Select(b => new ShelfItem("f:" + b.Id, KindTone.Freezer, IconName.Freezer, b.Name, $"{PartOf(b)}{PlanView.Portions(b.Portions)} left")))
                 .Take(MaxResults)
                 .ToList();
             return new ShelfModel(q, [], null, [], [], results);
@@ -65,7 +67,7 @@ public static class Shelf
         foreach (var batch in freezer.Where(b => b.Stale && b.Portions > 0).OrderBy(b => b.FrozenOn, StringComparer.Ordinal))
         {
             var age = Weeks.TryParse(batch.FrozenOn, out var frozen) ? PlanView.Age(frozen, today) : "getting old";
-            useSoon.Add(new ShelfItem("f:" + batch.Id, KindTone.Freezer, IconName.Freezer, batch.Name, $"{PlanView.Portions(batch.Portions)} · {age}"));
+            useSoon.Add(new ShelfItem("f:" + batch.Id, KindTone.Freezer, IconName.Freezer, batch.Name, $"{PartOf(batch)}{PlanView.Portions(batch.Portions)} · {age}"));
         }
 
         var recent = recentEntries

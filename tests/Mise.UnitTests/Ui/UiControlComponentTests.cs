@@ -47,6 +47,24 @@ public class UiControlComponentTests
     }
 
     [Fact]
+    public async Task SearchSelect_is_a_drop_down_of_radios_that_works_without_javascript()
+    {
+        SelectOption[] options = [new("", "Not from a recipe"), new("k", "Chicken korma")];
+        var root = await RenderAsync<SearchSelect>(P(("Id", "r"), ("Name", "recipeId"), ("Label", "Recipe"), ("Options", options), ("Hint", "Optional")));
+
+        Assert.Equal("Not from a recipe", root.QuerySelector("details#r > summary")!.TextContent.Trim());
+        Assert.Equal(["", "k"], root.QuerySelectorAll("input[type=radio][name=recipeId]").Select(i => i.GetAttribute("value")));
+        Assert.Equal("", root.QuerySelector("input[type=radio][checked]")!.GetAttribute("value"));
+        // The search box only filters with JavaScript: hidden until then, and never posted.
+        Assert.True(root.QuerySelector("[data-search-select-search]")!.HasAttribute("hidden"));
+        Assert.Null(root.QuerySelector("input[type=search]")!.GetAttribute("name"));
+
+        var chosen = await RenderAsync<SearchSelect>(P(("Id", "r"), ("Name", "recipeId"), ("Label", "Recipe"), ("Options", options), ("Value", "k")));
+        Assert.Equal("Chicken korma", chosen.QuerySelector("summary")!.TextContent.Trim());
+        Assert.Equal("k", chosen.QuerySelector("input[type=radio][checked]")!.GetAttribute("value"));
+    }
+
+    [Fact]
     public async Task CheckRow_is_a_checkbox_button()
     {
         var root = await RenderAsync<CheckRow>(P(("Checked", false), ("Title", "butter"),

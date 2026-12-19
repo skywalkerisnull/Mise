@@ -284,6 +284,8 @@ public sealed class CookSessionGrpcService(MiseDbContext db, CookSessionStore st
         var errors = new Dictionary<string, string>();
         if (request.FreezePortions is < 0 or > MaxFreezePortions) errors["freeze_portions"] = $"Freeze between 0 and {MaxFreezePortions} portions.";
         if (note.Length > MaxNote) errors["note"] = $"Keep the note under {MaxNote} characters.";
+        if (request.FreezePortions > 0)
+            FreezerGrpcService.CheckContainers(request.FreezePortionsPerContainer, request.FreezePart, "freeze_portions_per_container", "freeze_part", errors);
         if (errors.Count > 0) throw RpcErrors.Invalid(errors);
 
         // Any member may finish; marking the meal cooked and freezing are a parent's, whatever the page showed.
@@ -311,6 +313,12 @@ public sealed class CookSessionGrpcService(MiseDbContext db, CookSessionStore st
                 {
                     var title = await db.Recipes.Where(r => r.Id == session.RecipeId).Select(r => r.Title).FirstAsync(ct);
                     batch = await cooking.FreezeAsync(title, session.RecipeId, request.FreezePortions, today, ct);
+                }
+
+                if (batch is not null)
+                {
+                    batch.PortionsPerContainer = request.FreezePortionsPerContainer;
+                    batch.Part = request.FreezePart.Trim();
                 }
 
                 session.FrozenBatchId = batch?.Id;

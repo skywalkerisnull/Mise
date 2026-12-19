@@ -74,6 +74,29 @@ public static class PlanView
 
     public static string Portions(int n) => n == 1 ? "1 portion" : $"{n} portions";
 
+    /// <summary>
+    /// How a batch's portions are packed: "3 containers of 2", "1 container of 2 + 1 portion" when one has been started,
+    /// or null when containers weren't recorded or less than a full one is left.
+    /// </summary>
+    public static string? Containers(FreezerBatch batch)
+    {
+        var each = batch.PortionsPerContainer;
+        if (each <= 0 || batch.Portions < each) return null;
+        var (full, loose) = (batch.Portions / each, batch.Portions % each);
+        return $"{full} {(full == 1 ? "container" : "containers")} of {each}" + (loose > 0 ? $" + {Portions(loose)}" : "");
+    }
+
+    /// <summary>"6 portions (3 containers of 2)", or just "6 portions".</summary>
+    public static string Stock(FreezerBatch batch) =>
+        Portions(batch.Portions) + (Containers(batch) is { } packed ? $" ({packed})" : "");
+
+    /// <summary>
+    /// The total portions of <paramref name="containers"/> holding <paramref name="each"/>. Anything below 1 is 0 and a huge
+    /// total is 101, both of which the API refuses.
+    /// </summary>
+    public static int TotalPortions(int containers, int each) =>
+        containers < 1 || each < 1 ? 0 : (int)Math.Min(101L, (long)containers * each);
+
     private static readonly CultureInfo Au = CultureInfo.GetCultureInfo("en-AU");
 
     /// <summary>A Saturday–Friday week as one line: "Sat 19 – Fri 25 December" (both months named when it spans two).</summary>
@@ -213,11 +236,11 @@ public static class AddMealChoices
                 Servings: r.Servings, Batchable: r.Batchable))
             .ToList();
 
-    /// <summary>Batches with portions left, oldest first: "4 portions left · Frozen 3 October", stale ones flagged with their age.</summary>
+    /// <summary>Batches with portions left, oldest first: "4 portions left · Frozen 3 October" (the frozen part first, if it isn't all of the meal), stale ones flagged with their age.</summary>
     public static IReadOnlyList<AddChoice> Freezer(IEnumerable<FreezerBatch> batches, DateOnly today) =>
         batches.Where(b => b.Portions > 0)
             .OrderBy(b => b.FrozenOn, StringComparer.Ordinal).ThenBy(b => b.Name, StringComparer.OrdinalIgnoreCase)
-            .Select(b => new AddChoice("f:" + b.Id, b.Name, $"{PlanView.Portions(b.Portions)} left · {PlanView.Frozen(b.FrozenOn, today)}",
+            .Select(b => new AddChoice("f:" + b.Id, b.Name, $"{(b.Part.Length > 0 ? b.Part + " · " : "")}{PlanView.Portions(b.Portions)} left{(PlanView.Containers(b) is { } packed ? $" ({packed})" : "")} · {PlanView.Frozen(b.FrozenOn, today)}",
                 Warn: b.Stale && Weeks.TryParse(b.FrozenOn, out var frozen) ? PlanView.Age(frozen, today) : null, Portions: b.Portions))
             .ToList();
 
@@ -549,8 +572,8 @@ public sealed record AddMealModel(
                 // A search keeps the ticked recipes it doesn't find, listed first, so ticking several across searches works.
                 var missing = picks.Where(p => p.StartsWith("r:", StringComparison.Ordinal) && found.All(r => "r:" + r.Id != p)).ToHashSet(StringComparer.Ordinal);
                 IEnumerable<Contracts.Recipes.V1.Recipe> kept = missing.Count == 0 ? [] : (await api.ListRecipesAsync(null, ct)).Recipes.Where(r => missing.Contains("r:" + r.Id));
-                var frozen = AddMealChoices.Freezer(await inFreezer, today)
-                    .Where(c => query is null || picks.Contains(c.Pick) || c.Title.Contains(query, StringComparison.CurrentCultureIgnoreCase));
+                var frozen = AddMealChoices.Freezer((await inFreezer).Where(b => query is null || picks.Contains("f:" + b.Id)
+                    || b.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase) || b.Part.Contains(query, StringComparison.CurrentCultureIgnoreCase)), today);
                 choices = [.. frozen, .. AddMealChoices.Recipes(kept), .. AddMealChoices.Recipes(found)];
                 break;
         }

@@ -74,14 +74,16 @@ public static class MealText
     {
         if (entry.FreezerCook) return $"Freezer cook · {(entry.ExtraToFreeze == 1 ? "1 portion" : $"{entry.ExtraToFreeze} portions")}";
         if (people > 0 && entry.Servings == 0) return $"{Word(entry.Kind)} · nobody's home";
+        // Only part of the meal may be in the freezer, so say which: the rest still has to be made.
+        var part = entry.FrozenPart.Length > 0 ? $" · {entry.FrozenPart}" : "";
         switch (entry.Kind)
         {
             case MealKind.Leftovers:
                 return Weeks.TryParse(entry.LeftoversSourceDate, out var source) ? $"Leftovers from {DayName(source)}" : "Leftovers";
             case MealKind.Freezer when entry.Servings < entry.ServingsNeeded:
-                return $"Freezer · {(entry.Servings == 1 ? "1 portion" : $"{entry.Servings} portions")} for {entry.ServingsNeeded}";
+                return $"Freezer · {(entry.Servings == 1 ? "1 portion" : $"{entry.Servings} portions")} for {entry.ServingsNeeded}{part}";
             case MealKind.Freezer:
-                return Weeks.TryParse(entry.FrozenOn, out var frozen) ? $"Freezer · frozen {frozen.ToString("d MMMM", Au)}" : "Freezer";
+                return $"Freezer{part}" + (Weeks.TryParse(entry.FrozenOn, out var frozen) ? $" · frozen {frozen.ToString("d MMMM", Au)}" : "");
             case MealKind.Takeaway:
                 return entry.Note.Length > 0 ? $"Takeaway · {entry.Note}" : "Takeaway";
             default:

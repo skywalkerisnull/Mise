@@ -851,6 +851,7 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
             MovedFrom = e.MovedFrom is { } movedFrom ? Weeks.ToText(movedFrom) : "",
             Reason = e.Reason,
             FrozenOn = e.FreezerBatch is { } batch ? Weeks.ToText(batch.FrozenOn) : "",
+            FrozenPart = e.FreezerBatch?.Part ?? "",
             VotedByMe = e.Votes.Any(v => v.VoterSubject == me),
             CreateTime = Timestamp.FromDateTimeOffset(e.CreatedAt),
             PlaceTime = Timestamp.FromDateTimeOffset(e.PlacedAt),

@@ -175,12 +175,15 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             e.ToTable("freezer_batches", t =>
             {
                 t.HasCheckConstraint("ck_freezer_batches_portions", "portions BETWEEN 0 AND 100");
+                t.HasCheckConstraint("ck_freezer_batches_portions_per_container", "portions_per_container BETWEEN 0 AND 100");
             });
             e.HasKey(b => b.Id);
             e.Property(b => b.Id).HasColumnName("id");
             e.Property(b => b.Name).HasColumnName("name").HasMaxLength(200);
             e.Property(b => b.RecipeId).HasColumnName("recipe_id");
             e.Property(b => b.Portions).HasColumnName("portions");
+            e.Property(b => b.PortionsPerContainer).HasColumnName("portions_per_container");
+            e.Property(b => b.Part).HasColumnName("part").HasMaxLength(100).IsRequired();
             e.Property(b => b.FrozenOn).HasColumnName("frozen_on");
             e.Property(b => b.Note).HasColumnName("note").HasMaxLength(500).IsRequired();
             e.Property(b => b.CreatedAt).HasColumnName("created_at");

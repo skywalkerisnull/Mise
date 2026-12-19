@@ -51,7 +51,7 @@ internal static class StorySamples
     [
         new() { Id = "b-soup", Name = "Beef and barley soup", Portions = 5, FrozenOn = "2026-10-03" },
         new() { Id = "b-korma", Name = "Chicken korma", Portions = 3, FrozenOn = "2026-08-14", Stale = true },
-        new() { Id = "b-bolognese", Name = "Bolognese sauce", RecipeId = "r-bolognese", Portions = 4, FrozenOn = "2026-12-02" },
+        new() { Id = "b-bolognese", Name = "Bolognese sauce", RecipeId = "r-bolognese", Portions = 4, PortionsPerContainer = 2, Part = "Just the ragu, no pasta", FrozenOn = "2026-12-02" },
         new() { Id = "b-pumpkin", Name = "Pumpkin soup", Portions = 2, FrozenOn = "2026-11-20" },
     ];
 

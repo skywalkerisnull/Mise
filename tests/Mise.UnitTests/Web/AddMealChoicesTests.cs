@@ -121,6 +121,14 @@ public class AddMealChoicesTests
     }
 
     [Fact]
+    public void Freezer_batches_say_what_part_and_how_it_is_packed()
+    {
+        var ragu = new FreezerBatch { Id = "r", Name = "Bolognese", Part = "Just the ragu, no pasta", Portions = 6, PortionsPerContainer = 2, FrozenOn = "2026-12-01" };
+        Assert.Equal("Just the ragu, no pasta · 6 portions left (3 containers of 2) · Frozen 1 December",
+            Assert.Single(AddMealChoices.Freezer([ragu], new DateOnly(2026, 12, 18))).Sub);
+    }
+
+    [Fact]
     public void Several_picks_make_one_entry_each_and_only_the_first_takes_the_form()
     {
         var template = new MealEntry

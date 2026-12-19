@@ -384,10 +384,28 @@ internal static class WebEndpoints
             {
                 Name = form.Name ?? "",
                 RecipeId = form.RecipeId ?? "",
-                Portions = form.Portions ?? 0,
+                Portions = PlanView.TotalPortions(form.Containers ?? 1, form.Portions ?? 0),
+                PortionsPerContainer = form.Portions ?? 0,
+                Part = form.Part ?? "",
                 FrozenOn = form.FrozenOn ?? "",
                 Note = form.Note ?? "",
             }, ct), ct)).RequireAuthorization(MisePolicies.Parent);
+
+        // Correcting a batch: here Portions is the total left, since a container may have been started.
+        app.MapPost("/freezer/{id}", async (string id, [FromForm] FreezerForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
+        {
+            return await FreezerActionAsync(http, api, async () =>
+            {
+                var batch = (await api.ListFreezerBatchesAsync(true, ct)).FirstOrDefault(b => b.Id == id)
+                    ?? throw new MiseApiClient.ApiNotFoundException();
+                batch.Name = form.Name ?? "";
+                batch.Portions = form.Portions ?? batch.Portions;
+                batch.PortionsPerContainer = form.PerContainer ?? 0;
+                batch.Part = form.Part ?? "";
+                batch.Note = form.Note ?? "";
+                await api.UpdateFreezerBatchAsync(batch, ct);
+            }, ct);
+        }).RequireAuthorization(MisePolicies.Parent);
 
         app.MapPost("/freezer/{id}/adjust", async (string id, [FromForm] AdjustForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
         {
@@ -1154,7 +1172,11 @@ internal static class WebEndpoints
     {
         public string? Name { get; set; }
         public string? RecipeId { get; set; }
+        /// <summary>Portions in each container when adding; the total left when editing.</summary>
         public int? Portions { get; set; }
+        public int? Containers { get; set; }
+        public int? PerContainer { get; set; }
+        public string? Part { get; set; }
         public string? FrozenOn { get; set; }
         public string? Note { get; set; }
     }

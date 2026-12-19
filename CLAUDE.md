@@ -60,6 +60,10 @@ One ASP.NET Core host (`src/Mise.Server`) holds both halves; `src/Mise.AppHost` 
   An entry is a recipe *or* a freezer batch. Planning a freezer meal **deducts** portions at once (a candidate only
   when chosen) and removing it puts them back; freezer meals never reach the shopping list. A recipe meal's
   `extra_to_freeze` is bought for, and `:cook` turns it into a new batch. Over 3 months old is flagged stale.
+  `portions` is always the total left; `portions_per_container` (0 = not recorded) only says how they're packed
+  (`PlanView.Containers`). `part` says what was frozen when it isn't the whole meal ("Just the ragu, no pasta") and shows
+  wherever the batch or its planned meal (`MealEntry.frozen_part`) does. The recipe picker is `Ui/SearchSelect`: a
+  `<details>` of radios that `wwwroot/js/search-select.js` adds a search box to.
 - **Pantry** — `PantryGrpcService` (`mise.pantry.v1`): a have-it list (pantry/fridge/garden, no counts); garden
   items count only while `in_season`. Any member may edit it. `IngredientMatch` (whole words, plurals folded) drives
   `RecipeService.MatchRecipes` ("what can we make") and pre-ticks the shopping list; a stored tick or untick for

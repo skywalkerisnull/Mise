@@ -122,12 +122,14 @@ public class CookFinishJourneyTests(E2eFixture fixture) : IAsyncLifetime
         await Expect(page.Locator(".k-freezer")).ToContainTextAsync($"New batch: {title}, frozen today");
         await Expect(page.Locator("input[name=freeze]")).ToBeCheckedAsync();
         if (javaScript) await HtmxIdleAsync(page);
+        await page.Locator("#freeze-each").FillAsync("2");
+        await page.Locator("#freeze-part").FillAsync("Just the ragu");
         await page.Locator("textarea#note").FillAsync("Sam asked for seconds");
         await page.Locator("button#finish").ClickAsync();
 
         // The read-only summary.
         await Expect(page.Locator("#cook-live")).ToHaveAttributeAsync("data-state", "finished");
-        await Expect(page.Locator(".cook-finish-body")).ToContainTextAsync("Frozen: 4 portions");
+        await Expect(page.Locator(".cook-finish-body")).ToContainTextAsync("Frozen: 4 portions (2 containers of 2) · Just the ragu");
         await Expect(page.Locator(".cook-finish__note")).ToHaveTextAsync("Sam asked for seconds");
         await Expect(page.Locator("form")).ToHaveCountAsync(0);
         Assert.Equal(session + "/finish", new Uri(page.Url).AbsolutePath);

@@ -22,7 +22,7 @@
         @if (Model.Session.FrozenBatchId.Length > 0)
         {
             var portions = Model.FrozenBatch?.Portions ?? extra;
-            <p class="cook-finish__fact"><Icon Name="IconName.Freezer" Size="18" />Frozen: @portions @(portions == 1 ? "portion" : "portions")</p>
+            <p class="cook-finish__fact"><Icon Name="IconName.Freezer" Size="18" />Frozen: @(Model.FrozenBatch is { } batch ? PlanView.Stock(batch) : PlanView.Portions(portions))@(Model.FrozenBatch?.Part is { Length: > 0 } part ? $" · {part}" : "")</p>
         }
         @if (Model.Session.Note.Length > 0)
         {
@@ -54,6 +54,8 @@
                             <span class="check" aria-hidden="true"><Icon Name="IconName.Check" Size="16" /></span>
                             <span class="row__body"><span class="row__title">Freeze @extra @(extra == 1 ? "portion" : "portions")</span></span>
                         </label>
+                        <TextField Id="freeze-each" Label="Portions in each container" Name="perContainer" Type="number" min="1" max="100" inputmode="numeric" Hint="Optional" />
+                        <TextField Id="freeze-part" Label="What part are you freezing?" Name="part" maxlength="100" placeholder="Like just the ragu, no pasta" Hint="Leave it blank for the whole meal." />
                     </section>
                 }
             }

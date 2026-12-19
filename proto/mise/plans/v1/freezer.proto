@@ -25,7 +25,7 @@ service FreezerService {
     };
   }
 
-  // Replaces a batch's name, recipe link, portions, frozen date and note: use it to
+  // Replaces a batch's name, recipe link, portions, containers, part, frozen date and note: use it to
   // correct the count after taking portions out by hand.
   rpc UpdateFreezerBatch(UpdateFreezerBatchRequest) returns (UpdateFreezerBatchResponse) {
     option (google.api.http) = {
@@ -59,6 +59,12 @@ message FreezerBatch {
   bool stale = 7;
   // When the batch was recorded. Output only.
   google.protobuf.Timestamp create_time = 8;
+  // How many portions each container holds, 0 to 100; 0 means it wasn't recorded. portions is
+  // always the total left, so 6 portions at 2 per container is 3 containers.
+  int32 portions_per_container = 9;
+  // Which part of the meal was frozen, when it wasn't all of it, e.g. "Just the ragu, no pasta".
+  // At most 100 characters; empty means the whole meal.
+  string part = 10;
 }
 
 message ListFreezerBatchesRequest {

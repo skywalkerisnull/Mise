@@ -16,6 +16,8 @@ public sealed class FreezerGrpcService(MiseDbContext db, TimeProvider clock, ICo
     /// <summary>Frozen longer than this, a batch is flagged to eat soon.</summary>
     public const int StaleAfterMonths = 3;
 
+    public const int MaxPart = 100;
+
     public override async Task<ListFreezerBatchesResponse> ListFreezerBatches(ListFreezerBatchesRequest request, ServerCallContext context)
     {
         var batches = await db.FreezerBatches.AsNoTracking()
@@ -90,14 +92,24 @@ public sealed class FreezerGrpcService(MiseDbContext db, TimeProvider clock, ICo
         if (input.FrozenOn.Length > 0 && !Weeks.TryParse(input.FrozenOn, out frozenOn)) errors["frozen_on"] = "Give the date as YYYY-MM-DD.";
         else if (frozenOn > Weeks.Today(clock, configuration)) errors["frozen_on"] = "That date is in the future.";
         if (input.Note.Length > 500) errors["note"] = "Keep the note under 500 characters.";
+        CheckContainers(input.PortionsPerContainer, input.Part, "portions_per_container", "part", errors);
         if (errors.Count > 0) throw RpcErrors.Invalid(errors);
 
         entity.Name = name;
         entity.RecipeId = recipeId;
         entity.Portions = input.Portions;
+        entity.PortionsPerContainer = input.PortionsPerContainer;
+        entity.Part = input.Part.Trim();
         entity.FrozenOn = frozenOn;
         entity.Note = input.Note.Trim();
         entity.UpdatedAt = clock.GetUtcNow();
+    }
+
+    /// <summary>Checks a batch's portions per container and frozen part, adding violations under the caller's field names.</summary>
+    public static void CheckContainers(int perContainer, string part, string perContainerField, string partField, Dictionary<string, string> errors)
+    {
+        if (perContainer is < 0 or > 100) errors[perContainerField] = "Portions in each container must be between 1 and 100.";
+        if (part.Trim().Length > MaxPart) errors[partField] = $"Keep what's frozen under {MaxPart} characters.";
     }
 
     public static bool IsStale(DateOnly frozenOn, DateOnly today) => frozenOn < today.AddMonths(-StaleAfterMonths);
@@ -108,6 +120,8 @@ public sealed class FreezerGrpcService(MiseDbContext db, TimeProvider clock, ICo
         Name = b.Name,
         RecipeId = b.RecipeId?.ToString() ?? "",
         Portions = b.Portions,
+        PortionsPerContainer = b.PortionsPerContainer,
+        Part = b.Part,
         FrozenOn = Weeks.ToText(b.FrozenOn),
         Note = b.Note,
         Stale = IsStale(b.FrozenOn, today),

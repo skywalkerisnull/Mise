@@ -93,6 +93,10 @@ public sealed class FreezerBatchEntity
     public required string Name { get; set; }
     public Guid? RecipeId { get; set; }
     public int Portions { get; set; }
+    /// <summary>Portions each container holds; 0 when not recorded.</summary>
+    public int PortionsPerContainer { get; set; }
+    /// <summary>Which part of the meal was frozen ("Just the ragu, no pasta"); empty for all of it.</summary>
+    public string Part { get; set; } = "";
     public DateOnly FrozenOn { get; set; }
     public string Note { get; set; } = "";
     public DateTimeOffset CreatedAt { get; set; }

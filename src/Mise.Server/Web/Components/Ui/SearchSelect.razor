@@ -1,0 +1,46 @@
+@* A drop-down with a search box at the top, for a long list (recipes). It is a <details> of radio buttons, so without
+   JavaScript it opens, scrolls and posts like any radio group; search-select.js shows the search box, filters the options
+   as you type, keeps the closed text on the choice and closes it once one is picked. *@
+<div class="field">
+    <span class="field__label" id="@LabelId">@Label</span>
+    <details class="search-select" id="@Id" data-search-select>
+        <summary class="select search-select__summary" aria-labelledby="@($"{LabelId} {CurrentId}")" aria-describedby="@(Hint is null ? null : HintId)"><span class="search-select__value" id="@CurrentId" data-search-select-value>@Selected?.Text</span><Icon Name="IconName.ChevronDown" Size="18" /></summary>
+        <div class="search-select__panel">
+            <div class="search" data-search-select-search hidden>
+                <Icon Name="IconName.Search" Size="18" />
+                <input id="@SearchId" class="input" type="search" aria-label="@SearchLabel" placeholder="@SearchLabel" autocomplete="off" />
+            </div>
+            <div class="search-select__options" role="radiogroup" aria-labelledby="@LabelId">
+                @foreach (var option in Options)
+                {
+                    <label class="search-select__option">
+                        <input type="radio" name="@Name" value="@option.Value" checked="@(option == Selected)" class="sr-only" />
+                        <span>@option.Text</span>
+                        <span class="check" aria-hidden="true"><Icon Name="IconName.Check" Size="16" /></span>
+                    </label>
+                }
+                <p class="muted search-select__none" role="status" data-search-select-none hidden>@NoMatch</p>
+            </div>
+        </div>
+    </details>
+    @if (Hint is not null) { <p class="field__hint" id="@HintId">@Hint</p> }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public IReadOnlyList<SelectOption> Options { get; set; } = [];
+    /// <summary>The chosen option's value; the first option when it's none of them.</summary>
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public string? Hint { get; set; }
+    /// <summary>The search box's name and placeholder.</summary>
+    [Parameter] public string SearchLabel { get; set; } = "Search";
+    [Parameter] public string NoMatch { get; set; } = "Nothing matches. Try another word.";
+
+    private SelectOption? Selected => Options.FirstOrDefault(o => o.Value == Value) ?? Options.FirstOrDefault();
+    private string LabelId => $"{Id}-label";
+    private string CurrentId => $"{Id}-current";
+    private string SearchId => $"{Id}-search";
+    private string HintId => $"{Id}-hint";
+}

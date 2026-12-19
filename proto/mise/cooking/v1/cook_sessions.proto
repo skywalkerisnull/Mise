@@ -433,6 +433,12 @@ message FinishCookSessionRequest {
   // How it went, at most 500 characters (note: "Keep the note under 500 characters.").
   // Trimmed.
   string note = 4;
+  // Portions in each container of the new batch, 0 to 100; 0 means not recorded. Ignored when
+  // nothing is frozen.
+  int32 freeze_portions_per_container = 5;
+  // Which part of the meal is frozen, at most 100 characters (FreezerBatch.part); empty for the
+  // whole meal. Ignored when nothing is frozen.
+  string freeze_part = 6;
 }
 
 message FinishCookSessionResponse {

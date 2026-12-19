@@ -111,8 +111,10 @@ internal static class CookEndpoints
         {
             var cooked = form["cooked"].FirstOrDefault() == "on";
             var freeze = int.TryParse(form["freeze"].FirstOrDefault(), out var f) ? f : 0;
+            var perContainer = int.TryParse(form["perContainer"].FirstOrDefault(), out var each) ? each : 0;
+            var part = form["part"].FirstOrDefault() ?? "";
             var note = form["note"].FirstOrDefault() ?? "";
-            return ActAsync(http, id, form, (api, ct) => api.FinishCookSessionAsync(id, cooked, freeze, note, ct),
+            return ActAsync(http, id, form, (api, ct) => api.FinishCookSessionAsync(id, cooked, freeze, perContainer, part, note, ct),
                 session => ($"/cook/sessions/{Uri.EscapeDataString(session.Id)}/finish", CookView.Finish, null));
         }).CookAction();
 

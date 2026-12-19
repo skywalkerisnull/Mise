@@ -328,9 +328,9 @@ public sealed class MiseApiClient(HttpClient http)
         SendAsync<CookSession>(HttpMethod.Post, $"{Session(id)}/timers/{Uri.EscapeDataString(timerId)}:stop",
             new StopCookTimerRequest { SessionId = id, TimerId = timerId }, ct);
 
-    public Task<CookSession> FinishCookSessionAsync(string id, bool markCooked, int freeze, string note, CancellationToken ct = default) =>
+    public Task<CookSession> FinishCookSessionAsync(string id, bool markCooked, int freeze, int perContainer, string part, string note, CancellationToken ct = default) =>
         SendAsync<CookSession>(HttpMethod.Post, $"v1/cook-sessions/{Uri.EscapeDataString(id)}:finish",
-            new FinishCookSessionRequest { Id = id, MarkCooked = markCooked, FreezePortions = freeze, Note = note }, ct);
+            new FinishCookSessionRequest { Id = id, MarkCooked = markCooked, FreezePortions = freeze, FreezePortionsPerContainer = perContainer, FreezePart = part, Note = note }, ct);
 
     private static string Session(string id) => $"v1/cook-sessions/{Uri.EscapeDataString(id)}";
 

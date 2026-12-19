@@ -51,6 +51,16 @@ public class MealTextTests
     }
 
     [Fact]
+    public void A_freezer_meal_says_which_part_is_frozen()
+    {
+        var ragu = new MealEntry { Kind = MealKind.Freezer, FrozenOn = "2026-10-03", FrozenPart = "Just the ragu, no pasta" };
+        Assert.Equal("Freezer · Just the ragu, no pasta · frozen 3 October", MealText.Detail(ragu));
+        ragu.Servings = 3;
+        ragu.ServingsNeeded = 4;
+        Assert.Equal("Freezer · 3 portions for 4 · Just the ragu, no pasta", MealText.Detail(ragu, people: 4));
+    }
+
+    [Fact]
     public void A_meal_nobody_is_home_for_says_so()
     {
         Assert.Equal("Recipe · nobody's home", MealText.Detail(new MealEntry { Kind = MealKind.Recipe, Servings = 0 }, people: 4));

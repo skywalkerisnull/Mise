@@ -348,6 +348,9 @@ message MealEntry {
   // extra_to_freeze (at least 1) only, and cooking it freezes those portions as a batch. Set on
   // create only.
   bool freezer_cook = 33;
+  // For a FREEZER meal, which part of the meal is in the freezer (FreezerBatch.part), e.g.
+  // "Just the ragu, no pasta"; empty for the whole meal or once the batch is gone. Output only.
+  string frozen_part = 34;
 }
 
 // A planned leftovers meal made from a cooked meal.
