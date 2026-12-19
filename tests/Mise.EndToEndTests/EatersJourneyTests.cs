@@ -28,9 +28,17 @@ public class EatersJourneyTests(E2eFixture fixture)
     private static ILocator Name(IPage page, string name) =>
         page.Locator("span:not(.avatar)", new() { HasTextRegex = new Regex($"^{Regex.Escape(name)}$") });
 
-    /// <summary>Unticks everyone but <paramref name="keep"/>, one at a time (under htmx each tick re-renders the sheet).</summary>
+    /// <summary>Ticks <paramref name="keep"/> and unticks everyone else, one at a time (under htmx each tick re-renders the
+    /// sheet). A later meal in a slot starts with nobody ticked, so <paramref name="keep"/> may need ticking.</summary>
     private static async Task TickOnlyAsync(IPage page, string keep)
     {
+        var mine = Panel(page).Locator("label.person-check", new() { Has = Name(page, keep) }).Locator("input");
+        if (!await mine.IsCheckedAsync())
+        {
+            await Panel(page).Locator("label.person-check", new() { Has = Name(page, keep) }).ClickAsync();
+            await Expect(Panel(page).Locator("label.person-check", new() { Has = Name(page, keep) }).Locator("input")).ToBeCheckedAsync();
+        }
+
         var others = TickedExcept(page, keep);
         for (var left = await others.CountAsync(); left > 0; left--)
         {
