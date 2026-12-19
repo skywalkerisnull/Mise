@@ -17,6 +17,15 @@ public partial class StoriesCatalogueTests
 
     private const string UiComponents = "src/Mise.Server/Web/Components/Ui";
     private const string UiStories = "ui/Mise.Stories/Stories/Ui";
+    private const string ScreenStories = "ui/Mise.Stories/Stories/Screens";
+
+    /// <summary>The key composite views the catalogue shows, built from the Ui components with SCREENS-SPEC data.</summary>
+    private static readonly string[] KeyScreens =
+        ["Plan", "Day", "StartCooking", "RoastTimeline", "CookMode", "Shopping", "Pantry", "Freezer", "People", "Method"];
+
+    /// <summary>Key screens not storied yet. Tasks 6 and 7 of the phase 6 plan shrink it, and Task 7 deletes it.</summary>
+    private static readonly string[] PendingScreens =
+        ["StartCooking", "RoastTimeline", "CookMode", "Shopping", "Pantry", "Freezer", "People", "Method"];
 
     [Fact]
     public void Every_ui_component_has_a_stories_file()
@@ -41,6 +50,39 @@ public partial class StoriesCatalogueTests
         }
 
         Assert.Empty(problems);
+    }
+
+    [Fact]
+    public void Key_screens_have_stories()
+    {
+        var problems = new List<string>();
+        foreach (var name in KeyScreens.Except(PendingScreens))
+        {
+            var path = RepoPaths.Of($"{ScreenStories}/{name}.stories.razor");
+            if (!File.Exists(path))
+            {
+                problems.Add($"{name}: no {ScreenStories}/{name}.stories.razor");
+                continue;
+            }
+
+            var text = File.ReadAllText(path);
+            if (!text.Contains($"@attribute [Stories(\"Screens/{name}\")]", StringComparison.Ordinal))
+                problems.Add($"{name}: missing @attribute [Stories(\"Screens/{name}\")]");
+            // BlazingStory ignores @layout on a stories file; the Stories block's Layout parameter is what it reads.
+            if (!text.Contains("Layout=\"typeof(ThemeStack)\"", StringComparison.Ordinal))
+                problems.Add($"{name}: missing Layout=\"typeof(ThemeStack)\" on <Stories>");
+            if (!text.Contains("<Story Name=", StringComparison.Ordinal))
+                problems.Add($"{name}: no <Story Name=");
+        }
+
+        Assert.Empty(problems);
+    }
+
+    [Fact]
+    public void Pending_screens_have_no_stories_yet()
+    {
+        var stale = PendingScreens.Where(n => File.Exists(RepoPaths.Of($"{ScreenStories}/{n}.stories.razor"))).ToList();
+        Assert.Empty(stale);
     }
 
     [Fact]

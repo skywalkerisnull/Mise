@@ -91,12 +91,23 @@ public sealed class StoriesFixture : IAsyncLifetime
             page.PageError += (_, e) => { lock (errors) errors.Add($"page error: {e}"); };
         }
 
-        await page.GotoAsync($"{BaseUrl}/?path=/story/{StoryCatalogue.Slug(title, story)}");
+        IFrame frame;
+        if (phone)
+        {
+            // At 390 px the explorer's sidebar leaves the preview about 210 px wide, narrower than any phone. A phone
+            // story opens the preview page on its own instead, so the story gets the whole phone width.
+            await page.GotoAsync($"{BaseUrl}/iframe.html?viewMode=story&id={StoryCatalogue.Slug(title, story)}");
+            frame = page.MainFrame;
+        }
+        else
+        {
+            await page.GotoAsync($"{BaseUrl}/?path=/story/{StoryCatalogue.Slug(title, story)}");
 
-        var iframe = page.Locator("iframe").First;
-        await iframe.WaitForAsync(new() { Timeout = 15_000 });
-        var frame = await (await iframe.ElementHandleAsync())!.ContentFrameAsync()
-            ?? throw new InvalidOperationException($"No preview frame for {title} / {story}.");
+            var iframe = page.Locator("iframe").First;
+            await iframe.WaitForAsync(new() { Timeout = 15_000 });
+            frame = await (await iframe.ElementHandleAsync())!.ContentFrameAsync()
+                ?? throw new InvalidOperationException($"No preview frame for {title} / {story}.");
+        }
 
         await frame.WaitForFunctionAsync(
             """

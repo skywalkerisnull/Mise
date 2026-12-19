@@ -1,6 +1,5 @@
-@* The screen story layout: the screen twice, light above dark, each at the full width of the preview. *@
+@* The screen story layout, set with <Stories Layout="typeof(ThemeStack)">. BlazingStory ignores @layout on a stories
+   file and nests a Stories layout inside the DefaultLayout (ThemePair), so this does not render panes of its own: it
+   marks the story, and stories.css stacks ThemePair's panes, light above dark, each at the full preview width. *@
 @inherits LayoutComponentBase
-<div class="story-themes story-themes--stacked">
-    <div class="mise story-theme" data-theme="light">@Body</div>
-    <div class="mise story-theme" data-theme="dark">@Body</div>
-</div>
+<div class="story-stack">@Body</div>

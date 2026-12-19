@@ -1,7 +1,9 @@
 /* The catalogue's pane layout. Tokens only: raw colours live in mise.css. */
 html, body { margin: 0; }
 .story-themes { display: flex; flex-wrap: wrap; }
-.story-themes--stacked { flex-direction: column; }
+/* A screen story (ThemeStack marks it inside each pane): light above dark, each at the full preview width. */
+.story-themes:has(> .story-theme > .story-stack) { flex-direction: column; }
+.story-themes:has(> .story-theme > .story-stack) > .story-theme { flex: none; }
 .story-theme {
   flex: 1 1 22rem;
   min-height: 12rem;

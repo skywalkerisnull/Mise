@@ -1,0 +1,33 @@
+@attribute [Stories("Screens/Plan")]
+@using Mise.Contracts.Plans.V1
+@using Mise.Server.Web.Components.Plan
+@using Mise.Stories.Samples
+
+@* The plan page's body (m-plan, m-plan-child, m-plan-empty, d-plan) at 5:30 pm on Saturday 19 December. *@
+<Stories TComponent="PlanBody" Layout="typeof(ThemeStack)">
+
+    <Story Name="Phone parent">
+        <Template>
+            <PlanBody Model="@StorySamples.Plan()" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+    <Story Name="Phone child">
+        <Template>
+            <PlanBody Model="@StorySamples.Plan(isParent: false)" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+    <Story Name="Phone empty week">
+        <Template>
+            <PlanBody Model="@StorySamples.Plan(week: new Week { WeekStart = "2026-12-26" })" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+    <Story Name="Desktop board">
+        <Template>
+            <PlanBody Model="@StorySamples.Plan()" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+</Stories>

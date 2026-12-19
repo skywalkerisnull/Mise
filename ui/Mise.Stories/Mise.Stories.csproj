@@ -16,4 +16,9 @@
     <EmbeddedResource Include="../../src/Mise.Server/wwwroot/css/mise.css" LogicalName="mise.css" />
     <EmbeddedResource Include="../../src/Mise.Server/wwwroot/fonts/rubik-latin-wght-normal.woff2" LogicalName="rubik-latin-wght-normal.woff2" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The unit tests' SCREENS-SPEC samples, shared rather than copied (internal to this assembly too). -->
+    <Compile Include="../../tests/Mise.UnitTests/Web/PlanSamples.cs" Link="Samples/PlanSamples.cs" />
+    <Compile Include="../../tests/Mise.UnitTests/Web/CookSamples.cs" Link="Samples/CookSamples.cs" />
+  </ItemGroup>
 </Project>

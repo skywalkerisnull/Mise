@@ -1,0 +1,33 @@
+@attribute [Stories("Screens/Day")]
+@using Mise.Server.Web.Components.Plan
+@using Mise.Stories.Samples
+
+@* The day sheet (m-day; a drawer from 64rem, as d-plan opens it), open over the plan as /plan/{week}/day/{date}
+   renders it. *@
+<Stories TComponent="DayPanel" Layout="typeof(ThemeStack)">
+
+    <Story Name="Phone Sunday roast">
+        <Template>
+            <div class="story-stage">
+                <DayPanel Model="@StorySamples.Day(new DateOnly(2026, 12, 20))" Open="true" @attributes="context.Args" />
+            </div>
+        </Template>
+    </Story>
+
+    <Story Name="Phone Thursday vote">
+        <Template>
+            <div class="story-stage">
+                <DayPanel Model="@StorySamples.Day(new DateOnly(2026, 12, 24))" Open="true" @attributes="context.Args" />
+            </div>
+        </Template>
+    </Story>
+
+    <Story Name="Desktop Sunday roast">
+        <Template>
+            <div class="story-stage">
+                <DayPanel Model="@StorySamples.Day(new DateOnly(2026, 12, 20))" Open="true" @attributes="context.Args" />
+            </div>
+        </Template>
+    </Story>
+
+</Stories>

@@ -37,8 +37,8 @@ references BlazingStory. Run it with `dotnet run --project ui/Mise.Stories` (htt
 
 Stories render `Web/Components/Ui/*` and the screens built from them, with SCREENS-SPEC sample data. A story never
 sets a render mode or a theme, and never adds `@onclick` or another event handler to a Mise component. The
-`ThemePair` and `ThemeStack` layouts render each story twice, light and dark, with the real `mise.css` (embedded
-from `src/Mise.Server/wwwroot` on every build, so it never drifts).
+`ThemePair` layout renders each story twice, light and dark (screen stories add `ThemeStack`, which stacks the
+two), with the real `mise.css` (embedded from `src/Mise.Server/wwwroot` on every build, so it never drifts).
 
 ## Consequences
 
