@@ -49,6 +49,23 @@ public static class AppNav
 
     public static IReadOnlyList<NavItem> Tabs => TabItems;
 
+    /// <summary>Each place's own colour, in the sidebar and on the More page. Recipes, the freezer and takeaway have their meals' colour.</summary>
+    public static string? Tone(NavItem item) => item.Href switch
+    {
+        "/plan" => "k-plan",
+        "/recipes" => "k-recipe",
+        "/what-can-we-make" => "k-find",
+        "/cook" => "k-cook",
+        "/shopping" => "k-shopping",
+        "/pantry" => "k-pantry",
+        "/products" => "k-products",
+        "/freezer" => "k-freezer",
+        "/takeaway" => "k-takeaway",
+        "/people" => "k-people",
+        "/roasts" => "k-roasts",
+        _ => null,
+    };
+
     public static IReadOnlyList<NavItem> More(bool isParent) => isParent ? ParentMore : ChildMore;
 
     /// <summary>

@@ -160,6 +160,18 @@ public partial class ShellJourneyTests(E2eFixture fixture)
         var colours = await page.EvaluateAsync<string[]>("[...document.querySelectorAll('main .mag')].map(m => getComputedStyle(m).backgroundColor)");
         Assert.Equal(6, colours.Length);
         Assert.Equal(6, colours.Distinct().Count());
+        if (width > 1024)
+        {
+            var nav = await page.EvaluateAsync<string[]>("[...document.querySelectorAll('.sidebar .nav .mag')].map(m => getComputedStyle(m).backgroundColor)");
+            Assert.Equal(11, nav.Length);
+            Assert.Equal(11, nav.Distinct().Count());
+            if (Environment.GetEnvironmentVariable("MISE_SHOTS") is { Length: > 0 } light)
+            {
+                await page.EmulateMediaAsync(new() { ColorScheme = ColorScheme.Light });
+                await page.ScreenshotAsync(new() { Path = Path.Combine(light, "more-light.png") });
+                await page.EmulateMediaAsync(new() { ColorScheme = ColorScheme.Dark });
+            }
+        }
         if (Environment.GetEnvironmentVariable("MISE_SHOTS") is { Length: > 0 } shots)
             await page.ScreenshotAsync(new() { Path = Path.Combine(shots, $"more-{width}.png") });
         await page.Context.CloseAsync();

@@ -12,7 +12,7 @@
   --rec: #FFD34E; --left: #FFB38A; --frz: #9FD3F5; --take: #C9B6FF; --block-ink: #1A2238;
   --danger: #B42318; --danger-bg: #FDECEA; --success: #1F7A4A; --success-bg: #E5F4EC; --warn-bg: #FFF4D6;
   --scrim: rgba(26,34,56,0.45); --shadow: 0 12px 28px rgba(15,18,32,0.18);
-  --p1: #FFD34E; --p2: #9FD3F5; --p3: #FFB38A; --p4: #C9B6FF; --p5: #A7E3B5; --ppl: #FFB3D1;
+  --p1: #FFD34E; --p2: #9FD3F5; --p3: #FFB38A; --p4: #C9B6FF; --p5: #A7E3B5; --ppl: #FFB3D1; --plan: #B3C4FF; --find: #9BE3DA; --cook: #FFA8A3; --shop: #D3EC8C; --prod: #E3CDA8;
 }
 .mise[data-theme="dark"] {
   --bg: #0F1220; --ink: #FFFFFF; --muted: #B5BBD3; --side: #141829;
@@ -23,7 +23,7 @@
   --rec: #FFC800; --left: #FF8A4C; --frz: #4DB8FF; --take: #A78BFA; --block-ink: #0F1220;
   --danger: #FF7A70; --danger-bg: #3A1A1F; --success: #4ADE80; --success-bg: #12301F; --warn-bg: #3A3214;
   --scrim: rgba(5,6,10,0.7); --shadow: 0 12px 28px rgba(0,0,0,0.6);
-  --p1: #FFC800; --p2: #4DB8FF; --p3: #FF8A4C; --p4: #A78BFA; --p5: #4ADE80; --ppl: #FF7EB6;
+  --p1: #FFC800; --p2: #4DB8FF; --p3: #FF8A4C; --p4: #A78BFA; --p5: #4ADE80; --ppl: #FF7EB6; --plan: #7F9BFF; --find: #2DD4BF; --cook: #FF6B61; --shop: #B5E33D; --prod: #D9B77E;
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -36,7 +36,7 @@
     --rec: #FFC800; --left: #FF8A4C; --frz: #4DB8FF; --take: #A78BFA; --block-ink: #0F1220;
     --danger: #FF7A70; --danger-bg: #3A1A1F; --success: #4ADE80; --success-bg: #12301F; --warn-bg: #3A3214;
     --scrim: rgba(5,6,10,0.7); --shadow: 0 12px 28px rgba(0,0,0,0.6);
-    --p1: #FFC800; --p2: #4DB8FF; --p3: #FF8A4C; --p4: #A78BFA; --p5: #4ADE80; --ppl: #FF7EB6;
+    --p1: #FFC800; --p2: #4DB8FF; --p3: #FF8A4C; --p4: #A78BFA; --p5: #4ADE80; --ppl: #FF7EB6; --plan: #7F9BFF; --find: #2DD4BF; --cook: #FF6B61; --shop: #B5E33D; --prod: #D9B77E;
     color-scheme: dark;
   }
 }
@@ -58,9 +58,9 @@
 
 /* Meal kinds: set --k on any element; .mag, .dayblock, .chip--kind read it. */
 .k-recipe { --k: var(--rec); } .k-freezer { --k: var(--frz); } .k-leftovers { --k: var(--left); } .k-takeaway { --k: var(--take); }
-/* The places on the More page. */
-.k-pantry { --k: var(--p5); } .k-products { --k: var(--rec); } .k-people { --k: var(--ppl); } .k-roasts { --k: var(--left); }
-:is(.k-recipe, .k-freezer, .k-leftovers, .k-takeaway, .k-pantry, .k-products, .k-people, .k-roasts) { --k-ink: var(--block-ink); }
+/* The places in the sidebar and on the More page (AppNav.Tone). */
+.k-pantry { --k: var(--p5); } .k-products { --k: var(--prod); } .k-plan { --k: var(--plan); } .k-find { --k: var(--find); } .k-cook { --k: var(--cook); } .k-shopping { --k: var(--shop); } .k-people { --k: var(--ppl); } .k-roasts { --k: var(--left); }
+:is(.k-recipe, .k-freezer, .k-leftovers, .k-takeaway, .k-pantry, .k-products, .k-people, .k-roasts, .k-plan, .k-find, .k-cook, .k-shopping) { --k-ink: var(--block-ink); }
 
 /* Type */
 .t-display { font-size: 34px; font-weight: 800; line-height: 1.05; letter-spacing: -0.5px; }

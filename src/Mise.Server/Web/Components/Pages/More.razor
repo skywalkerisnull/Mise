@@ -9,7 +9,7 @@
         @foreach (var item in AppNav.More(parent))
         {
             <ListRow Href="@item.Href" Title="@item.Text" Sub="@Subtitle(item)" Chevron="true">
-                <Lead><Magnet Icon="item.Icon" class="@Tone(item)" /></Lead>
+                <Lead><Magnet Icon="item.Icon" class="@AppNav.Tone(item)" /></Lead>
             </ListRow>
         }
     </section>
@@ -61,18 +61,6 @@
         theme = Theme.FromRequest(HttpContext.Request);
         returnUrl = HttpContext.Request.Path.StartsWithSegments("/settings") ? "/settings" : "/more";
     }
-
-    // Each place its own colour; the freezer and takeaway keep the one their meals have on the plan.
-    private static string? Tone(NavItem item) => item.Href switch
-    {
-        "/pantry" => "k-pantry",
-        "/products" => "k-products",
-        "/freezer" => "k-freezer",
-        "/takeaway" => "k-takeaway",
-        "/people" => "k-people",
-        "/roasts" => "k-roasts",
-        _ => null,
-    };
 
     private static string Subtitle(NavItem item) => item.Href switch
     {

@@ -14,7 +14,7 @@
                 @foreach (var item in AppNav.Sidebar(parent))
                 {
                     var active = AppNav.IsActive(item, path);
-                    <a class="@(active ? "nav-item nav-item--active" : "nav-item")" href="@item.Href" aria-current="@(active ? "page" : null)"><Icon Name="item.Icon" />@item.Text@if (item.Href == "/shopping"){@ToBuyCount}@if (item.Href == "/cook"){@TimerCount}</a>
+                    <a class="@(active ? "nav-item nav-item--active" : "nav-item")" href="@item.Href" aria-current="@(active ? "page" : null)"><Magnet Icon="item.Icon" Size="UiSize.Sm" class="@AppNav.Tone(item)" />@item.Text@if (item.Href == "/shopping"){@ToBuyCount}@if (item.Href == "/cook"){@TimerCount}</a>
                 }
             </nav>
             <div class="sidebar__foot">
