@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using ModelContextProtocol.AspNetCore.Authentication;
 
 namespace Mise.Server.Auth;
 
@@ -101,6 +102,16 @@ internal static class AuthSetup
                 jwt.TokenValidationParameters.ClockSkew = TimeSpan.FromMinutes(1);
                 jwt.TokenValidationParameters.NameClaimType = "name";
                 jwt.TokenValidationParameters.RoleClaimType = MiseRoles.ClaimType;
+                // An MCP client learns where to sign in from its 401 (RFC 9728).
+                jwt.Events = new JwtBearerEvents
+                {
+                    OnChallenge = async context =>
+                    {
+                        if (!IsMcpRequest(context.Request)) return;
+                        context.HandleResponse();
+                        await context.HttpContext.ChallengeAsync(McpAuthenticationDefaults.AuthenticationScheme);
+                    },
+                };
             });
 
         services.AddAuthorizationBuilder()
@@ -120,9 +131,13 @@ internal static class AuthSetup
         IsHubRequest(request)
         && request.Headers.Authorization.ToString().StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>The transcoded REST surface and native gRPC: bearer tokens, never a cookie or a redirect.</summary>
+    /// <summary>The MCP server (ADR-0008): bearer tokens only, like the API it calls.</summary>
+    public static bool IsMcpRequest(HttpRequest request) => request.Path.StartsWithSegments(Mcp.McpSetup.Path);
+
+    /// <summary>The transcoded REST surface, native gRPC and MCP: bearer tokens, never a cookie or a redirect.</summary>
     public static bool IsApiRequest(HttpRequest request) =>
         request.Path.StartsWithSegments("/v1")
+        || IsMcpRequest(request)
         || (request.Path.Value?.StartsWith("/mise.", StringComparison.Ordinal) ?? false)
         || (request.ContentType?.StartsWith("application/grpc", StringComparison.OrdinalIgnoreCase) ?? false);
 }

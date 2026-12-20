@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Mise.Server.Auth;
 using Mise.Server.Data;
 using Mise.Server.Infrastructure;
+using Mise.Server.Mcp;
 using Mise.Server.Plans;
 using Mise.Server.Recipes;
 using Mise.Server.Web;
@@ -38,6 +39,8 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddTransient<AccessTokenHandler>();
 builder.Services.AddHttpClient<MiseApiClient>(c => c.BaseAddress = new Uri(builder.Configuration["Api:BaseUrl"] ?? "http://127.0.0.1:8080/"))
     .AddHttpMessageHandler<AccessTokenHandler>();
+// Mise for AI assistants, another client of the same API (ADR-0008).
+builder.Services.AddMiseMcp();
 builder.Services.AddRazorComponents();
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddAntiforgery(o => o.Cookie.Name = "mise.af");
@@ -93,6 +96,7 @@ app.MapGrpcService<Mise.Server.Cooking.CookSessionGrpcService>();
 app.MapGrpcService<Mise.Server.Cooking.KitchenTimerGrpcService>();
 app.MapGrpcService<Mise.Server.Household.PeopleGrpcService>();
 app.MapHub<Mise.Server.Cooking.CookHub>("/hubs/cook").RequireAuthorization(MisePolicies.Member);
+app.MapMcp(McpSetup.Path).RequireAuthorization(MisePolicies.Member);
 app.MapWebEndpoints();
 app.MapCookEndpoints();
 app.MapKitchenTimerEndpoints();

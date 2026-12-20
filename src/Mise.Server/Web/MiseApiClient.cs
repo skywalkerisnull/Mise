@@ -503,13 +503,18 @@ public sealed class MiseApiClient(HttpClient http)
     public sealed class ApiNotFoundException() : Exception("Not found.");
 }
 
-/// <summary>Forwards the signed-in browser session's access token to the API as a bearer token.</summary>
+/// <summary>Forwards the signed-in browser session's access token, or an MCP caller's own, to the API as a bearer token.</summary>
 public sealed class AccessTokenHandler(IHttpContextAccessor accessor) : DelegatingHandler
 {
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
         // A token set by the caller (the sign-in in progress has no session yet) is left alone.
-        if (request.Headers.Authorization is null
+        if (request.Headers.Authorization is null && accessor.HttpContext is { } mcp && Auth.AuthSetup.IsMcpRequest(mcp.Request))
+        {
+            // An MCP tool acts as whoever called it, with the token they sent (already checked), never as a browser session.
+            if (AuthenticationHeaderValue.TryParse(mcp.Request.Headers.Authorization, out var caller)) request.Headers.Authorization = caller;
+        }
+        else if (request.Headers.Authorization is null
             && accessor.HttpContext is { } context
             && await context.GetTokenAsync(CookieAuthenticationDefaults.AuthenticationScheme, "access_token") is { Length: > 0 } token)
         {
