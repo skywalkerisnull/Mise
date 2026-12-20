@@ -36,8 +36,19 @@ public class ProductLinkJourneyTests(E2eFixture fixture)
 
         // Not a product's page: refused, with what was typed kept.
         await page.FillAsync("#p-url", "https://www.coles.com.au/");
+        await page.FillAsync("#p-name", "Our mince");
+        await page.FillAsync("#p-pack", "1.5");
+        await page.Locator("#p-unit").SelectOptionAsync("kg");
         await page.ClickAsync("button:has-text('Save')");
         await Expect(page.GetByText("That isn't a Coles product page.")).ToBeVisibleAsync();
+        await Expect(page.Locator("#p-name")).ToHaveValueAsync("Our mince");
+        await Expect(page.Locator("#p-pack")).ToHaveValueAsync("1.5");
+        await Expect(page.Locator("#p-unit")).ToHaveValueAsync("kg");
+        await page.Locator("#p-unit").SelectOptionAsync("");
+        await page.ClickAsync("button:has-text('Save')");
+        await Expect(page.Locator("#p-unit")).ToHaveValueAsync(""); // items
+        await page.FillAsync("#p-name", "");
+        await page.FillAsync("#p-pack", "");
         await Expect(page.Locator("#p-ingredient")).ToHaveValueAsync(mince);
 
         // No size in the address: it asks, then goes back to the list.

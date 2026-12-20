@@ -79,6 +79,9 @@
     [SupplyParameterFromQuery] public string? Ingredient { get; set; }
     [SupplyParameterFromQuery] public string? Url { get; set; }
     [SupplyParameterFromQuery] public string? Name { get; set; }
+    [SupplyParameterFromQuery] public string? Pack { get; set; }
+    [SupplyParameterFromQuery] public string? Unit { get; set; }
+    [SupplyParameterFromQuery] public bool? Usual { get; set; }
     [SupplyParameterFromQuery] public bool? Everywhere { get; set; }
 
     private ProductLink? link;
@@ -99,6 +102,13 @@
         if (Url is not null) found.Url = Url;
         if (Name is not null) found.Name = Name;
         if (found.PackQuantity <= 0 && found.PackUnit.Length == 0) found.PackUnit = "g";
+        if (Pack is not null)
+        {
+            found.PackQuantity = double.TryParse(Pack, System.Globalization.CultureInfo.InvariantCulture, out var pack) ? pack : 0;
+            found.PackUnit = Unit ?? ""; // "" is a count of items
+        }
+
+        if (Usual is { } usual) found.Usual = usual;
         link = found;
     }
 }

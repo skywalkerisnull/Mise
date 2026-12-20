@@ -485,7 +485,9 @@ internal static class WebEndpoints
                     : ProductText.Back(form.Recipe, form.Week));
             }
 
-            var typed = $"url={Uri.EscapeDataString(link.Url)}&name={Uri.EscapeDataString(link.Name)}&error={Uri.EscapeDataString(error)}";
+            var pack = form.PackQuantity?.ToString(CultureInfo.InvariantCulture) ?? "";
+            var typed = $"url={Uri.EscapeDataString(link.Url)}&name={Uri.EscapeDataString(link.Name)}&pack={pack}&unit={Uri.EscapeDataString(form.PackUnit ?? "")}"
+                + (creating ? "" : $"&usual={(form.Usual ? "true" : "false")}") + $"&error={Uri.EscapeDataString(error)}";
             return Results.Redirect(creating
                 ? With(ProductText.New(link.Ingredient, form.Recipe, form.Week), typed + (form.OnlyRecipe ? "" : "&everywhere=true"))
                 : With(ProductText.Edit(link.Id, form.Recipe, form.Week), typed));
