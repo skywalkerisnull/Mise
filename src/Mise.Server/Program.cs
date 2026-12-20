@@ -15,6 +15,7 @@ builder.AddMiseTelemetry();
 builder.Services.AddSingleton(_ => Hosting.BuildDataSource(builder.Configuration));
 builder.Services.AddDbContext<MiseDbContext>((sp, o) => o.UseNpgsql(sp.GetRequiredService<Npgsql.NpgsqlDataSource>()));
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<AssetVersions>();
 builder.Services.AddMiseForwardedHeaders(builder.Configuration);
 builder.Services.AddMiseDataProtection(builder.Configuration);
 builder.Services.AddMiseAuth(builder.Configuration);
@@ -73,9 +74,10 @@ else
     app.UseMiseErrorPages();
 }
 
-// Nothing here has a version in its name, so browsers ask each time (a 304 when it hasn't changed): without this they guess
-// how long to keep a file, and a deploy's pages could run with the old styles and scripts.
-app.UseStaticFiles(new StaticFileOptions { OnPrepareResponse = c => c.Context.Response.Headers.CacheControl = "no-cache" });
+// A file asked for by its content (AssetVersions) is kept for good. Anything else is asked about each time (a 304 when it hasn't
+// changed): without this browsers guess how long to keep it, and a deploy's pages could run with the old styles and scripts.
+var assets = app.Services.GetRequiredService<AssetVersions>();
+app.UseStaticFiles(new StaticFileOptions { OnPrepareResponse = c => c.Context.Response.Headers.CacheControl = assets.CacheControl(c.Context.Request) });
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();

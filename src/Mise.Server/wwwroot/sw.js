@@ -30,6 +30,9 @@ const FILES = [
 // Goes up at sign-out, so a page being saved just then isn't put back.
 let signedOut = 0;
 
+// A tab being pressed: its page is asked for before the tap is finished (js/pwa.js), and used once, if it's opened now.
+let ahead = null;
+
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(SHELL).then((cache) => cache.addAll(FILES.map((file) => new Request(file, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
@@ -45,6 +48,11 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('message', (event) => {
   if (event.data === 'save') event.waitUntil(saveAll());
+  if (event.data && typeof event.data.ahead === 'string' && new URL(event.data.ahead).origin === self.location.origin) {
+    const response = fetch(event.data.ahead, { credentials: 'same-origin', redirect: 'manual', headers: { Accept: 'text/html' } });
+    ahead = { url: event.data.ahead, at: Date.now(), response };
+    event.waitUntil(response.catch(() => { /* asked again when it's opened */ }));
+  }
 });
 
 self.addEventListener('fetch', (event) => {
@@ -53,6 +61,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (request.method === 'POST' && url.pathname === '/signout') {
     signedOut++;
+    ahead = null;
     event.waitUntil(caches.delete(PAGES));
     return;
   }
@@ -75,17 +84,25 @@ function isMise(response) {
   return version !== null;
 }
 
+// A file named by its content (?v=) or a font never changes, so a kept one is used without asking.
 async function asset(event) {
   const cache = await caches.open(SHELL);
+  const url = new URL(event.request.url);
+  const fixed = url.searchParams.has('v') || url.pathname.startsWith('/fonts/');
+  if (fixed) {
+    const kept = await cache.match(event.request);
+    if (kept) return kept;
+  }
   try {
-    const response = await fetch(event.request, { cache: 'no-cache' });
+    const response = await fetch(event.request, { cache: fixed ? 'default' : 'no-cache' });
     if (response.ok && isMise(response)) {
-      event.waitUntil(cache.put(event.request, response.clone()));
+      // Only what the server says is that content: mid-deploy, the other build answers with its own.
+      if (!url.search || /immutable/.test(response.headers.get('Cache-Control'))) event.waitUntil(cache.put(event.request, response.clone()));
       return response;
     }
-    return (await cache.match(event.request)) || response;
+    return (await cache.match(url.pathname)) || response;
   } catch (error) {
-    const saved = await cache.match(event.request);
+    const saved = await cache.match(url.pathname);
     if (saved) return saved;
     throw error;
   }
@@ -110,9 +127,11 @@ async function data(request, key) {
 
 async function page(event, url) {
   const key = keyOf(url);
-  const started = Date.now();
+  const early = ahead && ahead.url === event.request.url && Date.now() - ahead.at < 3000 ? ahead : null;
+  ahead = null;
+  const started = early ? early.at : Date.now();
   const generation = signedOut;
-  const network = fetch(event.request).then((response) => {
+  const network = (early ? early.response.catch(() => fetch(event.request)) : fetch(event.request)).then((response) => {
     // A redirect (to sign in) can't be read here: the browser follows it.
     if (response.type === 'opaqueredirect') return response;
     if (!isMise(response)) return null;

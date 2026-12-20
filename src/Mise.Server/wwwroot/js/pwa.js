@@ -401,6 +401,35 @@
     }
   }
 
+  // ---- Tabs that answer at once ----
+
+  // The page is asked for when the finger lands, not when it lifts. Not while a change is being sent: it might miss it.
+  var TABS = '.tabbar a, .nav a';
+  function tabOf(event) { return event.target instanceof Element ? event.target.closest(TABS) : null; }
+  function press(event) {
+    var tab = tabOf(event);
+    if (!tab || offline || event.button > 0 || !navigator.serviceWorker || !navigator.serviceWorker.controller || document.querySelector('.htmx-request')) return;
+    navigator.serviceWorker.controller.postMessage({ ahead: tab.href });
+  }
+  document.addEventListener('pointerdown', press, { passive: true });
+  // The tapped tab is the lit one straight away, and the old one again if this page is come back to.
+  var lit = null;
+  document.addEventListener('click', function (event) {
+    var tab = tabOf(event);
+    if (!tab || event.defaultPrevented || event.button > 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    var bar = tab.closest('nav'), old = bar.querySelector('[aria-current="page"]');
+    if (old === tab) return;
+    lit = { tab: tab, old: old };
+    if (old) old.removeAttribute('aria-current');
+    tab.setAttribute('aria-current', 'page');
+  });
+  window.addEventListener('pageshow', function (event) {
+    if (!event.persisted || !lit) return;
+    lit.tab.removeAttribute('aria-current');
+    if (lit.old) lit.old.setAttribute('aria-current', 'page');
+    lit = null;
+  });
+
   // ---- A new version of Mise ----
 
   var version = (document.querySelector('meta[name=mise-version]') || { content: '' }).content;

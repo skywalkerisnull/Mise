@@ -123,7 +123,8 @@ One ASP.NET Core host (`src/Mise.Server`) holds both halves; `src/Mise.AppHost` 
   `X-Mise-Change`, which `SentChangeMiddleware` does once.
   `js/pwa.js` shows the offline bar, queues changes made offline and sends them later, and reloads a page left open over
   a deploy (updates are forced: never make them wait for a tap). Every response carries `X-Mise: {AppVersion.Id}`: one without it (the proxy's 403 away from home) counts as offline.
-  `/sw.js` is an endpoint that writes the build's id into the file; a new script in `App.razor` must be added to `FILES` in `sw.js` (a test checks).
+  `/sw.js` is an endpoint that writes the build's id into the file; link scripts and styles through `Versions.Url("js/…")` (`AssetVersions`: kept by content hash, so a page
+  draws without asking about them; pages themselves stay network first). Pressing a tab asks the worker for its page early (`ahead`). A new script in `App.razor` must be added to `FILES` in `sw.js` (a test checks).
 - **MCP** — ADR-0008. `/mcp` (`Mcp/*Tools.cs`, streamable HTTP, stateless) is Mise for AI assistants: each tool calls `MiseApiClient` with the caller's
   own bearer token (`AccessTokenHandler`), so roles and validation stay the API's; never give a tool the database. Its 401 carries RFC 9728 metadata
   (`/.well-known/oauth-protected-resource/mcp`, deliberately public). Every RPC has a tool: name it in the tool's `[Rpc(...)]` and give its read-only or destructive hint (`McpTests` fails otherwise).

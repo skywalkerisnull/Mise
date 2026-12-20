@@ -1,5 +1,6 @@
 @page "/cook"
 @inject MiseApiClient Api
+@inject Mise.Server.Infrastructure.AssetVersions Versions
 @inject TimeProvider Clock
 @inject IConfiguration Configuration
 @inject NavigationManager Nav
@@ -11,7 +12,7 @@
    "Join" is a plain form post. The old /cook?with= address of "What can we make?" redirects to its new home. *@
 <PageTitle>Cook · Mise</PageTitle>
 @* The kitchen timers hear the hub (ADR-0004 D6): the SignalR client loads here and in cook mode only. *@
-<HeadContent><script src="js/signalr.min.js" defer></script></HeadContent>
+<HeadContent><script src="@Versions.Url("js/signalr.min.js")" defer></script></HeadContent>
 
 @if (loaded)
 {

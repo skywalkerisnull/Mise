@@ -215,6 +215,44 @@ public sealed class OfflineJourneyTests(E2eFixture fixture) : IAsyncDisposable
         await page.Context.CloseAsync();
     }
 
+    [Fact]
+    public async Task A_tab_loads_from_the_press_and_asks_for_nothing_but_its_page()
+    {
+        var page = await SignInAsync();
+        await page.SetViewportSizeAsync(390, 844);
+        await page.GotoAsync(fixture.BaseUrl + "/plan");
+        await page.WaitForFunctionAsync("navigator.serviceWorker.controller !== null");
+        await page.ReloadAsync(); // its files are kept from here
+        var asked = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        page.Context.Request += (_, r) =>
+        {
+            // Not the pages being saved for offline, which accept anything.
+            if (FromTheWorker(r) && (r.Url.Contains("?v=", StringComparison.Ordinal) || r.Headers.GetValueOrDefault("accept", "").StartsWith("text/html", StringComparison.Ordinal))) asked.Enqueue(new Uri(r.Url).AbsolutePath);
+        };
+
+        var tab = page.Locator(".tabbar a[href='/recipes']");
+        await tab.HoverAsync();
+        await page.Mouse.DownAsync();
+        for (var i = 0; i < 50 && asked.IsEmpty; i++) await page.WaitForTimeoutAsync(50);
+        Assert.Equal(["/recipes"], asked);
+        Assert.EndsWith("/plan", page.Url, StringComparison.Ordinal);
+
+        await page.Mouse.UpAsync();
+        await page.WaitForURLAsync("**/recipes");
+        await Expect(page.Locator("h1")).ToHaveTextAsync("Recipes");
+        await Expect(tab).ToHaveAttributeAsync("aria-current", "page");
+        Assert.Equal(["/recipes"], asked);
+        await page.Context.CloseAsync();
+    }
+
+    // Playwright for .NET has no property for it, but a worker's request has no frame.
+    private static bool FromTheWorker(IRequest request)
+    {
+        try { return request.Frame is null; }
+        catch (PlaywrightException e) when (e.Message.Contains("Service Worker", StringComparison.OrdinalIgnoreCase)) { return true; }
+        catch (PlaywrightException) { return false; }
+    }
+
     private static Task BackOnlineAsync(IPage page) => page.EvaluateAsync("window.dispatchEvent(new Event('online'))");
 
     private static Task<int> WaitingAsync(IPage page) => page.EvaluateAsync<int>("JSON.parse(localStorage.getItem('mise-outbox') || '[]').length");

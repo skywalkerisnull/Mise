@@ -220,7 +220,7 @@ public partial class StylesheetTests
     [GeneratedRegex("class=\"([^\"@]*)\"")]
     private static partial Regex LiteralClass();
 
-    [GeneratedRegex("<link rel=\"stylesheet\" href=\"([^\"]*)\"")]
+    [GeneratedRegex("<link rel=\"stylesheet\" href=\"@Versions\\.Url\\(\"([^\"]*)\"\\)\"")]
     private static partial Regex StylesheetLink();
 
     [GeneratedRegex(@"/\*.*?\*/", RegexOptions.Singleline)]

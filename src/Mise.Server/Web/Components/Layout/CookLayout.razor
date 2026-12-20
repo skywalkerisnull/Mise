@@ -1,8 +1,9 @@
 @inherits LayoutComponentBase
+@inject Mise.Server.Infrastructure.AssetVersions Versions
 @* Cook mode's layout (m-cook-step, d-cook): no tab bar, phone header or sidebar, as the renders have it; the page brings
    its own header with the way out. Only cook mode loads the SignalR client and cook-live.js (Call 14, ADR-0004); they
    run after htmx and cook-sound.js, which App puts in the head. *@
 <a class="sr-only sr-only--focusable" href="#main">Skip to content</a>
 <main id="main" class="cook-mode">@Body</main>
-<script src="js/signalr.min.js" defer></script>
-<script src="js/cook-live.js" defer></script>
+<script src="@Versions.Url("js/signalr.min.js")" defer></script>
+<script src="@Versions.Url("js/cook-live.js")" defer></script>

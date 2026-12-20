@@ -10,7 +10,7 @@ public partial class InstallTests(MiseFixture fixture)
 {
     private static readonly CancellationToken Ct = TestContext.Current.CancellationToken;
 
-    [GeneratedRegex("<script src=\"(js/[^\"]+)\"")]
+    [GeneratedRegex("<script src=\"(js/[^\"?]+)\\?v=[0-9a-f]{12}\"")]
     private static partial Regex Scripts();
 
     [GeneratedRegex("name=\"mise-version\" content=\"([0-9a-f]{12})\"")]
@@ -68,5 +68,19 @@ public partial class InstallTests(MiseFixture fixture)
         Assert.Equal((true, "text/javascript"), (worker.Headers.CacheControl?.NoCache, worker.Content.Headers.ContentType?.MediaType));
 
         Assert.True((await client.GetAsync("/css/mise.css", Ct)).Headers.CacheControl?.NoCache);
+    }
+
+    [Fact]
+    public async Task A_file_asked_for_by_its_content_is_kept_for_good()
+    {
+        var client = await fixture.ApiClientAsync(null);
+        var page = await (await fixture.PageClientAsync($"Installer{Guid.NewGuid():N}"[..14])).GetStringAsync("/cook", Ct);
+        var files = Regex.Matches(page, "(?:src|href)=\"((?:js|css)/[^\"]+)\"").Select(m => m.Groups[1].Value).ToList();
+
+        Assert.Contains(files, f => f.StartsWith("css/mise.css?v=", StringComparison.Ordinal));
+        Assert.Contains(files, f => f.StartsWith("js/signalr.min.js?v=", StringComparison.Ordinal));
+        foreach (var file in files) Assert.Contains("immutable", (await client.GetAsync("/" + file, Ct)).Headers.CacheControl?.ToString(), StringComparison.Ordinal);
+        // Another build's: what's here now, and not to be kept as that.
+        Assert.True((await client.GetAsync("/css/mise.css?v=000000000000", Ct)).Headers.CacheControl?.NoCache);
     }
 }

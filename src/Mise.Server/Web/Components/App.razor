@@ -1,3 +1,4 @@
+@inject Mise.Server.Infrastructure.AssetVersions Versions
 <!DOCTYPE html>
 <html lang="en-AU" class="mise" data-theme="@Theme.ToAttribute(Choice)">
 <head>
@@ -16,17 +17,17 @@
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-title" content="Mise" />
     <link rel="preload" href="fonts/rubik-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="css/mise.css" />
-    <script src="js/htmx.min.js" defer></script>
-    <script src="js/pwa.js" defer></script>
-    <script src="js/cook-sound.js" defer></script>
-    <script src="js/kitchen-timers.js" defer></script>
-    <script src="js/roast-timer.js" defer></script>
-    <script src="js/panel.js" defer></script>
-    <script src="js/search-select.js" defer></script>
-    <script src="js/board.js" defer></script>
-    <script src="js/errors.js" defer></script>
-    <script src="js/theme.js" defer></script>
+    <link rel="stylesheet" href="@Versions.Url("css/mise.css")" />
+    <script src="@Versions.Url("js/htmx.min.js")" defer></script>
+    <script src="@Versions.Url("js/pwa.js")" defer></script>
+    <script src="@Versions.Url("js/cook-sound.js")" defer></script>
+    <script src="@Versions.Url("js/kitchen-timers.js")" defer></script>
+    <script src="@Versions.Url("js/roast-timer.js")" defer></script>
+    <script src="@Versions.Url("js/panel.js")" defer></script>
+    <script src="@Versions.Url("js/search-select.js")" defer></script>
+    <script src="@Versions.Url("js/board.js")" defer></script>
+    <script src="@Versions.Url("js/errors.js")" defer></script>
+    <script src="@Versions.Url("js/theme.js")" defer></script>
     <HeadOutlet />
 </head>
 <body>
