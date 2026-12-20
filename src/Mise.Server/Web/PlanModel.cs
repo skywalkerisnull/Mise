@@ -219,7 +219,8 @@ public sealed record DayPanelModel(string WeekStart, DayPlan Day, bool IsParent,
     }
 }
 
-/// <summary>Loads a week's <see cref="PlanModel"/> from the API.</summary>
+/// <summary>Loads a week's <see cref="PlanModel"/> from the API: every call that doesn't need another's answer at once, so the
+/// page waits for the slowest rather than for them all in turn.</summary>
 public static class PlanLoader
 {
     public static async Task<PlanModel> LoadAsync(MiseApiClient api, string? weekText, DateOnly today, bool isParent, string? error,
@@ -232,39 +233,41 @@ public static class PlanLoader
         var freezer = isParent ? api.ListFreezerBatchesAsync(false, ct) : null;
         var people = api.ListPeopleAsync(ct);
         var absences = api.ListAbsencesAsync(Weeks.ToText(start), Weeks.ToText(start.AddDays(6)), ct);
+        var toBuy = ToBuyAsync(api, Weeks.ToText(start), ct);
+        var shelf = freezer is null ? null : ShelfAsync(api, today, shelfQuery, freezer, d => d == start ? week : api.GetWeekAsync(Weeks.ToText(d), ct), ct);
 
         var model = PlanView.Build(await week, previous is null ? null : await previous, today, isParent,
             freezer is null ? [] : await freezer, error) with { People = await people, Absences = await absences };
         // Votes carry the voter's person's name, so "(your vote)" matches on the caller's person when they have one.
         model = model with { MyName = model.People.FirstOrDefault(p => p.IsMe)?.Name ?? myName };
 
-        model = model with { ToBuy = await ToBuyAsync(api, model.WeekStart, ct) };
-        return isParent ? model with { Shelf = await LoadShelfAsync(api, today, shelfQuery, freezer is null ? [] : await freezer, ct) } : model;
+        model = model with { ToBuy = await toBuy };
+        return shelf is null ? model : model with { Shelf = await shelf };
     }
 
     /// <summary>The shelf: the stale batches and recent meals to use soon, garden recipes and places, or the search results.</summary>
-    public static async Task<ShelfModel> LoadShelfAsync(MiseApiClient api, DateOnly today, string? query, IReadOnlyList<FreezerBatch> freezer,
-        CancellationToken ct)
+    public static Task<ShelfModel> LoadShelfAsync(MiseApiClient api, DateOnly today, string? query, IReadOnlyList<FreezerBatch> freezer,
+        CancellationToken ct) =>
+        ShelfAsync(api, today, query, Task.FromResult(freezer), d => api.GetWeekAsync(Weeks.ToText(d), ct), ct);
+
+    private static async Task<ShelfModel> ShelfAsync(MiseApiClient api, DateOnly today, string? query, Task<IReadOnlyList<FreezerBatch>> freezer,
+        Func<DateOnly, Task<Week>> weekOf, CancellationToken ct)
     {
         var q = string.IsNullOrWhiteSpace(query) ? null : query.Trim();
-        var places = await api.ListTakeawayPlacesAsync(ct);
+        var places = api.ListTakeawayPlacesAsync(ct);
         if (q is not null)
         {
-            var recipes = await api.ListRecipesAsync(q, ct);
-            return Shelf.Build(q, today, freezer, [], [], [], places, recipes.Recipes);
+            var recipes = api.ListRecipesAsync(q, ct);
+            return Shelf.Build(q, today, await freezer, [], [], [], await places, (await recipes).Recipes);
         }
 
         // Meals from the last three days, which may sit in last week.
-        var recent = new List<MealEntry>();
-        foreach (var start in new[] { Weeks.StartOf(today.AddDays(-LeftoversRules.FridgeDays)), Weeks.StartOf(today.AddDays(-1)) }.Distinct())
-        {
-            recent.AddRange((await api.GetWeekAsync(Weeks.ToText(start), ct)).Entries);
-        }
-
+        var weeks = new[] { Weeks.StartOf(today.AddDays(-LeftoversRules.FridgeDays)), Weeks.StartOf(today.AddDays(-1)) }.Distinct().Select(weekOf).ToList();
         var pantry = await api.ListPantryItemsAsync(ct);
         var garden = Shelf.GardenNames(pantry);
         IReadOnlyList<RecipeMatch> matches = garden.Count == 0 ? [] : await api.MatchRecipesAsync(garden.Take(20), ct);
-        return Shelf.Build(null, today, freezer, recent, pantry, matches, places, []);
+        var recent = (await Task.WhenAll(weeks)).SelectMany(w => w.Entries).ToList();
+        return Shelf.Build(null, today, await freezer, recent, pantry, matches, await places, []);
     }
 
     /// <summary>A nicety for the board's button: any failure hides the count rather than failing the plan.</summary>

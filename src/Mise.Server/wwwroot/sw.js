@@ -30,9 +30,6 @@ const FILES = [
 // Goes up at sign-out, so a page being saved just then isn't put back.
 let signedOut = 0;
 
-// A tab being pressed: its page is asked for before the tap is finished (js/pwa.js), and used once, if it's opened now.
-let ahead = null;
-
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(SHELL).then((cache) => cache.addAll(FILES.map((file) => new Request(file, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
@@ -40,6 +37,8 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     for (const name of await caches.keys()) if (name !== SHELL && name !== PAGES) await caches.delete(name);
+    // The page is asked for while this worker wakes up, which on a phone can take a while (Safari 15.4+, Chrome).
+    if (self.registration.navigationPreload) await self.registration.navigationPreload.enable().catch(() => { /* not supported */ });
     await self.clients.claim();
     for (const client of await self.clients.matchAll({ type: 'window' })) client.postMessage({ version: VERSION });
     await saveAll();
@@ -48,11 +47,6 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('message', (event) => {
   if (event.data === 'save') event.waitUntil(saveAll());
-  if (event.data && typeof event.data.ahead === 'string' && new URL(event.data.ahead).origin === self.location.origin) {
-    const response = fetch(event.data.ahead, { credentials: 'same-origin', redirect: 'manual', headers: { Accept: 'text/html' } });
-    ahead = { url: event.data.ahead, at: Date.now(), response };
-    event.waitUntil(response.catch(() => { /* asked again when it's opened */ }));
-  }
 });
 
 self.addEventListener('fetch', (event) => {
@@ -61,7 +55,6 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (request.method === 'POST' && url.pathname === '/signout') {
     signedOut++;
-    ahead = null;
     event.waitUntil(caches.delete(PAGES));
     return;
   }
@@ -127,11 +120,11 @@ async function data(request, key) {
 
 async function page(event, url) {
   const key = keyOf(url);
-  const early = ahead && ahead.url === event.request.url && Date.now() - ahead.at < 3000 ? ahead : null;
-  ahead = null;
-  const started = early ? early.at : Date.now();
+  const started = Date.now();
   const generation = signedOut;
-  const network = (early ? early.response.catch(() => fetch(event.request)) : fetch(event.request)).then((response) => {
+  // Asked for by the browser while this worker woke up, where it can (navigation preload).
+  const preloaded = event.preloadResponse ? event.preloadResponse.catch(() => undefined) : Promise.resolve(undefined);
+  const network = preloaded.then((response) => response || fetch(event.request)).then((response) => {
     // A redirect (to sign in) can't be read here: the browser follows it.
     if (response.type === 'opaqueredirect') return response;
     if (!isMise(response)) return null;

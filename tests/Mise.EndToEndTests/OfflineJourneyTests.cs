@@ -216,7 +216,7 @@ public sealed class OfflineJourneyTests(E2eFixture fixture) : IAsyncDisposable
     }
 
     [Fact]
-    public async Task A_tab_loads_from_the_press_and_asks_for_nothing_but_its_page()
+    public async Task A_tab_asks_for_its_page_and_nothing_else()
     {
         var page = await SignInAsync();
         await page.SetViewportSizeAsync(390, 844);
@@ -231,16 +231,11 @@ public sealed class OfflineJourneyTests(E2eFixture fixture) : IAsyncDisposable
         };
 
         var tab = page.Locator(".tabbar a[href='/recipes']");
-        await tab.HoverAsync();
-        await page.Mouse.DownAsync();
-        for (var i = 0; i < 50 && asked.IsEmpty; i++) await page.WaitForTimeoutAsync(50);
-        Assert.Equal(["/recipes"], asked);
-        Assert.EndsWith("/plan", page.Url, StringComparison.Ordinal);
-
-        await page.Mouse.UpAsync();
+        await tab.ClickAsync();
         await page.WaitForURLAsync("**/recipes");
         await Expect(page.Locator("h1")).ToHaveTextAsync("Recipes");
         await Expect(tab).ToHaveAttributeAsync("aria-current", "page");
+        // The page once, and none of its files: they're kept.
         Assert.Equal(["/recipes"], asked);
         await page.Context.CloseAsync();
     }
