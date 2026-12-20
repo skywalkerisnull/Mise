@@ -33,9 +33,19 @@ public sealed class CookSessionEntity
     public Guid? FrozenBatchId { get; set; }
     public string Note { get; set; } = "";
     public List<CookSessionCookEntity> Cooks { get; set; } = [];
+    /// <summary>The other recipes of the meal cooked with it, fixed when it starts: steps and ingredients are numbered across them all.</summary>
+    public List<CookSessionDishEntity> Dishes { get; set; } = [];
     public List<CookSessionStepEntity> Steps { get; set; } = [];
     public List<CookSessionTickEntity> Ticks { get; set; } = [];
     public List<CookSessionTimerEntity> Timers { get; set; } = [];
+}
+
+public sealed class CookSessionDishEntity
+{
+    public Guid SessionId { get; set; }
+    public short Position { get; set; }
+    public Guid RecipeId { get; set; }
+    public int Servings { get; set; }
 }
 
 public sealed class CookSessionCookEntity

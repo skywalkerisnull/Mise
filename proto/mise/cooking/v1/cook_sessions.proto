@@ -278,6 +278,9 @@ message StartCookSessionRequest {
   // Others cooking, besides the caller (who is always added). Existing people only, at most
   // 20 (cook_person_ids: "Choose cooks from the household.").
   repeated string cook_person_ids = 9;
+  // Cook this recipe by itself. Otherwise a meal's other recipes are cooked with it, as one set of steps, except any
+  // that needs a weight of its own.
+  bool only_this_recipe = 10;
 }
 
 message StartCookSessionResponse {

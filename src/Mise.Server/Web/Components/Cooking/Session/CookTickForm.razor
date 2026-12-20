@@ -7,7 +7,7 @@
 <CookForm Action="@($"{Model.Base}/ingredients/{Index}/tick")" Back="@Model.BackUrl" Block="true"><input type="hidden" name="ticked" value="@(ticked ? "false" : "true")" />
     @if (Row)
     {
-        var from = CookText.ScaledFrom(ingredient, Model.Plan.Scale);
+        var from = CookText.ScaledFrom(ingredient, CookText.ScaleOf(Model.Plan, Index));
         <button type="submit" class="@Css.Join("row", "cook-tick", ticked ? "row--done" : null)" role="checkbox" aria-checked="@(ticked ? "true" : "false")" id="@Id"><span class="@Css.Join("check", ticked ? "check--on" : null)">@if (ticked){<Icon Name="IconName.Check" Size="18" />}</span><span class="row__body"><span class="row__title">@CookText.IngredientLine(ingredient)</span>@if (from.Length > 0){<span class="row__sub">@from</span>}</span></button>
     }
     else

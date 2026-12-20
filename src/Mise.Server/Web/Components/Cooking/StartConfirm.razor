@@ -10,6 +10,7 @@
     <h2 class="t-h2" id="start-confirm-title">Ready to start</h2>
     <ul class="start-confirm__lines">
         <li>Serves @Model.ServesText</li>
+        @if (plan.Dishes.Count > 0) { <li>Cooking @HomeText.JoinAnd(plan.Dishes.Select(d => d.Title))</li> }
         <li>@CookPlanText.Summary(plan, Model.Zone, Model.Today)</li>
         @if (roast)
         {
@@ -20,7 +21,7 @@
             <li>Who's cooking: @Model.CookingNames</li>
         }
     </ul>
-    @if (roast)
+    @if (roast || plan.Dishes.Count > 0)
     {
         <CookTimeline Rows="CookPlanText.Rows(plan, Model.Profile, Model.Zone)" />
     }

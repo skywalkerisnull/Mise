@@ -42,6 +42,10 @@ public sealed class StartCookingQuery
     [FromQuery(Name = "entry")] public string? Entry { get; set; }
     /// <summary>The Saturday of the meal's week (yyyy-MM-dd), where the sheet finds <see cref="Entry"/>.</summary>
     [FromQuery(Name = "week")] public string? Week { get; set; }
+    /// <summary>"1" when the sheet offered to cook the whole meal, so no <see cref="Dishes"/> means just this recipe.</summary>
+    [FromQuery(Name = "dishes_posted")] public string? DishesPosted { get; set; }
+    /// <summary>"1": the meal's other dishes are cooked with it.</summary>
+    [FromQuery(Name = "dishes")] public string? Dishes { get; set; }
     /// <summary>Why starting failed, shown on the sheet (the no-JS start's way back).</summary>
     [FromQuery(Name = "error")] public string? Error { get; set; }
 
@@ -55,7 +59,7 @@ public sealed class StartCookingQuery
             Eater = Many(form, "eater"), EatersPosted = One(form, "eaters_posted"), Servings = One(form, "servings"), Kg = One(form, "kg"),
             Doneness = One(form, "doneness"), When = One(form, "when"), Serve = One(form, "serve"), Started = One(form, "started"),
             Cook = Many(form, "cook"), CooksPosted = One(form, "cooks_posted"), Extra = One(form, "extra"), Entry = One(form, "entry"),
-            Week = One(form, "week"),
+            Week = One(form, "week"), DishesPosted = One(form, "dishes_posted"), Dishes = One(form, "dishes"),
             // Starting is starting: "Start now" pins its moment as the confirmation would.
             Start = 1,
         };
@@ -80,6 +84,8 @@ public sealed record StartCookingChoices(IReadOnlyList<string> Eating, bool Eate
     public int Extra { get; init; }
     /// <summary>The planned meal being cooked, when the sheet was opened from the plan.</summary>
     public string? EntryId { get; init; }
+    /// <summary>Cook this recipe alone, not the meal's other dishes with it.</summary>
+    public bool OnlyThis { get; init; }
     /// <summary>The Saturday of the meal's week, as given.</summary>
     public string? Week { get; init; }
 }
@@ -92,6 +98,9 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
     CookPlan? Plan, IReadOnlyDictionary<string, string> Errors, DateTimeOffset Now, TimeZoneInfo Zone)
 {
     public const string ExtraError = "Freeze between 0 and 100 extra portions.";
+
+    /// <summary>The meal's other recipes still to cook, by name: the sheet offers to cook them together.</summary>
+    public IReadOnlyList<string> Dishes { get; init; } = [];
 
     /// <summary>The active cook session for this meal, when someone has already started it: the sheet offers to join.</summary>
     public CookSession? Running { get; init; }
@@ -115,7 +124,7 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
         var request = new StartCookSessionRequest
         {
             RecipeId = Recipe.Id, MealEntryId = Choices.EntryId ?? "", Servings = r.Servings, ExtraToFreeze = r.Extra, WeightGrams = r.WeightGrams,
-            Doneness = r.Doneness,
+            Doneness = r.Doneness, OnlyThisRecipe = Choices.OnlyThis,
         };
         if (r.ServeTime is { } serve) request.ServeTime = Google.Protobuf.WellKnownTypes.Timestamp.FromDateTimeOffset(serve);
         if (r.StartTime is { } start) request.StartTime = Google.Protobuf.WellKnownTypes.Timestamp.FromDateTimeOffset(start);
@@ -188,6 +197,7 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
         {
             Add("entry", entry);
             if (c.Week is { Length: > 0 } week) Add("week", week);
+            if (c.OnlyThis) Add("dishes_posted", "1");
         }
 
         var w = when ?? c.When;
@@ -307,6 +317,7 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
             request, errors, pin)
         {
             Cooking = cooking, CooksPosted = cooksPosted, Extra = extra, EntryId = entry?.Id, Week = entry is null ? null : q.Week,
+            OnlyThis = entry is not null && q.DishesPosted == "1" && q.Dishes != "1",
         };
     }
 
@@ -325,6 +336,8 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
         var choices = Resolve(q, recipe, profile, people, now, zone, entry);
         var errors = new Dictionary<string, string>(choices.Errors);
         if (q.Error is { Length: > 0 } error) errors[""] = error.Length > 300 ? error[..300] : error;
+        IReadOnlyList<string> dishes = entry is null || choices.EntryId is null ? []
+            : [.. DishText.Order((await api.GetWeekAsync(entry.Date, ct)).Entries.Where(e => e.WithEntryId == entry.Id && e.Kind == MealKind.Recipe && e.RecipeId.Length > 0 && !e.Cooked)).Select(e => e.RecipeTitle)];
         CookSession? running = null;
         if (choices.EntryId is { } entryId)
         {
@@ -337,7 +350,8 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
             try
             {
                 // Extra to freeze scales the whole recipe (the plan is for servings + extra).
-                plan = await api.GetCookPlanAsync(recipe.Id, r.Servings + r.Extra, r.WeightGrams, r.Doneness, r.ServeTime, r.StartTime, ct);
+                plan = await api.GetCookPlanAsync(recipe.Id, r.Servings + r.Extra, r.WeightGrams, r.Doneness, r.ServeTime, r.StartTime, ct,
+                    choices.OnlyThis ? null : choices.EntryId, r.Servings);
             }
             catch (ApiValidationException e)
             {
@@ -350,7 +364,7 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
             }
         }
 
-        return new StartCookingModel(recipe, profile, people, choices, plan, errors, now, zone) { Running = running };
+        return new StartCookingModel(recipe, profile, people, choices, plan, errors, now, zone) { Running = running, Dishes = dishes };
     }
 
     /// <summary>The planned recipe meal <see cref="StartCookingQuery.Entry"/> names, if it is still there to cook: searched in

@@ -240,6 +240,12 @@ message GetCookPlanRequest {
   // When cooking starts; the plan is worked forward from it. At most one of serve_time and
   // start_time.
   google.protobuf.Timestamp start_time = 6;
+  // The planned meal this recipe is for. The other recipes served with it are planned too, so the whole meal is ready
+  // together: one list of steps in clock order. Empty plans the recipe alone.
+  string meal_entry_id = 7;
+  // With meal_entry_id: the servings of each dish that hasn't its own. 0 means servings (leave out any extra to freeze,
+  // which only the main has).
+  int32 dish_servings = 8;
 }
 
 message GetCookPlanResponse {
@@ -248,8 +254,8 @@ message GetCookPlanResponse {
 }
 
 // A recipe worked out for one cook: scaled ingredients and its steps on the clock. A cook
-// session (cook_sessions.proto) carries one, re-planned on every read. Fields 12 and up are
-// free.
+// session (cook_sessions.proto) carries one, re-planned on every read. For a meal of several dishes it covers them all:
+// steps from every recipe in clock order, and each recipe's ingredients in turn. Fields 14 and up are free.
 message CookPlan {
   // The recipe's id.
   string recipe_id = 1;
@@ -275,12 +281,30 @@ message CookPlan {
   int32 weight_grams = 10;
   // The doneness used. Unspecified when the recipe has no roast guide.
   Doneness doneness = 11;
+  // The recipes cooked together, the main first. Empty for a recipe by itself.
+  repeated CookPlanDish dishes = 12;
+  // Dishes of the meal that aren't in the plan as they need a weight of their own: cook them by themselves. Only from GetCookPlan.
+  repeated string left_out = 13;
+}
+
+// One recipe of a meal cooked together. Its ingredients follow those of the dishes before it in CookPlan.ingredients.
+message CookPlanDish {
+  // The recipe's id.
+  string recipe_id = 1;
+  // Its title.
+  string title = 2;
+  // The servings cooked for.
+  int32 servings = 3;
+  // servings divided by the recipe's servings.
+  double scale = 4;
+  // How many of the plan's ingredients are its.
+  int32 ingredient_count = 5;
 }
 
 // One method step of a cook plan. Fields 8 to 10 are filled only inside a cook session.
-// Fields 11 and up are free.
+// Fields 12 and up are free.
 message CookStep {
-  // 1-based position in the method.
+  // 1-based position in the method, or in the whole meal's steps.
   int32 number = 1;
   // What to do.
   string text = 2;
@@ -307,4 +331,6 @@ message CookStep {
   string done_by_person_id = 9;
   // In a cook session: when the step was ticked done. Unset while it isn't done.
   google.protobuf.Timestamp done_time = 10;
+  // The dish it's for, when several are cooked together. Empty for a recipe by itself.
+  string dish = 11;
 }

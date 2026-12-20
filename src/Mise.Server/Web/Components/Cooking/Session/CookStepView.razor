@@ -51,6 +51,7 @@
         <section class="step" aria-labelledby="step-h">
             <div class="step__head">
                 <span class="step__count" id="step-h">@CookText.StepCount(step.Number, Model.StepTotal)</span>
+                @if (step.Dish.Length > 0){<span class="chip cook-dish">@step.Dish</span>}
                 @if (step.Minutes > 0){<span class="rule"><Icon Name="IconName.Timer" Size="14" />@step.Minutes min</span>}
             </div>
             <p class="step__text">@step.Text</p>
@@ -79,7 +80,7 @@
             var uses = string.Join(", ", next.IngredientIndexes.Where(i => i >= 0 && i < Model.Plan.Ingredients.Count).Select(i => CookText.IngredientLine(Model.Plan.Ingredients[i])));
             var rule = string.Join(" · ", new[] { next.Minutes > 0 ? $"{next.Minutes} min" : "", uses }.Where(x => x.Length > 0));
             <section class="card card--plain cook-next" aria-labelledby="next-h">
-                <span class="t-label" id="next-h">Up next · step @n</span>
+                <span class="t-label" id="next-h">Up next · step @n@(next.Dish.Length > 0 ? $" · {next.Dish}" : "")</span>
                 <p class="t-h3">@next.Text</p>
                 <div class="cook-next__row">
                     @if (rule.Length > 0){<span class="rule">@if (next.Minutes > 0){<Icon Name="IconName.Timer" Size="14" />}@rule</span>}

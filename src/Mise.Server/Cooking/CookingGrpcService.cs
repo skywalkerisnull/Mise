@@ -81,7 +81,15 @@ public sealed class CookingGrpcService(MiseDbContext db, TimeProvider clock) : C
             request.ServeTime?.ToDateTimeOffset(), request.StartTime?.ToDateTimeOffset(), clock.GetUtcNow());
         var errors = CookPlanner.Validate(input);
         if (errors.Count > 0) throw RpcErrors.Invalid(errors);
-        return new GetCookPlanResponse { Plan = CookPlanner.Plan(input) };
+        if (request.MealEntryId.Length == 0) return new GetCookPlanResponse { Plan = CookPlanner.Plan(input) };
+
+        var entryId = Guid.TryParse(request.MealEntryId, out var e) ? e : throw RpcErrors.NotFound("Meal");
+        var (dishes, leftOut) = await CookPlanSource.DishesAsync(db, entryId, ct);
+        if (request.DishServings is < 0 or > 100) throw RpcErrors.Invalid("dish_servings", "Servings must be between 1 and 100.");
+        var each = request.DishServings > 0 ? request.DishServings : request.Servings > 0 ? request.Servings : recipe.Servings;
+        var plan = CookPlanner.Together(input, [.. dishes.Select(d => input with { Recipe = d.Recipe, Profile = null, Servings = d.Servings ?? each, WeightGrams = 0, Doneness = Doneness.Unspecified })]);
+        plan.LeftOut.AddRange(leftOut);
+        return new GetCookPlanResponse { Plan = plan };
     }
 
     private async Task<RoastProfileEntity> LoadAsync(string id, bool tracking, CancellationToken ct)

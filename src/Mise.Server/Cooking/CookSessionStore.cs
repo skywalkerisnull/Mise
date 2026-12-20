@@ -54,7 +54,7 @@ public sealed class CookSessionStore(MiseDbContext db, PersonDirectory people, T
     public async Task<CookSession> ContractAsync(Guid id, CancellationToken ct)
     {
         var session = await db.CookSessions.AsNoTracking()
-            .Include(s => s.Cooks).Include(s => s.Steps).Include(s => s.Ticks).Include(s => s.Timers)
+            .Include(s => s.Cooks).Include(s => s.Steps).Include(s => s.Ticks).Include(s => s.Timers).Include(s => s.Dishes)
             .AsSplitQuery()
             .FirstOrDefaultAsync(s => s.Id == id, ct) ?? throw RpcErrors.NotFound("Cook session");
         return (await ContractsAsync([session], ct))[0];
@@ -66,9 +66,8 @@ public sealed class CookSessionStore(MiseDbContext db, PersonDirectory people, T
     /// </summary>
     public async Task<CookPlan> PlanAsync(Guid id, CancellationToken ct)
     {
-        var session = await db.CookSessions.AsNoTracking().FirstOrDefaultAsync(s => s.Id == id, ct) ?? throw RpcErrors.NotFound("Cook session");
-        var (recipe, profile) = await CookPlanSource.LoadAsync(db, session.RecipeId, ct) ?? throw RpcErrors.NotFound("Recipe");
-        return Plan(session, recipe, profile, clock.GetUtcNow());
+        var session = await db.CookSessions.AsNoTracking().Include(s => s.Dishes).FirstOrDefaultAsync(s => s.Id == id, ct) ?? throw RpcErrors.NotFound("Cook session");
+        return Plan(session, await SourcesAsync([session], ct), clock.GetUtcNow());
     }
 
     /// <summary>Active sessions started in the last <see cref="ListedFor"/>, newest first.</summary>
@@ -78,7 +77,7 @@ public sealed class CookSessionStore(MiseDbContext db, PersonDirectory people, T
         var sessions = await db.CookSessions.AsNoTracking()
             .Where(s => s.State == CookSessionEntity.Active && s.CreatedAt >= since)
             .OrderByDescending(s => s.CreatedAt).ThenByDescending(s => s.Id)
-            .Include(s => s.Cooks).Include(s => s.Steps).Include(s => s.Ticks).Include(s => s.Timers)
+            .Include(s => s.Cooks).Include(s => s.Steps).Include(s => s.Ticks).Include(s => s.Timers).Include(s => s.Dishes)
             .AsSplitQuery()
             .ToListAsync(ct);
         return await ContractsAsync(sessions, ct);
@@ -86,24 +85,38 @@ public sealed class CookSessionStore(MiseDbContext db, PersonDirectory people, T
 
     private async Task<IReadOnlyList<CookSession>> ContractsAsync(IReadOnlyList<CookSessionEntity> sessions, CancellationToken ct)
     {
+        var sources = await SourcesAsync(sessions, ct);
+        var now = clock.GetUtcNow();
+        return sessions.Select(s => ToContract(s, sources, now)).ToList();
+    }
+
+    /// <summary>Every recipe the sessions cook, with its roast guide, by id.</summary>
+    private async Task<IReadOnlyDictionary<Guid, (Mise.Contracts.Recipes.V1.Recipe Recipe, RoastProfile? Profile)>> SourcesAsync(IReadOnlyList<CookSessionEntity> sessions, CancellationToken ct)
+    {
         var sources = new Dictionary<Guid, (Mise.Contracts.Recipes.V1.Recipe Recipe, RoastProfile? Profile)>();
-        foreach (var recipeId in sessions.Select(s => s.RecipeId).Distinct())
+        foreach (var recipeId in sessions.SelectMany(s => s.Dishes.Select(d => d.RecipeId).Prepend(s.RecipeId)).Distinct())
         {
             // The recipe can't be missing: deleting it deletes its sessions.
             sources[recipeId] = await CookPlanSource.LoadAsync(db, recipeId, ct) ?? throw RpcErrors.NotFound("Recipe");
         }
 
-        var now = clock.GetUtcNow();
-        return sessions.Select(s => ToContract(s, sources[s.RecipeId].Recipe, sources[s.RecipeId].Profile, now)).ToList();
+        return sources;
     }
 
-    private static CookPlan Plan(CookSessionEntity s, Mise.Contracts.Recipes.V1.Recipe recipe, RoastProfile? profile, DateTimeOffset now) =>
-        CookPlanner.Plan(new CookPlanInput(recipe, profile, s.Servings + s.ExtraToFreeze, s.WeightGrams, (Doneness)s.Doneness,
-            s.ServeTime, s.StartTime, now));
-
-    private static CookSession ToContract(CookSessionEntity s, Mise.Contracts.Recipes.V1.Recipe recipe, RoastProfile? profile, DateTimeOffset now)
+    private static CookPlan Plan(CookSessionEntity s, IReadOnlyDictionary<Guid, (Mise.Contracts.Recipes.V1.Recipe Recipe, RoastProfile? Profile)> sources, DateTimeOffset now)
     {
-        var plan = Plan(s, recipe, profile, now);
+        var (recipe, profile) = sources[s.RecipeId];
+        var main = new CookPlanInput(recipe, profile, s.Servings + s.ExtraToFreeze, s.WeightGrams, (Doneness)s.Doneness, s.ServeTime, s.StartTime, now);
+        return CookPlanner.Together(main, [.. s.Dishes.OrderBy(d => d.Position).Select(d => main with
+        {
+            Recipe = sources[d.RecipeId].Recipe, Profile = null, Servings = d.Servings, WeightGrams = 0, Doneness = Doneness.Unspecified,
+        })]);
+    }
+
+    private static CookSession ToContract(CookSessionEntity s, IReadOnlyDictionary<Guid, (Mise.Contracts.Recipes.V1.Recipe Recipe, RoastProfile? Profile)> sources, DateTimeOffset now)
+    {
+        var recipe = sources[s.RecipeId].Recipe;
+        var plan = Plan(s, sources, now);
 
         foreach (var step in s.Steps.Where(x => x.Number >= 1 && x.Number <= plan.Steps.Count))
         {

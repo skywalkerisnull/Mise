@@ -23,9 +23,10 @@ public static partial class CookPlanText
     public static string Clock(DateTimeOffset t, TimeZoneInfo zone) =>
         TimeZoneInfo.ConvertTime(t, zone).ToString("h:mm tt", AuEnglish).ToLowerInvariant();
 
-    /// <summary>"Ingredients scaled ×1.25", or "Ingredients as written" at the recipe's own servings.</summary>
+    /// <summary>"Ingredients scaled ×1.25", or "Ingredients as written" at the recipe's own servings; "3 dishes, ready together" for a meal.</summary>
     public static string Scale(CookPlan plan) =>
-        Math.Abs(plan.Scale - 1) < 0.0001 || plan.Scale <= 0
+        plan.Dishes.Count > 0 ? $"{plan.Dishes.Count} dishes, ready together"
+        : Math.Abs(plan.Scale - 1) < 0.0001 || plan.Scale <= 0
             ? "Ingredients as written"
             : $"Ingredients scaled ×{plan.Scale.ToString("0.##", CultureInfo.InvariantCulture)}";
 
@@ -97,7 +98,7 @@ public static partial class CookPlanText
         foreach (var step in plan.Steps.Where(s => s.Minutes > 0 && (s.Timing?.Kind != StepTimingKind.RoastGuide || !hasGuide)))
         {
             var sub = step.TimingNote.Length > 0 ? step.TimingNote : StepTimingText.Pill(step.Timing, profile, hasGuide) ?? Time.Format(step.Minutes);
-            rows.Add(Row(step.StartTime.ToDateTimeOffset(), step.Text, sub, step.Minutes));
+            rows.Add(Row(step.StartTime.ToDateTimeOffset(), step.Text, step.Dish.Length > 0 ? $"{step.Dish} · {sub}" : sub, step.Minutes));
         }
 
         if (!hasGuide) rows.Add(Row(plan.ServeTime.ToDateTimeOffset(), "Serve", "", 0));

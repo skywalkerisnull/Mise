@@ -59,6 +59,56 @@ public static class CookPlanner
         return Build(input, servings, scale, grams, start + lead);
     }
 
+    /// <summary>
+    /// A meal of several recipes, all ready at the same time: each planned as it would be alone against the one serve time, their steps
+    /// taken in clock order (each recipe's own order kept, the earlier dish first on a tie) and renumbered, their ingredients one
+    /// recipe after another. Working forward, the longest recipe sets the serve time. The roast, weight, scale and servings are the main's.
+    /// </summary>
+    public static CookPlan Together(CookPlanInput main, IReadOnlyList<CookPlanInput> dishes)
+    {
+        if (dishes.Count == 0) return Plan(main);
+        List<CookPlanInput> inputs = [main, .. dishes];
+        var start = main.StartTime ?? main.Now;
+        var serve = main.ServeTime ?? inputs.Select(i => Plan(i with { ServeTime = null, StartTime = start }).ServeTime.ToDateTimeOffset()).Max();
+        var plans = inputs.Select(i => Plan(i with { ServeTime = serve, StartTime = null })).ToList();
+
+        var meal = plans[0].Clone();
+        meal.Steps.Clear();
+        meal.Ingredients.Clear();
+        var firstIngredient = new int[plans.Count];
+        for (var d = 0; d < plans.Count; d++)
+        {
+            firstIngredient[d] = meal.Ingredients.Count;
+            meal.Ingredients.AddRange(plans[d].Ingredients);
+            meal.Dishes.Add(new CookPlanDish
+            {
+                RecipeId = plans[d].RecipeId, Title = inputs[d].Recipe.Title, Servings = plans[d].Servings, Scale = plans[d].Scale, IngredientCount = plans[d].Ingredients.Count,
+            });
+        }
+
+        var next = new int[plans.Count];
+        while (true)
+        {
+            var d = -1;
+            for (var i = 0; i < plans.Count; i++)
+            {
+                if (next[i] < plans[i].Steps.Count && (d < 0 || plans[i].Steps[next[i]].StartTime.ToDateTimeOffset() < plans[d].Steps[next[d]].StartTime.ToDateTimeOffset())) d = i;
+            }
+
+            if (d < 0) break;
+            var step = plans[d].Steps[next[d]++].Clone();
+            step.Number = meal.Steps.Count + 1;
+            step.Dish = inputs[d].Recipe.Title;
+            for (var i = 0; i < step.IngredientIndexes.Count; i++) step.IngredientIndexes[i] += firstIngredient[d];
+            meal.Steps.Add(step);
+        }
+
+        var begins = plans.Min(p => p.StartTime.ToDateTimeOffset());
+        meal.StartTime = Timestamp.FromDateTimeOffset(begins);
+        meal.TotalMinutes = (int)Math.Round((serve - begins).TotalMinutes, MidpointRounding.AwayFromZero);
+        return meal;
+    }
+
     private static CookPlan Build(CookPlanInput input, int servings, double scale, int grams, DateTimeOffset serve)
     {
         var recipe = input.Recipe;

@@ -67,6 +67,21 @@ public static class CookText
     /// <summary>"Step 4 of 9".</summary>
     public static string StepCount(int n, int total) => $"Step {n} of {total}";
 
+    /// <summary>The dish an ingredient is for, when a meal's dishes are cooked together; null for a recipe by itself.</summary>
+    public static CookPlanDish? DishOf(CookPlan plan, int ingredient)
+    {
+        foreach (var dish in plan.Dishes)
+        {
+            if (ingredient < dish.IngredientCount) return dish;
+            ingredient -= dish.IngredientCount;
+        }
+
+        return null;
+    }
+
+    /// <summary>What an ingredient's quantity was multiplied by: its dish's, else the recipe's.</summary>
+    public static double ScaleOf(CookPlan plan, int ingredient) => DishOf(plan, ingredient)?.Scale ?? plan.Scale;
+
     /// <summary>The progress bar read out: "Steps 1 to 3 done, step 4 in progress, step 8 claimed by Ella"; "All 9 steps
     /// done".</summary>
     public static string ProgressLabel(CookSession session, IReadOnlyList<Person> people, int current, string? meId)

@@ -16,7 +16,7 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220103910_SavedMeals";
+    public override string LastMigrationId => "20261220104446_CookSessionDishes";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -86,6 +86,31 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("PersonId");
 
                 b.ToTable("cook_session_cooks");
+            });
+
+        modelBuilder.Entity("Mise.Server.Data.CookSessionDishEntity", b =>
+            {
+                b.Property<Guid>("SessionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("session_id");
+
+                b.Property<short>("Position")
+                    .HasColumnType("smallint")
+                    .HasColumnName("position");
+
+                b.Property<Guid>("RecipeId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("recipe_id");
+
+                b.Property<int>("Servings")
+                    .HasColumnType("integer")
+                    .HasColumnName("servings");
+
+                b.HasKey("SessionId", "Position");
+
+                b.HasIndex("RecipeId");
+
+                b.ToTable("cook_session_dishes");
             });
 
         modelBuilder.Entity("Mise.Server.Data.CookSessionEntity", b =>
@@ -1338,6 +1363,21 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("Mise.Server.Data.CookSessionDishEntity", b =>
+            {
+                b.HasOne("Mise.Server.Data.RecipeEntity", null)
+                    .WithMany()
+                    .HasForeignKey("RecipeId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Mise.Server.Data.CookSessionEntity", null)
+                    .WithMany("Dishes")
+                    .HasForeignKey("SessionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("Mise.Server.Data.CookSessionEntity", b =>
             {
                 b.HasOne("Mise.Server.Data.FreezerBatchEntity", null)
@@ -1563,6 +1603,8 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Mise.Server.Data.CookSessionEntity", b =>
             {
                 b.Navigation("Cooks");
+
+                b.Navigation("Dishes");
 
                 b.Navigation("Steps");
 

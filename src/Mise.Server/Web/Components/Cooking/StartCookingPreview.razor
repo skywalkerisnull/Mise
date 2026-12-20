@@ -17,16 +17,25 @@
             <Alert><b>@CookPlanText.Scale(plan)</b>@(Model.Choices.Extra > 0 ? $" ({Model.ServesText})" : "")<br />@CookPlanText.Summary(plan, Model.Zone, Model.Today)</Alert>
         }
 
-        @if (plan.Roast is not null && Model.Profile is { } profile)
+        @if (plan.LeftOut.Count > 0)
+        {
+            <Alert Tone="AlertTone.Warn">@HomeText.JoinAnd(plan.LeftOut) @(plan.LeftOut.Count == 1 ? "needs its" : "need their") own weight, so start @(plan.LeftOut.Count == 1 ? "it" : "them") separately.</Alert>
+        }
+
+        var profile = plan.Roast is not null ? Model.Profile : null;
+        @if (profile is not null || plan.Dishes.Count > 0)
         {
             <Card Variant="CardVariant.Plain" class="start-sheet__timeline" aria-labelledby="prep-timeline-title">
                 <div class="section-head">
                     <h3 class="t-h3" id="prep-timeline-title">Your timeline</h3>
-                    <span class="rule"><Icon Name="IconName.Timer" Size="14" />@profile.Name</span>
+                    @if (profile is not null) { <span class="rule"><Icon Name="IconName.Timer" Size="14" />@profile.Name</span> }
                 </div>
                 <CookTimeline Rows="CookPlanText.Rows(plan, profile, Model.Zone)" />
+                @if (profile is not null)
+                {
                 <span class="field__hint only-phone">Change the weight and every time updates.</span>
                 <span class="field__hint only-desktop">@CookPlanText.OvenLine(plan, profile) Change the weight and every time updates.</span>
+                }
             </Card>
         }
     }

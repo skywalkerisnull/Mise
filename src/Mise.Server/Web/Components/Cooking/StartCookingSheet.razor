@@ -17,6 +17,14 @@
         @if (Model.Choices.Week is { Length: > 0 } week) { <input type="hidden" name="week" value="@week" /> }
     }
     <div class="start-sheet__fields">
+        @if (Model.Dishes.Count > 0)
+        {
+            <input type="hidden" name="dishes_posted" value="1" />
+            <label class="check-line start-sheet__dishes" for="start-dishes">
+                <input type="checkbox" id="start-dishes" name="dishes" value="1" checked="@(!Model.Choices.OnlyThis)" />
+                <span><b>Cook the whole meal</b><span class="field__hint">With @HomeText.JoinAnd(Model.Dishes), all ready together.</span></span>
+            </label>
+        }
         @if (Model.People.Count > 0)
         {
             <div class="field eaters" role="group" aria-labelledby="start-eating">

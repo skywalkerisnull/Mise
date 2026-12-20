@@ -197,8 +197,9 @@ internal sealed class RecipeTools(MiseApiClient api)
         [Description("The meat's weight, for a roast or a per-kilo recipe.")] int weightGrams = 0,
         Done? doneness = null,
         [Description("When to eat, with its offset, e.g. 2026-12-20T18:30:00+10:00. Leave out to start now.")] DateTimeOffset? serveAt = null,
+        [Description("The planned meal it's for, from get_week: the dishes served with it are timed too, all ready together.")] string? mealId = null,
         CancellationToken ct = default) =>
-        McpJson.Of(await api.GetCookPlanAsync(recipeId, servings, weightGrams, doneness.ToDoneness(), serveAt, null, ct));
+        McpJson.Of(await api.GetCookPlanAsync(recipeId, servings, weightGrams, doneness.ToDoneness(), serveAt, null, ct, mealId));
 
     private async Task<Recipe> FindAsync(string id, CancellationToken ct) =>
         await api.GetRecipeAsync(id, ct) ?? throw new McpException("Not found: check the id with search_recipes.");

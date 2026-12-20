@@ -246,4 +246,45 @@ public class CookPlannerTests
     [InlineData(Doneness.MediumWell, "Medium well")]
     public void Doneness_names_follow_the_renders(Doneness doneness, string name) =>
         Assert.Equal(name, RoastCalculator.DonenessName(doneness));
+
+    [Fact]
+    public void A_meals_dishes_are_one_set_of_steps_ready_together()
+    {
+        var sauce = new Recipe { Id = "sauce", Title = "Pepper sauce", Servings = 2 };
+        sauce.Ingredients.Add(Line(100, "ml", "cream"));
+        sauce.Method.Add(Step("Crush the pepper."));
+        sauce.Method.Add(Step("Simmer the cream.", StepTimingKind.Fixed, 30));
+        var main = new CookPlanInput(Bolognese(prep: 0, cook: 0), null, 8, 0, Doneness.Unspecified, At(18, 30), null, At(12, 0));
+        var dish = main with { Recipe = sauce, Servings = 4 };
+
+        var plan = CookPlanner.Together(main, [dish]);
+
+        Assert.Equal(Enumerable.Range(1, 11), plan.Steps.Select(s => s.Number));
+        // Each recipe's own order is kept, and every step is at the time it has by itself.
+        foreach (var (title, alone) in new[] { ("Spaghetti bolognese", CookPlanner.Plan(main)), ("Pepper sauce", CookPlanner.Plan(dish)) })
+        {
+            Assert.Equal(alone.Steps.Select(s => (s.Text, s.StartTime)), plan.Steps.Where(s => s.Dish == title).Select(s => (s.Text, s.StartTime)));
+        }
+
+        var simmer = plan.Steps.Single(s => s.Text == "Simmer the cream.");
+        Assert.Equal(At(18, 0), simmer.StartTime.ToDateTimeOffset());
+        Assert.Equal(("cream", 200d), (plan.Ingredients[simmer.IngredientIndexes.Single()].Name, plan.Ingredients[3].Quantity));
+        Assert.Equal([("Spaghetti bolognese", 8, 2d, 3), ("Pepper sauce", 4, 2d, 1)], plan.Dishes.Select(d => (d.Title, d.Servings, d.Scale, d.IngredientCount)));
+        Assert.Equal(CookPlanner.Plan(main), CookPlanner.Together(main, []));
+    }
+
+    [Fact]
+    public void Starting_now_the_longest_dish_sets_when_we_eat()
+    {
+        var quick = new Recipe { Id = "q", Title = "Toast", Servings = 1 };
+        quick.Method.Add(Step("Toast.", StepTimingKind.Fixed, 5));
+        var slow = new Recipe { Id = "s", Title = "Beans", Servings = 1 };
+        slow.Method.Add(Step("Simmer.", StepTimingKind.Fixed, 90));
+        var main = new CookPlanInput(quick, null, 1, 0, Doneness.Unspecified, null, At(17, 0), At(12, 0));
+
+        var plan = CookPlanner.Together(main, [main with { Recipe = slow }]);
+
+        Assert.Equal((At(17, 0), At(18, 30), 90), (plan.StartTime.ToDateTimeOffset(), plan.ServeTime.ToDateTimeOffset(), plan.TotalMinutes));
+        Assert.Equal(["Simmer.", "Toast."], plan.Steps.Select(s => s.Text));
+    }
 }

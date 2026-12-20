@@ -408,10 +408,22 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             e.HasOne<MealEntryEntity>().WithMany().HasForeignKey(s => s.MealEntryId).OnDelete(DeleteBehavior.SetNull);
             e.HasOne<PersonEntity>().WithMany().HasForeignKey(s => s.StartedBy).OnDelete(DeleteBehavior.SetNull);
             e.HasOne<FreezerBatchEntity>().WithMany().HasForeignKey(s => s.FrozenBatchId).OnDelete(DeleteBehavior.SetNull);
+            e.HasMany(s => s.Dishes).WithOne().HasForeignKey(d => d.SessionId).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(s => s.Cooks).WithOne().HasForeignKey(c => c.SessionId).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(s => s.Steps).WithOne().HasForeignKey(x => x.SessionId).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(s => s.Ticks).WithOne().HasForeignKey(x => x.SessionId).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(s => s.Timers).WithOne().HasForeignKey(x => x.SessionId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        model.Entity<CookSessionDishEntity>(e =>
+        {
+            e.ToTable("cook_session_dishes");
+            e.HasKey(d => new { d.SessionId, d.Position });
+            e.Property(d => d.SessionId).HasColumnName("session_id");
+            e.Property(d => d.Position).HasColumnName("position");
+            e.Property(d => d.RecipeId).HasColumnName("recipe_id");
+            e.Property(d => d.Servings).HasColumnName("servings");
+            e.HasOne<RecipeEntity>().WithMany().HasForeignKey(d => d.RecipeId).OnDelete(DeleteBehavior.Cascade);
         });
 
         model.Entity<CookSessionCookEntity>(e =>

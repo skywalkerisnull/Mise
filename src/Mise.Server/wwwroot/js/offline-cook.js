@@ -119,14 +119,26 @@
 
   var sheet = null; // { recipe, profile, entry, eating, servings, extra, kg, doneness, when, serve }
 
+  // The other recipes of the meal, to cook with it: those saved here that don't need a weight of their own (CookPlanSource.DishesAsync).
+  var COURSES = ['COURSE_UNSPECIFIED', 'COURSE_ENTREE', 'COURSE_MAIN', 'COURSE_SAUCE', 'COURSE_SIDE', 'COURSE_DESSERT'];
+  function dishesOf(entryId) {
+    var dishes = entryId ? data.entries.filter(function (e) { return e.withEntryId === entryId && toCook(e); }) : [];
+    dishes.sort(function (a, b) { return COURSES.indexOf(a.course) - COURSES.indexOf(b.course); });
+    return Promise.all(dishes.map(function (e) { return json('/offline/recipes/' + e.recipeId).then(function (r) { return { entry: e, recipe: r }; }, function () { return null; }); }))
+      .then(function (all) { return all.filter(Boolean); });
+  }
+
   function prep(id) {
-    return json('/offline/recipes/' + id).then(function (recipe) {
+    return Promise.all([json('/offline/recipes/' + id), dishesOf(query('entry'))]).then(function (saved) {
+      var recipe = saved[0], dishes = saved[1];
       var entry = data.entries.find(function (e) { return e.id === query('entry') && e.recipeId === id; }) || null;
       var profile = profileOf(recipe), local = calc.local(Date.now());
       var typed = Number(query('servings')), wanted = query('doneness');
       wanted = wanted && 'DONENESS_' + wanted.replace(/([a-z])([A-Z])/g, '$1_$2').toUpperCase();
       sheet = {
         recipe: recipe, profile: profile, entry: entry,
+        dishes: entry ? dishes.filter(function (d) { return !calc.needsWeight(d.recipe); }) : [], leftOut: entry ? dishes.filter(function (d) { return calc.needsWeight(d.recipe); }) : [],
+        whole: !query('dishes_posted') || query('dishes') === '1',
         eating: query('eaters_posted') ? new URLSearchParams(location.search).getAll('eater') : entry ? entry.eatingIds : data.people.map(function (p) { return p.id; }),
         servings: typed >= 1 && typed <= 100 ? typed : null, extra: Number(query('extra') || (entry ? entry.extraToFreeze : 0)) || 0, kg: query('kg') || '',
         doneness: profile ? (profile.timings.some(function (t) { return t.doneness === wanted; }) ? wanted : calc.defaultDoneness(profile)) : 'DONENESS_UNSPECIFIED',
@@ -159,7 +171,13 @@
     } else {
       input.start = now;
     }
-    return { plan: calc.plan(input) };
+    var each = s.servings || ownServings(), meal = s.entry;
+    return {
+      plan: calc.together(input, s.whole ? s.dishes.map(function (d) {
+        // A dish with servings of its own keeps them; the rest feed whoever the meal does.
+        return { recipe: d.recipe, profile: null, servings: d.entry.servingsFixed && d.entry.servings !== meal.servings ? d.entry.servings : each, serve: input.serve, start: input.start };
+      }) : []),
+    };
   }
 
   function prepDraw() {
@@ -167,6 +185,10 @@
     document.title = 'Start cooking ' + s.recipe.title + ' · Mise';
     var html = heading(s.recipe.title, 'Base recipe serves ' + s.recipe.servings, '/recipes/' + s.recipe.id, 'Back to the recipe')
       + '<form class="start-sheet" id="oc-sheet"><div class="start-sheet__fields">';
+    if (s.dishes.length > 0) {
+      html += '<label class="check-line start-sheet__dishes" for="oc-dishes"><input type="checkbox" id="oc-dishes" name="dishes" value="1"' + (s.whole ? ' checked' : '') + ' /><span><b>Cook the whole meal</b><span class="field__hint">With '
+        + esc(s.dishes.map(function (d) { return d.recipe.title; }).join(', ')) + ', all ready together.</span></span></label>';
+    }
     if (data.people.length > 0) {
       html += '<div class="field eaters" role="group" aria-labelledby="oc-eating"><span id="oc-eating" class="field__label">Who\'s eating</span><div class="eaters__people">'
         + data.people.map(function (p, i) {
@@ -211,7 +233,8 @@
       var late = s.when === 'at' && calc.lateWarning(plan, now);
       html = late ? '<div class="alert alert--warn" role="status">' + icon('Warning') + '<span>' + esc(late) + '</span></div>'
         : note('<b>' + esc(calc.scaleText(plan)) + '</b><br />' + esc(calc.summary(plan, now)));
-      if (plan.roast) html += '<div class="card card--plain start-sheet__timeline"><div class="section-head"><h3 class="t-h3">Your timeline</h3><span class="rule">' + icon('Timer', 14) + esc(s.profile.name) + '</span></div>' + timeline(calc.rows(plan, s.profile)) + '</div>';
+      if (s.whole && s.leftOut.length) html += '<div class="alert alert--warn" role="status">' + icon('Warning') + '<span>' + esc(s.leftOut.map(function (d) { return d.recipe.title; }).join(', ')) + ': start separately, with its own weight.</span></div>';
+      if (plan.roast || plan.dishes) html += '<div class="card card--plain start-sheet__timeline"><div class="section-head"><h3 class="t-h3">Your timeline</h3>' + (plan.roast ? '<span class="rule">' + icon('Timer', 14) + esc(s.profile.name) + '</span>' : '') + '</div>' + timeline(calc.rows(plan, s.profile)) + '</div>';
       html += ingredients(plan);
     }
     document.getElementById('oc-preview').innerHTML = html;
@@ -238,6 +261,7 @@
     s.extra = extra >= 0 && extra <= 100 ? Math.round(extra) : 0;
     s.kg = f.get('kg') || '';
     if (s.profile) s.doneness = f.get('doneness');
+    if (s.dishes.length) s.whole = f.get('dishes') === '1';
     s.when = f.get('when');
     s.serve = f.get('serve');
   }
@@ -249,7 +273,7 @@
     if (s.kg) q.append('kg', s.kg);
     if (s.profile) q.append('doneness', calc.donenessName(s.doneness).replace(/ (\w)/g, function (m, c) { return c.toUpperCase(); }));
     q.append('extra', s.extra);
-    if (s.entry) { q.append('entry', s.entry.id); q.append('week', s.entry.date); }
+    if (s.entry) { q.append('entry', s.entry.id); q.append('week', s.entry.date); if (s.dishes.length && !s.whole) q.append('dishes_posted', '1'); }
     q.append('when', s.when);
     if (s.when === 'at') q.append('serve', s.serve);
     return '/recipes/' + s.recipe.id + '/prep?' + q;
@@ -363,7 +387,7 @@
     var others = cook.timers.map(function (t, i) { return [t, i]; }).filter(function (x) { return x[0].step !== step && state(x[0], now) !== 'stopped'; });
     html += others.map(function (x) { return timerCard(x[0], x[1]); }).join('');
     if (!s) return html + '<p class="muted">This recipe has no method steps.</p></div>' + nav(total);
-    html += '<section class="step" aria-labelledby="step-h"><div class="step__head"><span class="step__count" id="step-h">Step ' + s.number + ' of ' + total + '</span>'
+    html += '<section class="step" aria-labelledby="step-h"><div class="step__head"><span class="step__count" id="step-h">Step ' + s.number + ' of ' + total + '</span>' + (s.dish ? '<span class="chip cook-dish">' + esc(s.dish) + '</span>' : '')
       + (s.minutes > 0 ? '<span class="rule">' + icon('Timer', 14) + s.minutes + ' min</span>' : '') + '</div><p class="step__text">' + esc(s.text) + '</p>'
       + (cook.plan.roast || s.minutes > 0 ? '<p class="t-small muted">Around ' + esc(calc.clock(Date.parse(s.startTime))) + (s.timingNote ? ' · ' + esc(s.timingNote) : '') + '</p>' : '')
       + (cook.done[s.number] ? '<p class="t-small muted">Done. ' + act('undo', s.number, 'Not done yet', 'btn--ghost btn--sm') + '</p>' : cook.taken[s.number] ? '<p class="t-small muted">' + esc(cook.taken[s.number]) + ' is on this</p>' : '') + '</section>';
@@ -377,7 +401,7 @@
       + act('view', 'steps', 'All steps', 'btn--ghost', { before: 'List' }) + act('next', step, step >= total ? 'Done' : 'Next', 'btn--primary', { after: step >= total ? 'Check' : 'ChevronRight' }) + '</nav>';
   }
   function tick(index) {
-    var line = cook.plan.ingredients[index], on = !!cook.ticks[index], from = calc.scaledFrom(line, cook.plan.scale), amount = calc.amount(line);
+    var line = cook.plan.ingredients[index], on = !!cook.ticks[index], from = calc.scaledFrom(line, calc.scaleOf(cook.plan, index)), amount = calc.amount(line);
     return '<button type="button" class="row cook-tick' + (on ? ' row--done' : '') + '" role="checkbox" aria-checked="' + on + '" data-act="tick" data-value="' + index + '" id="oc-tick-' + index + '"><span class="check' + (on ? ' check--on' : '') + '">' + (on ? icon('Check', 16) : '')
       + '</span><span class="row__body"><span class="row__title">' + esc((amount ? amount + ' ' : '') + line.name + (line.note ? ', ' + line.note : '')) + '</span>' + (from ? '<span class="row__sub">' + esc(from) + '</span>' : '') + '</span></button>';
   }
@@ -386,7 +410,7 @@
     return '<div class="cook-body">' + progress() + '<ol class="steplist cook-steplist">' + cook.plan.steps.map(function (s) {
       var done = !!cook.done[s.number];
       return '<li class="steplist__item' + (done ? ' steplist__item--done' : '') + (s.number === step ? ' steplist__item--current' : '') + '"><span class="method__num' + (done ? ' method__num--done' : '') + '">' + (done ? icon('Check') : s.number) + '</span><span class="steplist__text">'
-        + '<button type="button" class="link-btn oc-step" data-act="step" data-value="' + s.number + '">' + esc(s.text) + '</button>' + (s.minutes > 0 ? '<span class="rule">' + icon('Timer', 14) + s.minutes + ' min</span>' : '') + '</span><span class="steplist__time t-small muted">' + esc(calc.clock(Date.parse(s.startTime))) + '</span></li>';
+        + '<button type="button" class="link-btn oc-step" data-act="step" data-value="' + s.number + '">' + esc(s.text) + '</button>' + (s.dish ? '<span class="t-small muted cook-dish">' + esc(s.dish) + '</span>' : '') + (s.minutes > 0 ? '<span class="rule">' + icon('Timer', 14) + s.minutes + ' min</span>' : '') + '</span><span class="steplist__time t-small muted">' + esc(calc.clock(Date.parse(s.startTime))) + '</span></li>';
     }).join('') + '</ol></div>' + single();
   }
   function ingredientsView() { return '<div class="cook-body cook-ingredients"><p class="muted">' + esc(calc.scaleText(cook.plan)) + '</p>' + cook.plan.ingredients.map(function (x, i) { return tick(i); }).join('') + '</div>' + single(); }

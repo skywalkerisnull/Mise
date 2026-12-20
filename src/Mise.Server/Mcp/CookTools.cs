@@ -40,12 +40,13 @@ internal sealed class CookTools(MiseApiClient api)
         Done? doneness = null,
         [Description("When to eat, with its offset. Leave both times out to start now.")] DateTimeOffset? serveAt = null,
         [Description("Or when to start.")] DateTimeOffset? startAt = null,
+        [Description("A meal's other recipes are cooked with it as one set of steps. True cooks just this one.")] bool onlyThisRecipe = false,
         [Description("Who else is cooking, as person ids. The person signed in is always one.")] string[]? cookPersonIds = null,
         CancellationToken ct = default)
     {
         var request = new StartCookSessionRequest
         {
-            MealEntryId = mealId ?? "", RecipeId = recipeId ?? "", Servings = servings, WeightGrams = weightGrams, Doneness = doneness.ToDoneness(),
+            MealEntryId = mealId ?? "", RecipeId = recipeId ?? "", Servings = servings, WeightGrams = weightGrams, Doneness = doneness.ToDoneness(), OnlyThisRecipe = onlyThisRecipe,
             ServeTime = serveAt is { } serve ? Timestamp.FromDateTimeOffset(serve) : null,
             StartTime = startAt is { } start ? Timestamp.FromDateTimeOffset(start) : null,
         };

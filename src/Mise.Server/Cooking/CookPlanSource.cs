@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Mise.Contracts.Cooking.V1;
+using Mise.Contracts.Plans.V1;
 using Mise.Contracts.Recipes.V1;
 using Mise.Server.Data;
 using Mise.Server.Recipes;
@@ -24,5 +25,27 @@ public static class CookPlanSource
         }
 
         return (entity.ToContract(), profile);
+    }
+
+    /// <summary>
+    /// The other recipes served with a planned meal, still to cook, in course order, with the servings typed for each (null: the meal's).
+    /// Those needing a weight of their own can't share its sheet: their titles come back as <c>LeftOut</c>.
+    /// </summary>
+    public static async Task<(IReadOnlyList<(Recipe Recipe, int? Servings)> Dishes, IReadOnlyList<string> LeftOut)> DishesAsync(MiseDbContext db, Guid mealEntryId, CancellationToken ct)
+    {
+        var rows = await db.MealEntries.AsNoTracking()
+            .Where(m => m.WithEntryId == mealEntryId && m.RecipeId != null && !m.Cooked && m.Kind == (short)MealKind.Recipe && m.Status == (short)MealEntryStatus.Planned)
+            .OrderBy(m => m.Course).ThenBy(m => m.PlacedAt).ThenBy(m => m.CreatedAt).ThenBy(m => m.Id)
+            .Select(m => new { m.RecipeId, m.ServingsOverride }).ToListAsync(ct);
+        var dishes = new List<(Recipe, int?)>();
+        var leftOut = new List<string>();
+        foreach (var row in rows)
+        {
+            if (await LoadAsync(db, row.RecipeId!.Value, ct) is not { } source) continue;
+            if (CookPlanner.NeedsWeight(source.Recipe)) leftOut.Add(source.Recipe.Title);
+            else dishes.Add((source.Recipe, row.ServingsOverride));
+        }
+
+        return (dishes, leftOut);
     }
 }

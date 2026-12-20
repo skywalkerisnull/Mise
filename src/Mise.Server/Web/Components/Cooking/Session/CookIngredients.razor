@@ -5,13 +5,16 @@
 {
     var indexes = step.IngredientIndexes.Where(Valid).ToList();
     if (indexes.Count == 0) continue;
-    <h3 class="section-title">Step @step.Number@(step.Number == Model.Step ? " · now" : "")</h3>
+    <h3 class="section-title">Step @step.Number@(step.Dish.Length > 0 ? $" · {step.Dish}" : "")@(step.Number == Model.Step ? " · now" : "")</h3>
     <ul class="cook-ings">@foreach (var i in indexes){<li>@Tick(i)</li>}</ul>
 }
 @if (Model.AnyStepIngredients.Count > 0)
 {
-    <h3 class="section-title">Any step</h3>
-    <ul class="cook-ings">@foreach (var i in Model.AnyStepIngredients){<li>@Tick(i)</li>}</ul>
+    @foreach (var dish in Model.AnyStepIngredients.GroupBy(i => CookText.DishOf(Model.Plan, i)))
+    {
+        <h3 class="section-title">Any step@(dish.Key is { } d ? $" · {d.Title}" : "")</h3>
+        <ul class="cook-ings">@foreach (var i in dish){<li>@Tick(i)</li>}</ul>
+    }
 }
 
 @code {

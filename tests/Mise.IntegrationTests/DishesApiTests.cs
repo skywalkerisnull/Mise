@@ -150,6 +150,37 @@ public class DishesApiTests(MiseFixture fixture)
         Assert.Equal(HttpStatusCode.NotFound, (await api.DeleteAsync($"/v1/saved-meals/{id}", Ct)).StatusCode);
     }
 
+    [Fact]
+    public async Task A_meal_is_cooked_as_one_set_of_steps()
+    {
+        var api = await fixture.ApiClientAsync("parent");
+        var day = FreshDay();
+        var (beef, mash, pork) = (await RecipeAsync(api, "Beef " + Tag(), "beef"), await RecipeAsync(api, "Mash " + Tag(), "potato"),
+            Str(await PostAsync(api, "/v1/recipes", new { title = "Pork " + Tag(), servings = 2, ingredients = new[] { new { name = "pork" } }, method = new[] { new { text = "Roast.", timing = new { kind = 3, minutesPerKg = 40 } } } }), "id"));
+        var id = Str(await PostAsync(api, "/v1/meal-entries", new { date = Text(day), slot = 3, recipeId = beef, servings = 4 }), "id");
+        var side = Str(await PostAsync(api, "/v1/meal-entries", new { withEntryId = id, recipeId = mash }), "id");
+        await PostAsync(api, "/v1/meal-entries", new { withEntryId = id, recipeId = pork });
+
+        var plan = await api.GetFromJsonAsync<JsonElement>($"/v1/recipes/{beef}/cook-plan?servings=6&mealEntryId={id}&dishServings=4", Ct);
+        Assert.Equal([(beef, 6), (mash, 4)], plan.GetProperty("dishes").EnumerateArray().Select(d => (Str(d, "recipeId"), Int(d, "servings"))));
+        Assert.StartsWith("Pork", plan.GetProperty("leftOut")[0].GetString());
+
+        var session = await PostAsync(api, "/v1/cook-sessions", new { mealEntryId = id });
+        var cook = Str(session, "id");
+        Assert.Equal(2, session.GetProperty("plan").GetProperty("steps").GetArrayLength());
+        // Steps and ingredients are numbered across the dishes, and stay put when the plan changes under the cook.
+        await PostAsync(api, $"/v1/cook-sessions/{cook}/ingredients/1:tick", new { ticked = true });
+        (await api.DeleteAsync($"/v1/meal-entries/{side}", Ct)).EnsureSuccessStatusCode();
+        var now = await PostAsync(api, $"/v1/cook-sessions/{cook}/steps/2:complete", new { });
+        Assert.Equal((2, 1), (now.GetProperty("plan").GetProperty("dishes").GetArrayLength(), now.GetProperty("tickedIngredients")[0].GetInt32()));
+        await PostAsync(api, $"/v1/cook-sessions/{cook}:finish", new { markCooked = true });
+
+        var alone = Str(await PostAsync(api, "/v1/meal-entries", new { date = Text(day.AddDays(1)), slot = 3, recipeId = beef }), "id");
+        await PostAsync(api, "/v1/meal-entries", new { withEntryId = alone, recipeId = mash });
+        var just = await PostAsync(api, "/v1/cook-sessions", new { mealEntryId = alone, onlyThisRecipe = true });
+        Assert.Equal(0, just.GetProperty("plan").GetProperty("dishes").GetArrayLength());
+    }
+
     private static async Task<int> PortionsAsync(HttpClient api, string batch) =>
         Int((await api.GetFromJsonAsync<JsonElement>("/v1/freezer-batches", Ct)).GetProperty("batches").EnumerateArray().Single(b => Str(b, "id") == batch), "portions");
 }

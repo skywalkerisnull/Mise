@@ -129,6 +129,35 @@
     return build(input, servings, scale, grams, start + Date.parse(trial.serveTime) - Date.parse(trial.startTime));
   }
 
+  // A meal of several recipes ready together (CookPlanner.Together): the main's input and each dish's.
+  function together(main, dishes) {
+    if (dishes.length === 0) return plan(main);
+    var inputs = [main].concat(dishes), start = main.start || Date.now();
+    function with_(input, serve, from) { return Object.assign({}, input, { serve: serve, start: from }); }
+    var serve = main.serve || Math.max.apply(null, inputs.map(function (i) { return Date.parse(plan(with_(i, null, start)).serveTime); }));
+    var plans = inputs.map(function (i) { return plan(with_(i, serve, null)); });
+    var firsts = [], ingredients = [], steps = [], next = plans.map(function () { return 0; });
+    plans.forEach(function (p) { firsts.push(ingredients.length); ingredients = ingredients.concat(p.ingredients); });
+    for (;;) {
+      var d = -1;
+      plans.forEach(function (p, i) {
+        if (next[i] < p.steps.length && (d < 0 || Date.parse(p.steps[next[i]].startTime) < Date.parse(plans[d].steps[next[d]].startTime))) d = i;
+      });
+      if (d < 0) break;
+      var step = plans[d].steps[next[d]++], first = firsts[d];
+      steps.push(Object.assign({}, step, { number: steps.length + 1, dish: inputs[d].recipe.title, ingredientIndexes: step.ingredientIndexes.map(function (x) { return x + first; }) }));
+    }
+    var begins = Math.min.apply(null, plans.map(function (p) { return Date.parse(p.startTime); }));
+    return Object.assign({}, plans[0], {
+      steps: steps, ingredients: ingredients, startTime: iso(begins), totalMinutes: round((serve - begins) / MINUTE),
+      dishes: plans.map(function (p, i) { return { recipeId: p.recipeId, title: inputs[i].recipe.title, servings: p.servings, scale: p.scale, ingredientCount: p.ingredients.length }; }),
+    });
+  }
+  function scaleOf(p, index) {
+    var dish = (p.dishes || []).find(function (d) { index -= d.ingredientCount; return index < 0; });
+    return dish ? dish.scale : p.scale;
+  }
+
   function build(input, servings, scale, grams, serve) {
     var recipe = input.recipe;
     var profile = recipe.roastProfileId ? input.profile : null;
@@ -236,7 +265,7 @@
     return guess - (Date.parse(seen.date + 'T' + String(seen.hour).padStart(2, '0') + ':' + String(seen.minute).padStart(2, '0') + ':00Z') - guess);
   }
 
-  function scaleText(p) { return Math.abs(p.scale - 1) < 0.0001 || p.scale <= 0 ? 'Ingredients as written' : 'Ingredients scaled ×' + text(p.scale, 2); }
+  function scaleText(p) { return p.dishes && p.dishes.length ? p.dishes.length + ' dishes, ready together' : Math.abs(p.scale - 1) < 0.0001 || p.scale <= 0 ? 'Ingredients as written' : 'Ingredients scaled ×' + text(p.scale, 2); }
 
   function summary(p, now) {
     var serve = Date.parse(p.serveTime), date = local(serve).date, today = local(now).date;
@@ -282,7 +311,7 @@
     }
     p.steps.forEach(function (s) {
       if (s.minutes <= 0 || (guide && s.timing && s.timing.kind === 'STEP_TIMING_KIND_ROAST_GUIDE')) return;
-      row(Date.parse(s.startTime), s.text, s.timingNote || duration(s.minutes), s.minutes);
+      row(Date.parse(s.startTime), s.text, (s.dish ? s.dish + ' · ' : '') + (s.timingNote || duration(s.minutes)), s.minutes);
     });
     if (!guide) row(Date.parse(p.serveTime), 'Serve', '', 0);
     return out.map(function (r, i) { return [r, i]; }).sort(function (a, b) { return a[0].start - b[0].start || a[1] - b[1]; }).map(function (x) { return x[0]; });
@@ -325,7 +354,7 @@
   }
 
   window.miseCalc = {
-    plan: plan, roast: roast, needsWeight: needsWeight, stepIngredients: stepIngredients, quantity: quantity, amount: amount, scaledFrom: scaledFrom,
+    plan: plan, together: together, scaleOf: scaleOf, roast: roast, needsWeight: needsWeight, stepIngredients: stepIngredients, quantity: quantity, amount: amount, scaledFrom: scaledFrom,
     duration: duration, clock: clock, local: local, addDays: addDays, dayName: dayName, at: at, scaleText: scaleText, summary: summary,
     lateWarning: lateWarning, rows: rows, donenessHint: donenessHint, defaultDoneness: defaultDoneness, donenessName: function (d) { return DONENESS[d] || ''; },
     grams: grams, kg: kg, servingsFor: servingsFor, clause: clause, countdown: countdown, setZone: function (z) { zone = z; },

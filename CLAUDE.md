@@ -101,7 +101,9 @@ One ASP.NET Core host (`src/Mise.Server`) holds both halves; `src/Mise.AppHost` 
 - **Cook sessions** — `CookSessionGrpcService` (`cook_sessions.proto`, `/v1/cook-sessions`): several members cook one
   recipe together, claiming steps, ticking ingredients and running shared timers. A session stores its **inputs**, not a
   plan (recipe, optional meal entry, servings + extra to freeze, weight, doneness, serve/start time) plus per-person state
-  in native tables; every read re-plans through `CookPlanner`. Each mutation is one transaction that first bumps
+  in native tables; every read re-plans through `CookPlanner`.
+  Cooking a meal with dishes cooks its other recipes too (`cook_session_dishes`, fixed at the start): `CookPlanner.Together` merges their steps in
+  clock order, all ready at the serve time, numbered as one; a dish needing its own weight is left out, and `only_this_recipe` cooks one alone. Each mutation is one transaction that first bumps
   `cook_sessions.version` (the row lock that serialises concurrent cooks), then `CookSessionNotifier` sends
   `changed(id, version)` to the hub. `/hubs/cook` (`CookHub`, ADR-0004) is **notify-only**: one client method, `Watch`,
   never a state change and never a circuit. Cook mode (`/cook/sessions/{id}`, `/steps`, `/ingredients`, `/finish`,

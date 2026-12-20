@@ -94,6 +94,14 @@ public sealed class CookSessionGrpcService(MiseDbContext db, CookSessionStore st
         {
             SessionId = session.Id, PersonId = person, JoinedAt = now.AddTicks(i * TimeSpan.TicksPerMicrosecond),
         }));
+        if (entry is not null && !request.OnlyThisRecipe)
+        {
+            session.Dishes.AddRange((await CookPlanSource.DishesAsync(db, entry.Id, ct)).Dishes.Select((d, i) => new CookSessionDishEntity
+            {
+                SessionId = session.Id, Position = (short)i, RecipeId = Guid.Parse(d.Recipe.Id), Servings = d.Servings ?? eating,
+            }));
+        }
+
         db.CookSessions.Add(session);
         try
         {

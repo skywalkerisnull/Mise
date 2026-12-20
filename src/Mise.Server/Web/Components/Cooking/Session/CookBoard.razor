@@ -4,7 +4,7 @@
     var step = Model.Current;
     var before = Model.Steps.Where(s => s.Number < Model.Step).ToList();
     var after = Model.Steps.Where(s => s.Number > Model.Step).ToList();
-    var scaled = Model.Plan.Scale > 0 && Math.Abs(Model.Plan.Scale - 1) > 0.0001;
+    var scaled = Model.Plan.Dishes.Count == 0 && Model.Plan.Scale > 0 && Math.Abs(Model.Plan.Scale - 1) > 0.0001;
 }
 <div class="cook-desk only-desktop">
     <header class="toolbar cook-toolbar">
@@ -35,6 +35,7 @@
                 <article class="steplist__item steplist__item--current cook-current" aria-labelledby="d-step-h">
                     <div class="cook-current__head">
                         <span class="step__count" id="d-step-h">@CookText.StepCount(step.Number, Model.StepTotal)</span>
+                        @if (step.Dish.Length > 0){<span class="chip cook-dish">@step.Dish</span>}
                         <CookClaim Model="Model" Step="step" Prefix="d-" />
                     </div>
                     <p class="step__text cook-current__text">@step.Text</p>

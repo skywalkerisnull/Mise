@@ -18,6 +18,7 @@ public class DishesJourneyTests(E2eFixture fixture)
         await page.GotoAsync(fixture.BaseUrl + "/recipes/new");
         await page.Locator("#title").FillAsync(title);
         await page.Locator("#ingredients").FillAsync("1 onion");
+        await StepsUi.FillAsync(page, $"Chop for {title}.", $"Simmer {title}.");
         await page.Locator("#course").SelectOptionAsync(new SelectOptionValue { Label = course });
         await page.GetByRole(AriaRole.Button, new() { Name = "Save recipe" }).ClickAsync();
         await Expect(page.Locator("h1")).ToHaveTextAsync(title);
@@ -130,6 +131,53 @@ public class DishesJourneyTests(E2eFixture fixture)
         await page.GetByRole(AriaRole.Link, new() { Name = name }).ClickAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = $"Delete {name}" }).ClickAsync();
         await Expect(page.Locator("li.row", new() { HasText = name })).ToHaveCountAsync(0);
+    }
+
+    [Theory]
+    [InlineData(true, 390)]
+    [InlineData(false, 390)]
+    [InlineData(true, 1440)]
+    public async Task The_whole_meal_is_cooked_as_one_set_of_steps(bool javaScript, int width)
+    {
+        var page = await fixture.SignInAsync("ashley", javaScript: javaScript, width: width, height: 900);
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var (sauce, beef) = ($"Aioli {tag}", $"Roast beef {tag}");
+        await RecipeAsync(page, sauce, "Sauce");
+        await RecipeAsync(page, beef, "Main");
+        var week = FreshWeek();
+        var day = Text(week);
+        await page.GotoAsync($"{fixture.BaseUrl}/plan/{day}/add?date={day}&slot=3&kind=recipe&q={tag}");
+        var panel = PlanUi.Panel(page);
+        await panel.Locator("label.row", new() { HasText = sauce }).ClickAsync();
+        await panel.Locator("label.row", new() { HasText = beef }).ClickAsync();
+        await panel.Locator("[data-plan-button]").ClickAsync();
+        await page.WaitForURLAsync(u => new Uri(u).AbsolutePath == $"/plan/{day}");
+
+        await page.GotoAsync($"{fixture.BaseUrl}/plan/{day}/day/{day}");
+        await PlanUi.Panel(page).GetByRole(AriaRole.Link, new() { Name = "Start cooking", Exact = true }).ClickAsync();
+        await Expect(page.Locator("#start-dishes")).ToBeCheckedAsync();
+        await Expect(page.Locator(".start-sheet__dishes")).ToContainTextAsync($"With {sauce}");
+        await Expect(page.Locator("#prep-preview")).ToContainTextAsync("2 dishes, ready together");
+        await PlanUi.ShotAsync(page, $"together-start-{width}-{javaScript}");
+        if (javaScript)
+        {
+            await page.Locator("#start-dishes").UncheckAsync();
+            await Expect(page.Locator("#prep-preview")).Not.ToContainTextAsync("2 dishes");
+            await page.Locator("#start-dishes").CheckAsync();
+            await Expect(page.Locator("#prep-preview")).ToContainTextAsync("2 dishes, ready together");
+        }
+
+        await page.GetByRole(AriaRole.Button, new() { Name = "Start cooking", Exact = true }).ClickAsync();
+        if (!javaScript) await page.GetByRole(AriaRole.Button, new() { Name = "Start cooking", Exact = true }).ClickAsync();
+        await page.WaitForURLAsync(u => new Uri(u).AbsolutePath.StartsWith("/cook/sessions/"));
+        await Expect(page.Locator(".cook-dish").Filter(new() { Visible = true }).First).ToContainTextAsync(tag);
+        await PlanUi.ShotAsync(page, $"together-cook-{width}-{javaScript}");
+        var session = new Uri(page.Url).AbsolutePath;
+        await page.GotoAsync(fixture.BaseUrl + session + "/ingredients");
+        foreach (var dish in new[] { beef, sauce }) await Expect(page.Locator("h3.section-title", new() { HasText = dish }).Filter(new() { Visible = true }).First).ToBeVisibleAsync();
+        await PlanUi.ShotAsync(page, $"together-ings-{width}-{javaScript}");
+        await page.GotoAsync(fixture.BaseUrl + session + "/timeline");
+        await PlanUi.ShotAsync(page, $"together-timeline-{width}-{javaScript}");
     }
 
     [Fact]

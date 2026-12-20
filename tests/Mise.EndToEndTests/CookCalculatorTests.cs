@@ -118,5 +118,44 @@ public class CookCalculatorTests(E2eFixture fixture)
         await page.Context.CloseAsync();
     }
 
+    [Fact]
+    public async Task The_phone_cooks_a_whole_meal_as_the_server_does()
+    {
+        var page = await fixture.SignInAsync("ashley");
+        await page.GotoAsync(fixture.BaseUrl + "/offline-cook.html");
+        Recipe Named(string title, Recipe recipe) { recipe.Id = recipe.Title = title; return recipe; }
+        var sauce = Named("Pepper sauce", Recipe("", 5, 0, Step("Melt the onion."), Step("Simmer the stock.", StepTimingKind.Fixed, 12)));
+        var mash = Named("Mash", Recipe("", 0, 40, Step("Boil the potatoes.", StepTimingKind.Fixed, 20), Step("Mash.", StepTimingKind.Fixed, 12)));
+        var mains = Cases().Where(c => c.Servings is 0 or 7).ToList();
+        var asked = new JsonArray([.. mains.Select(c => new JsonObject
+        {
+            ["recipe"] = JsonNode.Parse(Json.Format(c.Recipe)), ["profile"] = c.Profile is null ? null : JsonNode.Parse(Json.Format(c.Profile)), ["servings"] = c.Servings,
+            ["grams"] = c.WeightGrams, ["doneness"] = JsonNode.Parse(Json.Format(new PlanRoastRequest { Doneness = c.Doneness }))!["doneness"]!.DeepClone(),
+            ["serve"] = c.ServeTime?.ToUnixTimeMilliseconds(), ["start"] = c.StartTime?.ToUnixTimeMilliseconds(),
+        })]);
+        var dishes = new JsonArray([.. new[] { sauce, mash }.Select(r => new JsonObject { ["recipe"] = JsonNode.Parse(Json.Format(r)), ["profile"] = null, ["servings"] = 6 })]);
+        var answered = JsonDocument.Parse(await page.EvaluateAsync<string>(
+            """
+            ([asked, dishes]) => {
+              const c = window.miseCalc;
+              return JSON.stringify(JSON.parse(asked).map((input) => {
+                const p = c.together(input, JSON.parse(dishes));
+                return { plan: p, rows: c.rows(p, input.profile).map((r) => `${r.time}|${r.title}|${r.sub}|${r.minutes}`), scale: c.scaleText(p), from: p.ingredients.map((i, n) => c.scaledFrom(i, c.scaleOf(p, n))) };
+              }));
+            }
+            """, new object[] { asked.ToJsonString(), dishes.ToJsonString() })).RootElement;
+        for (var i = 0; i < mains.Count; i++)
+        {
+            var mine = CookPlanner.Together(mains[i], [.. new[] { sauce, mash }.Select(r => mains[i] with { Recipe = r, Profile = null, Servings = 6, WeightGrams = 0, Doneness = Doneness.Unspecified })]);
+            var phone = JsonParser.Default.Parse<CookPlan>(answered[i].GetProperty("plan").GetRawText());
+            Assert.True(mine.Equals(phone), $"case {i}\nserver {mine}\nphone  {phone}");
+            Assert.Equal(CookPlanText.Rows(mine, mains[i].Profile, Zone).Select(r => $"{r.Time}|{r.Title}|{r.Sub}|{r.Minutes}"), Texts(answered[i], "rows"));
+            Assert.Equal(CookPlanText.Scale(mine), answered[i].GetProperty("scale").GetString());
+            Assert.Equal(mine.Ingredients.Select((x, n) => CookText.ScaledFrom(x, CookText.ScaleOf(mine, n))), Texts(answered[i], "from"));
+        }
+
+        await page.Context.CloseAsync();
+    }
+
     private static IEnumerable<string?> Texts(JsonElement element, string name) => element.GetProperty(name).EnumerateArray().Select(x => x.GetString());
 }
