@@ -75,8 +75,8 @@ One ASP.NET Core host (`src/Mise.Server`) holds both halves; `src/Mise.AppHost` 
   name and pack size from the pasted address alone (nothing is fetched). `ShoppingListBuilder` groups by product, so a recipe's
   own product is a separate line (key `ingredient#product`), and `ProductPacks` rounds up to packs. Pages: `/products`,
   `/recipes/{id}/products`.
-- **Coles flag** — `Coles:Enabled` (`ColesOptions`, off by default, ADR-0001 D6) gates everything Coles: `SHOPPED_VIA_COLES`
-  and Coles product links (refused, and stored ones hidden). New Coles code must check it. `Coles:PartnerHost` (default
+- **Coles flag** — `Coles:Enabled` (`ColesOptions`, off by default, ADR-0001 D6) gates the Coles integration:
+  `SHOPPED_VIA_COLES` today, the trolley push later. Plain product links to Coles are not behind it. New Coles code must check it. `Coles:PartnerHost` (default
   `mise`) is reserved: nothing reads it yet.
 - **People** — `PeopleService` (`mise.household.v1`, `people.proto`): who eats here, with portion, allergies, dislikes and a
   descriptive role (permissions still come from the sign-in's claims). A sign-in is claimed onto the oldest unlinked person

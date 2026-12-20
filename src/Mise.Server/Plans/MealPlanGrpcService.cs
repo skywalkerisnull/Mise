@@ -458,7 +458,7 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
             Pantry.PantryStaples.Default);
 
         var links = await db.ProductLinks.AsNoTracking().ToListAsync(ct);
-        var products = new Products.ProductChooser(links.Where(l => Products.ProductChooser.Allowed((Contracts.Products.V1.Store)l.Store, coles.Value)));
+        var products = new Products.ProductChooser(links);
 
         // A meal nobody is home for buys nothing.
         var items = ShoppingListBuilder.Build(planned.Where(m => servingsToBuy[m.Id] > 0).Select(m =>

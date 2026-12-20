@@ -34,10 +34,10 @@ public class ProductLinkJourneyTests(E2eFixture fixture)
         await page.ClickAsync($"a[aria-label='Link {mince}']");
         await Expect(page.Locator("#p-ingredient")).ToHaveValueAsync(mince);
 
-        // Coles is behind its flag, off here: refused, with what was typed kept.
-        await page.FillAsync("#p-url", "https://www.coles.com.au/product/beef-mince-500g-7654321");
+        // Not a product's page: refused, with what was typed kept.
+        await page.FillAsync("#p-url", "https://www.coles.com.au/");
         await page.ClickAsync("button:has-text('Save')");
-        await Expect(page.GetByText("Coles links are turned off.")).ToBeVisibleAsync();
+        await Expect(page.GetByText("That isn't a Coles product page.")).ToBeVisibleAsync();
         await Expect(page.Locator("#p-ingredient")).ToHaveValueAsync(mince);
 
         // No size in the address: it asks, then goes back to the list.

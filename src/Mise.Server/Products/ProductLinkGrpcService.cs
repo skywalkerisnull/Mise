@@ -1,10 +1,8 @@
 using Grpc.Core;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 using Mise.Contracts.Products.V1;
 using Mise.Server.Auth;
-using Mise.Server.Coles;
 using Mise.Server.Data;
 using Mise.Server.Infrastructure;
 using Mise.Server.Plans;
@@ -14,10 +12,8 @@ namespace Mise.Server.Products;
 
 /// <summary>Hand-written handlers behind the generated <c>ProductLinkService</c> base.</summary>
 [Authorize(Policy = MisePolicies.Member)]
-public sealed class ProductLinkGrpcService(MiseDbContext db, TimeProvider clock, IOptions<ColesOptions> coles) : ProductLinkService.ProductLinkServiceBase
+public sealed class ProductLinkGrpcService(MiseDbContext db, TimeProvider clock) : ProductLinkService.ProductLinkServiceBase
 {
-    private const string ColesOff = "Coles links are turned off.";
-
     public override async Task<ListProductLinksResponse> ListProductLinks(ListProductLinksRequest request, ServerCallContext context)
     {
         var links = db.ProductLinks.AsNoTracking().Include(l => l.Recipe).AsQueryable();
@@ -29,7 +25,7 @@ public sealed class ProductLinkGrpcService(MiseDbContext db, TimeProvider clock,
 
         var found = await links.ToListAsync(context.CancellationToken);
         var response = new ListProductLinksResponse();
-        response.Links.AddRange(found.Where(l => ProductChooser.Allowed((Store)l.Store, coles.Value))
+        response.Links.AddRange(found
             .OrderBy(l => l.IngredientKey, StringComparer.Ordinal)
             .ThenBy(l => l.RecipeId is not null).ThenBy(l => l.Recipe?.Title, StringComparer.OrdinalIgnoreCase)
             .ThenByDescending(l => l.Usual).ThenBy(l => l.Store).ThenBy(l => l.Id)
@@ -69,8 +65,7 @@ public sealed class ProductLinkGrpcService(MiseDbContext db, TimeProvider clock,
         }
 
         Apply(entity, input, address);
-        var usable = siblings.Where(l => ProductChooser.Allowed((Store)l.Store, coles.Value)).ToList();
-        MakeUsual(entity, siblings, input.Usual || !usable.Any(l => l != entity && l.Usual));
+        MakeUsual(entity, siblings, input.Usual || !siblings.Any(l => l != entity && l.Usual));
         await SaveAsync(ct);
         entity.Recipe = recipe;
         return new CreateProductLinkResponse { Link = ToContract(entity) };
@@ -105,11 +100,10 @@ public sealed class ProductLinkGrpcService(MiseDbContext db, TimeProvider clock,
         return new DeleteProductLinkResponse();
     }
 
-    /// <summary>The link; one to a store that's turned off is as good as gone.</summary>
     private async Task<ProductLinkEntity> FindAsync(string text, CancellationToken ct)
     {
         var entity = Guid.TryParse(text, out var id) ? await db.ProductLinks.Include(l => l.Recipe).FirstOrDefaultAsync(l => l.Id == id, ct) : null;
-        return entity is not null && ProductChooser.Allowed((Store)entity.Store, coles.Value) ? entity : throw RpcErrors.NotFound("Product link");
+        return entity ?? throw RpcErrors.NotFound("Product link");
     }
 
     private (ProductAddress? Address, Dictionary<string, string> Errors) Check(ProductLink input)
@@ -117,7 +111,6 @@ public sealed class ProductLinkGrpcService(MiseDbContext db, TimeProvider clock,
         var errors = new Dictionary<string, string>();
         var address = ProductAddress.Read(input.Url);
         if (address is null || address.Url.Length > 2000) errors["url"] = "Paste the product's full web address.";
-        else if (!ProductChooser.Allowed(address.Store, coles.Value)) errors["url"] = ColesOff;
         else if (address.Store is Store.Coles or Store.Woolworths && address.Stockcode.Length is 0 or > 20)
             errors["url"] = $"That isn't a {ProductChooser.StoreName(address.Store)} product page.";
 

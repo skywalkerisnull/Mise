@@ -84,19 +84,15 @@ public class ProductLinksApiTests(MiseFixture fixture)
     }
 
     [Fact]
-    public async Task Coles_links_are_refused_and_hidden_while_the_integration_is_off()
+    public async Task Coles_links_work_with_the_integration_off()
     {
-        var off = await fixture.ApiClientAsync("parent");
-        var on = await fixture.ColesEnabledApiClientAsync("parent");
+        // A link is only an address; the flag is for the trolley (ADR-0001 D6).
+        var parent = await fixture.ApiClientAsync("parent");
         var beef = $"beef {Tag()}";
-
-        Assert.Equal(HttpStatusCode.BadRequest, (await LinkAsync(off, beef, Coles("beef-500g"))).StatusCode);
-
-        var link = await ReadAsync(await LinkAsync(on, beef, Coles("beef-500g")));
+        var link = await ReadAsync(await LinkAsync(parent, beef, Coles("beef-500g")));
         Assert.Equal(("STORE_COLES", "7654321"), (Text(link, "store"), Text(link, "stockcode")));
-        Assert.Single(await LinksAsync(on, beef));
-        Assert.Empty(await LinksAsync(off, beef));
-        Assert.Equal(HttpStatusCode.NotFound, (await off.DeleteAsync($"/v1/product-links/{Text(link, "id")}", Ct)).StatusCode);
+        Assert.Single(await LinksAsync(parent, beef));
+        Assert.Equal(HttpStatusCode.OK, (await parent.DeleteAsync($"/v1/product-links/{Text(link, "id")}", Ct)).StatusCode);
     }
 
     [Fact]

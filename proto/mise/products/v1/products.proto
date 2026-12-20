@@ -9,8 +9,8 @@ option csharp_namespace = "Mise.Contracts.Products.V1";
 // Which shop product an ingredient is bought as. A link is the household's default for an
 // ingredient, or one recipe's own choice ("canned tomatoes" is the 400 g can, but the lasagne
 // uses the 700 g passata). An ingredient can be linked at several stores; one is the usual.
-// Coles links are part of the Coles integration (the "Coles" feature flag, ADR-0001): while it's
-// off they are refused, and any already stored are left out everywhere.
+// A link is only an address: no shop is contacted, so Coles ones don't need the Coles integration
+// (the "Coles" feature flag, ADR-0001) to be on.
 service ProductLinkService {
   // Lists the links, by ingredient: every one, or one recipe's own.
   rpc ListProductLinks(ListProductLinksRequest) returns (ListProductLinksResponse) {

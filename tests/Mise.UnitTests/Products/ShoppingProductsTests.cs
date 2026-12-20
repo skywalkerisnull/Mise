@@ -1,6 +1,5 @@
 using Mise.Contracts.Plans.V1;
 using Mise.Contracts.Products.V1;
-using Mise.Server.Coles;
 using Mise.Server.Data;
 using Mise.Server.Plans;
 using Mise.Server.Products;
@@ -93,14 +92,6 @@ public class ShoppingProductsTests
     public void Packs_needed(double need, string unit, string? pack, string packUnit, int packs) =>
         Assert.Equal(packs, ProductPacks.Needed([new Amount { Quantity = need, Unit = unit }],
             pack is null ? null : decimal.Parse(pack, System.Globalization.CultureInfo.InvariantCulture), packUnit));
-
-    [Fact]
-    public void Coles_links_count_only_while_the_integration_is_on()
-    {
-        Assert.False(ProductChooser.Allowed(Store.Coles, new ColesOptions()));
-        Assert.True(ProductChooser.Allowed(Store.Coles, new ColesOptions { Enabled = true }));
-        Assert.True(ProductChooser.Allowed(Store.Woolworths, new ColesOptions()));
-    }
 
     [Fact]
     public void The_line_names_the_shop_product_and_packs()

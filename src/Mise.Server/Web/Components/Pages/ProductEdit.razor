@@ -3,7 +3,6 @@
 @attribute [Authorize(Policy = MisePolicies.Parent)]
 @inject MiseApiClient Api
 @inject NavigationManager Navigation
-@inject Microsoft.Extensions.Options.IOptions<Mise.Server.Coles.ColesOptions> Coles
 
 @* Link an ingredient to a product, or edit a link. Pasting the address is enough: the store, name and pack size are read
    from it. When the size isn't in it, saving comes back here to ask (see WebEndpoints' /products/save). *@
@@ -36,7 +35,7 @@
             {
                 <p>For <strong>@link.Ingredient</strong>@(link.RecipeTitle.Length > 0 ? $", only in {link.RecipeTitle}" : "")</p>
             }
-            <TextField Id="p-url" Name="url" Label="Product's web address" Type="url" Value="@link.Url" Hint="@ProductText.Shops(Coles.Value.Enabled)" required maxlength="2000" inputmode="url" autocomplete="off" />
+            <TextField Id="p-url" Name="url" Label="Product's web address" Type="url" Value="@link.Url" Hint="@ProductText.Shops" required maxlength="2000" inputmode="url" autocomplete="off" />
             <TextField Id="p-name" Name="name" Label="Product name" Value="@link.Name" Hint="@(Id is null ? "Leave blank to read it from the address." : null)" maxlength="200" autocomplete="off" />
             <div class="field-row">
                 <TextField Id="p-pack" Name="packQuantity" Label="One pack holds" Value="@(link.PackQuantity > 0 ? link.PackQuantity.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) : "")"

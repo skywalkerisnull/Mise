@@ -21,8 +21,8 @@ public static class ProductText
     public static string Pack(ProductLink link) => link.PackQuantity <= 0 ? "Pack size not set"
         : $"{link.PackQuantity.ToString("0.###", CultureInfo.InvariantCulture)}{(link.PackUnit.Length > 0 ? " " + link.PackUnit : "")} a pack";
 
-    /// <summary>The shops a link can be to, for the hint under the address: Coles only while its integration is on.</summary>
-    public static string Shops(bool coles) => coles ? "From Coles, Woolworths, Aldi, IGA or any other shop's website." : "From Woolworths, Aldi, IGA or any other shop's website.";
+    /// <summary>The shops a link can be to, for the hint under the address.</summary>
+    public const string Shops = "From Coles, Woolworths, Aldi, IGA or any other shop's website.";
 
     /// <summary>The page to link <paramref name="ingredient"/> on, for a recipe or the household, remembering the list it came from.</summary>
     public static string New(string ingredient, string? recipe = null, string? week = null) =>

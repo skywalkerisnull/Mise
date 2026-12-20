@@ -27,9 +27,6 @@ public sealed class ProductChooser
         return recipe is not null && chosen.TryGetValue((recipe, key), out var own) ? own : chosen.GetValueOrDefault((null, key));
     }
 
-    /// <summary>Whether links to this store may be used: Coles ones only while its integration is on.</summary>
-    public static bool Allowed(Store store, Coles.ColesOptions coles) => store != Store.Coles || coles.Enabled;
-
     public static string StoreName(Store store) => store switch
     {
         Store.Coles => "Coles",
