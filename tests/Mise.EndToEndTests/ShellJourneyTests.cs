@@ -129,8 +129,12 @@ public partial class ShellJourneyTests(E2eFixture fixture)
         await page.WaitForURLAsync(fixture.BaseUrl + "/more");
         await Expect(html).ToHaveAttributeAsync("data-theme", "dark");
         await Expect(appearance.GetByRole(AriaRole.Radio, new() { Name = "Dark" })).ToHaveAttributeAsync("aria-checked", "true");
-        var cookies = await page.Context.CookiesAsync();
-        Assert.Contains(cookies, c => c.Name == "mise-theme" && c.Value == "dark");
+        // With JavaScript the page changes at once and the cookie is saved behind it.
+        for (var tries = 0; !(await page.Context.CookiesAsync()).Any(c => c.Name == "mise-theme" && c.Value == "dark"); tries++)
+        {
+            Assert.True(tries < 50, "The choice wasn't saved.");
+            await Task.Delay(100, TestContext.Current.CancellationToken);
+        }
 
         await page.GotoAsync(fixture.BaseUrl + "/recipes");
         await Expect(html).ToHaveAttributeAsync("data-theme", "dark");
@@ -205,7 +209,7 @@ public partial class ShellJourneyTests(E2eFixture fixture)
 
         // The server answers with an error: the toast says so, and nothing is added.
         await page.RouteAsync(fixture.BaseUrl + "/pantry", route =>
-            route.Request.Method == "POST" ? route.FulfillAsync(new() { Status = 500, Body = "" }) : route.ContinueAsync());
+            route.Request.Method == "POST" ? route.FulfillAsync(new() { Status = 500, Body = "", Headers = new Dictionary<string, string> { ["X-Mise"] = "test" } }) : route.ContinueAsync());
         await page.FillAsync("#pt-name", item);
         await page.ClickAsync("button:has-text('Add')");
         await Expect(toast).ToBeVisibleAsync();
@@ -214,13 +218,21 @@ public partial class ShellJourneyTests(E2eFixture fixture)
         await Expect(page).ToHaveURLAsync(fixture.BaseUrl + "/pantry");
         await Expect(page.Locator(".pantry-item", new() { HasText = item })).ToHaveCountAsync(0);
 
-        // A tap dismisses it; no answer at all (the Wi-Fi dropped) shows it again.
+        // A tap dismisses it. With no answer at all (the Wi-Fi dropped) a pantry change is kept to send later, so no toast.
         await toast.ClickAsync();
         await Expect(toast).ToBeHiddenAsync();
         await page.UnrouteAllAsync();
         await page.RouteAsync(fixture.BaseUrl + "/pantry", route =>
             route.Request.Method == "POST" ? route.AbortAsync() : route.ContinueAsync());
         await page.ClickAsync("button:has-text('Add')");
+        await Expect(page.Locator("#sync-bar summary")).ToHaveTextAsync("1 change to send");
+        await Expect(toast).ToBeHiddenAsync();
+        await page.EvaluateAsync("localStorage.clear()");
+
+        // Something that can't wait (a shared kitchen timer) shows it again.
+        await page.GotoAsync(fixture.BaseUrl + "/cook");
+        await page.RouteAsync(fixture.BaseUrl + "/cook/timers", route => route.AbortAsync());
+        await page.EvaluateAsync("document.getElementById('timer-label').value = 'Pasta'; document.getElementById('timer-label').form.requestSubmit()");
         await Expect(toast).ToBeVisibleAsync();
         await Expect(toast).ToHaveTextAsync(Message);
     }

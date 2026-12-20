@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en-AU" class="mise" data-theme="auto">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Cook · Mise</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/css/mise.css" />
+    <script src="/js/pwa.js" defer></script>
+    <script src="/js/cook-sound.js" defer></script>
+    <script src="/js/cook-calc.js" defer></script>
+    <script src="/js/offline-cook.js" defer></script>
+</head>
+<body>
+    <div class="app">
+        <header class="m-header" id="oc-header"><a class="wordmark" href="/plan">mise</a></header>
+        <main id="main" class="app__main">
+            <p id="offline-bar" class="offline-bar" role="status" hidden></p>
+            <div id="offline-cook"><p class="muted">One moment…</p></div>
+        </main>
+        <nav class="tabbar" id="oc-tabs" aria-label="Main">
+            <a href="/plan"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Plan</a>
+            <a href="/recipes"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></svg>Recipes</a>
+            <a href="/cook" aria-current="page"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 3 3 5 1-2 1-6 1-9z"/></svg>Cook</a>
+            <a href="/shopping"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2l2 12h12l2-8H6"/><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/></svg>Shopping</a>
+            <a href="/more"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>More</a>
+        </nav>
+    </div>
+</body>
+</html>

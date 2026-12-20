@@ -1,5 +1,8 @@
-// Mise's service worker (ADR-0006): the week's plan and shopping list can be read with no connection. Network first,
-// always: a saved copy is only used when Mise doesn't answer. Pages are saved for this week and next; nothing else is.
+// Mise's service worker (ADR-0006, ADR-0007): Mise without a connection. Network first, always: a saved copy is only used
+// when Mise doesn't answer. Saved are this and next week's plan and shopping list, and everything /offline/data lists:
+// the recipes (this week's meals first), each day, the freezer, the pantry and so on. Each has a stamp, so only what has
+// changed is fetched again. Cooking needs sums, not pages: /cook, the start sheet and cook mode get offline-cook.html,
+// which works them out on the phone (js/cook-calc.js, js/offline-cook.js).
 //
 // "Doesn't answer" includes answers that aren't Mise's: away from home the proxy says 403 itself, and a café's Wi-Fi
 // has its own login page. Mise marks every response with X-Mise, so anything without it counts as offline.
@@ -8,7 +11,7 @@
 // every file afresh into a cache of its own, takes over without waiting, deletes the old cache, saves the weeks again and
 // tells every open page to reload. To get rid of it altogether, deploy a sw.js that deletes the caches and unregisters.
 //
-// Form posts, htmx requests and the API are never touched here; ticks made offline are kept and sent by js/pwa.js.
+// htmx requests and the API are never touched here; changes made offline are kept and sent by js/pwa.js.
 'use strict';
 
 const VERSION = '__MISE_VERSION__';
@@ -16,9 +19,11 @@ const SHELL = 'mise-shell-' + VERSION;
 const PAGES = 'mise-pages-v1';
 const SLOW = 5000;
 const OFFLINE = '/offline.html';
+const COOK = '/offline-cook.html';
+const DATA = '/offline/data';
 const FILES = [
-  OFFLINE, '/manifest.webmanifest', '/css/mise.css', '/fonts/rubik-latin-wght-normal.woff2', '/icons/icon-192.png', '/icons/favicon-32.png',
-  '/js/htmx.min.js', '/js/pwa.js', '/js/cook-sound.js', '/js/kitchen-timers.js', '/js/roast-timer.js', '/js/panel.js',
+  OFFLINE, COOK, '/manifest.webmanifest', '/css/mise.css', '/fonts/rubik-latin-wght-normal.woff2', '/icons/icon-192.png', '/icons/favicon-32.png',
+  '/js/htmx.min.js', '/js/pwa.js', '/js/cook-calc.js', '/js/offline-cook.js', '/js/cook-sound.js', '/js/kitchen-timers.js', '/js/roast-timer.js', '/js/panel.js',
   '/js/search-select.js', '/js/board.js', '/js/errors.js', '/js/theme.js',
 ];
 
@@ -34,12 +39,12 @@ self.addEventListener('activate', (event) => {
     for (const name of await caches.keys()) if (name !== SHELL && name !== PAGES) await caches.delete(name);
     await self.clients.claim();
     for (const client of await self.clients.matchAll({ type: 'window' })) client.postMessage({ version: VERSION });
-    await saveWeeks();
+    await saveAll();
   })());
 });
 
 self.addEventListener('message', (event) => {
-  if (event.data === 'save') event.waitUntil(saveWeeks());
+  if (event.data === 'save') event.waitUntil(saveAll());
 });
 
 self.addEventListener('fetch', (event) => {
@@ -51,8 +56,11 @@ self.addEventListener('fetch', (event) => {
     event.waitUntil(caches.delete(PAGES));
     return;
   }
-  if (request.method !== 'GET' || request.headers.has('X-Mise-Live')) return;
+  if (request.headers.has('X-Mise-Live')) return;
+  if (request.method === 'POST' && request.mode === 'navigate') event.respondWith(post(request));
+  if (request.method !== 'GET') return;
   if (request.mode === 'navigate') event.respondWith(page(event, url));
+  else if (url.pathname === DATA || /^\/offline\/recipes\//.test(url.pathname)) event.respondWith(data(request, url.pathname));
   else if (/^\/(css|js|fonts|icons)\/|^\/manifest\.webmanifest$/.test(url.pathname)) event.respondWith(asset(event));
 });
 
@@ -83,6 +91,23 @@ async function asset(event) {
   }
 }
 
+// A form post with nobody to answer it: say so in Mise's own words.
+async function post(request) {
+  try {
+    const response = await fetch(request);
+    if (response.type === 'opaqueredirect' || isMise(response)) return response;
+  } catch { /* offline */ }
+  return shell(OFFLINE);
+}
+
+async function data(request, key) {
+  try {
+    const response = await fetch(request);
+    if (isMise(response)) return response;
+  } catch { /* offline */ }
+  return (await (await caches.open(PAGES)).match(key)) || Response.error();
+}
+
 async function page(event, url) {
   const key = keyOf(url);
   const started = Date.now();
@@ -91,14 +116,29 @@ async function page(event, url) {
     // A redirect (to sign in) can't be read here: the browser follows it.
     if (response.type === 'opaqueredirect') return response;
     if (!isMise(response)) return null;
-    if (key && keepable(url)) event.waitUntil(store(key, response.clone(), generation, started));
+    if (key && WEEK.test(key) && keepable(url)) event.waitUntil(store(key, response.clone(), generation, started));
     return response;
   }, () => null);
 
-  const saved = key ? await load(key) : null;
+  const saved = (key && await load(key)) || (COOKING.test(url.pathname) ? await shell(COOK) : null);
   const slow = saved ? new Promise((resolve) => setTimeout(resolve, SLOW, null)) : network;
   if (saved) event.waitUntil(network);
-  return (await Promise.race([network, slow])) || saved || (await caches.match(OFFLINE)) || Response.error();
+  return (await Promise.race([network, slow])) || saved || shell(OFFLINE);
+}
+
+const ID = '[0-9a-fA-F-]{36}';
+const DAY = '\\d{4}-\\d\\d-\\d\\d';
+const WEEK = new RegExp(`^/(plan|shopping)/${DAY}$`);
+// What offline-cook.html can stand in for.
+const COOKING = new RegExp(`^/cook(/offline|/sessions/${ID}(/.*)?)?$|^/recipes/${ID}/prep$|^/plan/${DAY}/add$`);
+const SAVED = new RegExp(`^/(plan/${DAY}/day/${DAY}|recipes(/${ID})?|freezer|pantry|takeaway|people|roasts|more)$`);
+
+// A page with no data of its own, told that it stands in for another.
+async function shell(file) {
+  const saved = await caches.match(file);
+  if (!saved) return Response.error();
+  const html = (await saved.text()).replace('<html ', '<html data-offline ');
+  return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
 }
 
 // Weeks run Saturday to Friday; any date in one addresses it, and /plan and /shopping are this week's.
@@ -110,6 +150,8 @@ function weekOf(date) {
 
 function keyOf(url) {
   if (url.pathname === '/') return '/plan/' + weekOf(new Date());
+  if (url.pathname === '/settings') return '/more';
+  if (SAVED.test(url.pathname)) return url.pathname;
   const match = /^\/(plan|shopping)(?:\/(\d{4})-(\d\d)-(\d\d))?\/?$/.exec(url.pathname);
   if (!match) return null;
   return `/${match[1]}/` + weekOf(match[2] ? new Date(+match[2], match[3] - 1, +match[4]) : new Date());
@@ -119,14 +161,16 @@ function keyOf(url) {
 const keepable = (url) => [...url.searchParams.keys()].every((name) => name === 'view');
 
 // Two saves can overlap: the one asked for last is kept.
-async function store(key, response, generation, started) {
-  if (!response.ok || response.redirected) return;
-  const html = await response.text();
-  if (generation !== signedOut) return;
+async function store(key, response, generation, started, stamp) {
+  if (!response.ok || response.redirected) return null;
+  const body = await response.text();
+  if (generation !== signedOut) return null;
   const cache = await caches.open(PAGES);
   const saved = await cache.match(key);
-  if (saved && Date.parse(saved.headers.get('X-Saved')) > started) return;
-  await cache.put(key, new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'X-Saved': new Date(started).toISOString() } }));
+  if (saved && Date.parse(saved.headers.get('X-Saved')) > started) return null;
+  const headers = { 'Content-Type': response.headers.get('Content-Type'), 'X-Saved': new Date(started).toISOString(), 'X-Stamp': stamp || '' };
+  await cache.put(key, new Response(body, { headers }));
+  return body;
 }
 
 // A saved page says so on <html>, which js/pwa.js turns into the "You're offline" bar.
@@ -137,21 +181,53 @@ async function load(key) {
   return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
 }
 
-async function saveWeeks() {
+// One at a time; asked again meanwhile, it goes once more at the end.
+let saving = null;
+let again = false;
+function saveAll() {
+  if (saving) {
+    again = true;
+    return saving;
+  }
+  saving = (async () => {
+    do {
+      again = false;
+      await saveOnce();
+    } while (again);
+  })().catch(() => { /* offline, or signed out: keep what's saved */ }).finally(() => { saving = null; });
+  return saving;
+}
+
+async function saveOnce() {
+  const generation = signedOut;
+  const get = async (key, stamp) => {
+    const started = Date.now();
+    const response = await fetch(key, { credentials: 'same-origin' });
+    if (!isMise(response)) throw new Error('not Mise');
+    return store(key, response, generation, started, stamp);
+  };
+
   const now = new Date();
   const weeks = [weekOf(now), weekOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7))];
-  const generation = signedOut;
-  for (const week of weeks) {
-    for (const key of [`/shopping/${week}`, `/plan/${week}`]) {
-      try {
-        const started = Date.now();
-        const response = await fetch(key, { credentials: 'same-origin' });
-        if (isMise(response)) await store(key, response, generation, started);
-      } catch { /* offline, or signed out: keep what's saved */ }
-    }
-  }
+  const keep = new Set([DATA]);
+  for (const week of weeks) for (const kind of ['shopping', 'plan']) keep.add(`/${kind}/${week}`);
+  await Promise.all([...keep].filter((key) => key !== DATA).map((key) => get(key)));
+  const text = await get(DATA);
+  if (!text) return;
+
   const cache = await caches.open(PAGES);
-  for (const request of await cache.keys()) {
-    if (new URL(request.url).pathname.split('/')[2] < weeks[0]) await cache.delete(request);
+  const queue = [];
+  for (const { url, stamp } of JSON.parse(text).saves) {
+    keep.add(url);
+    const saved = await cache.match(url);
+    if (!saved || saved.headers.get('X-Stamp') !== stamp) queue.push([url, stamp]);
   }
+  // A few at a time, in order; one that fails is tried again next time.
+  await Promise.all([1, 2, 3].map(async () => {
+    while (queue.length > 0 && generation === signedOut) {
+      const [url, stamp] = queue.shift();
+      await get(url, stamp);
+    }
+  }));
+  for (const request of await cache.keys()) if (!keep.has(new URL(request.url).pathname)) await cache.delete(request);
 }

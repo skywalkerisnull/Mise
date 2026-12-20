@@ -16,7 +16,7 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219102848_FreezerContainersAndPart";
+    public override string LastMigrationId => "20261220081421_OfflineChanges";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1093,6 +1093,24 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("ck_roast_timings_values", "minutes_per_kg > 0 AND minutes_per_kg <= 600 AND target_core_c BETWEEN 30 AND 100");
                     });
+            });
+
+        modelBuilder.Entity("Mise.Server.Data.SentChangeEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("ReceivedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("received_at");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ReceivedAt")
+                    .HasDatabaseName("ix_sent_changes_received_at");
+
+                b.ToTable("sent_changes");
             });
 
         modelBuilder.Entity("Mise.Server.Data.ShoppedWeekEntity", b =>

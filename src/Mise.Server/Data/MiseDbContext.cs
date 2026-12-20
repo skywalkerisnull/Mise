@@ -23,6 +23,7 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
     public DbSet<CookSessionTickEntity> CookSessionTicks => Set<CookSessionTickEntity>();
     public DbSet<CookSessionTimerEntity> CookSessionTimers => Set<CookSessionTimerEntity>();
     public DbSet<KitchenTimerEntity> KitchenTimers => Set<KitchenTimerEntity>();
+    public DbSet<SentChangeEntity> SentChanges => Set<SentChangeEntity>();
 
     /// <summary>PostgreSQL's array_to_string, so tag search can run in the database.</summary>
     public static string ArrayToString(string[] array, string separator) => throw new NotSupportedException("Database-only function.");
@@ -424,6 +425,15 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             // A step has at most one timer.
             e.HasIndex(t => new { t.SessionId, t.StepNumber }).IsUnique().HasFilter("step_number IS NOT NULL");
             e.HasOne<PersonEntity>().WithMany().HasForeignKey(t => t.StartedBy).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        model.Entity<SentChangeEntity>(e =>
+        {
+            e.ToTable("sent_changes");
+            e.HasKey(c => c.Id);
+            e.Property(c => c.Id).HasColumnName("id").ValueGeneratedNever();
+            e.Property(c => c.ReceivedAt).HasColumnName("received_at");
+            e.HasIndex(c => c.ReceivedAt).HasDatabaseName("ix_sent_changes_received_at");
         });
 
         model.Entity<KitchenTimerEntity>(e =>

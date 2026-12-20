@@ -73,6 +73,11 @@ public static class AppNav
 /// <summary>Who is signed in, as far as the app chrome cares. Authorisation itself stays with the policies.</summary>
 public static class SignedIn
 {
+    /// <summary>Which sign-in this is, to compare and nothing else (a hash): a phone's offline changes are only sent as the
+    /// person who made them.</summary>
+    public static string Key(ClaimsPrincipal user) => Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(
+        System.Text.Encoding.UTF8.GetBytes("mise|" + (user.FindFirst("sub")?.Value ?? user.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? user.Identity?.Name ?? ""))))[..16];
+
     /// <summary>A parent or a child of the household (the fallback policy's test).</summary>
     public static bool IsMember(ClaimsPrincipal user) =>
         user.Identity?.IsAuthenticated == true

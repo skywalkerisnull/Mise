@@ -3,7 +3,11 @@
 // - The bar (#offline-bar, rendered hidden by MainLayout) says we're offline and when this page was saved.
 // - Ticks on the shopping list ("Have it", "Need to buy" and the rows) work offline: each shows at once, is kept in
 //   localStorage, the last answer for an item winning, and is sent once Mise answers again while the app is open.
-//   Everything else that fails still gets the error toast (errors.js, which loads after this).
+// - Votes, pantry and freezer changes, meals removed, picked, added or cooked (CHANGES) are kept the same way, in order,
+//   each with an id so that sending it twice does it once (SentChangeMiddleware). The bar lists them, with Undo. One that
+//   Mise refuses is dropped and the bar says why. js/offline-cook.js adds its own through window.misePwa.queue.
+// - Everything else that fails still gets the error toast (errors.js, which loads after this).
+// - An action that fails in live cook mode is kept if it's a step or an ingredient, and the page becomes the offline cook.
 // - The saved pages are refreshed after each page load and each change made.
 // - A new version of Mise is forced: sw.js replaces itself and tells every open page, and a page also asks whenever the app
 //   is looked at and every few minutes. The page reloads at once, or the moment whatever is half typed, the open sheet
@@ -15,7 +19,9 @@
   var QUEUE = 'mise-ticks';
   var CHECK = /^\/shopping\/(\d{4}-\d\d-\d\d)\/check$/;
   var saved = document.documentElement.getAttribute('data-saved');
-  var offline = saved !== null;
+  var standIn = document.documentElement.hasAttribute('data-offline'); // sw.js: this stands in for another page
+  var offline = saved !== null || standIn;
+  var user = (document.querySelector('meta[name=mise-user]') || { content: '' }).content;
   var sending = false;
 
   // ---- The ticks waiting to be sent: { "week key": { week, key, checked, at } } ----
@@ -94,7 +100,177 @@
     }
   }
 
+  // ---- The other changes waiting to be sent, oldest first: [{ id, url, fields: [[name, value]], label, user, undo }] ----
+
+  var OUTBOX = 'mise-outbox';
+  var PROBLEMS = 'mise-problems';
+  function list(name) { try { return JSON.parse(localStorage.getItem(name)) || []; } catch (e) { return []; } }
+  function setList(name, value) { try { localStorage.setItem(name, JSON.stringify(value)); return true; } catch (e) { return false; } }
+
+  function title(form) {
+    var place = form.closest('.entry, .tile, .tonight, .row, li');
+    var el = place && place.querySelector('h3, .row__title, .tile__title');
+    return el ? el.textContent.trim() : 'a meal';
+  }
+  function said(form) {
+    var button = form.querySelector('button');
+    return (button && (button.getAttribute('aria-label') || button.textContent.trim())) || 'A change';
+  }
+  function gone(form) {
+    var row = form.closest('.entry, .row');
+    if (row) row.style.display = 'none';
+  }
+  function press(form, text) {
+    var button = form.querySelector('button');
+    if (button) { button.disabled = true; button.textContent = text; }
+  }
+
+  // Which forms can wait: their address, what the bar calls it, and how it shows on the page meanwhile.
+  var CHANGES = [
+    { url: /^\/plan\/entries\/[^/]+\/vote$/,
+      label: function (form) {
+        var button = form.querySelector('button'), name = button.firstChild ? button.firstChild.textContent.trim() : '';
+        return button.classList.contains('vote-btn') ? 'Vote: ' + name : said(form);
+      },
+      show: function (form) {
+        var button = form.querySelector('button'), mine = button.getAttribute('aria-pressed') !== 'true';
+        var group = form.closest('.vote-options, section');
+        (group || form).querySelectorAll('form[action$="/vote"] button').forEach(function (b) { vote(b, b === button && mine); });
+      } },
+    { url: /^\/plan\/entries\/[^/]+\/delete$/, label: function (form) { return 'Remove ' + title(form); }, show: gone },
+    { url: /^\/plan\/entries\/[^/]+\/choose$/, label: function (form) { return 'Pick ' + title(form); }, show: function (form) { press(form, 'Picked'); } },
+    { url: /^\/plan\/entries\/[^/]+\/(cook|had)$/, label: function (form) { return title(form) + ': had it'; }, show: function (form) { press(form, 'Cooked ✓'); } },
+    { url: /^\/plan\/[\d-]+\/entries$/, label: null, show: null },
+    { url: /^\/pantry$/, label: function (form) { return 'Add ' + form.elements.name.value.trim(); }, show: null, reset: true },
+    { url: /^\/pantry\/[^/]+\/delete$/, label: said, show: gone },
+    { url: /^\/pantry\/[^/]+\/season$/, label: said, show: function (form) {
+      var b = form.querySelector('button');
+      if (b.hasAttribute('aria-checked')) b.setAttribute('aria-checked', String(b.getAttribute('aria-checked') !== 'true'));
+    } },
+    { url: /^\/freezer$/, label: function (form) { var r = form.querySelector('[name=recipeId]:checked'); return 'Freeze ' + (form.elements.name.value.trim() || (r && r.closest('label') ? r.closest('label').textContent.trim() : 'a meal')); }, show: null, reset: true },
+    { url: /^\/freezer\/[^/]+\/adjust$/, label: said, show: function (form, change) {
+      var row = form.closest('.row'), value = row && row.querySelector('.stepper__value'), text = row && row.querySelector('.item-amount');
+      if (!value) return;
+      var n = Math.max(0, Math.min(100, Number(value.textContent) + Number(field(change, 'delta'))));
+      value.textContent = n;
+      if (text) text.textContent = n === 1 ? '1 portion' : n + ' portions';
+    } },
+    { url: /^\/freezer\/[^/]+\/delete$/, label: said, show: gone },
+    { url: /^\/freezer\/[^/]+$/, label: function (form) { return 'Edit ' + form.elements.name.value.trim(); }, show: null },
+  ];
+
+  function vote(button, on) {
+    button.setAttribute('aria-pressed', String(on));
+    if (button.classList.contains('vote-btn')) { button.classList.toggle('vote-btn--mine', on); return; }
+    button.classList.toggle('btn--primary', on);
+    button.classList.toggle('btn--secondary', !on);
+    button.textContent = on ? 'Your vote' : 'Vote';
+  }
+
+  function field(change, name) { var f = change.fields.find(function (x) { return x[0] === name; }); return f ? f[1] : null; }
+  function kindOf(url) { return CHANGES.find(function (c) { return c.url.test(url); }); }
+
+  function queue(url, fields, label, options) {
+    options = options || {};
+    var change = { id: newId(), url: url, fields: fields, label: label, user: options.user || user, undo: options.undo !== false };
+    if (!setList(OUTBOX, list(OUTBOX).concat(change))) return null;
+    bar();
+    return change;
+  }
+  function newId() {
+    if (crypto.randomUUID) return crypto.randomUUID();
+    var b = crypto.getRandomValues(new Uint8Array(16));
+    b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+    return Array.from(b, function (x, i) { return ([4, 6, 8, 10].indexOf(i) >= 0 ? '-' : '') + x.toString(16).padStart(2, '0'); }).join('');
+  }
+
+  // A form that can wait: keeps it and shows it done. False when it can't.
+  function take(form) {
+    if (!(form instanceof HTMLFormElement) || form.method !== 'post') return false;
+    if (weekOf(form)) return keep(form);
+    var url = form.getAttribute('action') || '';
+    if (form.closest('#cook-live')) return leaveLive(form, url);
+    var kind = kindOf(url);
+    if (!kind || !kind.label || !form.reportValidity()) return false;
+    var fields = Array.from(new FormData(form)).filter(function (f) { return f[0] !== '__RequestVerificationToken' && typeof f[1] === 'string'; });
+    var change = queue(url, fields, kind.label(form));
+    if (!change) return false;
+    if (kind.show) kind.show(form, change);
+    if (kind.reset) form.reset();
+    return true;
+  }
+
+  // Live cook mode without Mise: keep what was pressed, and load again, which sw.js answers with the offline cook.
+  function leaveLive(form, url) {
+    if (!navigator.serviceWorker || !navigator.serviceWorker.controller) return false;
+    var step = /\/steps\/(\d+)\/complete$/.exec(url), tick = /\/ingredients\/(\d+)\/tick$/.exec(url);
+    if (/\/finish$/.test(url)) return false;
+    if (step) queue(url, form.elements.reopen ? [['reopen', form.elements.reopen.value]] : [], 'Step ' + step[1], { undo: false });
+    if (tick) queue(url, [['ticked', form.elements.ticked.value]], 'An ingredient ticked', { undo: false });
+    if (/\/timers\/start$/.test(url) && form.elements.step) sessionStorage.setItem('mise-start-timer', form.elements.step.value);
+    var on = new URL(location.href);
+    if (step && form.elements.next) on.searchParams.set('step', Number(step[1]) + 1);
+    location.replace(on.href);
+    if (on.href === location.href) location.reload();
+    return true;
+  }
+
+  // On a page as it was saved: everything since, again.
+  function showChanges() {
+    list(OUTBOX).forEach(function (change) {
+      var kind = kindOf(change.url);
+      if (kind && kind.show) document.querySelectorAll('form[action="' + CSS.escape(change.url).replace(/\\([/-])/g, '$1') + '"]').forEach(function (form) {
+        if (kind.url.source.indexOf('adjust') < 0 || field(change, 'delta') === String(form.elements.delta.value)) kind.show(form, change);
+      });
+      var date = field(change, 'date');
+      if (/^\/plan\/[\d-]+\/entries$/.test(change.url) && date) added(change, date);
+    });
+  }
+  function added(change, date) {
+    var on = location.pathname.endsWith('/day/' + date) ? document.getElementById('day-' + field(change, 'slot')) : document.querySelector('.week-tiles .tile[data-date="' + date + '"] .tile__body');
+    if (!on) return;
+    var line = document.createElement('span');
+    line.className = 't-small';
+    line.textContent = change.label + ' · waiting to be sent';
+    if (on.id) on.after(line); else on.append(line);
+  }
+
+  // What's waiting or refused, under the bar's line.
+  function sync() {
+    var changes = list(OUTBOX), problems = list(PROBLEMS), after = document.getElementById('offline-bar');
+    var el = document.getElementById('sync-bar');
+    if (!after || (changes.length === 0 && problems.length === 0)) { if (el) el.remove(); return; }
+    var open = el && el.querySelector('details') && el.querySelector('details').open;
+    if (!el) { el = document.createElement('div'); el.id = 'sync-bar'; el.className = 'offline-bar sync-bar'; after.after(el); }
+    el.textContent = '';
+    problems.forEach(function (problem) { var p = document.createElement('p'); p.setAttribute('role', 'alert'); p.textContent = "Couldn't save “" + problem.label + '”. ' + problem.why; el.append(p); });
+    if (problems.length > 0) el.append(button('OK', function () { setList(PROBLEMS, []); sync(); }));
+    if (changes.length === 0) return;
+    var details = document.createElement('details'), summary = document.createElement('summary'), ul = document.createElement('ul');
+    details.open = !!open;
+    summary.textContent = (changes.length === 1 ? '1 change' : changes.length + ' changes') + ' to send';
+    changes.forEach(function (change) {
+      var li = document.createElement('li');
+      li.textContent = change.label + ' ';
+      if (change.undo) li.append(button('Undo', function () {
+        setList(OUTBOX, list(OUTBOX).filter(function (c) { return c.id !== change.id; }));
+        location.reload();
+      }, 'Undo ' + change.label));
+      ul.append(li);
+    });
+    details.append(summary, ul);
+    el.append(details);
+  }
+  function button(text, click, label) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'link-btn'; b.textContent = text;
+    if (label) b.setAttribute('aria-label', label);
+    b.addEventListener('click', click);
+    return b;
+  }
+
   function bar() {
+    sync();
     var el = document.getElementById('offline-bar');
     if (!el) return;
     var ticks = waiting().length;
@@ -117,20 +293,21 @@
 
   // Known to be offline: don't wait for the request to fail.
   document.addEventListener('submit', function (event) {
-    if (!offline || !weekOf(event.target) || !keep(event.target)) return;
+    if (!offline || !take(event.target)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
   }, true);
 
   document.addEventListener('htmx:beforeSend', function (event) {
-    if (weekOf(event.detail.elt)) event.detail.xhr.timeout = 8000; // a shop's one bar of signal
+    var url = event.detail.elt instanceof HTMLFormElement ? event.detail.elt.getAttribute('action') || '' : '';
+    if (weekOf(event.detail.elt) || kindOf(url)) event.detail.xhr.timeout = 8000; // a shop's one bar of signal
   });
 
   function failed(event) {
     var detail = event.detail || {};
     if (detail.xhr && detail.xhr.getResponseHeader('X-Mise')) return; // Mise answered, with an error: errors.js says so
     wentOffline();
-    if (weekOf(detail.elt) && keep(detail.elt)) event.stopImmediatePropagation(); // kept, so no "weren't saved"
+    if (take(detail.elt)) event.stopImmediatePropagation(); // kept, so no "weren't saved"
   }
   document.addEventListener('htmx:sendError', failed);
   document.addEventListener('htmx:responseError', failed);
@@ -139,9 +316,9 @@
 
   // ---- Coming back ----
 
-  function live(url, options) {
+  function live(url, options, wait) {
     var stop = new AbortController();
-    var timer = setTimeout(function () { stop.abort(); }, 8000);
+    var timer = setTimeout(function () { stop.abort(); }, wait || 8000);
     options = Object.assign({ credentials: 'same-origin', cache: 'no-store', signal: stop.signal }, options);
     options.headers = Object.assign({ 'X-Mise-Live': '1' }, options.headers);
     return fetch(url, options).then(function (response) {
@@ -176,8 +353,32 @@
       || Array.prototype.some.call(document.querySelectorAll('main input[type=text], main input[type=number], main textarea'), function (el) { return el.value !== el.defaultValue; });
   }
 
+  // Sends the other changes in order, as plain form posts: refused ones come back to a page with error= in its address.
+  // False when they have to wait (signed out, or as somebody else).
+  async function sendChanges() {
+    if (list(OUTBOX).length === 0) return true;
+    var page = await live('/more');
+    var doc = new DOMParser().parseFromString(page.text, 'text/html');
+    var token = doc.querySelector('input[name=__RequestVerificationToken]'), who = doc.querySelector('meta[name=mise-user]');
+    if (!page.response.ok || page.response.redirected || !token || !who) return false;
+    for (var change; (change = list(OUTBOX)[0]);) {
+      if (change.user && change.user !== who.content) return false;
+      var body = new URLSearchParams({ __RequestVerificationToken: token.value });
+      change.fields.forEach(function (f) { body.append(f[0], f[1]); });
+      var answer = (await live(change.url, { method: 'POST', body: body, headers: { 'X-Mise-Change': change.id } }, 20000)).response;
+      if (answer.status >= 500) throw new Error(String(answer.status));
+      var at = new URL(answer.url), why = at.searchParams.get('error');
+      if (!why && (!answer.ok || at.pathname === '/denied')) why = answer.status === 404 ? "It's no longer there." : "You can't do that.";
+      if (why) setList(PROBLEMS, list(PROBLEMS).concat({ label: change.label, why: why }).slice(-10));
+      setList(OUTBOX, list(OUTBOX).filter(function (c) { return c.id !== change.id; }));
+    }
+    return true;
+  }
+
+  var stuck = false;
   async function reconnect() {
-    if (sending || (!offline && waiting().length === 0)) return;
+    var some = waiting().length > 0 || (list(OUTBOX).length > 0 && !stuck);
+    if (sending || (!offline && !some)) return;
     sending = true;
     try {
       if (!(await live('/health/live')).response.ok) return;
@@ -186,10 +387,13 @@
       for (var week of weeks) {
         try { await sendWeek(week, ticks.filter(function (tick) { return tick.week === week; })); } catch (e) { /* they wait for next time */ }
       }
+      stuck = !(await sendChanges());
       offline = false;
       bar();
+      // offline-cook.js may have somewhere better to go, or a cook to finish.
+      if (!document.dispatchEvent(new CustomEvent('mise:back', { cancelable: true }))) return;
       // The saved copy makes way for the real page, but not while someone is typing or has a sheet open.
-      if ((saved || (ticks.length > 0 && document.getElementById('shopping-list'))) && !busy()) location.reload();
+      if ((saved || standIn || (some && !document.getElementById('cook-live'))) && !busy()) location.reload();
     } catch (e) {
       wentOffline();
     } finally {
@@ -240,17 +444,25 @@
 
   // ---- Keeping the saved pages fresh ----
 
-  var saving = null;
-  function save() {
+  // After a page load only now and then (each save asks Mise for everything's stamps), but always after a change.
+  var saving = null, SAVED_AT = 'mise-saved-at';
+  function save(loaded) {
+    if (loaded === true && Date.now() - Number(sessionStorage.getItem(SAVED_AT) || 0) < 60000) return;
     clearTimeout(saving);
     saving = setTimeout(function () {
-      if (!offline && navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage('save');
+      if (!offline && navigator.serviceWorker && navigator.serviceWorker.controller) {
+        sessionStorage.setItem(SAVED_AT, Date.now());
+        navigator.serviceWorker.controller.postMessage('save');
+      }
     }, 1500);
   }
 
   // Signing out leaves nothing behind: sw.js drops the pages, this drops the ticks.
   document.addEventListener('submit', function (event) {
-    if (event.target instanceof HTMLFormElement && event.target.getAttribute('action') === '/signout') localStorage.removeItem(QUEUE);
+    if (event.target instanceof HTMLFormElement && event.target.getAttribute('action') === '/signout') {
+      [QUEUE, OUTBOX, PROBLEMS, 'mise-cooks'].forEach(function (name) { localStorage.removeItem(name); });
+    }
+    if (event.target instanceof HTMLFormElement && event.target.method === 'post') sessionStorage.removeItem(SAVED_AT);
   });
   document.addEventListener('htmx:afterRequest', function (event) {
     var config = event.detail.requestConfig;
@@ -259,7 +471,7 @@
 
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(function () { /* no offline, nothing else changes */ });
-    navigator.serviceWorker.addEventListener('controllerchange', save);
+    navigator.serviceWorker.addEventListener('controllerchange', function () { save(); });
     navigator.serviceWorker.addEventListener('message', function (event) { if (event.data && event.data.version) newest(event.data.version); });
   }
 
@@ -280,12 +492,38 @@
     document.getElementById('install-button').hidden = true;
   });
 
+  function forget(id) {
+    try {
+      var cooks = JSON.parse(localStorage.getItem('mise-cooks')) || {};
+      delete cooks[id];
+      localStorage.setItem('mise-cooks', JSON.stringify(cooks));
+    } catch (e) { /* none kept */ }
+  }
+
+  // The recipe search asks Mise; on the saved list it looks through the rows.
+  function searchOffline() {
+    var box = location.pathname === '/recipes' && document.querySelector('main input[name=q]');
+    if (!saved || !box) return;
+    box.addEventListener('input', function () {
+      var want = box.value.trim().toLowerCase();
+      document.querySelectorAll('.recipe-row').forEach(function (row) { row.style.display = row.textContent.toLowerCase().indexOf(want) >= 0 ? '' : 'none'; });
+    });
+    document.addEventListener('htmx:beforeRequest', function (event) { if (offline && event.detail.elt.contains(box)) event.preventDefault(); });
+  }
+
+  window.misePwa = { queue: queue, waiting: function () { return list(OUTBOX); }, forget: forget, offline: function () { return offline; } };
+
   function start() {
     var card = document.getElementById('install');
     if (card && installed) card.hidden = true;
     showTicks();
+    showChanges();
+    searchOffline();
+    // Back in the live session: what this phone kept of it is old.
+    var cook = document.getElementById('cook-live');
+    if (cook && !offline) forget('session-' + cook.dataset.session);
     reconnect();
-    save();
+    save(true);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

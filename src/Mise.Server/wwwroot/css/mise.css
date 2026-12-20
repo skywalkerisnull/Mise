@@ -1019,3 +1019,20 @@ html[data-saved] .shopping-view { display: none; }
 .offline-page { max-width: 32rem; margin: 0 auto; padding: calc(var(--s8) + env(safe-area-inset-top)) var(--s5); display: flex; flex-direction: column; gap: var(--s4); }
 /* The page fills the whole screen (viewport-fit=cover): on its side, keep clear of the notch. */
 html.mise body { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+
+.sync-bar { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s2); }
+.sync-bar summary { min-height: 28px; cursor: pointer; }
+.sync-bar ul { margin: var(--s2) 0 0; padding-left: 20px; font-weight: 400; }
+.sync-bar li { padding: 4px 0; }
+/* The offline cook (offline-cook.html): one column at any width. */
+#offline-cook { display: flex; flex-direction: column; gap: var(--s4); width: 100%; max-width: 44rem; margin: 0 auto; }
+.app:has(#offline-cook) { flex-direction: column; }
+.oc-row { color: var(--ink); text-decoration: none; }
+.oc-step { text-align: left; text-decoration: none; }
+.oc-cooking #oc-header, .oc-cooking #oc-tabs { display: none; }
+.oc-cooking .app__main { padding: 0; gap: 0; }
+.oc-cooking .offline-bar { margin: var(--s3) var(--s4) 0; }
+.oc-cooking .cook-mode { min-height: 92dvh; }
+.oc-back { flex: none; }
+.timer.cook-timer[data-timer] { flex-wrap: wrap; row-gap: var(--s3); }
+.timer.cook-timer[data-timer] .timer__body { flex: 1 0 11rem; }

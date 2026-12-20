@@ -1,0 +1,122 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Google.Protobuf;
+using Mise.Contracts.Cooking.V1;
+using Mise.Contracts.Recipes.V1;
+using Mise.Server.Cooking;
+using Mise.Server.Web;
+
+namespace Mise.EndToEndTests;
+
+/// <summary>The phone's calculators (<c>js/cook-calc.js</c>) against the server's: the same questions, the same answers.</summary>
+[Collection(E2eCollection.Name)]
+public class CookCalculatorTests(E2eFixture fixture)
+{
+    private static readonly JsonFormatter Json = new(JsonFormatter.Settings.Default.WithFormatDefaultValues(true));
+    private static readonly TimeZoneInfo Zone = TimeZoneInfo.FindSystemTimeZoneById("Australia/Brisbane");
+    private static readonly DateTimeOffset Now = new(2026, 12, 20, 6, 41, 13, TimeSpan.Zero);
+
+    private static RoastProfile Profile(string name, int bench, int initial, string note, int rest) => new()
+    {
+        Id = name, Name = name, OvenC = 180, BenchMinutes = bench, InitialMinutes = initial, InitialNote = note, RestMinutes = rest,
+        Timings =
+        {
+            new RoastTiming { Doneness = Doneness.Rare, MinutesPerKg = 17.5, TargetCoreC = 52 },
+            new RoastTiming { Doneness = Doneness.MediumRare, MinutesPerKg = 22.25, TargetCoreC = 57 },
+            new RoastTiming { Doneness = Doneness.WellDone, MinutesPerKg = 35, TargetCoreC = 74 },
+        },
+    };
+
+    private static RecipeStep Step(string text, StepTimingKind kind = StepTimingKind.None, int minutes = 0, double perKg = 0, int plus = 0, RoastStage stage = RoastStage.Unspecified) =>
+        new() { Text = text, Timing = new StepTiming { Kind = kind, Minutes = minutes, MinutesPerKg = perKg, PlusMinutes = plus, RoastStage = stage } };
+
+    private static Ingredient Line(double? quantity, string unit, string name, string note = "")
+    {
+        var line = new Ingredient { Unit = unit, Name = name, Note = note };
+        if (quantity is { } q) line.Quantity = q;
+        return line;
+    }
+
+    private static Recipe Recipe(string profile, int prep, int cook, params RecipeStep[] method)
+    {
+        var recipe = new Recipe { Id = "r", Title = "r", Servings = 4, PrepMinutes = prep, CookMinutes = cook, RoastProfileId = profile };
+        recipe.Method.AddRange(method);
+        recipe.Ingredients.AddRange(
+        [
+            Line(500, "g", "beef mince"), Line(1.5, "tbsp", "olive oil"), Line(1, "", "onion", "diced"), Line(null, "", "salt and pepper"), Line(1.0 / 3, "cup", "cherry tomatoes"),
+            Line(2.125, "kg", "potatoes"), Line(0.1, "tsp", "chilli"), Line(12.5, "ml", "radishes"), Line(400, "ml", "stock"), Line(7, "", "bay leaves"), Line(0.6, "l", "peaches"),
+        ]);
+        return recipe;
+    }
+
+    private static IEnumerable<CookPlanInput> Cases()
+    {
+        var recipes = new (Recipe Recipe, RoastProfile? Profile)[]
+        {
+            (Recipe("", 15, 30, Step("Brown the minces in oil.", StepTimingKind.Fixed, 8), Step("Add the onions; stir."), Step("Simmer with stock and tomato", StepTimingKind.Fixed, 45)), null),
+            (Recipe("", 0, 0, Step("Boil the potato."), Step("Season with pepper.")), null),
+            (Recipe("", 5, 0), null),
+            (Recipe("", 10, 0, Step("Heat the oven."), Step("Roast it.", StepTimingKind.PerKg, 0, 41.5, 12), Step("Rest.", StepTimingKind.Fixed, 10)), null),
+            (Recipe("beef", 20, 0, Step("Take it out.", StepTimingKind.RoastGuide, stage: RoastStage.Bench), Step("Peel the potatoes.", StepTimingKind.Fixed, 15),
+                Step("In it goes.", StepTimingKind.RoastGuide, stage: RoastStage.Oven), Step("Rest it.", StepTimingKind.RoastGuide, stage: RoastStage.Rest), Step("Gravy.", StepTimingKind.Fixed, 5)),
+                Profile("beef", 60, 20, "220°C to brown", 20)),
+            (Recipe("pork", 0, 300, Step("Straight in.", StepTimingKind.RoastGuide), Step("Crackle.")), Profile("pork", 0, 30, "hot for the crackling", 15)),
+            (Recipe("lamb", 0, 0, Step("Bench.", StepTimingKind.RoastGuide, stage: RoastStage.Bench), Step("Carve.", StepTimingKind.PerKg, 0, 3, 0)), Profile("lamb", 0, 0, "", 0)),
+            (Recipe("", 0, 0, Step("A guide that's gone.", StepTimingKind.RoastGuide, stage: RoastStage.Oven), Step("Serve.", StepTimingKind.Fixed, 1)), null),
+        };
+        foreach (var (recipe, profile) in recipes)
+        foreach (var servings in new[] { 0, 1, 3, 5, 7, 18 })
+        foreach (var grams in CookPlanner.NeedsWeight(recipe) ? [100, 1250, 2600, 3333] : new[] { 0 })
+        foreach (var doneness in profile is null ? [Doneness.Unspecified] : new[] { Doneness.Unspecified, Doneness.Rare, Doneness.WellDone })
+        foreach (var serve in new DateTimeOffset?[] { null, Now.AddHours(1), new DateTimeOffset(2026, 12, 21, 8, 30, 0, TimeSpan.Zero) })
+        {
+            yield return new CookPlanInput(recipe, profile, servings, grams, doneness, serve, serve is null ? Now : null, Now);
+        }
+    }
+
+    [Fact]
+    public async Task The_phone_works_out_what_the_server_does()
+    {
+        var page = await fixture.SignInAsync("ashley");
+        await page.GotoAsync(fixture.BaseUrl + "/offline-cook.html");
+        var cases = Cases().ToList();
+        Assert.True(cases.Count > 300);
+        var asked = new JsonArray([.. cases.Select(c => new JsonObject
+        {
+            ["recipe"] = JsonNode.Parse(Json.Format(c.Recipe)), ["profile"] = c.Profile is null ? null : JsonNode.Parse(Json.Format(c.Profile)), ["servings"] = c.Servings,
+            ["grams"] = c.WeightGrams, ["doneness"] = JsonNode.Parse(Json.Format(new PlanRoastRequest { Doneness = c.Doneness }))!["doneness"]!.DeepClone(),
+            ["serve"] = c.ServeTime?.ToUnixTimeMilliseconds(), ["start"] = c.StartTime?.ToUnixTimeMilliseconds(),
+        })]);
+        var answered = JsonDocument.Parse(await page.EvaluateAsync<string>(
+            """
+            ([asked, now]) => {
+              const c = window.miseCalc;
+              return JSON.stringify(JSON.parse(asked).map((input) => {
+                const p = c.plan(input);
+                return { plan: p, rows: c.rows(p, input.profile).map((r) => `${r.time}|${r.title}|${r.sub}|${r.minutes}`), scale: c.scaleText(p), summary: c.summary(p, now),
+                  late: c.lateWarning(p, now), amounts: p.ingredients.map((i) => c.amount(i)), from: p.ingredients.map((i) => c.scaledFrom(i, p.scale)) };
+              }));
+            }
+            """, new object[] { asked.ToJsonString(), Now.ToUnixTimeMilliseconds() })).RootElement;
+
+        for (var i = 0; i < cases.Count; i++)
+        {
+            var c = cases[i];
+            var mine = CookPlanner.Plan(c);
+            var theirs = answered[i];
+            var at = $"case {i}: {c.Recipe.RoastProfileId} {c.Servings} {c.WeightGrams} {c.Doneness} {c.ServeTime}";
+            var phone = JsonParser.Default.Parse<CookPlan>(theirs.GetProperty("plan").GetRawText());
+            Assert.True(mine.Equals(phone), $"{at}\nserver {mine}\nphone  {phone}");
+            Assert.Equal(CookPlanText.Rows(mine, c.Profile, Zone).Select(r => $"{r.Time}|{r.Title}|{r.Sub}|{r.Minutes}"), Texts(theirs, "rows"));
+            Assert.Equal(CookPlanText.Scale(mine), theirs.GetProperty("scale").GetString());
+            Assert.Equal(CookPlanText.Summary(mine, Zone, new DateOnly(2026, 12, 20)), theirs.GetProperty("summary").GetString());
+            Assert.Equal(CookPlanText.LateWarning(mine, Now, Zone), theirs.GetProperty("late").GetString());
+            Assert.Equal(mine.Ingredients.Select(CookText.Amount), Texts(theirs, "amounts"));
+            Assert.Equal(mine.Ingredients.Select(x => CookText.ScaledFrom(x, mine.Scale)), Texts(theirs, "from"));
+        }
+
+        await page.Context.CloseAsync();
+    }
+
+    private static IEnumerable<string?> Texts(JsonElement element, string name) => element.GetProperty(name).EnumerateArray().Select(x => x.GetString());
+}

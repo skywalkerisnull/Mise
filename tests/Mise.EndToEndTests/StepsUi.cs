@@ -24,4 +24,14 @@ internal static class StepsUi
     /// <summary>The timer summary of step <paramref name="n"/> (its aria-label starts "Step n timer").</summary>
     public static ILocator Timer(IPage page, int n) =>
         page.Locator($"#steps-editor li.steps-editor__row:nth-child({n}) details.rule-picker > summary");
+
+    /// <summary>Gives step <paramref name="n"/> a fixed timer.</summary>
+    public static async Task SetMinutesAsync(IPage page, int n, int minutes)
+    {
+        await Timer(page, n).ClickAsync();
+        var picker = page.Locator($"#steps-editor li.steps-editor__row:nth-child({n}) details.rule-picker");
+        await picker.Locator("label", new() { HasText = "Fixed" }).First.ClickAsync();
+        await picker.Locator("input[name$='Minutes']").First.FillAsync(minutes.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        await picker.GetByRole(AriaRole.Button, new() { Name = "Set timer" }).ClickAsync();
+    }
 }

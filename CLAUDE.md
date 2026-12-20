@@ -107,8 +107,13 @@ One ASP.NET Core host (`src/Mise.Server`) holds both halves; `src/Mise.AppHost` 
 - **Step timing rules** — `Recipe.method` (`RecipeStep` + `StepTiming`) stored as `recipe_steps.timing_*`: none /
   fixed / per kg / roast guide stage (bench, oven, rest). `steps` stays a read/write text mirror for old clients.
 - **Stories** — `ui/Mise.Stories` is the dev-only BlazingStory catalogue (ADR-0005): never in the `Dockerfile`, Aspire or the runtime image. One file per Ui component at `Stories/Ui/<Component>.stories.razor`, key screens under `Stories/Screens` (names start "Phone" or "Desktop"), each file holding exactly one `<Stories>` block. The `ThemePair` layout renders every story twice, light and dark side by side; screens use `ThemeStack` (stacked). The real `mise.css` and Rubik font are embedded from `src/Mise.Server/wwwroot` and served at `/mise-assets/…`. Data comes from the unit tests' `PlanSamples`/`CookSamples` (linked files) plus `StorySamples` (SCREENS-SPEC values), and `FixedClock` stops time at 5:30 pm Saturday 19 December 2026 Brisbane. A new `Web/Components/Ui` component fails `StoriesCatalogueTests` until it has a stories file.
-- **Offline & install** — ADR-0006. `wwwroot/sw.js` (network first, always) keeps this and next week's `/plan` and `/shopping` pages;
-  `js/pwa.js` shows the offline bar, queues shopping ticks made offline and sends them later, and reloads a page left open over
+- **Offline & install** — ADR-0006, ADR-0007. `wwwroot/sw.js` (network first, always) keeps this and next week's `/plan` and `/shopping`
+  pages and every address `/offline/data` lists (`OfflineEndpoints`; stamped, so only what changed is fetched). Offline, `/cook`, the
+  start sheet, cook mode and `/plan/{week}/add` are `offline-cook.html` + `js/offline-cook.js`, whose sums are `js/cook-calc.js`: a copy of
+  `CookPlanner`, `RoastCalculator`, `StepIngredients`, `QuantityFormatter` and `CookPlanText`. **Change both together**
+  (`CookCalculatorTests` compares them). A new form that should wait offline goes in `CHANGES` in `js/pwa.js`; queued posts carry
+  `X-Mise-Change`, which `SentChangeMiddleware` does once.
+  `js/pwa.js` shows the offline bar, queues changes made offline and sends them later, and reloads a page left open over
   a deploy (updates are forced: never make them wait for a tap). Every response carries `X-Mise: {AppVersion.Id}`: one without it (the proxy's 403 away from home) counts as offline.
   `/sw.js` is an endpoint that writes the build's id into the file; a new script in `App.razor` must be added to `FILES` in `sw.js` (a test checks).
 - **Import** — `RecipeImporter` reads schema.org Recipe JSON-LD. Outbound fetches go through `SafeHttp`, which

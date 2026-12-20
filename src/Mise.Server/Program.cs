@@ -76,6 +76,7 @@ app.UseStaticFiles(new StaticFileOptions { OnPrepareResponse = c => c.Context.Re
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
+app.UseMiddleware<SentChangeMiddleware>();
 app.UseMiddleware<ApiFailureMiddleware>();
 
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
@@ -95,6 +96,7 @@ app.MapHub<Mise.Server.Cooking.CookHub>("/hubs/cook").RequireAuthorization(MiseP
 app.MapWebEndpoints();
 app.MapCookEndpoints();
 app.MapKitchenTimerEndpoints();
+app.MapOfflineEndpoints();
 app.MapRazorComponents<App>();
 
 app.Run();

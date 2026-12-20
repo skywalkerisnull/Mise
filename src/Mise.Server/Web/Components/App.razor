@@ -8,6 +8,7 @@
     @if (Choice != ThemeChoice.Dark) { <meta name="theme-color" content="@Theme.LightBackground" media="@(Choice == ThemeChoice.Auto ? "(prefers-color-scheme: light)" : null)" /> }
     @if (Choice != ThemeChoice.Light) { <meta name="theme-color" content="@Theme.DarkBackground" media="@(Choice == ThemeChoice.Auto ? "(prefers-color-scheme: dark)" : null)" /> }
     <meta name="mise-version" content="@Mise.Server.Infrastructure.AppVersion.Id" />
+    @if (HttpContext?.User is { Identity.IsAuthenticated: true } user) { <meta name="mise-user" content="@SignedIn.Key(user)" /> }
     <base href="/" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="icon" href="icons/mise.svg" type="image/svg+xml" />

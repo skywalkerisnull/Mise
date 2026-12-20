@@ -264,9 +264,14 @@ internal static class WebEndpoints
             return await PlanActionAsync(http, api, form.Date, () => api.ChooseMealEntryAsync(id, ct), ct);
         }).RequireAuthorization(MisePolicies.Parent);
 
+        // extra: what was really made for the freezer, when a cook finished offline says so (js/offline-cook.js).
         app.MapPost("/plan/entries/{id}/cook", async (string id, [FromForm] DayForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
         {
-            return await PlanActionAsync(http, api, form.Date, () => api.CookMealEntryAsync(id, ct), ct);
+            return await PlanActionAsync(http, api, form.Date, async () =>
+            {
+                if (form.Extra is { } extra) await api.SetMealEntryExtraToFreezeAsync(id, extra, ct);
+                await api.CookMealEntryAsync(id, ct);
+            }, ct);
         }).RequireAuthorization(MisePolicies.Parent);
 
         // The morning prompt's "Yes, we did": last night's meal happened (any kind).
@@ -1243,6 +1248,7 @@ internal static class WebEndpoints
 
     internal sealed class DayForm
     {
+        public int? Extra { get; set; }
         public string? Date { get; set; }
     }
 
