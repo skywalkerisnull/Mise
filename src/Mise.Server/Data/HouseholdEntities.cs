@@ -13,7 +13,8 @@ public sealed class PersonEntity
     public string[] Allergies { get; set; } = [];
     public string[] Dislikes { get; set; } = [];
     public short AvatarColour { get; set; }
-    public short? Age { get; set; }
+    /// <summary>The year they were born, worked out from the age typed, so the age keeps up by itself. An estimate: no birthday is kept.</summary>
+    public short? BirthYear { get; set; }
     /// <summary>The linked sign-in's OIDC <c>sub</c>; null when nobody signs in as this person.</summary>
     public string? Subject { get; set; }
     /// <summary>The linked sign-in's display name when it was linked.</summary>

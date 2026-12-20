@@ -292,7 +292,7 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
                 t.HasCheckConstraint("ck_people_role", "role BETWEEN 1 AND 2");
                 t.HasCheckConstraint("ck_people_portion", "portion IN (0.5, 0.75, 1, 1.5)");
                 t.HasCheckConstraint("ck_people_avatar_colour", "avatar_colour BETWEEN 1 AND 5");
-                t.HasCheckConstraint("ck_people_age", "age IS NULL OR age BETWEEN 0 AND 120");
+                t.HasCheckConstraint("ck_people_birth_year", "birth_year IS NULL OR birth_year BETWEEN 1900 AND 2200");
             });
             e.HasKey(p => p.Id);
             e.Property(p => p.Id).HasColumnName("id");
@@ -303,7 +303,7 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             e.Property(p => p.Allergies).HasColumnName("allergies").HasColumnType("text[]").IsRequired();
             e.Property(p => p.Dislikes).HasColumnName("dislikes").HasColumnType("text[]").IsRequired();
             e.Property(p => p.AvatarColour).HasColumnName("avatar_colour");
-            e.Property(p => p.Age).HasColumnName("age");
+            e.Property(p => p.BirthYear).HasColumnName("birth_year");
             e.Property(p => p.Subject).HasColumnName("subject").HasMaxLength(200);
             e.Property(p => p.SubjectName).HasColumnName("subject_name").HasMaxLength(200).IsRequired();
             e.Property(p => p.ClaimableByName).HasColumnName("claimable_by_name");

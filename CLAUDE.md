@@ -82,7 +82,7 @@ One ASP.NET Core host (`src/Mise.Server`) holds both halves; `src/Mise.AppHost` 
 - **Coles flag** — `Coles:Enabled` (`ColesOptions`, off by default, ADR-0001 D6) gates the Coles integration:
   `SHOPPED_VIA_COLES` today, the trolley push later. Plain product links to Coles are not behind it. New Coles code must check it. `Coles:PartnerHost` (default
   `mise`) is reserved: nothing reads it yet.
-- **People** — `PeopleService` (`mise.household.v1`, `people.proto`): who eats here, with portion, allergies, dislikes and a
+- **People** — `PeopleService` (`mise.household.v1`, `people.proto`): who eats here, with portion, age (stored as `birth_year`, so it keeps up; never ask for a birthday), allergies, dislikes and a
   descriptive role (permissions still come from the sign-in's claims). A sign-in is claimed onto the oldest unlinked person
   with its first name at sign-in (else a person is created); parents unlink, link and merge. Absences mark someone out for a
   date and slot (a child only themselves). An entry's empty `eater_ids` means everyone home who isn't named on another

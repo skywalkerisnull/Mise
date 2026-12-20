@@ -16,7 +16,7 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220100913_DishesAndCourses";
+    public override string LastMigrationId => "20261220102721_BirthYear";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -696,10 +696,6 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
-                b.Property<short?>("Age")
-                    .HasColumnType("smallint")
-                    .HasColumnName("age");
-
                 b.Property<string[]>("Allergies")
                     .IsRequired()
                     .HasColumnType("text[]")
@@ -708,6 +704,10 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                 b.Property<short>("AvatarColour")
                     .HasColumnType("smallint")
                     .HasColumnName("avatar_colour");
+
+                b.Property<short?>("BirthYear")
+                    .HasColumnType("smallint")
+                    .HasColumnName("birth_year");
 
                 b.Property<bool>("ClaimableByName")
                     .HasColumnType("boolean")
@@ -768,9 +768,9 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("people", t =>
                     {
-                        t.HasCheckConstraint("ck_people_age", "age IS NULL OR age BETWEEN 0 AND 120");
-
                         t.HasCheckConstraint("ck_people_avatar_colour", "avatar_colour BETWEEN 1 AND 5");
+
+                        t.HasCheckConstraint("ck_people_birth_year", "birth_year IS NULL OR birth_year BETWEEN 1900 AND 2200");
 
                         t.HasCheckConstraint("ck_people_portion", "portion IN (0.5, 0.75, 1, 1.5)");
 

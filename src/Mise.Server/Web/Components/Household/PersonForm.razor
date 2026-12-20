@@ -8,7 +8,7 @@
     <div class="person-form__name">
         <TextField Id="p-name" Name="name" Label="Name" Value="@Person.Name" Error="@FieldError("name")" required maxlength="40" autocomplete="off" />
         <TextField Id="p-age" Name="age" Label="Age" Type="number" Value="@(Person.Age > 0 ? Person.Age.ToString(System.Globalization.CultureInfo.InvariantCulture) : null)"
-                   Error="@FieldError("age")" min="0" max="120" inputmode="numeric" class="t-num" />
+                   Hint="Goes up each year" Error="@FieldError("age")" min="0" max="120" inputmode="numeric" class="t-num" />
     </div>
     <fieldset class="fieldset" aria-describedby="p-role-hint">
         <legend class="field__label" id="p-role">Role</legend>

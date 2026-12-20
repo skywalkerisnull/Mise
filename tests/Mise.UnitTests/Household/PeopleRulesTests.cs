@@ -128,4 +128,16 @@ public class PeopleRulesTests
         Assert.Equal("Give a range of at most 62 days.", PeopleRules.ValidateRange(start, start.AddDays(62)));
         Assert.Equal("End the range on or after its start.", PeopleRules.ValidateRange(start, start.AddDays(-1)));
     }
+
+    [Fact]
+    public void An_age_goes_up_with_the_years()
+    {
+        var born = PeopleRules.BirthYear(9, 2026);
+
+        Assert.Equal((short)2017, born);
+        Assert.Equal([9, 10, 14], new[] { 2026, 2027, 2031 }.Select(year => PeopleRules.Age(born, year)));
+        Assert.Equal(born, PeopleRules.BirthYear(PeopleRules.Age(born, 2031), 2031)); // saving the form again changes nothing
+        Assert.Equal((null, 0), (PeopleRules.BirthYear(0, 2026), PeopleRules.Age(null, 2026)));
+        Assert.Equal(120, PeopleRules.Age(1900, 2026));
+    }
 }

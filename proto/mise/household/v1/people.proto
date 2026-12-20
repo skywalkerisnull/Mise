@@ -157,7 +157,8 @@ message Person {
   repeated string dislikes = 6;
   // Their colour, 1 to 5 (the design's p1 to p5). 0 on create picks the least used; 0 on update keeps the current one.
   int32 avatar_colour = 7;
-  // Their age in years, 0 to 120, for display only. 0 means not given.
+  // Their age in years, 0 to 120, for display only. 0 means not given. Kept as the year they were born, so it goes up by
+  // one each January and can be a year out.
   int32 age = 8;
   // Whether a sign-in is linked to this person. Output only.
   bool signed_in = 9;

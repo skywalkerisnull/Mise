@@ -37,6 +37,12 @@ public static class PeopleRules
         return errors;
     }
 
+    /// <summary>The year someone this old was born, give or take a year; null for an age not given.</summary>
+    public static short? BirthYear(int age, int thisYear) => age == 0 ? null : (short)(thisYear - age);
+
+    /// <summary>How old someone born that year turns this year; 0 when it isn't known.</summary>
+    public static int Age(short? birthYear, int thisYear) => birthYear is { } born ? Math.Clamp(thisYear - born, 0, AgeMax) : 0;
+
     /// <summary>Problems with an absence, keyed by proto field name; empty when it's fine. Whether the person exists is the handler's check.</summary>
     public static Dictionary<string, string> ValidateAbsence(Absence a)
     {

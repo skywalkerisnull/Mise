@@ -21,7 +21,7 @@ internal sealed class PeopleTools(MiseApiClient api)
         [Description("How much they eat: 0.5, 0.75, 1 or 1.5 adult portions. Leave out for 1, or 0.75 for a child.")] double? portion = null,
         [Description("Foods they must not eat.")] string[]? allergies = null,
         [Description("Foods they won't eat.")] string[]? dislikes = null,
-        [Description("In years; 0 for not given.")] int age = 0,
+        [Description("In years; 0 for not given. It goes up by itself each year.")] int age = 0,
         CancellationToken ct = default)
     {
         var person = new Person { Name = name, Role = isChild ? HouseholdRole.Child : HouseholdRole.Parent, Portion = portion ?? (isChild ? 0.75 : 1), Age = age };

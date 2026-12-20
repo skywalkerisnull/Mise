@@ -313,7 +313,7 @@ public sealed class PeopleGrpcService(MiseDbContext db, PersonDirectory director
         entity.Allergies = [.. PeopleRules.CleanFoods(input.Allergies)];
         entity.Dislikes = [.. PeopleRules.CleanFoods(input.Dislikes)];
         if (input.AvatarColour != 0) entity.AvatarColour = (short)input.AvatarColour;
-        entity.Age = input.Age == 0 ? null : (short)input.Age;
+        entity.BirthYear = PeopleRules.BirthYear(input.Age, servings.Today.Year);
         entity.UpdatedAt = clock.GetUtcNow();
     }
 
@@ -347,7 +347,7 @@ public sealed class PeopleGrpcService(MiseDbContext db, PersonDirectory director
     /// <summary>The caller's subject. Reading never claims a person.</summary>
     private static string? Me(ServerCallContext context) => PersonDirectory.SubjectOf(context.GetHttpContext().User);
 
-    private static Person ToContract(PersonEntity p, string? me)
+    private Person ToContract(PersonEntity p, string? me)
     {
         var person = new Person
         {
@@ -356,7 +356,7 @@ public sealed class PeopleGrpcService(MiseDbContext db, PersonDirectory director
             Role = (HouseholdRole)p.Role,
             Portion = (double)p.Portion,
             AvatarColour = p.AvatarColour,
-            Age = p.Age ?? 0,
+            Age = PeopleRules.Age(p.BirthYear, servings.Today.Year),
             SignedIn = p.Subject is not null,
             SignInName = p.SubjectName,
             IsMe = p.Subject is not null && p.Subject == me,

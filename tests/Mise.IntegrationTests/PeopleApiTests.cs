@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Mise.IntegrationTests;
 
@@ -244,5 +245,21 @@ public class PeopleApiTests(MiseFixture fixture)
         }
 
         Assert.Equal(HttpStatusCode.OK, (await me.GetAsync($"/v1/people/{Text(mine, "id")}", Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task An_age_is_kept_as_the_year_they_were_born()
+    {
+        var parent = await fixture.ApiClientAsync("parent");
+        var id = Text(await CreateAsync(parent, new { name = $"Ivo{Tag()}", role = "HOUSEHOLD_ROLE_CHILD", portion = 0.75, age = 9 }), "id");
+        using (var scope = fixture.Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<Mise.Server.Data.MiseDbContext>();
+            var person = await db.People.FindAsync([Guid.Parse(id)], Ct);
+            person!.BirthYear = (short)(person.BirthYear!.Value - 2); // two years on
+            await db.SaveChangesAsync(Ct);
+        }
+
+        Assert.Equal(11, (await ReadAsync(await parent.GetAsync($"/v1/people/{id}", Ct)))["age"]!.GetValue<int>());
     }
 }
