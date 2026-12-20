@@ -62,6 +62,8 @@ One ASP.NET Core host (`src/Mise.Server`) holds both halves; `src/Mise.AppHost` 
   main entry plus **dishes**: entries with `with_entry_id` and a `course`. A dish takes its meal's day, slot, eaters and servings, is on the
   shopping list, and is moved, skipped, cooked and removed with it; it never takes anyone from the meal. Kind NOTE is something simple with
   no recipe. Several ticks in the add sheet make one meal (main first) unless "These are separate meals" is ticked.
+  **Saved meals** (`SavedMealService`, `/v1/saved-meals`, page `/meals`) keep such a combination by name; `:planSaved` plans it whole, and it's the
+  `s:` pick in the add sheet.
 - **Freezer** — `FreezerGrpcService` (`freezer.proto`): batches of pre-made meals, optionally linked to a recipe.
   An entry is a recipe *or* a freezer batch. Planning a freezer meal **deducts** portions at once (a candidate only
   when chosen) and removing it puts them back; freezer meals never reach the shopping list. A recipe meal's

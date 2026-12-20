@@ -116,6 +116,40 @@ public class DishesApiTests(MiseFixture fixture)
         Assert.Equal("", Str(Assert.Single(await WeekAsync(api, day)), "withEntryId"));
     }
 
+    [Fact]
+    public async Task A_saved_meal_is_planned_in_one_go()
+    {
+        var api = await fixture.ApiClientAsync("parent");
+        var (day, name) = (FreshDay(), "Sunday roast " + Tag());
+        var (sauce, beef) = (await RecipeAsync(api, "Sauce " + Tag(), "cream", course: 3), await RecipeAsync(api, "Beef " + Tag(), "beef", course: 2));
+        var saved = await PostAsync(api, "/v1/saved-meals", new { name, dishes = new object[] { new { recipeId = sauce }, new { recipeId = beef }, new { title = "Greens" } } });
+        var id = Str(saved, "id");
+        Assert.Equal(["COURSE_SAUCE", "COURSE_MAIN", "COURSE_UNSPECIFIED"], saved.GetProperty("dishes").EnumerateArray().Select(d => Str(d, "course")));
+
+        // The main is the meal, whatever order they were saved in.
+        var planned = (await PostAsync(api, "/v1/meal-entries:planSaved", new { savedMealId = id, date = Text(day), slot = 3, servings = 6, extraToFreeze = 2 })).GetProperty("entries").EnumerateArray().ToList();
+        var main = Str(planned[0], "id");
+        Assert.Equal((beef, "", 2), (Str(planned[0], "recipeId"), Str(planned[0], "withEntryId"), Int(planned[0], "extraToFreeze")));
+        Assert.Equal([(main, "COURSE_SAUCE", 6), (main, "COURSE_SIDE", 6)], planned.Skip(1).Select(e => (Str(e, "withEntryId"), Str(e, "course"), Int(e, "servings"))));
+
+        await PostAsync(api, "/v1/saved-meals", new { name = name.ToUpperInvariant(), dishes = new[] { new { title = "Toast" } } }, HttpStatusCode.BadRequest);
+        await PostAsync(api, "/v1/saved-meals", new { name = "Empty " + Tag() }, HttpStatusCode.BadRequest);
+        await PostAsync(api, "/v1/saved-meals", new { name = "Gone " + Tag(), dishes = new[] { new { recipeId = Guid.NewGuid() } } }, HttpStatusCode.BadRequest);
+        await PostAsync(api, "/v1/meal-entries:planSaved", new { savedMealId = Guid.NewGuid(), date = Text(day), slot = 3 }, HttpStatusCode.BadRequest);
+        var child = await fixture.ApiClientAsync("child");
+        await PostAsync(child, "/v1/meal-entries:planSaved", new { savedMealId = id, date = Text(day), slot = 3 }, HttpStatusCode.Forbidden);
+        await PostAsync(child, "/v1/saved-meals", new { name = "X" + Tag(), dishes = new[] { new { title = "Toast" } } }, HttpStatusCode.Forbidden);
+
+        // A deleted recipe stays in it by name; changing it replaces the dishes.
+        (await api.DeleteAsync($"/v1/recipes/{sauce}", Ct)).EnsureSuccessStatusCode();
+        async Task<JsonElement> SavedAsync() => (await api.GetFromJsonAsync<JsonElement>("/v1/saved-meals", Ct)).GetProperty("savedMeals").EnumerateArray().Single(m => Str(m, "id") == id);
+        Assert.StartsWith("Sauce", Str((await SavedAsync()).GetProperty("dishes")[0], "title"));
+        (await api.PutAsJsonAsync($"/v1/saved-meals/{id}", new { name, dishes = new[] { new { recipeId = beef } } }, Ct)).EnsureSuccessStatusCode();
+        Assert.Equal(1, (await SavedAsync()).GetProperty("dishes").GetArrayLength());
+        (await api.DeleteAsync($"/v1/saved-meals/{id}", Ct)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.NotFound, (await api.DeleteAsync($"/v1/saved-meals/{id}", Ct)).StatusCode);
+    }
+
     private static async Task<int> PortionsAsync(HttpClient api, string batch) =>
         Int((await api.GetFromJsonAsync<JsonElement>("/v1/freezer-batches", Ct)).GetProperty("batches").EnumerateArray().Single(b => Str(b, "id") == batch), "portions");
 }

@@ -147,6 +147,12 @@ public static class PlanView
 public sealed record AddChoice(string Pick, string Title, string Sub, string? Note = null, string? Warn = null, string? Day = null, int? Servings = null,
     bool Batchable = false, int? Portions = null, Course Course = Course.Unspecified)
 {
+    /// <summary>A saved meal (<c>s:{id}</c>): several dishes planned in one go.</summary>
+    public bool IsSaved => Pick.StartsWith(AddMealChoices.SavedPrefix, StringComparison.Ordinal);
+
+    /// <summary>The recipes the row cooks, to ask about allergies: its own, or every dish of a saved meal.</summary>
+    public IReadOnlyList<string> RecipeIds { get; init; } = Pick.StartsWith("r:", StringComparison.Ordinal) ? [Pick[2..]] : [];
+
     /// <summary>The kind of meal the row is, from its pick's prefix.</summary>
     public MealKind Kind => Pick.Length > 0 ? Pick[0] switch
     {
@@ -265,6 +271,15 @@ public static class AddMealChoices
         recipes.OrderBy(r => r.Title, StringComparer.OrdinalIgnoreCase)
             .Select(r => new AddChoice("r:" + r.Id, r.Title, r.Batchable ? $"Serves {r.Servings} · good for batch cooking" : $"Serves {r.Servings}",
                 Servings: r.Servings, Batchable: r.Batchable, Course: r.Course))
+            .ToList();
+
+    public const string SavedPrefix = "s:";
+
+    /// <summary>Saved meals by name, found by their own name or a dish's: "Roast beef with Pepper sauce and Mash".</summary>
+    public static IReadOnlyList<AddChoice> Saved(IEnumerable<SavedMeal> meals, string? query, IReadOnlyCollection<string> picks) =>
+        meals.Where(m => m.Dishes.Count > 0 && (query is null || picks.Contains(SavedPrefix + m.Id) || m.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase)
+                || m.Dishes.Any(d => d.Title.Contains(query, StringComparison.CurrentCultureIgnoreCase))))
+            .Select(m => new AddChoice(SavedPrefix + m.Id, m.Name, SavedMealForm.Line(m)) { RecipeIds = [.. m.Dishes.Select(d => d.RecipeId).Where(id => id.Length > 0)] })
             .ToList();
 
     /// <summary>Batches with portions left, oldest first: "4 portions left · Frozen 3 October" (the frozen part first, if it isn't all of the meal), stale ones flagged with their age.</summary>
@@ -473,7 +488,7 @@ public sealed record AddMealModel(
     public bool CanStepOn => BulkWeek is { } w && Date is { } d && w < Weeks.StartOf(d).AddDays(7 * BulkDays.WeeksAhead);
 
     /// <summary>The one ticked row, when it's a recipe (cook once or each time applies).</summary>
-    public AddChoice? PickedRecipe => PickedChoices is [{ Kind: MealKind.Recipe } one] ? one : null;
+    public AddChoice? PickedRecipe => PickedChoices is [{ Kind: MealKind.Recipe, IsSaved: false } one] ? one : null;
 
     /// <summary>The one ticked row, when it's a freezer batch.</summary>
     public AddChoice? PickedFreezer => PickedChoices is [{ Kind: MealKind.Freezer } one] ? one : null;
@@ -509,7 +524,7 @@ public sealed record AddMealModel(
     {
         if (Kind != MealKind.Recipe || Warnings.Count == 0) return [];
         var eating = Eating.Select(p => p.Id).ToHashSet(StringComparer.Ordinal);
-        return WarningText.RowChips(Warnings.Where(w => "r:" + w.RecipeId == choice.Pick && eating.Contains(w.PersonId)));
+        return WarningText.RowChips(Warnings.Where(w => choice.RecipeIds.Contains(w.RecipeId) && eating.Contains(w.PersonId)));
     }
 
     /// <summary>Whether <paramref name="person"/> is out for this day and meal.</summary>
@@ -642,7 +657,8 @@ public sealed record AddMealModel(
                 IEnumerable<Contracts.Recipes.V1.Recipe> kept = missing.Count == 0 ? [] : (await api.ListRecipesAsync(null, ct)).Recipes.Where(r => missing.Contains("r:" + r.Id));
                 var frozen = AddMealChoices.Freezer((await inFreezer).Where(b => query is null || picks.Contains("f:" + b.Id)
                     || b.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase) || b.Part.Contains(query, StringComparison.CurrentCultureIgnoreCase)), today);
-                choices = [.. frozen, .. AddMealChoices.Recipes(kept), .. AddMealChoices.Recipes(found)];
+                var saved = with is null ? AddMealChoices.Saved(await api.ListSavedMealsAsync(ct), query, picks) : [];
+                choices = [.. saved, .. frozen, .. AddMealChoices.Recipes(kept), .. AddMealChoices.Recipes(found)];
                 break;
         }
 
@@ -672,7 +688,7 @@ public sealed record AddMealModel(
         // Recipe rows warn about the ticked eaters' allergies (one call for the rows shown; the API takes up to 200).
         var eaters = model.ShowsEaters || with is not null ? model.Eating.Select(p => p.Id).ToList() : [];
         // Only recipe rows: the freezer meals listed with them have none to ask about.
-        var ids = choices.Select(c => c.Pick).Where(p => p.StartsWith("r:", StringComparison.Ordinal)).Select(p => p[2..]).Take(200).ToList();
+        var ids = choices.SelectMany(c => c.RecipeIds).Distinct(StringComparer.Ordinal).Take(200).ToList();
         if (kind == MealKind.Recipe && ids.Count > 0 && eaters.Count > 0)
         {
             model = model with { Warnings = await api.ListFoodWarningsAsync(ids, eaters, ct) };

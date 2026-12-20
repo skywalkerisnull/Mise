@@ -1,0 +1,98 @@
+syntax = "proto3";
+
+package mise.plans.v1;
+
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+import "mise/recipes/v1/recipes.proto";
+
+option csharp_namespace = "Mise.Contracts.Plans.V1";
+
+// Pick-and-mix meals kept to plan again in one go, e.g. "Sunday roast": beef, pepper sauce, mash and greens.
+// Anyone in the household can read them; only parents add, change or remove them. Planning one is
+// MealPlanService.PlanSavedMeal.
+service SavedMealService {
+  // Lists the saved meals by name.
+  rpc ListSavedMeals(ListSavedMealsRequest) returns (ListSavedMealsResponse) {
+    option (google.api.http) = {get: "/v1/saved-meals"};
+  }
+
+  // Saves a meal. Names are unique, ignoring case.
+  rpc CreateSavedMeal(CreateSavedMealRequest) returns (CreateSavedMealResponse) {
+    option (google.api.http) = {
+      post: "/v1/saved-meals"
+      body: "saved_meal"
+      response_body: "saved_meal"
+    };
+  }
+
+  // Replaces a saved meal's name and dishes. Meals already planned from it don't change.
+  rpc UpdateSavedMeal(UpdateSavedMealRequest) returns (UpdateSavedMealResponse) {
+    option (google.api.http) = {
+      put: "/v1/saved-meals/{saved_meal.id}"
+      body: "saved_meal"
+      response_body: "saved_meal"
+    };
+  }
+
+  // Removes a saved meal. Meals already planned from it stay.
+  rpc DeleteSavedMeal(DeleteSavedMealRequest) returns (DeleteSavedMealResponse) {
+    option (google.api.http) = {delete: "/v1/saved-meals/{id}"};
+  }
+}
+
+// A meal of one or more dishes, kept to plan again.
+message SavedMeal {
+  // Server-assigned identifier (UUID). Empty on create.
+  string id = 1;
+  // What it's called, e.g. "Sunday roast". Required, at most 80 characters, unique ignoring case.
+  string name = 2;
+  // What's in it, 1 to 12 dishes. The first that's a main is the meal and the rest are served with it; with no main, the first dish is.
+  repeated SavedDish dishes = 3;
+  // When it was saved. Output only.
+  google.protobuf.Timestamp create_time = 4;
+}
+
+// One dish of a saved meal: a recipe, or something simple with no recipe.
+message SavedDish {
+  // The recipe, or empty for something simple. A recipe that's deleted later leaves the dish by its title.
+  string recipe_id = 1;
+  // The recipe's title (output only), or what the simple dish is, e.g. "Steamed greens" (at most 200 characters).
+  string title = 2;
+  // The part of the meal it is. Unspecified follows the recipe, else a side.
+  mise.recipes.v1.Course course = 3;
+}
+
+message ListSavedMealsRequest {}
+
+message ListSavedMealsResponse {
+  // Saved meals, by name.
+  repeated SavedMeal saved_meals = 1;
+}
+
+message CreateSavedMealRequest {
+  // The meal: a name and its dishes.
+  SavedMeal saved_meal = 1;
+}
+
+message CreateSavedMealResponse {
+  // The saved meal.
+  SavedMeal saved_meal = 1;
+}
+
+message UpdateSavedMealRequest {
+  // The meal, with its id.
+  SavedMeal saved_meal = 1;
+}
+
+message UpdateSavedMealResponse {
+  // The updated meal.
+  SavedMeal saved_meal = 1;
+}
+
+message DeleteSavedMealRequest {
+  // The saved meal's id.
+  string id = 1;
+}
+
+message DeleteSavedMealResponse {}

@@ -16,7 +16,7 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220102721_BirthYear";
+    public override string LastMigrationId => "20261220103910_SavedMeals";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1119,6 +1119,80 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("Mise.Server.Data.SavedMealDishEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<short>("Course")
+                    .HasColumnType("smallint")
+                    .HasColumnName("course");
+
+                b.Property<short>("Position")
+                    .HasColumnType("smallint")
+                    .HasColumnName("position");
+
+                b.Property<Guid?>("RecipeId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("recipe_id");
+
+                b.Property<Guid>("SavedMealId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("saved_meal_id");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("title");
+
+                b.HasKey("Id");
+
+                b.HasIndex("RecipeId");
+
+                b.HasIndex("SavedMealId");
+
+                b.ToTable("saved_meal_dishes", t =>
+                    {
+                        t.HasCheckConstraint("ck_saved_meal_dishes_course", "course BETWEEN 0 AND 5");
+                    });
+            });
+
+        modelBuilder.Entity("Mise.Server.Data.SavedMealEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(80)
+                    .HasColumnType("character varying(80)")
+                    .HasColumnName("name");
+
+                b.Property<string>("NameKey")
+                    .IsRequired()
+                    .HasMaxLength(80)
+                    .HasColumnType("character varying(80)")
+                    .HasColumnName("name_key");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("Id");
+
+                b.HasIndex("NameKey")
+                    .IsUnique();
+
+                b.ToTable("saved_meals");
+            });
+
         modelBuilder.Entity("Mise.Server.Data.SentChangeEntity", b =>
             {
                 b.Property<Guid>("Id")
@@ -1470,6 +1544,22 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("Mise.Server.Data.SavedMealDishEntity", b =>
+            {
+                b.HasOne("Mise.Server.Data.RecipeEntity", "Recipe")
+                    .WithMany()
+                    .HasForeignKey("RecipeId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("Mise.Server.Data.SavedMealEntity", null)
+                    .WithMany("Dishes")
+                    .HasForeignKey("SavedMealId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Recipe");
+            });
+
         modelBuilder.Entity("Mise.Server.Data.CookSessionEntity", b =>
             {
                 b.Navigation("Cooks");
@@ -1498,6 +1588,11 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Mise.Server.Data.RoastProfileEntity", b =>
             {
                 b.Navigation("Timings");
+            });
+
+        modelBuilder.Entity("Mise.Server.Data.SavedMealEntity", b =>
+            {
+                b.Navigation("Dishes");
             });
 #pragma warning restore 612, 618
     }

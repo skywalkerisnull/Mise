@@ -72,6 +72,66 @@ public class DishesJourneyTests(E2eFixture fixture)
         await Expect(page.GetByText("with Steamed greens").Filter(new() { Visible = true })).ToHaveCountAsync(1);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_meal_is_saved_changed_and_planned_again(bool javaScript)
+    {
+        var page = await fixture.SignInAsync("ashley", javaScript: javaScript, width: 390, height: 900);
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var (sauce, beef, name) = ($"Aioli {tag}", $"Roast beef {tag}", $"Sunday roast {tag}");
+        await RecipeAsync(page, sauce, "Sauce");
+        await RecipeAsync(page, beef, "Main");
+        var week = FreshWeek();
+        var day = Text(week.AddDays(1));
+        await page.GotoAsync($"{fixture.BaseUrl}/plan/{Text(week)}/add?date={day}&slot=3&kind=recipe&q={tag}");
+        var panel = PlanUi.Panel(page);
+        await panel.Locator("label.row", new() { HasText = sauce }).ClickAsync();
+        await panel.Locator("label.row", new() { HasText = beef }).ClickAsync();
+        await panel.Locator("[data-plan-button]").ClickAsync();
+        await page.WaitForURLAsync(u => new Uri(u).AbsolutePath == $"/plan/{Text(week)}");
+
+        await page.GotoAsync($"{fixture.BaseUrl}/plan/{Text(week)}/day/{day}");
+        await PlanUi.Panel(page).GetByRole(AriaRole.Link, new() { Name = "Save this meal" }).ClickAsync();
+        await Expect(page.Locator(".saved-dish__title")).ToHaveTextAsync([beef, sauce]);
+        await page.Locator("#m-name").FillAsync(name);
+        await page.Locator("#m-note").FillAsync("Steamed greens");
+        await page.Locator("#m-add-course").SelectOptionAsync(new SelectOptionValue { Label = "Side" });
+        await page.GetByRole(AriaRole.Button, new() { Name = "Add this dish" }).ClickAsync();
+        await Expect(page.Locator(".saved-dish__title")).ToHaveTextAsync([beef, sauce, "Steamed greens"]);
+        await Expect(page.Locator("#m-name")).ToHaveValueAsync(name);
+        await PlanUi.ShotAsync(page, $"saved-edit-{javaScript}");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Save meal" }).ClickAsync();
+        await Expect(page.Locator("li.row", new() { HasText = name }).Locator(".row__sub")).ToHaveTextAsync($"{beef} with {sauce} and Steamed greens");
+
+        // The same name again is refused, with what was typed still there.
+        await page.GotoAsync(fixture.BaseUrl + "/meals/new");
+        await page.Locator("#m-name").FillAsync(name);
+        await page.Locator("#m-note").FillAsync("Toast");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Save meal" }).ClickAsync();
+        await Expect(page.Locator("#m-name-error")).ToContainTextAsync("already have a meal");
+        await Expect(page.Locator(".saved-dish__title")).ToHaveTextAsync(["Toast"]);
+
+        // Planned again from the top of the add sheet.
+        var next = week.AddDays(3);
+        await page.GotoAsync($"{fixture.BaseUrl}/plan/{Text(week)}/add?date={Text(next)}&slot=3&kind=recipe&q={Uri.EscapeDataString(name)}");
+        panel = PlanUi.Panel(page);
+        await panel.Locator("label.row", new() { HasText = name }).ClickAsync();
+        await PlanUi.ShotAsync(page, $"saved-add-{javaScript}");
+        await panel.Locator("[data-plan-button]").ClickAsync();
+        await page.WaitForURLAsync(u => new Uri(u).AbsolutePath == $"/plan/{Text(week)}");
+        await Expect(page.Locator($".week-tiles .tile[data-date='{Text(next)}']")).ToContainTextAsync($"with {sauce} and Steamed greens");
+
+        await page.GotoAsync(fixture.BaseUrl + "/meals");
+        await page.GetByRole(AriaRole.Link, new() { Name = name }).ClickAsync();
+        await page.GetByLabel($"Take out {sauce}").CheckAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Save meal" }).ClickAsync();
+        await Expect(page.Locator("li.row", new() { HasText = name }).Locator(".row__sub")).ToHaveTextAsync($"{beef} with Steamed greens");
+        await page.GetByRole(AriaRole.Link, new() { Name = name }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = $"Delete {name}" }).ClickAsync();
+        await Expect(page.Locator("li.row", new() { HasText = name })).ToHaveCountAsync(0);
+    }
+
     [Fact]
     public async Task Supper_shows_once_it_has_something()
     {

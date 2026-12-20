@@ -102,6 +102,19 @@ internal sealed class PlanTools(MiseApiClient api, TimeProvider clock, IConfigur
         return McpJson.Of(await api.PlanMealAcrossDaysAsync(request, ct));
     }
 
+    [Rpc("PlanSavedMeal")]
+    [McpServerTool(Name = "plan_saved_meal", Title = "Plan a saved meal", Destructive = false, OpenWorld = false)]
+    [Description("Puts a saved meal on the plan, every dish at once.")]
+    public async Task<string> PlanSaved([Description("From list_saved_meals.")] string savedMealId, [Description(Day)] string date, Meal meal,
+        [Description("Leave out to work it out from who's eating.")] int servings = 0,
+        [Description("Who's eating, as person ids. Leave out for everyone home.")] string[]? eaterIds = null,
+        [Description("Extra portions of the main to cook and freeze.")] int extraToFreeze = 0, CancellationToken ct = default)
+    {
+        var request = new PlanSavedMealRequest { SavedMealId = savedMealId, Date = date, Slot = meal.Slot(), Servings = servings, ExtraToFreeze = extraToFreeze };
+        request.EaterIds.AddRange(eaterIds ?? []);
+        return McpJson.Of(("meals", (await api.PlanSavedMealAsync(request, ct)).Entries));
+    }
+
     [Rpc("MoveMealEntry")]
     [McpServerTool(Name = "move_meal", Title = "Move a meal", Destructive = false, OpenWorld = false)]
     [Description("Moves a planned meal to another day or time.")]

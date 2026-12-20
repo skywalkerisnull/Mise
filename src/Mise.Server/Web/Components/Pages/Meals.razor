@@ -1,0 +1,48 @@
+@page "/meals"
+@inject MiseApiClient Api
+
+<PageTitle>Saved meals · Mise</PageTitle>
+
+<PageHeader Title="Saved meals" BackHref="/recipes" BackLabel="Back to recipes">
+    <Actions>
+        <AuthorizeView Policy="@MisePolicies.Parent">
+            <Button Href="/meals/new" Icon="IconName.Plus">Add a meal</Button>
+        </AuthorizeView>
+    </Actions>
+</PageHeader>
+<p class="muted">Recipes that go together, planned in one go. They're at the top of the list when you add a meal to the plan.</p>
+
+@if (Error is not null) { <Alert Tone="AlertTone.Error">@Error</Alert> }
+@if (meals is { Count: 0 })
+{
+    <EmptyState Title="No saved meals yet" Icon="IconName.Recipe">Plan a meal with a few dishes and choose "Save this meal", or put one together here.</EmptyState>
+}
+else if (meals is not null)
+{
+    <ul class="list" aria-label="Saved meals">
+        @foreach (var m in meals)
+        {
+            <li class="row">
+                <Magnet Kind="KindTone.Recipe" Icon="IconName.Recipe" />
+                <div class="row__body">
+                    <span class="row__title">@if (isParent) { <a href="/meals/@m.Id/edit">@m.Name</a> } else { @m.Name }</span>
+                    <span class="row__sub">@SavedMealForm.Line(m)</span>
+                </div>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    [CascadingParameter] public HttpContext HttpContext { get; set; } = null!;
+    [SupplyParameterFromQuery] public string? Error { get; set; }
+
+    private IReadOnlyList<SavedMeal>? meals;
+    private bool isParent;
+
+    protected override async Task OnInitializedAsync()
+    {
+        isParent = SignedIn.IsParent(HttpContext.User);
+        meals = await Api.ListSavedMealsAsync();
+    }
+}

@@ -1,0 +1,104 @@
+@page "/meals/new"
+@page "/meals/{Id}/edit"
+@attribute [Authorize(Policy = MisePolicies.Parent)]
+@inject MiseApiClient Api
+@inject NavigationManager Navigation
+
+@* A saved meal's form, a plain page. "Add another dish" and a refused save come back here with everything typed in the address
+   (see SavedMealForm). from + date start it from a planned meal. *@
+<PageTitle>@(Id is null ? "Save a meal" : "Edit meal") · Mise</PageTitle>
+
+@if (meal is not null)
+{
+    <PageHeader Title="@(Id is null ? "Save a meal" : "Edit meal")" BackHref="/meals" BackLabel="Back to saved meals" />
+    @if (Error is not null) { <Alert Tone="AlertTone.Error">@Error</Alert> }
+    <form method="post" action="/meals/save" class="form-stack saved-meal">
+        <AntiforgeryToken />
+        <button type="submit" name="mode" value="save" class="sr-only" tabindex="-1" aria-hidden="true">Save</button>
+        <input type="hidden" name="id" value="@Id" />
+        <TextField Id="m-name" Name="name" Label="Name" Value="@meal.Name" Error="@NameError" maxlength="80" autocomplete="off" placeholder="Sunday roast" required />
+        <fieldset class="fieldset">
+            <legend class="field__label">Dishes</legend>
+            @if (DishesError is not null) { <p class="field__error" role="alert">@DishesError</p> }
+            @if (meal.Dishes.Count == 0) { <p class="muted">Nothing in it yet. Add the main first.</p> }
+            @foreach (var (dish, i) in meal.Dishes.Select((d, i) => (d, i)))
+            {
+                <div class="saved-dish">
+                    <input type="hidden" name="dish" value="@SavedMealForm.Value(dish)" />
+                    <span class="row__title saved-dish__title">@dish.Title</span>
+                    <SelectField Id="@($"m-course-{i}")" Name="course" Label="@($"{dish.Title} is the")" HideLabel="true" Options="Courses" Value="@(((int)dish.Course).ToString())" />
+                    <label class="check-line" for="@($"m-out-{i}")"><input type="checkbox" id="@($"m-out-{i}")" name="remove" value="@i" aria-label="@($"Take out {dish.Title}")" /><span>Take out</span></label>
+                </div>
+            }
+        </fieldset>
+        <fieldset class="fieldset saved-meal__add">
+            <legend class="field__label">Add a dish</legend>
+            <SearchSelect Id="m-recipe" Label="Recipe" Name="addRecipe" Options="recipeOptions" SearchLabel="Search recipes" />
+            <TextField Id="m-note" Name="addNote" Label="Or something simple" maxlength="200" autocomplete="off" placeholder="Steamed greens" />
+            <SelectField Id="m-add-course" Name="addCourse" Label="Served as" Options="Courses" Value="0" />
+            <Button Variant="ButtonVariant.Secondary" Icon="IconName.Plus" name="mode" value="add">Add this dish</Button>
+        </fieldset>
+        <Button Size="UiSize.Lg" Block="true" name="mode" value="save">Save meal</Button>
+    </form>
+    @if (Id is not null)
+    {
+        <form method="post" action="/meals/@Id/delete" class="form-stack">
+            <AntiforgeryToken />
+            <Button Variant="ButtonVariant.DangerSecondary" Block="true" Icon="IconName.Trash">Delete @saved</Button>
+            <p class="t-small muted">Meals already planned from it stay.</p>
+        </form>
+    }
+}
+
+@code {
+    [Parameter] public string? Id { get; set; }
+    [SupplyParameterFromQuery] public string? From { get; set; }
+    [SupplyParameterFromQuery] public string? Date { get; set; }
+    [SupplyParameterFromQuery] public string? Name { get; set; }
+    [SupplyParameterFromQuery] public string[]? D { get; set; }
+    [SupplyParameterFromQuery] public string? Error { get; set; }
+    [SupplyParameterFromQuery] public string? NameError { get; set; }
+    [SupplyParameterFromQuery] public string? DishesError { get; set; }
+
+    private static readonly IReadOnlyList<SelectOption> Courses =
+        [new("0", "As the recipe says"), .. DishText.Courses.Select(c => new SelectOption(((int)c.Course).ToString(System.Globalization.CultureInfo.InvariantCulture), c.Name))];
+
+    private SavedMeal? meal;
+    private string saved = "";
+    private IReadOnlyList<SelectOption> recipeOptions = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var recipes = (await Api.ListRecipesAsync(null)).Recipes;
+        recipeOptions = [new("", "Choose a recipe"), .. recipes.OrderBy(r => r.Title, StringComparer.OrdinalIgnoreCase).Select(r => new SelectOption(r.Id, r.Title))];
+        var found = new SavedMeal();
+        if (Id is not null)
+        {
+            var existing = (await Api.ListSavedMealsAsync()).FirstOrDefault(m => m.Id == Id);
+            if (existing is null)
+            {
+                Navigation.NavigateTo("/meals?error=" + Uri.EscapeDataString("That's no longer there: someone else may have changed it."));
+                return;
+            }
+
+            found = existing.Clone();
+            saved = found.Name;
+        }
+        else if (From is not null && Plans.Weeks.TryParse(Date, out var day))
+        {
+            var entries = (await Api.GetWeekAsync(Plans.Weeks.ToText(Plans.Weeks.StartOf(day)))).Entries;
+            if (entries.FirstOrDefault(e => e.Id == From) is { } planned) found = SavedMealForm.From(planned, entries.Where(e => e.WithEntryId == From));
+        }
+
+        // Carried in the address: what was typed, not what's saved.
+        if (Name is not null)
+        {
+            found.Name = Name;
+            found.Dishes.Clear();
+            var titles = recipes.ToDictionary(r => r.Id, r => r.Title, StringComparer.Ordinal);
+            found.Dishes.AddRange((D ?? []).Select(d => SavedMealForm.FromQuery(d, titles)).OfType<SavedDish>());
+        }
+
+        meal = found;
+    }
+}

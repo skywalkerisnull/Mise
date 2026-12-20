@@ -968,6 +968,11 @@ button.ing.cook-ing:focus-visible { outline: 3px solid var(--outline); outline-o
 .dish { display: flex; align-items: center; gap: var(--s3); min-height: 44px; }
 .dish .row__body { flex: 1; min-width: 0; }
 .dishes__add { align-self: flex-start; }
+.saved-dish { display: grid; grid-template-columns: minmax(0, 1fr) 10rem auto; align-items: center; gap: var(--s2) var(--s3); padding: var(--s2) 0; border-bottom: 1px solid var(--border); }
+.saved-dish .check-line { display: flex; align-items: center; gap: var(--s2); min-height: 44px; cursor: pointer; }
+.saved-dish .check-line input { width: 22px; height: 22px; accent-color: var(--ink); }
+.saved-dish__title { overflow-wrap: anywhere; }
+@media (max-width: 479px) { .saved-dish { grid-template-columns: minmax(0, 1fr) auto; } .saved-dish__title { grid-column: 1 / -1; } }
 .board__row { display: contents; }
 a.board__day { color: inherit; text-decoration: none; }
 a.board__day:hover { background: var(--surface); } a.board__day--today:hover { background: var(--tint); }

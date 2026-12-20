@@ -11,6 +11,8 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
     public DbSet<ShoppedWeekEntity> ShoppedWeeks => Set<ShoppedWeekEntity>();
     public DbSet<FreezerBatchEntity> FreezerBatches => Set<FreezerBatchEntity>();
     public DbSet<TakeawayPlaceEntity> TakeawayPlaces => Set<TakeawayPlaceEntity>();
+    public DbSet<SavedMealEntity> SavedMeals => Set<SavedMealEntity>();
+    public DbSet<SavedMealDishEntity> SavedMealDishes => Set<SavedMealDishEntity>();
     public DbSet<PantryItemEntity> PantryItems => Set<PantryItemEntity>();
     public DbSet<ProductLinkEntity> ProductLinks => Set<ProductLinkEntity>();
     public DbSet<RoastProfileEntity> RoastProfiles => Set<RoastProfileEntity>();
@@ -169,6 +171,33 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             e.Property(p => p.CreatedAt).HasColumnName("created_at");
             e.Property(p => p.UpdatedAt).HasColumnName("updated_at");
             e.HasIndex(p => p.NameKey).IsUnique();
+        });
+
+        model.Entity<SavedMealEntity>(e =>
+        {
+            e.ToTable("saved_meals");
+            e.HasKey(m => m.Id);
+            e.Property(m => m.Id).HasColumnName("id").ValueGeneratedNever();
+            e.Property(m => m.Name).HasColumnName("name").HasMaxLength(80);
+            e.Property(m => m.NameKey).HasColumnName("name_key").HasMaxLength(80);
+            e.Property(m => m.CreatedAt).HasColumnName("created_at");
+            e.Property(m => m.UpdatedAt).HasColumnName("updated_at");
+            e.HasIndex(m => m.NameKey).IsUnique();
+            e.HasMany(m => m.Dishes).WithOne().HasForeignKey(d => d.SavedMealId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        model.Entity<SavedMealDishEntity>(e =>
+        {
+            e.ToTable("saved_meal_dishes", t => t.HasCheckConstraint("ck_saved_meal_dishes_course", "course BETWEEN 0 AND 5"));
+            e.HasKey(d => d.Id);
+            e.Property(d => d.Id).HasColumnName("id").ValueGeneratedNever();
+            e.Property(d => d.SavedMealId).HasColumnName("saved_meal_id");
+            e.Property(d => d.Position).HasColumnName("position");
+            e.Property(d => d.RecipeId).HasColumnName("recipe_id");
+            e.Property(d => d.Title).HasColumnName("title").HasMaxLength(200);
+            e.Property(d => d.Course).HasColumnName("course");
+            // A deleted recipe leaves the dish by its title.
+            e.HasOne(d => d.Recipe).WithMany().HasForeignKey(d => d.RecipeId).OnDelete(DeleteBehavior.SetNull);
         });
 
         model.Entity<MealVoteEntity>(e =>

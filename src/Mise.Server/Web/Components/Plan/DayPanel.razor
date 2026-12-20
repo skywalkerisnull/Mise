@@ -180,6 +180,10 @@
                         aria-label="@($"Add a dish to {meal.RecipeTitle}")"
                         data-panel hx-get="@Model.Plan.AddDishUrl(meal, fragment: true)" hx-target="#panel-host" hx-swap="innerHTML">Add a dish</Button>
             }
+            @if (Model.IsParent && dishes.Count > 0)
+            {
+                <Button Href="@($"/meals/new?from={meal.Id}&date={Weeks.ToText(Model.Day.Date)}")" Variant="ButtonVariant.Ghost" Size="UiSize.Sm" Icon="IconName.Recipe" class="dishes__add">Save this meal</Button>
+            }
         </div>
     };
 

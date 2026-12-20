@@ -342,6 +342,62 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
     }
 
     [Authorize(Policy = MisePolicies.Parent)]
+    public override async Task<PlanSavedMealResponse> PlanSavedMeal(PlanSavedMealRequest request, ServerCallContext context)
+    {
+        var ct = context.CancellationToken;
+        var errors = new Dictionary<string, string>();
+        if (!Weeks.TryParse(request.Date, out var date)) errors["date"] = "Give the day as YYYY-MM-DD.";
+        if (!MealSlots.IsSlot(request.Slot)) errors["slot"] = MealSlots.Choose;
+        if (request.Servings is < 0 or > 100) errors["servings"] = "Servings must be between 1 and 100.";
+        if (request.ExtraToFreeze is < 0 or > 100) errors["extra_to_freeze"] = "Extra to freeze must be between 0 and 100.";
+        var eaterIds = await EaterIdsAsync(request.EaterIds, errors, ct);
+        var saved = Guid.TryParse(request.SavedMealId, out var savedId)
+            ? await db.SavedMeals.AsNoTracking().Include(m => m.Dishes).ThenInclude(d => d.Recipe).FirstOrDefaultAsync(m => m.Id == savedId, ct) : null;
+        if (saved is null) errors["saved_meal_id"] = "That saved meal doesn't exist.";
+        if (errors.Count > 0) throw RpcErrors.Invalid(errors);
+
+        static Contracts.Recipes.V1.Course CourseOf(SavedMealDishEntity d) => (Contracts.Recipes.V1.Course)(d.Course != 0 ? d.Course : d.Recipe?.Course ?? 0);
+        var dishes = SavedMealRules.MainFirst([.. saved!.Dishes.OrderBy(d => d.Position)], CourseOf);
+        if (dishes.Count == 0) throw RpcErrors.FailedPrecondition($"{saved.Name} has nothing in it.");
+        if (request.ExtraToFreeze > 0 && dishes[0].RecipeId is null) throw RpcErrors.Invalid("extra_to_freeze", "Only a recipe you cook can have extra to freeze.");
+
+        var now = clock.GetUtcNow();
+        var subject = Caller(context).Subject;
+        var entities = dishes.Select((d, i) => new MealEntryEntity
+        {
+            Id = Guid.CreateVersion7(),
+            Date = date,
+            Slot = (short)request.Slot,
+            Status = Planned,
+            ShoppingWeek = Weeks.StartOf(date),
+            Kind = d.RecipeId is null ? (short)MealKind.Note : RecipeKind,
+            RecipeId = d.RecipeId,
+            Title = d.Recipe?.Title ?? d.Title,
+            Course = CourseOf(d) is var course && course == 0 && i > 0 ? (short)Contracts.Recipes.V1.Course.Side : (short)course,
+            ServingsOverride = i == 0 && request.Servings > 0 ? request.Servings : null,
+            ExtraToFreeze = i == 0 ? request.ExtraToFreeze : 0,
+            Eaters = i == 0 ? [.. eaterIds.Select(p => new MealEntryEaterEntity { PersonId = p })] : [],
+            CreatedBy = subject,
+            CreatedAt = now,
+            PlacedAt = now,
+        }).ToList();
+        foreach (var dish in entities.Skip(1)) dish.WithEntryId = entities[0].Id;
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        db.MealEntries.Add(entities[0]);
+        await db.SaveChangesAsync(ct);
+        db.MealEntries.AddRange(entities.Skip(1));
+        await db.SaveChangesAsync(ct);
+        // Named eaters leave the other meals in the slot; a freezer meal there gives back what they'd have had.
+        await servings.ReconcileFreezerAsync([(entities[0].Date, entities[0].Slot)], ct);
+        await tx.CommitAsync(ct);
+
+        var response = new PlanSavedMealResponse();
+        foreach (var entity in entities) response.Entries.Add(await ContractAsync(await LoadAsync(entity.Id, ct), subject, ct));
+        return response;
+    }
+
+    [Authorize(Policy = MisePolicies.Parent)]
     public override async Task<DeleteMealEntryResponse> DeleteMealEntry(DeleteMealEntryRequest request, ServerCallContext context)
     {
         var ct = context.CancellationToken;

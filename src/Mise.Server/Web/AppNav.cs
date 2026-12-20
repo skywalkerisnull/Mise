@@ -14,7 +14,7 @@ public sealed record NavItem(string Text, string Href, IconName Icon, string[] C
 public static class AppNav
 {
     private static readonly NavItem Plan = new("Plan", "/plan", IconName.Calendar, ["/plan"]);
-    private static readonly NavItem Recipes = new("Recipes", "/recipes", IconName.Book, ["/recipes"]);
+    private static readonly NavItem Recipes = new("Recipes", "/recipes", IconName.Book, ["/recipes", "/meals"]);
     private static readonly NavItem WhatCanWeMake = new("What can we make", "/what-can-we-make", IconName.Search, ["/what-can-we-make"]);
     private static readonly NavItem Cook = new("Cook", "/cook", IconName.Flame, ["/cook"]);
     private static readonly NavItem Shopping = new("Shopping", "/shopping", IconName.Cart, ["/shopping"]);
@@ -36,7 +36,7 @@ public static class AppNav
     [
         Plan,
         // On phone "What can we make?" sits under Recipes (flow-sitemap); on desktop it has its own sidebar item.
-        Recipes with { Covers = ["/recipes", "/what-can-we-make"] },
+        Recipes with { Covers = ["/recipes", "/meals", "/what-can-we-make"] },
         Cook,
         Shopping,
         new("More", "/more", IconName.Menu, ["/more", "/settings", "/pantry", "/products", "/freezer", "/takeaway", "/people", "/roasts"]),

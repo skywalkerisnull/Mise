@@ -180,6 +180,34 @@ internal static class WebEndpoints
                 return await AddPanelAgainAsync(http, api, week, form with { Days = days, DaysPosted = true, BulkWeek = Weeks.ToText(stepped) }, null, ct);
             }
 
+            if (form.Pick?.FirstOrDefault(p => p.StartsWith(AddMealChoices.SavedPrefix, StringComparison.Ordinal)) is { } savedPick)
+            {
+                // A saved meal: all its dishes in one go, on the one day ticked.
+                var on = form.DaysPosted ? BulkDays.Parse(form.Days) : [new BatchDay(opened, openedSlot)];
+                var savedError = form.Pick.Length > 1 ? "Plan a saved meal by itself, then add other dishes to it."
+                    : form.FreezerCook ? "Tick one recipe to cook for the freezer."
+                    : form.Mode == "vote" ? "A saved meal is planned, not voted on."
+                    : on.Count == 0 ? "Tick at least one day."
+                    : on.Count > 1 ? "Plan a saved meal on one day at a time."
+                    : form.EatersPosted && Eaters.NoneTicked(form.Eaters, form.EatersDefault) ? NobodyTicked
+                    : null;
+                if (savedError is null)
+                {
+                    var plan = new PlanSavedMealRequest
+                    {
+                        SavedMealId = savedPick[AddMealChoices.SavedPrefix.Length..], Date = Weeks.ToText(on[0].Date), Slot = on[0].Slot,
+                        Servings = template.Servings, ExtraToFreeze = template.ExtraToFreeze,
+                    };
+                    plan.EaterIds.AddRange(template.EaterIds);
+                    savedError = await TryAsync(() => api.PlanSavedMealAsync(plan, ct));
+                }
+
+                if (savedError is not null) return await AddPanelAgainAsync(http, api, week, form, savedError, ct);
+                return IsHtmx(http)
+                    ? await PlanBodyAsync(http, api, Weeks.ToText(opened), null, ct)
+                    : Results.Redirect($"/plan/{Weeks.ToText(Weeks.StartOf(opened))}");
+            }
+
             var bulk = form.DaysPosted ? BulkDays.Parse(form.Days) : [];
             var isBulk = form.DaysPosted && (bulk.Count != 1 || bulk[0] != new BatchDay(opened, openedSlot));
             if (form.FreezerCook)
@@ -460,6 +488,7 @@ internal static class WebEndpoints
         }).RequireAuthorization(MisePolicies.Parent);
 
         app.MapTakeawayEndpoints();
+        app.MapSavedMealEndpoints();
         app.MapPeopleEndpoints();
         app.MapWhosHomeEndpoints();
 
@@ -612,6 +641,48 @@ internal static class WebEndpoints
         app.MapPost("/shopping/{week}/meals/{id}/reset", (string week, string id, HttpContext http, MiseApiClient api, CancellationToken ct) =>
                 ShoppingMealAsync(http, api, week, id, _ => 0, ct))
             .RequireAuthorization(MisePolicies.Parent).WithMetadata(new Microsoft.AspNetCore.Antiforgery.RequireAntiforgeryTokenAttribute());
+    }
+
+    /// <summary>Saved meals: plain page forms. "Add this dish" and a refused save go back to the form with what's typed in the address.</summary>
+    private static void MapSavedMealEndpoints(this WebApplication app)
+    {
+        app.MapPost("/meals/save", async Task<IResult> ([FromForm] SavedMealPost form, MiseApiClient api, CancellationToken ct) =>
+        {
+            var meal = SavedMealForm.Read(form.Id, form.Name, form.Dish, form.Course, form.Remove, form.AddRecipe, form.AddNote, form.AddCourse);
+            IReadOnlyDictionary<string, string> fields = new Dictionary<string, string>();
+            string? error = null;
+            if (form.Mode != "add")
+            {
+                try
+                {
+                    if (meal.Id.Length == 0) await api.CreateSavedMealAsync(meal, ct);
+                    else await api.UpdateSavedMealAsync(meal, ct);
+                    return Results.Redirect("/meals");
+                }
+                catch (ApiValidationException e)
+                {
+                    fields = e.Fields;
+                    if (!fields.Keys.Any(k => k is "name" or "dishes")) error = e.Message;
+                }
+                catch (MiseApiClient.ApiNotFoundException)
+                {
+                    return Results.Redirect("/meals" + ErrorQuery(NoLongerThere));
+                }
+            }
+
+            var query = new List<string> { "name=" + Uri.EscapeDataString(meal.Name) };
+            query.AddRange(meal.Dishes.Select(d => "d=" + Uri.EscapeDataString(SavedMealForm.ToQuery(d))));
+            if (fields.GetValueOrDefault("name") is { } nameError) query.Add("nameError=" + Uri.EscapeDataString(nameError));
+            if (fields.GetValueOrDefault("dishes") is { } dishesError) query.Add("dishesError=" + Uri.EscapeDataString(dishesError));
+            if (error is not null) query.Add("error=" + Uri.EscapeDataString(error));
+            return Results.Redirect((meal.Id.Length == 0 ? "/meals/new" : $"/meals/{Uri.EscapeDataString(meal.Id)}/edit") + "?" + string.Join('&', query));
+        }).RequireAuthorization(MisePolicies.Parent);
+
+        app.MapPost("/meals/{id}/delete", async (string id, MiseApiClient api, CancellationToken ct) =>
+        {
+            await api.DeleteSavedMealAsync(id, ct);
+            return Results.Redirect("/meals");
+        }).RequireAuthorization(MisePolicies.Parent).WithMetadata(new Microsoft.AspNetCore.Antiforgery.RequireAntiforgeryTokenAttribute());
     }
 
     /// <summary>
@@ -1232,6 +1303,19 @@ internal static class WebEndpoints
         public string? Part { get; set; }
         public string? FrozenOn { get; set; }
         public string? Note { get; set; }
+    }
+
+    internal sealed class SavedMealPost
+    {
+        public string? Id { get; set; }
+        public string? Name { get; set; }
+        public string? Mode { get; set; }
+        public string[]? Dish { get; set; }
+        public string[]? Course { get; set; }
+        public string[]? Remove { get; set; }
+        public string? AddRecipe { get; set; }
+        public string? AddNote { get; set; }
+        public string? AddCourse { get; set; }
     }
 
     internal sealed class TakeawayForm

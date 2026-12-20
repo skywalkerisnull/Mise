@@ -57,6 +57,15 @@ service MealPlanService {
     };
   }
 
+  // Plans a saved meal (SavedMealService): its main as a planned meal and the rest as dishes served with it.
+  // All of it or none.
+  rpc PlanSavedMeal(PlanSavedMealRequest) returns (PlanSavedMealResponse) {
+    option (google.api.http) = {
+      post: "/v1/meal-entries:planSaved"
+      body: "*"
+    };
+  }
+
   // Removes a planned meal or a candidate, with its votes. A planned freezer meal's
   // portions go back into its batch. Refused while leftovers come from it
   // (FAILED_PRECONDITION): remove the leftovers first.
@@ -668,4 +677,24 @@ message PlanMealAcrossDaysResponse {
   // Cooked once: the servings the cooking day is bought for (every day's servings plus
   // extra_to_freeze). 0 otherwise.
   int32 cook_servings = 3;
+}
+
+message PlanSavedMealRequest {
+  // The saved meal's id.
+  string saved_meal_id = 1;
+  // The day, as YYYY-MM-DD.
+  string date = 2;
+  // Which meal of the day.
+  MealSlot slot = 3;
+  // Servings typed by a parent (1 to 100); 0 works them out from who's eating.
+  int32 servings = 4;
+  // Who's eating (person ids, at most 20); empty means everyone home who isn't on another planned meal in the slot.
+  repeated string eater_ids = 5;
+  // Extra portions of the main to cook and freeze (0 to 100), when the main is a recipe.
+  int32 extra_to_freeze = 6;
+}
+
+message PlanSavedMealResponse {
+  // The meal planned, then the dishes served with it.
+  repeated MealEntry entries = 1;
 }

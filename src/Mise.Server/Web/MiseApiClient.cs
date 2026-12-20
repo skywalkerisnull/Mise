@@ -152,6 +152,30 @@ public sealed class MiseApiClient(HttpClient http)
         }
     }
 
+    public async Task<IReadOnlyList<SavedMeal>> ListSavedMealsAsync(CancellationToken ct = default) =>
+        (await SendAsync<ListSavedMealsResponse>(HttpMethod.Get, "v1/saved-meals", null, ct)).SavedMeals;
+
+    public Task<SavedMeal> CreateSavedMealAsync(SavedMeal meal, CancellationToken ct = default) =>
+        SendAsync<SavedMeal>(HttpMethod.Post, "v1/saved-meals", meal, ct);
+
+    public Task<SavedMeal> UpdateSavedMealAsync(SavedMeal meal, CancellationToken ct = default) =>
+        SendAsync<SavedMeal>(HttpMethod.Put, $"v1/saved-meals/{Uri.EscapeDataString(meal.Id)}", meal, ct);
+
+    public async Task DeleteSavedMealAsync(string id, CancellationToken ct = default)
+    {
+        try
+        {
+            await SendAsync<DeleteSavedMealResponse>(HttpMethod.Delete, $"v1/saved-meals/{Uri.EscapeDataString(id)}", null, ct);
+        }
+        catch (ApiNotFoundException)
+        {
+            // Already gone.
+        }
+    }
+
+    public Task<PlanSavedMealResponse> PlanSavedMealAsync(PlanSavedMealRequest request, CancellationToken ct = default) =>
+        SendAsync<PlanSavedMealResponse>(HttpMethod.Post, "v1/meal-entries:planSaved", request, ct);
+
     public async Task<IReadOnlyList<TakeawayPlace>> ListTakeawayPlacesAsync(CancellationToken ct = default) =>
         (await SendAsync<ListTakeawayPlacesResponse>(HttpMethod.Get, "v1/takeaway-places", null, ct)).Places;
 

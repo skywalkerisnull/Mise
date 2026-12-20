@@ -50,6 +50,31 @@ public sealed class MealEntryEntity
     public List<MealEntryEaterEntity> Eaters { get; set; } = [];
 }
 
+/// <summary>A pick-and-mix meal kept to plan again.</summary>
+public sealed class SavedMealEntity
+{
+    public Guid Id { get; set; }
+    public required string Name { get; set; }
+    /// <summary>The name trimmed, lower-cased and single-spaced: unique.</summary>
+    public required string NameKey { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+    public List<SavedMealDishEntity> Dishes { get; set; } = [];
+}
+
+public sealed class SavedMealDishEntity
+{
+    public Guid Id { get; set; }
+    public Guid SavedMealId { get; set; }
+    public short Position { get; set; }
+    /// <summary>Null for something simple, or once the recipe is deleted: then <see cref="Title"/> says what it was.</summary>
+    public Guid? RecipeId { get; set; }
+    public RecipeEntity? Recipe { get; set; }
+    public required string Title { get; set; }
+    /// <summary>Course, or 0 to follow the recipe.</summary>
+    public short Course { get; set; }
+}
+
 public sealed class TakeawayPlaceEntity
 {
     public Guid Id { get; set; }
