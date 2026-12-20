@@ -18,6 +18,14 @@
         <ThemeSwitch Current="theme" ReturnUrl="@returnUrl" Label="Appearance" />
         <p class="t-small muted">Auto follows this device's light or dark setting. Each device remembers its own choice.</p>
     </Card>
+    @* js/pwa.js hides this once installed, and shows the button where the browser can prompt. *@
+    <Card Variant="CardVariant.Plain" aria-labelledby="install-title" id="install">
+        <h2 class="t-h3" id="install-title">Install Mise</h2>
+        <p class="t-small muted">Put Mise on your home screen. This week's and next week's plan and shopping list stay on the phone, so you can open them and tick things off with no signal.</p>
+        <Button Type="button" Block="true" id="install-button" hidden>Install</Button>
+        <p class="t-small"><b>iPhone:</b> in Safari, tap Share, then Add to Home Screen. Open it once at home and sign in.</p>
+        <p class="t-small"><b>Android:</b> in Chrome, tap the ⋮ menu, then Add to Home screen or Install app.</p>
+    </Card>
     <Card Variant="CardVariant.Plain" aria-label="Your account">
         <div class="account">
             <Avatar Name="@name" Large="true" />

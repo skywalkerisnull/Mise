@@ -14,6 +14,11 @@ public enum ThemeChoice
 /// </summary>
 public static class Theme
 {
+    /// <summary>The page background of each theme (--bg in mise.css), for the phone's status bar.</summary>
+    public const string LightBackground = "#FFFFFF";
+    /// <inheritdoc cref="LightBackground"/>
+    public const string DarkBackground = "#0F1220";
+
     public const string CookieName = "mise-theme";
     private const string Fallback = "/plan";
 

@@ -84,6 +84,14 @@ internal static class WebEndpoints
                 : Results.Redirect(Theme.SafeReturnUrl(form.ReturnUrl));
         });
 
+        // The service worker, with this build's id written in: a deploy changes the file, so browsers replace the worker.
+        app.MapGet("/sw.js", async (IWebHostEnvironment env, HttpContext http, CancellationToken ct) =>
+        {
+            using var reader = new StreamReader(env.WebRootFileProvider.GetFileInfo("sw.js").CreateReadStream());
+            http.Response.Headers.CacheControl = "no-cache";
+            return Results.Text((await reader.ReadToEndAsync(ct)).Replace("__MISE_VERSION__", Mise.Server.Infrastructure.AppVersion.Id, StringComparison.Ordinal), "text/javascript");
+        }).AllowAnonymous();
+
         app.MapPost("/signout", async (HttpContext context, [FromForm] string? _) =>
         {
             await context.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);

@@ -1,0 +1,22 @@
+{
+  "id": "/",
+  "name": "Mise",
+  "short_name": "Mise",
+  "description": "The family's recipes, meal plan and shopping list",
+  "lang": "en-AU",
+  "start_url": "/plan",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#FFFFFF",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Shopping", "url": "/shopping" },
+    { "name": "Cook tonight", "url": "/cook" },
+    { "name": "Freezer", "url": "/freezer" }
+  ]
+}

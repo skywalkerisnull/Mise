@@ -1,0 +1,72 @@
+using System.Net;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+
+namespace Mise.IntegrationTests;
+
+/// <summary>What a phone needs to install Mise and open it offline, all without a session.</summary>
+[Collection(MiseCollection.Name)]
+public partial class InstallTests(MiseFixture fixture)
+{
+    private static readonly CancellationToken Ct = TestContext.Current.CancellationToken;
+
+    [GeneratedRegex("<script src=\"(js/[^\"]+)\"")]
+    private static partial Regex Scripts();
+
+    [GeneratedRegex("name=\"mise-version\" content=\"([0-9a-f]{12})\"")]
+    private static partial Regex Version();
+
+    [Fact]
+    public async Task The_manifest_names_the_app_and_its_icons_exist()
+    {
+        var client = await fixture.ApiClientAsync(null);
+        var response = await client.GetAsync("/manifest.webmanifest", Ct);
+
+        Assert.Equal("application/manifest+json", response.Content.Headers.ContentType?.MediaType);
+        var manifest = JsonNode.Parse(await response.Content.ReadAsStringAsync(Ct))!;
+        Assert.Equal(("Mise", "standalone", "/plan"), ((string)manifest["name"]!, (string)manifest["display"]!, (string)manifest["start_url"]!));
+        foreach (var icon in manifest["icons"]!.AsArray().Select(i => (string)i!["src"]!).Append("/icons/apple-touch-icon.png"))
+        {
+            var png = await client.GetAsync(icon, Ct);
+            Assert.Equal((HttpStatusCode.OK, "image/png"), (png.StatusCode, png.Content.Headers.ContentType?.MediaType));
+        }
+    }
+
+    [Fact]
+    public async Task The_service_worker_saves_every_script_the_pages_load()
+    {
+        var anonymous = await fixture.ApiClientAsync(null);
+        var worker = await anonymous.GetStringAsync("/sw.js", Ct);
+        var page = await fixture.PageClientAsync($"Installer{Guid.NewGuid():N}"[..14]);
+        var scripts = Scripts().Matches(await page.GetStringAsync("/plan", Ct)).Select(m => "/" + m.Groups[1].Value).ToList();
+
+        Assert.Contains("/js/pwa.js", scripts);
+        Assert.All(scripts, s => Assert.Contains($"'{s}'", worker, StringComparison.Ordinal));
+        // One missing file and the worker never installs.
+        foreach (var file in Regex.Matches(worker[worker.IndexOf("const FILES", StringComparison.Ordinal)..worker.IndexOf("];", StringComparison.Ordinal)], "'(/[^']+)'").Select(m => m.Groups[1].Value))
+        {
+            Assert.Equal(HttpStatusCode.OK, (await anonymous.GetAsync(file, Ct)).StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task Every_response_says_which_build_answered_and_files_are_checked_each_time()
+    {
+        var client = await fixture.ApiClientAsync(null);
+        var page = await fixture.PageClientAsync($"Installer{Guid.NewGuid():N}"[..14]);
+        var version = Version().Match(await page.GetStringAsync("/plan", Ct)).Groups[1].Value;
+
+        Assert.Equal(12, version.Length);
+        foreach (var url in new[] { "/health/live", "/sw.js", "/js/pwa.js", "/css/mise.css", "/v1/recipes", "/nothing-here.js" })
+        {
+            Assert.Equal(version, Assert.Single((await client.GetAsync(url, Ct)).Headers.GetValues("X-Mise")));
+        }
+
+        // The worker has the build written in, so a deploy changes it.
+        var worker = await client.GetAsync("/sw.js", Ct);
+        Assert.Contains($"const VERSION = '{version}';", await worker.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+        Assert.Equal((true, "text/javascript"), (worker.Headers.CacheControl?.NoCache, worker.Content.Headers.ContentType?.MediaType));
+
+        Assert.True((await client.GetAsync("/css/mise.css", Ct)).Headers.CacheControl?.NoCache);
+    }
+}

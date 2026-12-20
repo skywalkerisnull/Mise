@@ -2,7 +2,9 @@ using System.Net;
 using System.Net.Sockets;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
@@ -55,6 +57,7 @@ public sealed class E2eFixture : IAsyncLifetime
             b.UseSetting("Auth:RequireHttpsMetadata", "false");
             b.UseSetting("Api:BaseUrl", BaseUrl + "/");
             b.UseUrls(BaseUrl);
+            b.ConfigureServices(s => s.AddSingleton<IStartupFilter, AwayFromHome>());
         });
         factory.UseKestrel();
         factory.StartServer();
@@ -89,11 +92,14 @@ public sealed class E2eFixture : IAsyncLifetime
     /// <summary>A fresh browser context signed in through the provider's login page as <paramref name="username"/>.
     /// Usernames starting "child-" get the child role; anything else is a parent.</summary>
     public async Task<IPage> SignInAsync(
-        string username, bool javaScript = true, int width = 1280, int height = 800, ColorScheme? colorScheme = null)
+        string username, bool javaScript = true, int width = 1280, int height = 800, ColorScheme? colorScheme = null, bool serviceWorker = false)
     {
         var context = await Browser.NewContextAsync(new()
         {
             JavaScriptEnabled = javaScript,
+            TimezoneId = serviceWorker ? "Australia/Brisbane" : null, // it works out this week from the phone's clock
+            // Off unless it's what the test is about: Playwright can't route requests a service worker answers.
+            ServiceWorkers = serviceWorker ? ServiceWorkerPolicy.Allow : ServiceWorkerPolicy.Block,
             ViewportSize = new() { Width = width, Height = height },
             ColorScheme = colorScheme,
         });
@@ -111,6 +117,51 @@ public sealed class E2eFixture : IAsyncLifetime
         listener.Start();
         return ((IPEndPoint)listener.LocalEndpoint).Port;
     }
+}
+
+/// <summary>
+/// Stands in for what's in front of Mise: a browser with the <c>test-away</c> cookie gets the proxy's bare 403, as away from
+/// home, and one with <c>test-version</c> is told that build is now running.
+/// </summary>
+internal sealed class AwayFromHome : IStartupFilter
+{
+    public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+    {
+        app.Use(async (context, rest) =>
+        {
+            if (context.Request.Cookies.ContainsKey("test-away"))
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                await context.Response.WriteAsync("Forbidden");
+                return;
+            }
+
+            if (context.Request.Cookies["test-version"] is { } version)
+            {
+                context.Response.OnStarting(() =>
+                {
+                    context.Response.Headers["X-Mise"] = version;
+                    return Task.CompletedTask;
+                });
+                if (context.Request.Path == "/sw.js")
+                {
+                    // That build's worker has its id written in.
+                    var body = context.Response.Body;
+                    using var buffer = new MemoryStream();
+                    context.Response.Body = buffer;
+                    await rest(context);
+                    context.Response.Body = body;
+                    context.Response.ContentLength = null;
+                    await context.Response.WriteAsync(System.Text.Encoding.UTF8.GetString(buffer.ToArray())
+                        .Replace(Mise.Server.Infrastructure.AppVersion.Id, version, StringComparison.Ordinal));
+                    return;
+                }
+            }
+
+            await rest(context);
+        });
+        next(app);
+    };
 }
 
 [CollectionDefinition(Name)]

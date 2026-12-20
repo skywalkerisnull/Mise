@@ -49,6 +49,17 @@ var app = builder.Build();
 await app.MigrateDatabaseAsync();
 
 app.UseForwardedHeaders();
+// Every answer says it's Mise's own: the service worker (wwwroot/sw.js) takes one without this, such as the proxy's 403
+// away from home, as being offline.
+app.Use((context, next) =>
+{
+    context.Response.OnStarting(() =>
+    {
+        context.Response.Headers[AppVersion.Header] = AppVersion.Id;
+        return Task.CompletedTask;
+    });
+    return next(context);
+});
 if (app.Environment.IsDevelopment())
 {
     app.UseDeveloperExceptionPage();
@@ -59,7 +70,9 @@ else
     app.UseMiseErrorPages();
 }
 
-app.UseStaticFiles();
+// Nothing here has a version in its name, so browsers ask each time (a 304 when it hasn't changed): without this they guess
+// how long to keep a file, and a deploy's pages could run with the old styles and scripts.
+app.UseStaticFiles(new StaticFileOptions { OnPrepareResponse = c => c.Context.Response.Headers.CacheControl = "no-cache" });
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();

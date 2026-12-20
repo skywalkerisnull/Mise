@@ -326,7 +326,7 @@ label.row--disabled { cursor: not-allowed; }
 .panel { --panel-pad: var(--s4); }
 .panel:has(.panel-actions) { padding-bottom: 0; }
 .panel .panel-actions { position: sticky; bottom: 0; flex-direction: column; margin: 0 calc(-1 * var(--panel-pad));
-  padding: 12px var(--panel-pad) max(12px, env(safe-area-inset-bottom)); }
+  padding: 12px var(--panel-pad) max(12px, var(--safe-b)); }
 .panel-actions > .btn { flex: none; }
 
 /* Tabs */
@@ -344,7 +344,7 @@ label.row--disabled { cursor: not-allowed; }
 .toast { display: inline-flex; align-items: center; gap: var(--s3); padding: 12px 16px; border-radius: var(--r-md); background: var(--btn); color: var(--btn-ink);
   font-weight: 700; box-shadow: var(--shadow); }
 /* A floating toast (popover="manual", js/errors.js): in the top layer, so it shows over an open sheet too; above the tab bar. */
-.toast[popover] { position: fixed; inset: auto auto calc(96px + env(safe-area-inset-bottom)) 50%; transform: translateX(-50%); margin: 0; border: 0;
+.toast[popover] { position: fixed; inset: auto auto calc(96px + var(--safe-b)) 50%; transform: translateX(-50%); margin: 0; border: 0;
   width: max-content; max-width: min(92vw, 32rem); }
 .toast[popover]:not(:popover-open) { display: none; }
 .toast--error { background: var(--danger); color: var(--bg); }
@@ -462,7 +462,7 @@ dialog.panel-dialog[open]:not(:modal) { position: fixed; inset: auto 0 0 0; z-in
 .m-header { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); padding: 14px var(--s4) 10px; }
 .m-content { flex: 1; padding: 0 var(--s4) var(--s6); display: flex; flex-direction: column; gap: var(--s4); }
 .m-header__title { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
-.wordmark { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; text-decoration: none; }
+.wordmark { color: var(--ink); font-size: 22px; font-weight: 800; letter-spacing: -0.5px; text-decoration: none; }
 .tabbar { position: sticky; bottom: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); background: var(--bg);
   border-top: 1px solid var(--border); padding: 6px 6px 18px; }
 .tabbar a { min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
@@ -491,6 +491,10 @@ dialog.panel-dialog[open]:not(:modal) { position: fixed; inset: auto 0 0 0; z-in
 .table__row--selected { background: var(--tint); }
 
 /* App shell: one markup for phone (header + bottom tabs) and desktop (sidebar). .m-screen and .d-app stay for the style guide. */
+/* The home indicator's strip, only once installed. In Safari its own toolbar is there instead, and as that shrinks the inset
+   can report the toolbar's height, which left a tall gap under the tab bar. */
+html.mise { --safe-b: 0px; }
+@media (display-mode: standalone) { html.mise { --safe-b: env(safe-area-inset-bottom, 0px); } }
 html.mise, html.mise body { margin: 0; min-height: 100%; }
 html.mise body { background: var(--bg); color: var(--ink); }
 .sidebar__foot { margin-top: auto; display: flex; flex-direction: column; gap: 10px; }
@@ -507,7 +511,7 @@ html.mise body { background: var(--bg); color: var(--ink); }
 .settings-grid { display: flex; flex-direction: column; gap: var(--s4); }
 .app { min-height: 100dvh; display: flex; flex-direction: column; }
 .app__main { flex: 1; min-width: 0; padding: 0 var(--s4) var(--s6); display: flex; flex-direction: column; gap: var(--s4); }
-.app > .tabbar { position: sticky; bottom: 0; z-index: 10; padding-bottom: max(18px, env(safe-area-inset-bottom)); }
+.app > .tabbar { position: sticky; bottom: 0; z-index: 10; padding-bottom: max(18px, var(--safe-b)); }
 @media (max-width: 63.999rem) {
   .only-desktop { display: none !important; }
   .btn--sm, .btn-icon--sm { min-height: 44px; }
@@ -861,7 +865,7 @@ details.shopping-check[open] .shopping-check__edit { display: none; }
 .cook-header__title { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .cook-phone, .cook-body { flex: 1; padding: 0 var(--s4) var(--s6); display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 .cook-error { margin: var(--s3) var(--s4) 0; }
-.cook-mode .cook-nav { position: sticky; bottom: 0; z-index: 10; padding-bottom: max(var(--s5), env(safe-area-inset-bottom)); }
+.cook-mode .cook-nav { position: sticky; bottom: 0; z-index: 10; padding-bottom: max(var(--s5), var(--safe-b)); }
 .cook-nav > :first-child { justify-self: start; } .cook-nav > :last-child { justify-self: end; }
 .cook-nav--single { grid-template-columns: minmax(0, 1fr); }
 .cook-nav--single > :last-child { justify-self: stretch; }
@@ -1007,3 +1011,11 @@ a.board__day:hover { background: var(--surface); } a.board__day--today:hover { b
 .product-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); overflow-wrap: anywhere; text-underline-offset: 3px; }
 .shopping-item__product { margin-left: 44px; font-size: .875rem; }
 .product-row a.row__sub { overflow-wrap: anywhere; text-decoration: underline; }
+
+/* Offline (js/pwa.js, offline.html). A saved page can't switch its view: only the one last shown is kept. */
+.offline-bar { padding: 10px 14px; margin-bottom: var(--s3); border-radius: var(--r-md); background: var(--warn-bg); color: var(--ink); font-weight: 600; }
+.offline-bar[hidden], #install[hidden], #install-button[hidden] { display: none; }
+html[data-saved] .shopping-view { display: none; }
+.offline-page { max-width: 32rem; margin: 0 auto; padding: calc(var(--s8) + env(safe-area-inset-top)) var(--s5); display: flex; flex-direction: column; gap: var(--s4); }
+/* The page fills the whole screen (viewport-fit=cover): on its side, keep clear of the notch. */
+html.mise body { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }

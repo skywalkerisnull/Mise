@@ -31,7 +31,13 @@
     {
         <header class="m-header"><span class="wordmark">mise</span></header>
     }
-    <main id="main" class="app__main">@Body</main>
+    <main id="main" class="app__main">
+        @* Shown by js/pwa.js when Mise can't be reached. *@
+        <p id="offline-bar" class="offline-bar" role="status" hidden></p>
+        @* A new version is waiting for something half typed to be finished with. *@
+        <p id="update-bar" class="offline-bar" role="status" hidden>Mise has been updated. <button type="button" class="link-btn" id="update-now">Update now</button></p>
+        @Body
+    </main>
     @if (member)
     {
         <nav class="tabbar only-phone" aria-label="Main">

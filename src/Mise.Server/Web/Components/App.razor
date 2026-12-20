@@ -2,12 +2,22 @@
 <html lang="en-AU" class="mise" data-theme="@Theme.ToAttribute(Choice)">
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="@Theme.ColorScheme(Choice)" />
+    @* The phone's status bar, in the page's own background. *@
+    @if (Choice != ThemeChoice.Dark) { <meta name="theme-color" content="@Theme.LightBackground" media="@(Choice == ThemeChoice.Auto ? "(prefers-color-scheme: light)" : null)" /> }
+    @if (Choice != ThemeChoice.Light) { <meta name="theme-color" content="@Theme.DarkBackground" media="@(Choice == ThemeChoice.Auto ? "(prefers-color-scheme: dark)" : null)" /> }
+    <meta name="mise-version" content="@Mise.Server.Infrastructure.AppVersion.Id" />
     <base href="/" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="icons/mise.svg" type="image/svg+xml" />
+    <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content="Mise" />
     <link rel="preload" href="fonts/rubik-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="css/mise.css" />
     <script src="js/htmx.min.js" defer></script>
+    <script src="js/pwa.js" defer></script>
     <script src="js/cook-sound.js" defer></script>
     <script src="js/kitchen-timers.js" defer></script>
     <script src="js/roast-timer.js" defer></script>

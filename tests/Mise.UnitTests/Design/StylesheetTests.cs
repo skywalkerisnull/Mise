@@ -15,6 +15,21 @@ public partial class StylesheetTests
     private static string Css => StripComments(File.ReadAllText(RepoPaths.Of(StylesheetPath)));
 
     [Fact]
+    public void Only_the_installed_app_leaves_room_for_the_home_indicator()
+    {
+        // In Safari the bottom inset can be its toolbar's height, which left a tall gap under the tab bar.
+        var line = Assert.Single(Css.Split('\n'), l => l.Contains("env(safe-area-inset-bottom", StringComparison.Ordinal));
+        Assert.StartsWith("@media (display-mode: standalone)", line, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_status_bar_colours_are_the_page_backgrounds()
+    {
+        Assert.Contains($"--bg: {Mise.Server.Web.Theme.LightBackground};", Css, StringComparison.Ordinal);
+        Assert.Contains($"--bg: {Mise.Server.Web.Theme.DarkBackground};", Css, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Raw_colours_appear_only_in_mise_css_custom_properties()
     {
         var server = RepoPaths.Of("src/Mise.Server");
