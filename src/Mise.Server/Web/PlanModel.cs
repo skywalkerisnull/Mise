@@ -21,7 +21,13 @@ public sealed record DayPlan(DateOnly Date, IReadOnlyList<MealEntry> Entries)
     public IReadOnlyList<MealEntry> Skipped(MealSlot slot) => In(slot, MealEntryStatus.Skipped);
 
     private List<MealEntry> In(MealSlot slot, MealEntryStatus status) =>
-        Entries.Where(e => e.Slot == slot && e.Status == status).ToList();
+        Entries.Where(e => e.Slot == slot && e.Status == status && !IsDish(e)).ToList();
+
+    /// <summary>The dishes served with a planned meal, by course.</summary>
+    public IReadOnlyList<MealEntry> Dishes(MealEntry meal) => DishText.Order(Entries.Where(e => e.WithEntryId == meal.Id && e.Status == MealEntryStatus.Planned)).ToList();
+
+    /// <summary>Part of another meal of the day, so not shown as a meal itself.</summary>
+    private bool IsDish(MealEntry entry) => entry.WithEntryId.Length > 0 && Entries.Any(e => e.Id == entry.WithEntryId);
 }
 
 /// <summary>Everything the plan page renders for one week. Built by <see cref="PlanView.Build"/>; pure.</summary>
@@ -104,6 +110,10 @@ public sealed record PlanModel(
 
     public string DayFragmentUrl(DateOnly date) => $"/plan/{WeekStart}/_day/{Weeks.ToText(date)}";
 
+    /// <summary>The add sheet for another dish of a planned meal.</summary>
+    public string AddDishUrl(MealEntry meal, bool fragment = false) =>
+        $"/plan/{WeekStart}/{(fragment ? "_add" : "add")}?date={meal.Date}&slot={(int)meal.Slot}&with={Uri.EscapeDataString(meal.Id)}";
+
     public string AddUrl(DateOnly date, MealSlot slot = MealSlot.Dinner) => PlanLinks.Add(WeekStart, date, slot);
 
     public string AddFragmentUrl(DateOnly date, MealSlot slot = MealSlot.Dinner) => PlanLinks.AddFragment(WeekStart, date, slot);
@@ -184,7 +194,7 @@ public sealed record DayPanelModel(string WeekStart, DayPlan Day, bool IsParent,
     {
         get
         {
-            var n = Day.Entries.Count(e => e.Status == MealEntryStatus.Planned);
+            var n = PlanView.Slots.Sum(s => Day.Planned(s.Slot).Count);
             var month = Day.Date.ToString("MMMM", CultureInfo.GetCultureInfo("en-AU"));
             return n == 0 ? $"{month} · nothing planned yet" : $"{month} · {(n == 1 ? "1 meal" : $"{n} meals")} planned";
         }

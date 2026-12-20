@@ -12,6 +12,7 @@
             @foreach (var dinner in dinners)
             {
                 <span class="tile__title">@EatersText.Title(dinner, dinners.Count, Model.People)</span>
+                @if (DishText.Line(Day.Dishes(dinner)) is { } served) { <span class="tile__with">@served</span> }
             }
             <span class="tile__sub">@MealText.Detail(first, Model.People.Count)@(homeLine is null ? "" : " · " + homeCount)</span>
             @if (dinners.Any(d => d.LeftoversPastFridge))
@@ -76,7 +77,7 @@
     {
         dinners = Day.Planned(MealSlot.Dinner);
         options = Day.Options(MealSlot.Dinner);
-        allergy = WarningText.Headlines(dinners.SelectMany(d => d.Warnings)).FirstOrDefault();
+        allergy = WarningText.Headlines(dinners.SelectMany(d => Day.Dishes(d).Prepend(d)).SelectMany(d => d.Warnings)).FirstOrDefault();
         homeLine = HomeText.HomeLine(Model.People, Model.Absences, Day.Date, MealSlot.Dinner);
         homeCount = HomeText.Count(HomeText.Home(Model.People, Model.Absences, Day.Date, MealSlot.Dinner).Count, Model.People.Count);
     }

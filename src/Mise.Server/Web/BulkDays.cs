@@ -33,7 +33,7 @@ public static class BulkDays
         {
             var parts = (text ?? "").Split(':');
             if (parts.Length == 2 && Weeks.TryParse(parts[0], out var date)
-                && int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var slot) && slot is >= 1 and <= 3)
+                && int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var slot) && MealSlots.Parse(slot) is not null)
             {
                 days.Add(new BatchDay(date, (MealSlot)slot));
             }

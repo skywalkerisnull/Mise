@@ -64,7 +64,8 @@ public sealed record ShoppingDish(IReadOnlyList<ShoppingMeal> Meals)
     {
         var day = Weeks.TryParse(m.Entry.Date, out var date) ? date.ToString("ddd d", Au) : "";
         var slot = m.Entry.Slot == MealSlot.Dinner ? "" : " " + PlanView.SlotName(m.Entry.Slot).ToLowerInvariant();
-        var what = m.Entry.FreezerCook ? " · for the freezer" : m.Entry.Kind == MealKind.Leftovers && Meals.Count > 1 ? " · leftovers" : "";
+        var what = m.Entry.FreezerCook ? " · for the freezer" : m.Entry.Kind == MealKind.Leftovers && Meals.Count > 1 ? " · leftovers"
+            : m.Entry.WithTitle.Length > 0 ? $" · with {m.Entry.WithTitle}" : "";
         return day + slot + what;
     }).Distinct().ToList();
 
@@ -73,7 +74,7 @@ public sealed record ShoppingDish(IReadOnlyList<ShoppingMeal> Meals)
     {
         var byId = meals.GroupBy(m => m.Entry.Id).ToDictionary(g => g.Key, g => g.First().Entry);
         return [.. meals.GroupBy(m => Key(m.Entry, byId)).Select(g =>
-            new ShoppingDish([.. g.OrderBy(m => m.Entry.Date, StringComparer.Ordinal).ThenBy(m => m.Entry.Slot)]))];
+            new ShoppingDish([.. g.OrderBy(m => m.Entry.Date, StringComparer.Ordinal).ThenBy(m => MealSlots.Order(m.Entry.Slot))]))];
     }
 
     private static string Key(MealEntry entry, Dictionary<string, MealEntry> byId) => entry.Kind switch

@@ -521,7 +521,7 @@
 
   // ---- /plan/{week}/add ----
 
-  var SLOTS = { 1: 'Breakfast', 2: 'Lunch', 3: 'Dinner' };
+  var SLOTS = { 1: 'Breakfast', 2: 'Lunch', 3: 'Dinner', 4: 'Snacks', 5: 'Supper' };
   function add(week) {
     var date = query('date') || week, slot = SLOTS[query('slot')] ? query('slot') : '3';
     document.title = 'Add a meal · Mise';
@@ -535,7 +535,7 @@
       + data.recipes.slice().sort(byTitle).map(function (r) { return option('r:' + r.id, r.title, 'Serves ' + r.servings, 'Recipe'); }).join('') + '</div>');
     plan = function (value) {
       var found = value[0] === 'f' ? data.freezer.find(function (b) { return 'f:' + b.id === value; }).name : data.recipes.find(function (r) { return 'r:' + r.id === value; }).title;
-      pwa.queue('/plan/' + week + '/entries', [['date', date], ['slot', slot], ['meal', value], ['mode', 'plan']], found, { user: data.user });
+      pwa.queue('/plan/' + week + '/entries', [['date', date], ['slot', slot], ['meal', value], ['with', query('with') || ''], ['mode', 'plan']], found, { user: data.user });
       location.href = '/plan/' + week + '/day/' + date;
     };
   }

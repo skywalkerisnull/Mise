@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Google.Protobuf;
+using Mise.Contracts.Cooking.V1;
 using Mise.Contracts.Plans.V1;
 
 namespace Mise.Server.Mcp;
@@ -29,7 +30,10 @@ internal static class McpJson
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<Meal>))]
-public enum Meal { Breakfast, Lunch, Dinner }
+public enum Meal { Breakfast, Lunch, Snacks, Dinner, Supper }
+
+[JsonConverter(typeof(JsonStringEnumConverter<ServedAs>))]
+public enum ServedAs { Entree = 1, Main, Sauce, Side, Dessert }
 
 [JsonConverter(typeof(JsonStringEnumConverter<Place>))]
 public enum Place { Pantry, Fridge, Garden }
@@ -37,12 +41,31 @@ public enum Place { Pantry, Fridge, Garden }
 [JsonConverter(typeof(JsonStringEnumConverter<Done>))]
 public enum Done { Rare, MediumRare, Medium, MediumWell, WellDone }
 
+/// <summary>The API methods a tool covers. A test fails when one has no tool, so MCP can always do what the app can.</summary>
+[AttributeUsage(AttributeTargets.Method)]
+internal sealed class RpcAttribute(params string[] names) : Attribute
+{
+    public IReadOnlyList<string> Names { get; } = names;
+}
+
 internal static class McpEnums
 {
+    public static Doneness ToDoneness(this Done? done) => done switch
+    {
+        Done.Rare => Doneness.Rare,
+        Done.MediumRare => Doneness.MediumRare,
+        Done.Medium => Doneness.Medium,
+        Done.MediumWell => Doneness.MediumWell,
+        Done.WellDone => Doneness.WellDone,
+        _ => Doneness.Unspecified,
+    };
+
     public static MealSlot Slot(this Meal meal) => meal switch
     {
         Meal.Breakfast => MealSlot.Breakfast,
         Meal.Lunch => MealSlot.Lunch,
+        Meal.Snacks => MealSlot.Snacks,
+        Meal.Supper => MealSlot.Supper,
         _ => MealSlot.Dinner,
     };
 }

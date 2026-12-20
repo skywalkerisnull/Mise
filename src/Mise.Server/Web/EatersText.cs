@@ -52,6 +52,9 @@ public static class Eaters
         var day = Plans.Weeks.ToText(date);
         var inSlot = entries.Where(e => e.Date == day && e.Slot == slot).ToList();
         var self = inSlot.FirstOrDefault(e => e.Id == except);
+        // A dish feeds whoever the meal it's served with does, and takes nobody from the others.
+        if (self is { WithEntryId.Length: > 0 } && inSlot.FirstOrDefault(e => e.Id == self.WithEntryId) is { } main) return [.. main.EatingIds];
+        inSlot.RemoveAll(e => e.WithEntryId.Length > 0);
         var ahead = self is { Status: MealEntryStatus.Planned } ? inSlot.TakeWhile(e => e.Id != except) : inSlot.Where(e => e.Id != except);
         if (ahead.Any(e => e.Status == MealEntryStatus.Planned && e.EaterIds.Count == 0)) return [];
         var named = inSlot

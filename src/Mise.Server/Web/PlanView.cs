@@ -5,6 +5,7 @@ using Mise.Contracts.Plans.V1;
 using Mise.Contracts.Recipes.V1;
 using Mise.Server.Auth;
 using Mise.Server.Plans;
+using Mise.Server.Web.Components.Ui;
 
 namespace Mise.Server.Web;
 
@@ -19,7 +20,17 @@ public sealed record PlanChoices(IReadOnlyList<FreezerBatch> Freezer, IReadOnlyL
 public static class PlanView
 {
     public static readonly (MealSlot Slot, string Name)[] Slots =
-        [(MealSlot.Breakfast, "Breakfast"), (MealSlot.Lunch, "Lunch"), (MealSlot.Dinner, "Dinner")];
+        [(MealSlot.Breakfast, "Breakfast"), (MealSlot.Lunch, "Lunch"), (MealSlot.Snacks, "Snacks"), (MealSlot.Dinner, "Dinner"), (MealSlot.Supper, "Supper")];
+
+    /// <summary>Breakfast, lunch and dinner: always on the plan, and what people are marked out for.</summary>
+    public static readonly (MealSlot Slot, string Name)[] MainSlots = [.. Slots.Where(s => !IsExtra(s.Slot))];
+
+    /// <summary>Snacks and supper: on the plan only once something is in them.</summary>
+    public static bool IsExtra(MealSlot slot) => slot is MealSlot.Snacks or MealSlot.Supper;
+
+    /// <summary>The meals a day or week shows: the main three, and snacks or supper when any of <paramref name="days"/> has some.</summary>
+    public static IEnumerable<(MealSlot Slot, string Name)> Shown(params IEnumerable<DayPlan> days) =>
+        Slots.Where(s => !IsExtra(s.Slot) || days.Any(d => d.Entries.Any(e => e.Slot == s.Slot)));
 
     public static string SlotName(MealSlot slot) => Slots.First(s => s.Slot == slot).Name;
 
@@ -51,7 +62,7 @@ public static class PlanView
         {
             var lastNight = Weeks.ToText(today.AddDays(-1));
             var entries = today == start ? previousWeek?.Entries ?? [] : (IEnumerable<MealEntry>)week.Entries;
-            askAbout = Order(entries.Where(e => e.Date == lastNight && e.Slot == MealSlot.Dinner && e.Status == MealEntryStatus.Planned))
+            askAbout = Order(entries.Where(e => e.Date == lastNight && e.Slot == MealSlot.Dinner && e.Status == MealEntryStatus.Planned && e.WithEntryId.Length == 0))
                 .FirstOrDefault(e => !e.Cooked);
         }
 
@@ -61,7 +72,7 @@ public static class PlanView
 
     /// <summary>By slot, status and the slot's order (when each was put there, then added), which says whose meal comes first.</summary>
     private static List<MealEntry> Order(IEnumerable<MealEntry> entries) =>
-        entries.OrderBy(e => e.Slot).ThenBy(e => e.Status)
+        entries.OrderBy(e => MealSlots.Order(e.Slot)).ThenBy(e => e.Status)
             .ThenBy(e => e.PlaceTime?.ToDateTimeOffset() ?? DateTimeOffset.MinValue)
             .ThenBy(e => e.CreateTime?.ToDateTimeOffset() ?? DateTimeOffset.MinValue).ToList();
 
@@ -131,9 +142,10 @@ public static class PlanView
 /// <param name="Day">For leftovers: the day the source is cooked ("Tuesday").</param>
 /// <param name="Servings">For recipes: what the recipe serves, when the servings are left empty.</param>
 /// <param name="Batchable">For recipes: good for batch cooking, so several days default to cooking once.</param>
+/// <param name="Course">For recipes: the part of a meal it usually is.</param>
 /// <param name="Portions">For freezer batches: the portions left.</param>
 public sealed record AddChoice(string Pick, string Title, string Sub, string? Note = null, string? Warn = null, string? Day = null, int? Servings = null,
-    bool Batchable = false, int? Portions = null)
+    bool Batchable = false, int? Portions = null, Course Course = Course.Unspecified)
 {
     /// <summary>The kind of meal the row is, from its pick's prefix.</summary>
     public MealKind Kind => Pick.Length > 0 ? Pick[0] switch
@@ -141,6 +153,7 @@ public sealed record AddChoice(string Pick, string Title, string Sub, string? No
         'f' => MealKind.Freezer,
         'l' => MealKind.Leftovers,
         't' => MealKind.Takeaway,
+        'n' => MealKind.Note,
         _ => MealKind.Recipe,
     } : MealKind.Recipe;
 }
@@ -150,7 +163,10 @@ public static class AddMealChoices
 {
     /// <summary>The kinds in picker order, with the picker's word for each ("Cook" for a recipe).</summary>
     public static readonly (MealKind Kind, string Label)[] Kinds =
-        [(MealKind.Recipe, "Cook"), (MealKind.Freezer, "Freezer"), (MealKind.Leftovers, "Leftovers"), (MealKind.Takeaway, "Takeaway")];
+        [(MealKind.Recipe, "Cook"), (MealKind.Freezer, "Freezer"), (MealKind.Leftovers, "Leftovers"), (MealKind.Takeaway, "Takeaway"), (MealKind.Note, "Quick")];
+
+    /// <summary>The one row of a meal that needs no recipe: the panel's text box says what it is.</summary>
+    public const string NotePick = "n:note";
 
     /// <summary>The kind named in the query (recipe, freezer, leftovers, takeaway), else the pick's, else a recipe.</summary>
     public static MealKind Kind(string? kind, string? pick)
@@ -161,6 +177,7 @@ public static class AddMealChoices
             case "freezer": return MealKind.Freezer;
             case "leftovers": return MealKind.Leftovers;
             case "takeaway": return MealKind.Takeaway;
+            case "note": return MealKind.Note;
         }
 
         var probe = new MealEntry();
@@ -172,6 +189,7 @@ public static class AddMealChoices
         MealKind.Freezer => "freezer",
         MealKind.Leftovers => "leftovers",
         MealKind.Takeaway => "takeaway",
+        MealKind.Note => "note",
         _ => "recipe",
     };
 
@@ -211,6 +229,7 @@ public static class AddMealChoices
         MealKind.Freezer => "f:" + entry.FreezerBatchId,
         MealKind.Leftovers => "l:" + entry.LeftoversOfEntryId,
         MealKind.Takeaway => "t:" + entry.TakeawayPlaceId,
+        MealKind.Note => NotePick,
         _ => "r:" + entry.RecipeId,
     };
 
@@ -226,14 +245,26 @@ public static class AddMealChoices
             case 'f': entry.Kind = MealKind.Freezer; entry.FreezerBatchId = id; return true;
             case 'l': entry.Kind = MealKind.Leftovers; entry.LeftoversOfEntryId = id; return true;
             case 't': entry.Kind = MealKind.Takeaway; entry.TakeawayPlaceId = id; return true;
+            case 'n': entry.Kind = MealKind.Note; return true;
             default: return false;
         }
+    }
+
+    /// <summary>
+    /// Several picks as one meal, the one the rest are served with first: the first recipe that's usually a main, else the first
+    /// with no usual course (a freezer meal, or a recipe nobody has said for), else the first.
+    /// </summary>
+    public static IReadOnlyList<string?> MainFirst(IReadOnlyList<string?> picks, IReadOnlyDictionary<string, Course> courses)
+    {
+        Course Of(string? pick) => courses.GetValueOrDefault(pick?.Trim() ?? "");
+        var main = picks.FirstOrDefault(p => Of(p) == Course.Main) ?? picks.FirstOrDefault(p => Of(p) == Course.Unspecified) ?? picks.FirstOrDefault();
+        return [.. picks.OrderBy(p => p != main)];
     }
 
     public static IReadOnlyList<AddChoice> Recipes(IEnumerable<Contracts.Recipes.V1.Recipe> recipes) =>
         recipes.OrderBy(r => r.Title, StringComparer.OrdinalIgnoreCase)
             .Select(r => new AddChoice("r:" + r.Id, r.Title, r.Batchable ? $"Serves {r.Servings} · good for batch cooking" : $"Serves {r.Servings}",
-                Servings: r.Servings, Batchable: r.Batchable))
+                Servings: r.Servings, Batchable: r.Batchable, Course: r.Course))
             .ToList();
 
     /// <summary>Batches with portions left, oldest first: "4 portions left · Frozen 3 October" (the frozen part first, if it isn't all of the meal), stale ones flagged with their age.</summary>
@@ -318,6 +349,12 @@ public sealed class AddMealRequest
     public bool FreezerCook { get; set; }
     /// <summary>The portions to freeze when cooking just for the freezer.</summary>
     public int? FreezerPortions { get; set; }
+    /// <summary>The planned meal a dish is being added to.</summary>
+    public string? With { get; set; }
+    /// <summary>The part of the meal the dish is (<c>Course</c>'s number); empty follows the recipe.</summary>
+    public string? Course { get; set; }
+    /// <summary>Several ticked rows are separate meals, not one.</summary>
+    public bool Separate { get; set; }
 }
 
 /// <summary>Everything the add-meal panel renders. <see cref="LoadAsync"/> asks the API; the rest is pure.</summary>
@@ -336,6 +373,26 @@ public sealed record AddMealModel(
     string? Error)
 {
     public IReadOnlyList<DateOnly> Days => Weeks.TryParse(WeekStart, out var start) ? Weeks.Days(start).ToList() : [];
+
+    /// <summary>The planned meal a dish is being added to (its day, slot and eaters go with it); null when adding a meal.</summary>
+    public MealEntry? With { get; init; }
+
+    public string? Course { get; init; }
+
+    public bool Separate { get; init; }
+
+    /// <summary>The parts of a meal, as the dish form offers them.</summary>
+    public IReadOnlyList<SelectOption> Courses =>
+        [.. Kind == MealKind.Recipe ? new[] { new SelectOption("", "Whatever the recipe usually is") } : [],
+            .. DishText.Courses.Select(c => new SelectOption(((int)c.Course).ToString(CultureInfo.InvariantCulture), c.Name))];
+
+    /// <summary>The main button for one row: "Plan Pasta for Friday", or "Add Mash".</summary>
+    public string RowButton(AddChoice choice) => With is null ? MealText.PlanButton(choice.Kind, choice.Title, Date) : $"Add {choice.Title}";
+
+    /// <summary>The button with nothing ticked, and with several (<c>{n}</c>).</summary>
+    public string NoneButton => With is null ? MealText.PlanButton(Kind, null, Date) : "Add it";
+
+    public string ManyButton => With is null ? MealText.PlanMany(Date) : "Add {n} dishes";
 
     /// <summary>"Just for the freezer" is ticked: nobody eats it, it cooks <see cref="FreezerPortions"/> to freeze.</summary>
     public bool FreezerCook { get; init; }
@@ -358,7 +415,8 @@ public sealed record AddMealModel(
     /// <summary>The ids an empty eater list stands for: posted back so a meal left on the defaults keeps following who's home.</summary>
     public IReadOnlyList<string> EatersDefault { get; init; } = [];
 
-    public bool ShowsEaters => Date is not null && People.Count > 0;
+    /// <summary>A dish feeds whoever the meal it goes with does.</summary>
+    public bool ShowsEaters => Date is not null && People.Count > 0 && With is null;
 
     /// <summary>Every ticked row's pick, in the order posted; <see cref="Pick"/> is the first.</summary>
     public IReadOnlyList<string> Picks { get; init; } = Pick is null ? [] : [Pick];
@@ -373,7 +431,9 @@ public sealed record AddMealModel(
     public IReadOnlyList<AddChoice> PickedChoices => AllowsSeveral ? Choices.Where(c => Picks.Contains(c.Pick)).ToList() : Picked is { } p ? [p] : [];
 
     /// <summary>"Plan Pasta for Friday", "Plan 2 meals for Friday", "Plan Pasta for 3 nights" or "Plan it".</summary>
-    public string PlanButton => IsBulk && PickedChoices.Count == 1
+    public string PlanButton => With is not null
+        ? PickedChoices.Count switch { 0 => NoneButton, 1 => RowButton(PickedChoices[0]), var n => ManyButton.Replace("{n}", n.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal) }
+        : IsBulk && PickedChoices.Count == 1
         ? $"Plan {PickedChoices[0].Title} for {BulkDays.Count(BulkDaysTicked)}"
         : MealText.PlanButton(Kind, PickedChoices.Count, PickedChoices.FirstOrDefault()?.Title, Date);
 
@@ -390,7 +450,7 @@ public sealed record AddMealModel(
     /// "Which days?" shows for a recipe or freezer meal once a day is chosen: one meal, many days. While several rows are
     /// ticked it is hidden (panel.js marks the form, CSS hides it) and they all go in the one slot, as before.
     /// </summary>
-    public bool ShowsDays => Date is not null && Kind is MealKind.Recipe or MealKind.Freezer && Choices.Count > 0;
+    public bool ShowsDays => Date is not null && With is null && Kind is MealKind.Recipe or MealKind.Freezer && Choices.Count > 0;
 
     /// <summary>More than the opened day and slot is ticked, for one meal: planned with PlanMealAcrossDays.</summary>
     public bool IsBulk => ShowsDays && Picks.Count <= 1 && (BulkDaysTicked.Count > 1 || (BulkDaysTicked.Count == 1 && Date is { } d && BulkDaysTicked[0] != new BatchDay(d, Slot)));
@@ -398,11 +458,9 @@ public sealed record AddMealModel(
     /// <summary>The seven days "Which days?" shows.</summary>
     public IReadOnlyList<DateOnly> PickerDays => BulkWeek is { } w ? Weeks.Days(w).ToList() : Days;
 
-    /// <summary>The slots "Which days?" has a row for: lunch and dinner, and breakfast when it's the meal opened or ticked.</summary>
+    /// <summary>The slots "Which days?" has a row for: lunch and dinner, and any other that is the meal opened or ticked.</summary>
     public IReadOnlyList<MealSlot> PickerSlots =>
-        Slot == MealSlot.Breakfast || BulkDaysTicked.Any(b => b.Slot == MealSlot.Breakfast)
-            ? [MealSlot.Breakfast, MealSlot.Lunch, MealSlot.Dinner]
-            : [MealSlot.Lunch, MealSlot.Dinner];
+        MealSlots.InOrder.Where(s => s is MealSlot.Lunch or MealSlot.Dinner || s == Slot || BulkDaysTicked.Any(b => b.Slot == s)).ToList();
 
     /// <summary>Ticked days outside the week shown (kept as hidden fields and listed).</summary>
     public IReadOnlyList<BatchDay> TickedElsewhere => BulkDaysTicked.Where(b => !PickerDays.Contains(b.Date) || !PickerSlots.Contains(b.Slot)).ToList();
@@ -501,9 +559,9 @@ public sealed record AddMealModel(
     public string SlotWord => PlanView.SlotName(Slot).ToLowerInvariant();
 
     /// <summary>"Friday dinner", or "Add a meal" before a day is chosen.</summary>
-    public string Title => Date is { } d ? $"{MealText.DayName(d)} {SlotWord}" : "Add a meal";
+    public string Title => With is not null ? $"Add to {With.RecipeTitle}" : Date is { } d ? $"{MealText.DayName(d)} {SlotWord}" : "Add a meal";
 
-    public string? Subtitle => Date is { } d ? MealText.LongDate(d) : null;
+    public string? Subtitle => Date is { } d ? (With is null ? MealText.LongDate(d) : $"{MealText.DayName(d)} {SlotWord}") : null;
 
     /// <summary>The picked choice: the one asked for, else (leftovers) the latest meal they can come from.</summary>
     public AddChoice? Picked => Choices.FirstOrDefault(c => Picks.Contains(c.Pick)) ?? (Kind == MealKind.Leftovers ? Choices.FirstOrDefault() : null);
@@ -521,6 +579,7 @@ public sealed record AddMealModel(
         if (Date is { } d) query.Add("date=" + Weeks.ToText(d));
         query.Add("slot=" + (int)Slot);
         query.Add("kind=" + AddMealChoices.KindName(kind));
+        if (With is not null) query.Add("with=" + Uri.EscapeDataString(With.Id));
         if (withQuery && !string.IsNullOrEmpty(Query)) query.Add("q=" + Uri.EscapeDataString(Query));
         return path + "?" + string.Join('&', query);
     }
@@ -529,7 +588,7 @@ public sealed record AddMealModel(
     {
         DateOnly? date = Weeks.TryParse(request.Date, out var d) ? d : null;
         var start = date is { } known ? Weeks.StartOf(known) : Weeks.StartOf(Weeks.TryParse(week, out var w) ? w : today);
-        var slot = request.Slot is >= 1 and <= 3 ? (MealSlot)request.Slot : MealSlot.Dinner;
+        var slot = MealSlots.Parse(request.Slot) ?? MealSlot.Dinner;
         var picks = (request.Pick ?? []).Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p.Trim()).Distinct(StringComparer.Ordinal).ToList();
         var kind = AddMealChoices.Kind(request.Kind, picks.FirstOrDefault());
         var query = string.IsNullOrWhiteSpace(request.Q) ? null : request.Q.Trim();
@@ -540,6 +599,15 @@ public sealed record AddMealModel(
         var people = await api.ListPeopleAsync(ct);
         IReadOnlyList<Absence> absences = [];
         IReadOnlyList<MealEntry> slotEntries = [];
+        MealEntry? with = null;
+        var error = request.Error;
+        if (date is not null && !string.IsNullOrEmpty(request.With))
+        {
+            with = (await api.GetWeekAsync(Weeks.ToText(start), ct)).Entries.FirstOrDefault(e => e.Id == request.With && e.Status == MealEntryStatus.Planned);
+            if (with is null) error ??= PlanPanels.GoneMessage;
+            else slot = with.Slot;
+        }
+
         if (date is { } on && people.Count > 0)
         {
             var day = Weeks.ToText(on);
@@ -579,13 +647,16 @@ public sealed record AddMealModel(
         }
 
         var model = new AddMealModel(Weeks.ToText(start), date, slot, kind, query, picks.FirstOrDefault(), choices, unusable,
-            servings, request.ExtraToFreeze, note, request.Error)
+            servings, request.ExtraToFreeze, note, error)
         {
+            With = with,
+            Course = request.Course,
+            Separate = request.Separate,
             Picks = picks,
-            FreezerCook = request.FreezerCook && kind == MealKind.Recipe,
+            FreezerCook = request.FreezerCook && kind == MealKind.Recipe && with is null,
             FreezerPortions = request.FreezerPortions is >= 1 and <= 100 ? request.FreezerPortions.Value : DefaultFreezerPortions,
         }.WithEaters(people, absences, slotEntries,
-                request.Eaters is { Length: > 0 } ticked ? ticked : request.EatersPosted ? [] : null);
+                with is not null ? [.. with.EatingIds] : request.Eaters is { Length: > 0 } ticked ? ticked : request.EatersPosted ? [] : null);
         if (date is { } opened)
         {
             // "Which days?": what was ticked (the opened day and slot to begin with), in the week stepped to.
@@ -599,7 +670,7 @@ public sealed record AddMealModel(
         }
 
         // Recipe rows warn about the ticked eaters' allergies (one call for the rows shown; the API takes up to 200).
-        var eaters = model.ShowsEaters ? model.Eating.Select(p => p.Id).ToList() : [];
+        var eaters = model.ShowsEaters || with is not null ? model.Eating.Select(p => p.Id).ToList() : [];
         // Only recipe rows: the freezer meals listed with them have none to ask about.
         var ids = choices.Select(c => c.Pick).Where(p => p.StartsWith("r:", StringComparison.Ordinal)).Select(p => p[2..]).Take(200).ToList();
         if (kind == MealKind.Recipe && ids.Count > 0 && eaters.Count > 0)

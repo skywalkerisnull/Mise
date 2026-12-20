@@ -34,7 +34,7 @@ public class AddMealPanelTests
 
         var picker = dialog.QuerySelector("nav.kind-picker[aria-label='What kind of meal']")!;
         var links = picker.QuerySelectorAll("a");
-        Assert.Equal(["Cook", "Freezer", "Leftovers", "Takeaway"], links.Select(a => a.TextContent.Trim()));
+        Assert.Equal(["Cook", "Freezer", "Leftovers", "Takeaway", "Quick"], links.Select(a => a.TextContent.Trim()));
         Assert.Equal("true", links[3].GetAttribute("aria-current"));
         Assert.Null(links[0].GetAttribute("aria-current"));
         Assert.Equal("/plan/2026-12-19/add?date=2026-12-25&slot=3&kind=recipe", links[0].GetAttribute("href"));
@@ -87,8 +87,8 @@ public class AddMealPanelTests
         Assert.Equal([("r:1", true), ("r:2", true), ("r:3", false)], Picks(root, "checkbox"));
         Assert.Equal(3, root.QuerySelectorAll("#meal-choices label.add-choice .check[aria-hidden=true]").Length); // a box on each row, ticked or not
         var plan = root.QuerySelector("[data-plan-button]")!;
-        Assert.Equal("Plan 2 meals for Friday", plan.TextContent.Trim());
-        Assert.Equal("Plan {n} meals for Friday", plan.GetAttribute("data-plan-many"));
+        Assert.Equal("Plan 2 dishes for Friday", plan.TextContent.Trim());
+        Assert.Equal("Plan {n} dishes for Friday", plan.GetAttribute("data-plan-many"));
         Assert.Equal("Plan it", plan.GetAttribute("data-plan-none"));
         Assert.Equal("Plan Tacos for Friday", root.QuerySelector("input[name=pick][value='r:3']")!.GetAttribute("data-plan"));
         Assert.Contains("Tick one or more", root.QuerySelector("form.add-form")!.TextContent);
@@ -358,7 +358,7 @@ public class AddMealPanelTests
         Assert.True(root.QuerySelector("form.add-form")!.HasAttribute("data-several"));
         Assert.NotNull(root.QuerySelector("section.bulk"));
         Assert.Contains("tick just that one", root.QuerySelector("[data-bulk-hidden]")!.TextContent);
-        Assert.Equal("Plan 2 meals for Friday", root.QuerySelector("[data-plan-button]")!.TextContent.Trim());
+        Assert.Equal("Plan 2 dishes for Friday", root.QuerySelector("[data-plan-button]")!.TextContent.Trim());
         // Ticking doesn't re-render the sheet (what's typed stays); only the day picker re-renders itself.
         Assert.Null(root.QuerySelector("#meal-choices")!.GetAttribute("hx-trigger"));
         Assert.Equal("this", root.QuerySelector("section.bulk")!.GetAttribute("hx-target"));

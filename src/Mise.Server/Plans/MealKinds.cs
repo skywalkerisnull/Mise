@@ -4,7 +4,7 @@ namespace Mise.Server.Plans;
 
 /// <summary>
 /// What sort of meal an entry is: a recipe, a freezer meal, leftovers or takeaway. Exactly one id
-/// matching the kind is set; an unspecified kind is inferred from that id, so older clients keep working.
+/// matching the kind is set (a note has none and must say its kind); an unspecified kind is inferred from that id, so older clients keep working.
 /// </summary>
 public static class MealKinds
 {
@@ -22,7 +22,12 @@ public static class MealKinds
         if (input.TakeawayPlaceId.Length > 0) set.Add(MealKind.Takeaway);
 
         var kind = MealKind.Unspecified;
-        if (set.Count != 1 || input.Kind is not (MealKind.Unspecified or MealKind.Recipe or MealKind.Freezer or MealKind.Leftovers or MealKind.Takeaway)
+        if (input.Kind == MealKind.Note && set.Count == 0)
+        {
+            kind = MealKind.Note;
+            if (input.Note.Trim().Length == 0) errors["note"] = "Say what it is.";
+        }
+        else if (set.Count != 1 || input.Kind is not (MealKind.Unspecified or MealKind.Recipe or MealKind.Freezer or MealKind.Leftovers or MealKind.Takeaway)
             || (input.Kind != MealKind.Unspecified && input.Kind != set[0]))
         {
             errors["kind"] = OneMeal;

@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Mise.Contracts.Plans.V1;
 using Mise.Server.Data;
 
@@ -19,6 +20,13 @@ public sealed class MealCooking(MiseDbContext db, TimeProvider clock)
     {
         if (entry.Cooked) return null;
         entry.Cooked = true;
+        // The rest of a pick-and-mix meal was had with it.
+        foreach (var dish in await db.MealEntries.Include(m => m.Recipe)
+                     .Where(m => m.WithEntryId == entry.Id && m.Status == (short)MealEntryStatus.Planned && !m.Cooked).ToListAsync(ct))
+        {
+            await MarkCookedAsync(dish, dish.ExtraToFreeze, frozenOn, ct);
+        }
+
         // Any planned meal can be had; only cooking a recipe with extra makes a freezer batch.
         if (entry.Kind != (short)MealKind.Recipe || freezePortions <= 0) return null;
         return await FreezeAsync(entry.Recipe?.Title ?? entry.Title, entry.RecipeId, freezePortions, frozenOn, ct);

@@ -57,4 +57,10 @@ public static class PlanUi
         await page.GotoAsync($"{baseUrl}/plan/{WeekOf(date)}/day/{date}");
         await Expect(DayPanel(page).Locator(".entry", new() { HasTextString = title })).ToHaveCountAsync(0);
     }
+
+    /// <summary>A screenshot when MISE_SHOTS names a folder; nothing otherwise.</summary>
+    public static async Task ShotAsync(IPage page, string name)
+    {
+        if (Environment.GetEnvironmentVariable("MISE_SHOTS") is { Length: > 0 } shots) await page.ScreenshotAsync(new() { Path = Path.Combine(shots, name + ".png") });
+    }
 }

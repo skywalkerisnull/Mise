@@ -96,10 +96,10 @@ public class MealTextTests
         Assert.Equal("Plan Rosso's Pizza for Friday", MealText.PlanButton(MealKind.Takeaway, "Rosso's Pizza", friday));
         Assert.Equal("Plan it", MealText.PlanButton(MealKind.Recipe, null, friday));
         Assert.Equal("Plan it", MealText.PlanButton(MealKind.Recipe, "Zucchini slice", null));
-        Assert.Equal("Plan 2 meals for Friday", MealText.PlanButton(MealKind.Recipe, 2, "Pasta", friday));
+        Assert.Equal("Plan 2 dishes for Friday", MealText.PlanButton(MealKind.Recipe, 2, "Pasta", friday));
         Assert.Equal("Plan Pasta for Friday", MealText.PlanButton(MealKind.Recipe, 1, "Pasta", friday));
         Assert.Equal("Plan it", MealText.PlanButton(MealKind.Recipe, 0, null, friday));
-        Assert.Equal("Plan 3 meals", MealText.PlanButton(MealKind.Freezer, 3, "Korma", null));
+        Assert.Equal("Plan 3 dishes", MealText.PlanButton(MealKind.Freezer, 3, "Korma", null));
     }
 
     [Fact]

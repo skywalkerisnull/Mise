@@ -1,4 +1,4 @@
-@* The add panel's four kinds as links: each is the page URL with kind= (no JS), and under htmx re-renders the panel
+@* The add panel's kinds as links: each is the page URL with kind= (no JS), and under htmx re-renders the panel
    body in place, so the day and slot stay put. *@
 <nav class="kind-picker" aria-label="What kind of meal">
     @foreach (var (kind, label) in AddMealChoices.Kinds)

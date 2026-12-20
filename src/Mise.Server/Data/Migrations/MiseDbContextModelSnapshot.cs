@@ -16,7 +16,7 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220081421_OfflineChanges";
+    public override string LastMigrationId => "20261220100913_DishesAndCourses";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -63,7 +63,7 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("absences", t =>
                     {
-                        t.HasCheckConstraint("ck_absences_slot", "slot BETWEEN 1 AND 3");
+                        t.HasCheckConstraint("ck_absences_slot", "slot BETWEEN 1 AND 5");
                     });
             });
 
@@ -459,6 +459,12 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     .HasDefaultValue(false)
                     .HasColumnName("cooked");
 
+                b.Property<short>("Course")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("smallint")
+                    .HasDefaultValue((short)0)
+                    .HasColumnName("course");
+
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
@@ -559,6 +565,10 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     .HasDefaultValue("")
                     .HasColumnName("title");
 
+                b.Property<Guid?>("WithEntryId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("with_entry_id");
+
                 b.HasKey("Id");
 
                 b.HasIndex("FreezerBatchId");
@@ -571,25 +581,31 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("TakeawayPlaceId");
 
+                b.HasIndex("WithEntryId");
+
                 b.HasIndex("Date", "Slot");
 
                 b.ToTable("meal_entries", t =>
                     {
+                        t.HasCheckConstraint("ck_meal_entries_course", "course BETWEEN 0 AND 5");
+
                         t.HasCheckConstraint("ck_meal_entries_extra_kind", "kind = 1 OR extra_to_freeze = 0");
 
                         t.HasCheckConstraint("ck_meal_entries_extra_to_freeze", "extra_to_freeze BETWEEN 0 AND 100");
 
-                        t.HasCheckConstraint("ck_meal_entries_kind", "kind BETWEEN 1 AND 4");
+                        t.HasCheckConstraint("ck_meal_entries_kind", "kind BETWEEN 1 AND 5");
 
-                        t.HasCheckConstraint("ck_meal_entries_kind_link", "(kind = 1 AND freezer_batch_id IS NULL AND leftovers_of_entry_id IS NULL AND takeaway_place_id IS NULL) OR (kind = 2 AND recipe_id IS NULL AND leftovers_of_entry_id IS NULL AND takeaway_place_id IS NULL) OR (kind = 3 AND recipe_id IS NULL AND freezer_batch_id IS NULL AND takeaway_place_id IS NULL) OR (kind = 4 AND recipe_id IS NULL AND freezer_batch_id IS NULL AND leftovers_of_entry_id IS NULL)");
+                        t.HasCheckConstraint("ck_meal_entries_kind_link", "(kind = 1 AND freezer_batch_id IS NULL AND leftovers_of_entry_id IS NULL AND takeaway_place_id IS NULL) OR (kind = 2 AND recipe_id IS NULL AND leftovers_of_entry_id IS NULL AND takeaway_place_id IS NULL) OR (kind = 3 AND recipe_id IS NULL AND freezer_batch_id IS NULL AND takeaway_place_id IS NULL) OR (kind = 4 AND recipe_id IS NULL AND freezer_batch_id IS NULL AND leftovers_of_entry_id IS NULL) OR (kind = 5 AND recipe_id IS NULL AND freezer_batch_id IS NULL AND leftovers_of_entry_id IS NULL AND takeaway_place_id IS NULL)");
 
                         t.HasCheckConstraint("ck_meal_entries_portions_taken", "portions_taken BETWEEN 0 AND 100");
 
                         t.HasCheckConstraint("ck_meal_entries_servings_override", "servings_override BETWEEN 1 AND 100");
 
-                        t.HasCheckConstraint("ck_meal_entries_slot", "slot BETWEEN 1 AND 3");
+                        t.HasCheckConstraint("ck_meal_entries_slot", "slot BETWEEN 1 AND 5");
 
                         t.HasCheckConstraint("ck_meal_entries_status", "status BETWEEN 1 AND 3");
+
+                        t.HasCheckConstraint("ck_meal_entries_with", "with_entry_id IS NULL OR with_entry_id <> id");
                     });
             });
 
@@ -857,6 +873,12 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("cook_minutes");
 
+                b.Property<short>("Course")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("smallint")
+                    .HasDefaultValue((short)0)
+                    .HasColumnName("course");
+
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
@@ -908,6 +930,8 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("recipes", t =>
                     {
+                        t.HasCheckConstraint("ck_recipes_course", "course BETWEEN 0 AND 5");
+
                         t.HasCheckConstraint("ck_recipes_servings_positive", "servings >= 1");
                     });
             });
@@ -1369,6 +1393,11 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("TakeawayPlaceId")
                     .OnDelete(DeleteBehavior.SetNull);
 
+                b.HasOne("Mise.Server.Data.MealEntryEntity", "With")
+                    .WithMany()
+                    .HasForeignKey("WithEntryId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
                 b.Navigation("FreezerBatch");
 
                 b.Navigation("LeftoversOf");
@@ -1376,6 +1405,8 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Recipe");
 
                 b.Navigation("TakeawayPlace");
+
+                b.Navigation("With");
             });
 
         modelBuilder.Entity("Mise.Server.Data.MealVoteEntity", b =>

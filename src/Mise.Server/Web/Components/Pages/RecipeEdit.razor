@@ -91,6 +91,13 @@ else
                 </InputSelect>
             </SelectField>
 
+            <SelectField Id="course" Label="Usually served as" Hint="Where it goes when several dishes make one meal." Error="@ErrorFor("course")">
+                <InputSelect id="course" class="select" @bind-Value="Form!.Course" aria-describedby="@DescribedBy("course", "course", hint: true)">
+                    <option value="0">Not said</option>
+                    @foreach (var (course, name) in DishText.Courses) { <option value="@((int)course)">@name</option> }
+                </InputSelect>
+            </SelectField>
+
             <label class="check-label recipe-batchable">
                 <InputCheckbox id="batchable" class="sr-only" @bind-Value="Form!.Batchable" />
                 <span class="check" aria-hidden="true"><Icon Name="IconName.Check" Size="16" /></span>

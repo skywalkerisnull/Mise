@@ -116,7 +116,7 @@ public class PeopleRulesTests
         var errors = PeopleRules.ValidateAbsence(new Absence { PersonId = "nobody", Date = "25/12/2026" });
         Assert.Equal("That person isn't in the household.", errors["person_id"]);
         Assert.Equal("Give the date as YYYY-MM-DD.", errors["date"]);
-        Assert.Equal("Choose breakfast, lunch or dinner.", errors["slot"]);
+        Assert.Equal("Choose breakfast, lunch, snacks, dinner or supper.", errors["slot"]);
     }
 
     [Fact]

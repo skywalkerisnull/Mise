@@ -6,15 +6,17 @@
     {
         var first = dinners[0];
         <h1 id="tonight-title" class="t-display">@Title(first)</h1>
+        @With(first)
         @foreach (var more in dinners.Skip(1))
         {
             <p class="t-h3">@Title(more)</p>
+            @With(more)
         }
         <div class="tonight__kind">
             <Chip Kind="MealText.Tone(first)" Icon="MealText.Icon(first)">@MealText.Word(first)</Chip>
             <span class="t-small muted">@(first.Note.Length > 0 ? first.Note : MealText.Detail(first, Model.People.Count))</span>
         </div>
-        <FoodAlerts Warnings="@dinners.SelectMany(d => d.Warnings).ToList()" />
+        <FoodAlerts Warnings="@dinners.SelectMany(d => Day.Dishes(d).Prepend(d)).SelectMany(d => d.Warnings).ToList()" />
         <div class="tonight__actions">
             @if (first.Kind == MealKind.Takeaway && TakeawayRules.IsWebLink(first.MenuUrl))
             {
@@ -70,6 +72,11 @@
         dinners = Day.Planned(MealSlot.Dinner);
         options = Day.Options(MealSlot.Dinner);
     }
+
+    private RenderFragment With(MealEntry dinner) => __builder =>
+    {
+        if (DishText.Line(Day.Dishes(dinner)) is { } served) { <p class="tonight__with">@served</p> }
+    };
 
     /// <summary>A dinner's title, naming who's eating it when there are several ("Pasta · Ella, Sam").</summary>
     private string Title(MealEntry dinner) =>

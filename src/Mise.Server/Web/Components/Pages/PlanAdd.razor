@@ -32,6 +32,10 @@
     [SupplyParameterFromQuery] public string? BulkWeek { get; set; }
     [SupplyParameterFromQuery] public string? Cooking { get; set; }
 
+    [SupplyParameterFromQuery] public string? With { get; set; }
+    [SupplyParameterFromQuery] public string? Course { get; set; }
+    [SupplyParameterFromQuery] public bool? Separate { get; set; }
+
     private AddMealModel? model;
 
     protected override async Task OnInitializedAsync()
@@ -40,6 +44,7 @@
         {
             Date = Date, Slot = Slot, Kind = Kind, Q = Q, Pick = Pick, Servings = Servings, ExtraToFreeze = ExtraToFreeze, Note = Note, Error = Error,
             Eaters = Eaters, EatersPosted = EatersPosted == true, Days = Days, DaysPosted = DaysPosted == true, BulkWeek = BulkWeek, Cooking = Cooking,
+            With = With, Course = Course, Separate = Separate == true,
         };
         model = await AddMealModel.LoadAsync(Api, Week, request, Weeks.Today(Clock, Configuration), default);
     }

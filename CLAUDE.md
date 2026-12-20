@@ -58,6 +58,10 @@ One ASP.NET Core host (`src/Mise.Server`) holds both halves; `src/Mise.AppHost` 
   `:planAcross` (`PlanMealAcrossDays`) plans one recipe or freezer batch on several days in one transaction: cooked once
   (first day RECIPE, the rest LEFTOVERS of it, bought once) or each time, defaulting to the recipe's `batchable`; the
   pure rules are in `MealBatches`. Leftovers may be 1–6 days after their meal; past 3 they're flagged to freeze some.
+  Slots are breakfast, lunch, snacks, dinner, supper (`MealSlots`; snacks and supper show only when used). A pick-and-mix meal is a
+  main entry plus **dishes**: entries with `with_entry_id` and a `course`. A dish takes its meal's day, slot, eaters and servings, is on the
+  shopping list, and is moved, skipped, cooked and removed with it; it never takes anyone from the meal. Kind NOTE is something simple with
+  no recipe. Several ticks in the add sheet make one meal (main first) unless "These are separate meals" is ticked.
 - **Freezer** — `FreezerGrpcService` (`freezer.proto`): batches of pre-made meals, optionally linked to a recipe.
   An entry is a recipe *or* a freezer batch. Planning a freezer meal **deducts** portions at once (a candidate only
   when chosen) and removing it puts them back; freezer meals never reach the shopping list. A recipe meal's
@@ -118,7 +122,7 @@ One ASP.NET Core host (`src/Mise.Server`) holds both halves; `src/Mise.AppHost` 
   `/sw.js` is an endpoint that writes the build's id into the file; a new script in `App.razor` must be added to `FILES` in `sw.js` (a test checks).
 - **MCP** — ADR-0008. `/mcp` (`Mcp/*Tools.cs`, streamable HTTP, stateless) is Mise for AI assistants: each tool calls `MiseApiClient` with the caller's
   own bearer token (`AccessTokenHandler`), so roles and validation stay the API's; never give a tool the database. Its 401 carries RFC 9728 metadata
-  (`/.well-known/oauth-protected-resource/mcp`, deliberately public). A new RPC a person would ask for in words gets a tool, with its read-only or destructive hint (`McpTests`).
+  (`/.well-known/oauth-protected-resource/mcp`, deliberately public). Every RPC has a tool: name it in the tool's `[Rpc(...)]` and give its read-only or destructive hint (`McpTests` fails otherwise).
 - **Import** — `RecipeImporter` reads schema.org Recipe JSON-LD. Outbound fetches go through `SafeHttp`, which
   refuses private/loopback addresses at connect time (including redirects): Mise is internet-facing.
 

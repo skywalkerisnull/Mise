@@ -13,6 +13,8 @@ public sealed class RecipeEntity
     public Guid? RoastProfileId { get; set; }
     /// <summary>Good for batch cooking: planned over several days, it defaults to cooking once (the rest are leftovers).</summary>
     public bool Batchable { get; set; }
+    /// <summary>The <c>Course</c> it usually is; 0 when nobody has said.</summary>
+    public short Course { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
     public List<RecipeIngredientEntity> Ingredients { get; set; } = [];

@@ -51,7 +51,7 @@ public static class PeopleRules
         var errors = new Dictionary<string, string>();
         if (!Guid.TryParse(personId, out _)) errors["person_id"] = NotInHousehold;
         if (!Weeks.TryParse(date, out _)) errors["date"] = "Give the date as YYYY-MM-DD.";
-        if (slot is not (MealSlot.Breakfast or MealSlot.Lunch or MealSlot.Dinner)) errors["slot"] = "Choose breakfast, lunch or dinner.";
+        if (!Plans.MealSlots.IsSlot(slot)) errors["slot"] = Plans.MealSlots.Choose;
         return errors;
     }
 

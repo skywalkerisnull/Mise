@@ -1,4 +1,4 @@
-@* The desktop planning board (from 64rem): the week as seven days by breakfast, lunch and dinner. Cells stack
+@* The desktop planning board (from 64rem): the week as seven days by breakfast, lunch and dinner (and snacks or supper in a week that has some). Cells stack
    their planned meals (BoardCard) and then their options to vote on. Parents drag cards and shelf items onto cells
    (board.js fills #board-drop and posts it); the no-JS paths are each card's menu and the empty cells' "Add". *@
 <div class="board-main">
@@ -8,7 +8,7 @@
         <Button Href="@Model.ShoppingUrl" Variant="ButtonVariant.Secondary" Icon="IconName.Cart"><span>Shopping list</span>@ToBuy</Button>
     </div>
 
-    <div class="board" role="grid" aria-label="Meals for @Model.WeekTitle">
+    <div class="@Css.Join("board", shown.Any(s => s.Slot == MealSlot.Snacks) ? "board--snacks" : null, shown.Any(s => s.Slot == MealSlot.Supper) ? "board--supper" : null)" role="grid" aria-label="Meals for @Model.WeekTitle">
         @* Rows are display: contents, so the cells sit straight in the board's CSS grid. *@
         <div class="board__row" role="row">
             <span class="board__corner" role="presentation"></span>
@@ -20,7 +20,7 @@
                    data-panel hx-get="@Model.DayFragmentUrl(day.Date)" hx-target="#panel-host" hx-swap="innerHTML"><span>@(today ? $"{Short(day.Date)}, today" : Short(day.Date))</span><b>@day.Date.Day</b></a>
             }
         </div>
-        @foreach (var (slot, name) in PlanView.Slots)
+        @foreach (var (slot, name) in shown)
         {
             <div class="board__row" role="row">
                 <span class="board__rowlabel" role="rowheader">@name</span>
@@ -62,6 +62,10 @@
             <span class="count"><span class="sr-only">, </span>@Model.ToBuy<span class="sr-only"> to buy</span></span>
         }
     };
+
+    private IReadOnlyList<(MealSlot Slot, string Name)> shown = [];
+
+    protected override void OnParametersSet() => shown = [.. PlanView.Shown(Model.Days)];
 
     private static string Short(DateOnly date) => date.ToString("ddd", Au);
 

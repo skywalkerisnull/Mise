@@ -175,7 +175,7 @@
 
         var planned = week.Entries.Where(e => e.Status == MealEntryStatus.Planned && Weeks.TryParse(e.Date, out _)).ToList();
         var dinners = planned.Where(e => e.Date == Weeks.ToText(today) && e.Slot == MealSlot.Dinner).ToList();
-        cookable = dinners.Where(IsCookable).ToList();
+        cookable = dinners.Where(IsCookable).ToList(); // each dish of a meal is cooked from its own recipe
         tonight = dinners.FirstOrDefault();
         if (cookable.Count == 0)
         {

@@ -46,12 +46,17 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             e.Property(r => r.Tags).HasColumnName("tags").HasColumnType("text[]").IsRequired();
             e.Property(r => r.RoastProfileId).HasColumnName("roast_profile_id");
             e.Property(r => r.Batchable).HasColumnName("batchable").HasDefaultValue(false);
+            e.Property(r => r.Course).HasColumnName("course").HasDefaultValue((short)0);
             // Deleting a roasting profile just removes the recipe's timer.
             e.HasOne<RoastProfileEntity>().WithMany().HasForeignKey(r => r.RoastProfileId).OnDelete(DeleteBehavior.SetNull);
             e.Property(r => r.CreatedAt).HasColumnName("created_at");
             e.Property(r => r.UpdatedAt).HasColumnName("updated_at");
             e.HasIndex(r => r.UpdatedAt);
-            e.ToTable(t => t.HasCheckConstraint("ck_recipes_servings_positive", "servings >= 1"));
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_recipes_servings_positive", "servings >= 1");
+                t.HasCheckConstraint("ck_recipes_course", "course BETWEEN 0 AND 5");
+            });
 
             e.HasMany(r => r.Ingredients).WithOne().HasForeignKey(i => i.RecipeId).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(r => r.Steps).WithOne().HasForeignKey(s => s.RecipeId).OnDelete(DeleteBehavior.Cascade);
@@ -106,6 +111,8 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             e.Property(m => m.FreezerCook).HasColumnName("freezer_cook").HasDefaultValue(false);
             e.Property(m => m.Status).HasColumnName("status");
             e.Property(m => m.Kind).HasColumnName("kind");
+            e.Property(m => m.WithEntryId).HasColumnName("with_entry_id");
+            e.Property(m => m.Course).HasColumnName("course").HasDefaultValue((short)0);
             e.Property(m => m.LeftoversOfEntryId).HasColumnName("leftovers_of_entry_id");
             e.Property(m => m.TakeawayPlaceId).HasColumnName("takeaway_place_id");
             e.Property(m => m.Note).HasColumnName("note").HasMaxLength(200).IsRequired().HasDefaultValue("");
@@ -121,17 +128,20 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             {
                 t.HasCheckConstraint("ck_meal_entries_servings_override", "servings_override BETWEEN 1 AND 100");
                 t.HasCheckConstraint("ck_meal_entries_portions_taken", "portions_taken BETWEEN 0 AND 100");
-                t.HasCheckConstraint("ck_meal_entries_slot", "slot BETWEEN 1 AND 3");
+                t.HasCheckConstraint("ck_meal_entries_slot", "slot BETWEEN 1 AND 5");
                 t.HasCheckConstraint("ck_meal_entries_status", "status BETWEEN 1 AND 3");
                 t.HasCheckConstraint("ck_meal_entries_extra_to_freeze", "extra_to_freeze BETWEEN 0 AND 100");
-                t.HasCheckConstraint("ck_meal_entries_kind", "kind BETWEEN 1 AND 4");
+                t.HasCheckConstraint("ck_meal_entries_kind", "kind BETWEEN 1 AND 5");
+                t.HasCheckConstraint("ck_meal_entries_course", "course BETWEEN 0 AND 5");
+                t.HasCheckConstraint("ck_meal_entries_with", "with_entry_id IS NULL OR with_entry_id <> id");
                 // Only the link matching the kind may be set. It may also be null: a deleted recipe,
                 // batch or place leaves the meal on the plan by its title snapshot.
                 t.HasCheckConstraint("ck_meal_entries_kind_link",
                     "(kind = 1 AND freezer_batch_id IS NULL AND leftovers_of_entry_id IS NULL AND takeaway_place_id IS NULL)"
                     + " OR (kind = 2 AND recipe_id IS NULL AND leftovers_of_entry_id IS NULL AND takeaway_place_id IS NULL)"
                     + " OR (kind = 3 AND recipe_id IS NULL AND freezer_batch_id IS NULL AND takeaway_place_id IS NULL)"
-                    + " OR (kind = 4 AND recipe_id IS NULL AND freezer_batch_id IS NULL AND leftovers_of_entry_id IS NULL)");
+                    + " OR (kind = 4 AND recipe_id IS NULL AND freezer_batch_id IS NULL AND leftovers_of_entry_id IS NULL)"
+                    + " OR (kind = 5 AND recipe_id IS NULL AND freezer_batch_id IS NULL AND leftovers_of_entry_id IS NULL AND takeaway_place_id IS NULL)");
                 t.HasCheckConstraint("ck_meal_entries_extra_kind", "kind = 1 OR extra_to_freeze = 0");
             });
             // Deleting a recipe takes it off the plan.
@@ -141,6 +151,8 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             // Removing a freezer batch leaves meals already planned from it on the plan, by title.
             e.HasOne(m => m.FreezerBatch).WithMany().HasForeignKey(m => m.FreezerBatchId).OnDelete(DeleteBehavior.SetNull);
             e.HasOne(m => m.LeftoversOf).WithMany().HasForeignKey(m => m.LeftoversOfEntryId).OnDelete(DeleteBehavior.SetNull);
+            // Deleting the main dish's recipe leaves the rest of the meal on the plan (removing the meal takes them too).
+            e.HasOne(m => m.With).WithMany().HasForeignKey(m => m.WithEntryId).OnDelete(DeleteBehavior.SetNull);
             // Removing a takeaway place leaves its nights on the plan, by name.
             e.HasOne(m => m.TakeawayPlace).WithMany().HasForeignKey(m => m.TakeawayPlaceId).OnDelete(DeleteBehavior.SetNull);
         });
@@ -303,7 +315,7 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
 
         model.Entity<AbsenceEntity>(e =>
         {
-            e.ToTable("absences", t => t.HasCheckConstraint("ck_absences_slot", "slot BETWEEN 1 AND 3"));
+            e.ToTable("absences", t => t.HasCheckConstraint("ck_absences_slot", "slot BETWEEN 1 AND 5"));
             e.HasKey(a => new { a.PersonId, a.Date, a.Slot });
             e.Property(a => a.PersonId).HasColumnName("person_id");
             e.Property(a => a.Date).HasColumnName("date");

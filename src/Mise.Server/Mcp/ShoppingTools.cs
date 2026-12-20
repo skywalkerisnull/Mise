@@ -16,6 +16,7 @@ internal sealed class ShoppingTools(MiseApiClient api, TimeProvider clock, IConf
         : string.IsNullOrEmpty(date) ? Weeks.Today(clock, configuration)
         : throw new ModelContextProtocol.McpException("Give the date as YYYY-MM-DD.")));
 
+    [Rpc("GetShoppingList")]
     [McpServerTool(Name = "get_shopping_list", Title = "The shopping list", ReadOnly = true, OpenWorld = false)]
     [Description("What the week's planned meals need. checked means got it, or already at home (onHand says where). It's built from the plan: to add or drop something, change the meals.")]
     public async Task<string> List([Description(AnyDate)] string? date = null, CancellationToken ct = default)
@@ -26,6 +27,7 @@ internal sealed class ShoppingTools(MiseApiClient api, TimeProvider clock, IConf
         return McpJson.Of(list);
     }
 
+    [Rpc("SetShoppingItemChecked")]
     [McpServerTool(Name = "check_shopping_items", Title = "Tick shopping items", Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Ticks items off the week's list, or unticks them.")]
     public async Task<string> Check([Description("The items' keys, from get_shopping_list.")] string[] keys, bool isChecked = true, [Description(AnyDate)] string? date = null, CancellationToken ct = default)
@@ -34,6 +36,7 @@ internal sealed class ShoppingTools(MiseApiClient api, TimeProvider clock, IConf
         return isChecked ? "Ticked." : "Unticked.";
     }
 
+    [Rpc("SetShoppingListShopped")]
     [McpServerTool(Name = "set_week_shopped", Title = "Shopping is done", Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Marks the week's shopping as done, or not.")]
     public async Task<string> Shopped(bool shopped = true, [Description(AnyDate)] string? date = null, CancellationToken ct = default)
@@ -42,10 +45,12 @@ internal sealed class ShoppingTools(MiseApiClient api, TimeProvider clock, IConf
         return shopped ? "Marked as shopped." : "Marked as not shopped yet.";
     }
 
+    [Rpc("ListProductLinks")]
     [McpServerTool(Name = "list_products", Title = "Shop products", ReadOnly = true, OpenWorld = false)]
     [Description("The shop product each ingredient is bought as, with pack sizes.")]
     public async Task<string> Products(CancellationToken ct) => McpJson.Of(("products", await api.ListProductLinksAsync(ct)));
 
+    [Rpc("CreateProductLink")]
     [McpServerTool(Name = "link_product", Title = "Link a shop product", Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Says which shop product an ingredient is bought as, from its page's address. The shop, name and pack size are read from the address when they can be. Linking again at the same shop replaces the link.")]
     public async Task<string> Link(
@@ -62,6 +67,23 @@ internal sealed class ShoppingTools(MiseApiClient api, TimeProvider clock, IConf
             Ingredient = ingredient, Url = url, Name = name ?? "", PackQuantity = packQuantity, PackUnit = packQuantity > 0 ? packUnit ?? "" : "", RecipeId = recipeId ?? "", Usual = usual,
         }, ct));
 
+    [Rpc("UpdateProductLink")]
+    [McpServerTool(Name = "update_product", Title = "Change a product link", Destructive = true, Idempotent = true, OpenWorld = false)]
+    [Description("Changes a product link: its address, name, pack size, or whether it's the one usually bought. Only what's given changes.")]
+    public async Task<string> Update([Description("From list_products.")] string productLinkId, string? url = null, string? name = null,
+        [Description("How much one pack holds, in packUnit.")] double? packQuantity = null, [Description("g, kg, ml or l; empty for a count of items.")] string? packUnit = null,
+        bool? usual = null, CancellationToken ct = default)
+    {
+        var link = (await api.ListProductLinksAsync(ct)).FirstOrDefault(p => p.Id == productLinkId) ?? throw new ModelContextProtocol.McpException("Not found: check the id with list_products.");
+        if (url is not null) link.Url = url;
+        if (name is not null) link.Name = name;
+        if (packQuantity is { } quantity) link.PackQuantity = quantity;
+        if (packUnit is not null) link.PackUnit = packUnit;
+        if (usual is { } u) link.Usual = u;
+        return McpJson.Of(await api.UpdateProductLinkAsync(link, ct));
+    }
+
+    [Rpc("DeleteProductLink")]
     [McpServerTool(Name = "unlink_product", Title = "Remove a product link", Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Removes a product link.")]
     public async Task<string> Unlink([Description("From list_products.")] string productLinkId, CancellationToken ct)

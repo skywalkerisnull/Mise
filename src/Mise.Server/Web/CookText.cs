@@ -223,7 +223,9 @@ public static class CookText
     {
         MealSlot.Breakfast => "Breakfast's ready",
         MealSlot.Lunch => "Lunch's ready",
+        MealSlot.Snacks => "Snacks are ready",
         MealSlot.Dinner => "Dinner's ready",
+        MealSlot.Supper => "Supper's ready",
         _ => "Ready to eat",
     };
 

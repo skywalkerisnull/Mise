@@ -21,6 +21,7 @@ public static class RecipeValidator
             errors["ingredients"] = "Every ingredient needs a name; keep each line under 200 characters.";
         else if (r.Ingredients.Any(i => i.HasQuantity && (double.IsNaN(i.Quantity) || i.Quantity <= 0 || i.Quantity > 100_000)))
             errors["ingredients"] = "Ingredient quantities must be positive.";
+        if (!Enum.IsDefined(r.Course)) errors["course"] = "Choose entrée, main, sauce, side or dessert.";
         if (MethodError(r) is { } method) errors["method"] = method;
         if (r.Tags.Count > 30 || r.Tags.Any(t => t.Length > 50)) errors["tags"] = "Use at most 30 tags of up to 50 characters.";
         return errors;

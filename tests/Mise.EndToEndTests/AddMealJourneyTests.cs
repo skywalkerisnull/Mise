@@ -250,7 +250,8 @@ public class AddMealJourneyTests(E2eFixture fixture)
         await Expect(panel.Locator("label.add-choice", new() { HasTextString = curry })).ToHaveCountAsync(1);
         await Expect(panel.Locator("label.add-choice", new() { HasTextString = pasta }).Locator("input[name=pick]")).ToBeCheckedAsync();
         await panel.Locator("label.add-choice", new() { HasTextString = curry }).ClickAsync();
-        await Expect(panel.Locator("[data-plan-button]")).ToHaveTextAsync("Plan 2 meals for Friday");
+        await Expect(panel.Locator("[data-plan-button]")).ToHaveTextAsync("Plan 2 dishes for Friday");
+        await panel.Locator("#add-separate").CheckAsync();
 
         await panel.Locator("[data-plan-button]").ClickAsync();
         await ExpectBothPlannedAsync(page, week, friday, pasta, curry);
@@ -274,6 +275,7 @@ public class AddMealJourneyTests(E2eFixture fixture)
         await panel.Locator("label.add-choice", new() { HasTextString = pasta }).ClickAsync();
         await panel.Locator("label.add-choice", new() { HasTextString = curry }).ClickAsync();
         await Expect(panel.Locator("input[type=checkbox][name=pick]:checked")).ToHaveCountAsync(2);
+        await panel.Locator("#add-separate").CheckAsync();
         await panel.Locator("button[name=mode][value=plan]").ClickAsync();
 
         await ExpectBothPlannedAsync(page, week, friday, pasta, curry);

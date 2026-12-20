@@ -56,6 +56,7 @@ public static class ShoppingMealText
     {
         MealKind.Freezer => "Nothing to buy: it's in the freezer",
         MealKind.Takeaway => "Nothing to buy: takeaway",
+        MealKind.Note => "Nothing to buy: no recipe",
         MealKind.Leftovers => Weeks.TryParse(meal.Entry.LeftoversSourceDate, out var source) ? $"Bought with {MealText.DayName(source)}'s meal" : "Nothing to buy",
         _ => meal.ServingsToBuy == 0 ? "Nothing to buy" : "",
     };

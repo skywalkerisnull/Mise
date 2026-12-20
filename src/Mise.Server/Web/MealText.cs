@@ -35,15 +35,17 @@ public static class MealText
         MealKind.Freezer => IconName.Freezer,
         MealKind.Leftovers => IconName.Leftovers,
         MealKind.Takeaway => IconName.Takeaway,
+        MealKind.Note => IconName.Leaf,
         _ => IconName.Recipe,
     };
 
-    /// <summary>"Recipe", "Freezer", "Leftovers" or "Takeaway".</summary>
+    /// <summary>"Recipe", "Freezer", "Leftovers", "Takeaway" or "Quick" (no recipe).</summary>
     public static string Word(MealKind kind) => kind switch
     {
         MealKind.Freezer => "Freezer",
         MealKind.Leftovers => "Leftovers",
         MealKind.Takeaway => "Takeaway",
+        MealKind.Note => "Quick",
         _ => "Recipe",
     };
 
@@ -84,6 +86,8 @@ public static class MealText
                 return $"Freezer · {(entry.Servings == 1 ? "1 portion" : $"{entry.Servings} portions")} for {entry.ServingsNeeded}{part}";
             case MealKind.Freezer:
                 return $"Freezer{part}" + (Weeks.TryParse(entry.FrozenOn, out var frozen) ? $" · frozen {frozen.ToString("d MMMM", Au)}" : "");
+            case MealKind.Note:
+                return "Quick · no recipe";
             case MealKind.Takeaway:
                 return entry.Note.Length > 0 ? $"Takeaway · {entry.Note}" : "Takeaway";
             default:
@@ -107,11 +111,11 @@ public static class MealText
     public static string PlanButton(MealKind kind, string? choiceTitle, DateOnly? date) =>
         !string.IsNullOrWhiteSpace(choiceTitle) && date is { } d ? $"Plan {choiceTitle} for {DayName(d)}" : "Plan it";
 
-    /// <summary>The button for <paramref name="count"/> ticked rows: one names it, several count them ("Plan 2 meals for Friday").</summary>
+    /// <summary>The button for <paramref name="count"/> ticked rows: one names it, several count them ("Plan 2 dishes for Friday").</summary>
     public static string PlanButton(MealKind kind, int count, string? firstTitle, DateOnly? date) =>
         count > 1 ? PlanMany(date).Replace("{n}", count.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
             : count == 1 ? PlanButton(kind, firstTitle, date) : PlanButton(kind, null, date);
 
     /// <summary>The several-rows button with <c>{n}</c> for the count, which panel.js fills in as rows are ticked.</summary>
-    public static string PlanMany(DateOnly? date) => date is { } d ? $"Plan {{n}} meals for {DayName(d)}" : "Plan {n} meals";
+    public static string PlanMany(DateOnly? date) => date is { } d ? $"Plan {{n}} dishes for {DayName(d)}" : "Plan {n} dishes";
 }

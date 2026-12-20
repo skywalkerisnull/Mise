@@ -75,6 +75,17 @@ service RecipeService {
   }
 }
 
+// Which part of a meal a dish usually is.
+enum Course {
+  COURSE_UNSPECIFIED = 0;
+  // Before the main.
+  COURSE_ENTREE = 1;
+  COURSE_MAIN = 2;
+  COURSE_SAUCE = 3;
+  COURSE_SIDE = 4;
+  COURSE_DESSERT = 5;
+}
+
 // A recipe in the family book.
 message Recipe {
   // Server-assigned identifier (UUID). Empty on create.
@@ -115,6 +126,9 @@ message Recipe {
   // spreads this recipe over several days it suggests cooking once (the later days become
   // leftovers); a parent can still choose to cook it each time. Defaults to false.
   bool batchable = 15;
+  // Which part of a meal it usually is, so the planner knows where it goes when several dishes
+  // make one meal. Unspecified when nobody has said.
+  Course course = 16;
 }
 
 // One step of a recipe's method.

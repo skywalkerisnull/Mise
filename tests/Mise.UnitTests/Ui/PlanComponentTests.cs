@@ -426,13 +426,13 @@ public class PlanComponentTests
         var menu = roast.QuerySelector("details.menu-wrap")!;
         Assert.Equal("Actions for Rolled rib eye roast", menu.QuerySelector("summary .sr-only")!.TextContent);
         var items = menu.QuerySelectorAll(".menu__item");
-        Assert.Equal(["Move to…", "Didn't happen", "Remove"], items.Select(i => i.TextContent.Trim()));
+        Assert.Equal(["Move to…", "Add a dish", "Didn't happen", "Remove"], items.Select(i => i.TextContent.Trim()));
         Assert.Equal("/plan/entries/roast/move-to?week=2026-12-19", items[0].GetAttribute("href"));
         Assert.Equal("/plan/entries/_move-to?id=roast&week=2026-12-19", items[0].GetAttribute("hx-get"));
         Assert.True(items[0].HasAttribute("data-panel"));
-        Assert.Equal("/plan/entries/roast/didnt-happen?week=2026-12-19", items[1].GetAttribute("href"));
-        Assert.True(items[1].HasAttribute("data-panel"));
-        Assert.Equal("/plan/entries/roast/delete", items[2].Closest("form")!.GetAttribute("action"));
+        Assert.Equal("/plan/entries/roast/didnt-happen?week=2026-12-19", items[2].GetAttribute("href"));
+        Assert.True(items[2].HasAttribute("data-panel"));
+        Assert.Equal("/plan/entries/roast/delete", items[3].Closest("form")!.GetAttribute("action"));
 
         // Had it: a chip, and nothing left to say didn't happen.
         var soup = root.QuerySelector(".board__card[data-entry-id=soup]")!;

@@ -77,7 +77,7 @@ public static class HomeText
     /// <summary>The other two meals of the day: "Breakfast and lunch: everyone's home." or "Breakfast: Sam's out. Lunch: …".</summary>
     public static string OtherSlotsHint(IReadOnlyList<Person> people, IReadOnlyList<Absence> absences, DateOnly date, MealSlot slot)
     {
-        var others = PlanView.Slots.Where(s => s.Slot != slot).ToList();
+        var others = PlanView.MainSlots.Where(s => s.Slot != slot).Take(2).ToList();
         var lines = new List<string>();
         foreach (var (other, name) in others)
         {

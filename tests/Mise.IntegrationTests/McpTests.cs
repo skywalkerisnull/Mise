@@ -72,6 +72,63 @@ public class McpTests(MiseFixture fixture)
     }
 
     [Fact]
+    public void Everything_the_api_does_has_a_tool()
+    {
+        var rpcs = typeof(Mise.Contracts.Plans.V1.PlansReflection).Assembly.GetTypes()
+            .Where(t => t.Name.EndsWith("Reflection", StringComparison.Ordinal) && t.Namespace!.StartsWith("Mise.Contracts", StringComparison.Ordinal))
+            .Select(t => (Google.Protobuf.Reflection.FileDescriptor)t.GetProperty("Descriptor")!.GetValue(null)!)
+            .SelectMany(f => f.Services).SelectMany(s => s.Methods).Select(m => m.Name).Order().ToList();
+        // Read by name: the attribute is internal to the server.
+        var covered = typeof(Program).Assembly.GetTypes().SelectMany(t => t.GetMethods()).SelectMany(m => m.GetCustomAttributes(false))
+            .Where(a => a.GetType().Name == "RpcAttribute").SelectMany(a => (IReadOnlyList<string>)a.GetType().GetProperty("Names")!.GetValue(a)!).Order().ToList();
+        Assert.Empty(rpcs.Except(covered));
+        Assert.Empty(covered.Except(rpcs));
+        Assert.Equal(covered.Distinct(), covered);
+    }
+
+    [Fact]
+    public async Task A_meal_is_mixed_and_matched_then_cooked_together()
+    {
+        await using var client = await ConnectAsync("parent");
+        async Task<string> Recipe(string name, object? more = null) => (string)(await ReadAsync(client, "create_recipe",
+            new { title = $"{name} {Tag()}", servings = 4, ingredients = new[] { "1 onion" }, steps = new object[] { new { text = "Cook it.", minutes = 10 } }, servedAs = more }))["id"]!;
+        var (beef, mash) = (await Recipe("Beef", "Main"), await Recipe("Mash"));
+        var main = (string)(await ReadAsync(client, "plan_meal", new { date = "2061-04-06", meal = "Dinner", recipeId = beef }))["id"]!;
+        var side = await ReadAsync(client, "plan_meal", new { date = "", meal = "Dinner", recipeId = mash, servedWithMealId = main, servedAs = "Side" });
+        Assert.Equal(("2061-04-06", main, "COURSE_SIDE"), ((string)side["date"]!, (string)side["withEntryId"]!, (string)side["course"]!));
+        var greens = await ReadAsync(client, "plan_meal", new { date = "", meal = "Dinner", somethingSimple = "Steamed greens", servedWithMealId = main });
+        Assert.Equal("Steamed greens", (string)greens["recipeTitle"]!);
+
+        var cook = (string)(await ReadAsync(client, "start_cooking", new { mealId = main }))["id"]!;
+        await ReadAsync(client, "claim_cook_step", new { cookId = cook, step = 1 });
+        var timer = (string)(await ReadAsync(client, "start_cook_timer", new { cookId = cook, step = 1 }))["timers"]![0]!["id"]!;
+        await ReadAsync(client, "change_cook_timer", new { cookId = cook, timerId = timer, change = "Stop" });
+        await ReadAsync(client, "complete_cook_step", new { cookId = cook, step = 1 });
+        Assert.Contains((await ReadAsync(client, "list_cooking"))["cooks"]!.AsArray(), c => (string)c!["id"]! == cook);
+        await ReadAsync(client, "finish_cooking", new { cookId = cook, markHad = true });
+        var entries = (await ReadAsync(client, "get_week", new { date = "2061-04-06" }))["week"]!["entries"]!.AsArray();
+        Assert.Equal(3, entries.Count(e => (bool)e!["cooked"]!));
+    }
+
+    [Fact]
+    public async Task People_and_roasting_guides_are_kept_up()
+    {
+        await using var client = await ConnectAsync("parent");
+        Assert.NotNull((await ReadAsync(client, "who_am_i"))["name"]);
+        var person = await ReadAsync(client, "add_person", new { name = "M" + Tag(), isChild = true, allergies = new[] { "peanuts" } });
+        Assert.Equal(0.75, (double)person["portion"]!);
+        var changed = await ReadAsync(client, "update_person", new { personId = (string)person["id"]!, dislikes = new[] { "mushrooms" } });
+        Assert.Equal(("peanuts", "mushrooms"), ((string)changed["allergies"]![0]!, (string)changed["dislikes"]![0]!));
+        Assert.False((await CallAsync(client, "remove_person", new { personId = (string)person["id"]! })).Failed);
+
+        var guide = await ReadAsync(client, "add_roast_guide", new { name = "Test " + Tag(), ovenC = 180, restMinutes = 15, timings = new[] { new { doneness = "Medium", minutesPerKg = 40, coreC = 65 } } });
+        var id = (string)guide["id"]!;
+        Assert.Equal(20, (int)(await ReadAsync(client, "update_roast_guide", new { guideId = id, restMinutes = 20 }))["restMinutes"]!);
+        await ReadAsync(client, "time_a_roast", new { guideId = id, weightGrams = 1500, doneness = "Medium" });
+        Assert.False((await CallAsync(client, "remove_roast_guide", new { guideId = id })).Failed);
+    }
+
+    [Fact]
     public async Task A_recipe_is_added_planned_shopped_for_and_had()
     {
         await using var client = await ConnectAsync("parent");
@@ -98,7 +155,7 @@ public class McpTests(MiseFixture fixture)
         await ReadAsync(client, "mark_meal_had", new { mealId });
         var batch = (await ReadAsync(client, "list_freezer"))["batches"]!.AsArray().Single(b => (string)b!["name"]! == title)!;
         Assert.Equal(2, (int)batch["portions"]!);
-        await ReadAsync(client, "set_freezer_portions", new { batchId = (string)batch["id"]!, portions = 1 });
+        await ReadAsync(client, "update_freezer_batch", new { batchId = (string)batch["id"]!, portions = 1 });
         Assert.Equal(1, (int)(await ReadAsync(client, "list_freezer"))["batches"]!.AsArray().Single(b => (string)b!["name"]! == title)!["portions"]!);
     }
 

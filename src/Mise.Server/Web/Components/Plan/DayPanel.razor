@@ -8,7 +8,7 @@
         {
             <WhosHome Plan="Model.Plan" Date="Model.Day.Date" />
         }
-        @foreach (var (slot, name) in PlanView.Slots)
+        @foreach (var (slot, name) in PlanView.Shown(Model.Day))
         {
             var planned = Model.Day.Planned(slot);
             var options = Model.Day.Options(slot);
@@ -42,6 +42,16 @@
                             data-panel hx-get="@PlanLinks.AddFragment(Model.WeekStart, Model.Day.Date, slot)" hx-target="#panel-host" hx-swap="innerHTML">@(planned.Count + options.Count > 0 ? "Add another " : "Add ")@name.ToLowerInvariant()</Button>
                 }
             </section>
+        }
+        @if (Model.IsParent)
+        {
+            <div class="form-actions">
+                @foreach (var (slot, name) in PlanView.Slots.Except(PlanView.Shown(Model.Day)))
+                {
+                    <Button Href="@PlanLinks.Add(Model.WeekStart, Model.Day.Date, slot)" Variant="ButtonVariant.Ghost" Size="UiSize.Sm" Icon="IconName.Plus"
+                            data-panel hx-get="@PlanLinks.AddFragment(Model.WeekStart, Model.Day.Date, slot)" hx-target="#panel-host" hx-swap="innerHTML">Add @name.ToLowerInvariant()</Button>
+                }
+            </div>
         }
         @foreach (var e in Model.Day.Entries.Where(e => e.Status == MealEntryStatus.Planned))
         {
@@ -105,6 +115,7 @@
             {
                 <EatersLine Plan="Model.Plan" Entry="e" Date="Model.Day.Date" />
             }
+            @Dishes(e)
             @if (e.Kind is MealKind.Recipe or MealKind.Unspecified && e.RecipeId.Length > 0 && !e.Cooked)
             {
                 <Button Href="@StartCookingModel.PrepUrl(e)" Icon="IconName.Flame" Size="UiSize.Lg" Block="true"
@@ -130,6 +141,44 @@
                         <Button Variant="ButtonVariant.Ghost" Icon="IconName.Trash">Remove</Button>
                     </PlanForm>
                 </div>
+            }
+        </div>
+    };
+
+    /// <summary>What's served with a meal, each with its course, and (parents) "Add a dish".</summary>
+    private RenderFragment Dishes(MealEntry meal) => __builder =>
+    {
+        var dishes = Model.Day.Dishes(meal);
+        var canAdd = Model.IsParent && !meal.FreezerCook && !meal.Cooked;
+        if (dishes.Count == 0 && !canAdd) return;
+        <div class="dishes">
+            @foreach (var d in dishes)
+            {
+                <div class="dish" data-dish="@d.Id">
+                    <Magnet Icon="MealText.Icon(d)" Kind="MealText.Tone(d)" Size="UiSize.Sm" />
+                    <span class="row__body">
+                        <span class="row__title">@if (d.RecipeId.Length > 0) { <a href="/recipes/@d.RecipeId">@d.RecipeTitle</a> } else { @d.RecipeTitle }</span>
+                        <span class="row__sub">@DishText.Name(d.Course)@(d.Kind == MealKind.Note ? "" : " · " + MealText.Detail(d, Model.Plan.People.Count))</span>
+                        <FoodAlerts Warnings="d.Warnings" />
+                    </span>
+                    @if (d.Kind == MealKind.Recipe && d.RecipeId.Length > 0 && !d.Cooked)
+                    {
+                        <IconButton Icon="IconName.Flame" Small="true" Label="@($"Start cooking {d.RecipeTitle}")" Href="@StartCookingModel.PrepUrl(d)"
+                                    data-panel hx-get="@StartCookingModel.PrepUrl(d, fragment: true)" hx-target="#panel-host" hx-swap="innerHTML" />
+                    }
+                    @if (Model.IsParent)
+                    {
+                        <PlanForm Action="@($"/plan/entries/{d.Id}/delete")" Date="Model.Day.Date">
+                            <IconButton Icon="IconName.Trash" Small="true" Label="@($"Remove {d.RecipeTitle}")" />
+                        </PlanForm>
+                    }
+                </div>
+            }
+            @if (canAdd)
+            {
+                <Button Href="@Model.Plan.AddDishUrl(meal)" Variant="ButtonVariant.Ghost" Size="UiSize.Sm" Icon="IconName.Plus" class="dishes__add"
+                        aria-label="@($"Add a dish to {meal.RecipeTitle}")"
+                        data-panel hx-get="@Model.Plan.AddDishUrl(meal, fragment: true)" hx-target="#panel-host" hx-swap="innerHTML">Add a dish</Button>
             }
         </div>
     };

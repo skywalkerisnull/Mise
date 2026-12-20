@@ -232,7 +232,7 @@ button.row, .check-row { border: 0; font: inherit; text-align: left; width: 100%
 .switch[aria-checked="true"] { background: var(--btn); } .switch[aria-checked="true"]::after { left: 24px; background: var(--btn-ink); }
 .switch { margin: 6px 0; }
 .switch-tap { display: inline-flex; align-items: center; min-height: 44px; }
-.kind-picker { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s2); }
+.kind-picker { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s2); }
 .kind-picker button { height: 84px; border-radius: var(--r-lg); border: 2px solid transparent; background: var(--surface); color: var(--ink);
   font: inherit; font-size: 14px; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
 .kind-picker button[aria-checked="true"] { background: var(--card); border-color: var(--outline); }
@@ -241,6 +241,8 @@ button.row, .check-row { border: 0; font: inherit; text-align: left; width: 100%
   font-size: 14px; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
   text-decoration: none; text-align: center; min-width: 0; }
 .kind-picker a[aria-current="true"] { background: var(--card); border-color: var(--outline); }
+/* Five to a row on a phone: smaller words, so "Takeaway" stays inside its tile. */
+@media (max-width: 479px) { .kind-picker { gap: 6px; } .kind-picker :is(a, button) { font-size: 0.6875rem; padding-inline: 0; min-width: 0; } }
 /* A number field with -/+ step buttons (InputStepper): label on the left, the stepper on the right. */
 .field--stepper { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--s3); }
 .field__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -313,13 +315,14 @@ label.row--disabled { cursor: not-allowed; }
 .add-form [data-bulk-hidden] { display: none; }
 .add-form[data-several] [data-bulk-hidden] { display: block; }
 .add-form[data-several] .bulk { display: none; }
+@media (scripting: enabled) { .add-form:not([data-several]) .add-separate { display: none; } }
 .add-form:has(input[name="pick"][value^="f:"]:checked) .bulk__cooking { display: none; }
 /* "Just for the freezer": ticked, the sheet asks only for the portions; nobody eats it, so no who's eating, servings,
    extra to freeze, other days or vote. */
 .add-freezer-cook { border: 1px solid var(--border); border-radius: var(--r-md); padding: var(--s3); margin: 0; display: flex; flex-direction: column; gap: var(--s3); }
-.add-freezer-cook .check-line { display: flex; align-items: flex-start; gap: var(--s3); min-height: 44px; cursor: pointer; }
-.add-freezer-cook .check-line input { width: 22px; height: 22px; margin-top: 2px; flex: none; accent-color: var(--ink); }
-.add-freezer-cook .check-line > span { display: flex; flex-direction: column; gap: 2px; }
+.add-form .check-line { display: flex; align-items: flex-start; gap: var(--s3); min-height: 44px; cursor: pointer; }
+.add-form .check-line input { width: 22px; height: 22px; margin-top: 2px; flex: none; accent-color: var(--ink); }
+.add-form .check-line > span { display: flex; flex-direction: column; gap: 2px; }
 .add-form:has([data-freezer-cook]:not(:checked)) .add-freezer-cook__portions { display: none; }
 .add-form:has([data-freezer-cook]:checked) :is(.eaters, .bulk, .field--stepper:has([id="add-servings"]), .field--stepper:has([id="add-extra"]), button[name="mode"][value="vote"]) { display: none; }
 .add-choice input:checked ~ .check { background: var(--btn); border-color: var(--btn); }
@@ -455,7 +458,11 @@ dialog.panel-dialog { padding: 0; border: 0; background: transparent; color: inh
   margin: auto 0 0; width: 100%; }
 dialog.panel-dialog::backdrop { background: var(--scrim); }
 dialog.panel-dialog[open]:not(:modal) { position: fixed; inset: auto 0 0 0; z-index: 30; margin: 0; box-shadow: var(--shadow); }
-.panel { max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain; }
+/* One scrollbar: the panel's. Positioned, so the rows' hidden inputs scroll with it instead of stretching the dialog behind it,
+   and the page underneath stays put while it's open. */
+.panel { position: relative; max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+dialog.panel-dialog { overflow: hidden; }
+html:has(dialog:modal) { overflow: hidden; }
 .panel-body { display: flex; flex-direction: column; gap: var(--s4); }
 .panel-note { text-align: center; }
 .overlay__title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -952,7 +959,15 @@ button.ing.cook-ing:focus-visible { outline: 3px solid var(--outline); outline-o
 /* The shelf sits under the board, so the days get the whole width; beside it only from 100rem, where both fit. */
 .plan-desk { display: flex; flex-direction: column; gap: var(--s6); }
 .board-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--s4); }
-.board { grid-template-rows: 52px minmax(60px, auto) minmax(60px, auto) minmax(180px, auto); }
+.board { grid-template-rows: 52px minmax(60px, auto) minmax(60px, auto) var(--snacks,) minmax(180px, auto) var(--supper,); }
+.board--snacks { --snacks: minmax(60px, auto); }
+.board--supper { --supper: minmax(60px, auto); }
+.board__with, .tile__with { font-size: 13px; line-height: 1.35; overflow-wrap: break-word; }
+.tonight__with { margin: 0; }
+.dishes { display: flex; flex-direction: column; gap: var(--s2); }
+.dish { display: flex; align-items: center; gap: var(--s3); min-height: 44px; }
+.dish .row__body { flex: 1; min-width: 0; }
+.dishes__add { align-self: flex-start; }
 .board__row { display: contents; }
 a.board__day { color: inherit; text-decoration: none; }
 a.board__day:hover { background: var(--surface); } a.board__day--today:hover { background: var(--tint); }

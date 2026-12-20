@@ -180,7 +180,7 @@ public sealed record DidntHappenModel(
         }
 
         var items = days.SelectMany(d => d.Entries)
-            .Where(e => e.Status is MealEntryStatus.Planned or MealEntryStatus.Candidate)
+            .Where(e => e.Status is MealEntryStatus.Planned or MealEntryStatus.Candidate && e.WithEntryId.Length == 0)
             .DistinctBy(e => e.Id)
             .Where(e => Weeks.TryParse(e.Date, out _))
             .Select(e => new PlanItem(Key(e.Id), Weeks.TryParse(e.Date, out var d) ? d : default, e.Slot, e.Kind, e.Status,
@@ -251,7 +251,7 @@ public sealed record MoveToModel(string WeekStart, MealEntry Entry, DateOnly On,
     {
         var from = Weeks.TryParse(entry.Date, out var d) ? d : today;
         var shown = Weeks.StartOf(on ?? date ?? from);
-        var chosenSlot = slot is MealSlot.Breakfast or MealSlot.Lunch or MealSlot.Dinner ? slot.Value : entry.Slot;
+        var chosenSlot = slot is { } asked && MealSlots.IsSlot(asked) ? asked : entry.Slot;
         var selected = date is { } x && x >= shown && x <= shown.AddDays(6) ? x : (DateOnly?)null;
         return new MoveToModel(weekStart, entry, shown, selected, chosenSlot, MoveText.Week(days, shown, today, chosenSlot, entry.Id), today);
     }
@@ -268,7 +268,7 @@ public sealed record MoveToModel(string WeekStart, MealEntry Entry, DateOnly On,
         DateOnly? on = Weeks.TryParse(onText, out var o) ? o : null;
         DateOnly? date = Weeks.TryParse(dateText, out var t) ? t : null;
         await cache.GetAsync(on ?? date ?? from);
-        return Build(Weeks.ToText(weekStart), entry, cache.Days(), on, date, slot is >= 1 and <= 3 ? (MealSlot)slot : null, today);
+        return Build(Weeks.ToText(weekStart), entry, cache.Days(), on, date, MealSlots.Parse(slot), today);
     }
 }
 

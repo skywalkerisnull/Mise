@@ -9,6 +9,11 @@
             <Menu Label="@($"Actions for {Entry.RecipeTitle}")" class="board__menu">
                 <MenuItem Text="Move to…" Href="@PlanLinks.MoveTo(Model.WeekStart, Entry.Id)"
                           data-panel hx-get="@PlanLinks.MoveToFragment(Model.WeekStart, Entry.Id)" hx-target="#panel-host" hx-swap="innerHTML" />
+                @if (!Entry.Cooked && !Entry.FreezerCook)
+                {
+                    <MenuItem Text="Add a dish" Href="@Model.AddDishUrl(Entry)"
+                              data-panel hx-get="@Model.AddDishUrl(Entry, fragment: true)" hx-target="#panel-host" hx-swap="innerHTML" />
+                }
                 @if (!Entry.Cooked)
                 {
                     <MenuItem Text="Didn't happen" Href="@PlanLinks.DidntHappen(Model.WeekStart, Entry.Id)"
@@ -21,6 +26,10 @@
         }
     </div>
     <span class="board__title">@EatersText.Title(Entry, inSlot, Model.People)</span>
+    @if (DishText.Line(dishes) is { } served)
+    {
+        <span class="board__with">@served</span>
+    }
     <span class="board__sub">@MealText.Detail(Entry, Model.People.Count)</span>
     @if (Entry.LeftoversPastFridge)
     {
@@ -31,7 +40,7 @@
         <a class="t-small board__eaters" href="@PlanLinks.Eaters(Model.WeekStart, Entry.Id)" aria-label="@($"Who's eating {Entry.RecipeTitle}?")"
            data-panel hx-get="@PlanLinks.EatersFragment(Model.WeekStart, Entry.Id)" hx-target="#panel-host" hx-swap="innerHTML">Who's eating?</a>
     }
-    @foreach (var (food, group) in WarningText.AllergyGroups(Entry.Warnings))
+    @foreach (var (food, group) in WarningText.AllergyGroups([.. Entry.Warnings, .. dishes.SelectMany(d => d.Warnings)]))
     {
         <Chip Variant="ChipVariant.Danger" Icon="IconName.Warning" title="@WarningText.Headline(food, group)">@WarningText.Chip(group[0])</Chip>
     }
@@ -65,10 +74,13 @@
 
     private int inSlot;
 
+    private IReadOnlyList<MealEntry> dishes = [];
+
     protected override void OnParametersSet()
     {
         date = Weeks.TryParse(Entry.Date, out var d) ? d : Model.Start;
         // Several planned meals in the cell: each names who's eating it.
+        dishes = Model.Days.FirstOrDefault(x => x.Date == date)?.Dishes(Entry) ?? [];
         inSlot = Entry.Status == MealEntryStatus.Planned ? Model.Days.FirstOrDefault(x => x.Date == date)?.Planned(Entry.Slot).Count ?? 1 : 1;
     }
 

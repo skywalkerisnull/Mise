@@ -9,7 +9,7 @@ public sealed class MealEntryEntity
     public RecipeEntity? Recipe { get; set; }
     public Guid? FreezerBatchId { get; set; }
     public FreezerBatchEntity? FreezerBatch { get; set; }
-    /// <summary>The <c>MealKind</c>: 1 recipe, 2 freezer, 3 leftovers, 4 takeaway.</summary>
+    /// <summary>The <c>MealKind</c>: 1 recipe, 2 freezer, 3 leftovers, 4 takeaway, 5 a note.</summary>
     public short Kind { get; set; }
     public Guid? LeftoversOfEntryId { get; set; }
     public MealEntryEntity? LeftoversOf { get; set; }
@@ -26,6 +26,11 @@ public sealed class MealEntryEntity
     /// <summary>Cooked just for the freezer: nobody eats it, it buys for <see cref="ExtraToFreeze"/> only.</summary>
     public bool FreezerCook { get; set; }
     public bool Cooked { get; set; }
+    /// <summary>The meal this dish is served with; null for a meal in its own right. Always the same day, slot and status.</summary>
+    public Guid? WithEntryId { get; set; }
+    public MealEntryEntity? With { get; set; }
+    /// <summary>The <c>Course</c>; 0 when nobody has said.</summary>
+    public short Course { get; set; }
     public short Status { get; set; }
     /// <summary>The Saturday of the week whose shopping list buys for this meal.</summary>
     public DateOnly ShoppingWeek { get; set; }

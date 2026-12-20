@@ -6,6 +6,7 @@ import "google/api/annotations.proto";
 import "google/protobuf/timestamp.proto";
 import "mise/plans/v1/food_warning.proto";
 import "mise/products/v1/products.proto";
+import "mise/recipes/v1/recipes.proto";
 
 option csharp_namespace = "Mise.Contracts.Plans.V1";
 
@@ -187,6 +188,10 @@ enum MealSlot {
   MEAL_SLOT_BREAKFAST = 1;
   MEAL_SLOT_LUNCH = 2;
   MEAL_SLOT_DINNER = 3;
+  // Between lunch and dinner.
+  MEAL_SLOT_SNACKS = 4;
+  // A late bite after dinner.
+  MEAL_SLOT_SUPPER = 5;
 }
 
 // What sort of meal an entry is.
@@ -200,6 +205,8 @@ enum MealKind {
   MEAL_KIND_LEFTOVERS = 3;
   // Takeaway from one of the household's saved places.
   MEAL_KIND_TAKEAWAY = 4;
+  // Something that needs no recipe, said in words ("Steamed greens"). Buys nothing.
+  MEAL_KIND_NOTE = 5;
 }
 
 // Whether an entry is decided or still up for a vote.
@@ -258,7 +265,7 @@ message MealEntry {
   string id = 1;
   // The day, as YYYY-MM-DD.
   string date = 2;
-  // Breakfast, lunch or dinner. Required.
+  // Which meal of the day. Required, unless with_entry_id is set.
   MealSlot slot = 3;
   // The recipe's id, for a RECIPE meal. On output a freezer meal also carries the recipe
   // its batch was made from, when there is one. Exactly one of recipe_id, freezer_batch_id,
@@ -298,6 +305,7 @@ message MealEntry {
   // The saved takeaway place, for a TAKEAWAY meal. Empty once the place is deleted.
   string takeaway_place_id = 16;
   // Free text for any kind of meal, at most 200 characters, e.g. "Two large, one garlic bread".
+  // On creating a NOTE meal it says what the meal is, and becomes recipe_title.
   string note = 17;
   // Who's eating, as a parent chose (person ids). Empty, on the first planned meal in the slot's
   // order with none, means everyone home who isn't named on another planned meal in the same day
@@ -351,6 +359,17 @@ message MealEntry {
   // For a FREEZER meal, which part of the meal is in the freezer (FreezerBatch.part), e.g.
   // "Just the ragu, no pasta"; empty for the whole meal or once the batch is gone. Output only.
   string frozen_part = 34;
+  // The planned meal this dish is served with, for a dish of a pick-and-mix meal: the pepper
+  // sauce, mash and vegetables beside the roast. Its day and slot are that meal's (date and slot
+  // are ignored on create), everyone eating that meal eats it unless eater_ids says otherwise,
+  // and it moves, is skipped, is had and is removed with it. The meal must be PLANNED and not
+  // itself a dish. Empty for a meal in its own right. Set on create only.
+  string with_entry_id = 35;
+  // Which part of the meal it is. Unspecified on create takes the recipe's usual course, and a
+  // dish that has none is a SIDE. A course given for a recipe with no usual course becomes it.
+  mise.recipes.v1.Course course = 36;
+  // What the meal in with_entry_id is called. Output only.
+  string with_title = 37;
 }
 
 // A planned leftovers meal made from a cooked meal.

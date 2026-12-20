@@ -39,7 +39,7 @@
                     <fieldset class="fieldset">
                         <legend class="field__label">Out for</legend>
                         <div class="slot-checks">
-                            @foreach (var (slot, name) in PlanView.Slots)
+                            @foreach (var (slot, name) in PlanView.MainSlots)
                             {
                                 <label class="check-label slot-check" for="@($"out-slot-{(int)slot}")">
                                     <input id="@($"out-slot-{(int)slot}")" type="checkbox" class="sr-only" name="slots" value="@((int)slot)" checked="@Model.Slots.Contains(slot)" />
