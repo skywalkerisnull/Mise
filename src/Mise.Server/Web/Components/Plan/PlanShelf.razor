@@ -1,4 +1,4 @@
-@* The desktop shelf, "Add to the week" (parents only): search, then Use soon, From the garden and Our takeaway places.
+@* The desktop shelf, "Add to the week" (parents only), under the board, or beside it on a wide screen: search, then Use soon, From the garden and Our takeaway places.
    Each item drags onto the board (board.js) or opens the add panel with "+", where the day and slot are chosen. The
    search is a plain GET of the plan page (?q=); under htmx it re-renders #shelf-results as you type. *@
 <aside class="d-aside shelf" aria-labelledby="shelf-title">
@@ -12,7 +12,7 @@
         </div>
         <noscript><Button Variant="ButtonVariant.Secondary">Search</Button></noscript>
     </form>
-    <p class="t-small muted">Drag onto a day, or press + to choose the day.</p>
+    <p class="t-small muted shelf__hint">Drag onto a day, or press + to choose the day.</p>
     <div id="shelf-results" class="shelf__results">
         <ShelfResults WeekStart="@Model.WeekStart" Today="Model.Today" Shelf="Shelf" />
     </div>

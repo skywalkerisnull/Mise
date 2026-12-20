@@ -947,9 +947,10 @@ button.ing.cook-ing:focus-visible { outline: 3px solid var(--outline); outline-o
 @media (min-width: 64rem) {
   .plan { max-width: none; }
 }
-.plan-desk { display: flex; gap: 20px; align-items: flex-start; }
+/* The shelf sits under the board, so the days get the whole width; beside it only from 100rem, where both fit. */
+.plan-desk { display: flex; flex-direction: column; gap: var(--s6); }
 .board-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--s4); }
-.board { grid-template-rows: 52px minmax(96px, auto) minmax(96px, auto) minmax(260px, auto); }
+.board { grid-template-rows: 52px minmax(60px, auto) minmax(60px, auto) minmax(180px, auto); }
 .board__row { display: contents; }
 a.board__day { color: inherit; text-decoration: none; }
 a.board__day:hover { background: var(--surface); } a.board__day--today:hover { background: var(--tint); }
@@ -959,9 +960,9 @@ a.board__day:hover { background: var(--surface); } a.board__day--today:hover { b
 .board__card + .board__card { border-top: 1px solid var(--border); padding-top: 8px; }
 .board__card-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
 .board__card-head .btn-icon { width: 32px; height: 32px; }
-.board__title, .board__sub, .board__cell .vote-btn { overflow-wrap: break-word; hyphens: auto; }
+.board__title, .board__sub, .board__cell .vote-btn { overflow-wrap: break-word; }
 .board__card .btn { min-height: 32px; padding: 2px 6px; font-size: 13px; white-space: normal; text-align: center; }
-.board__card .chip { align-self: flex-start; }
+.board__card .chip { align-self: flex-start; max-width: 100%; box-sizing: border-box; }
 .board__card--dragging { opacity: 0.45; }
 .board__vote { display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 700; }
 .board__cell .vote-options { flex-direction: column; gap: 6px; }
@@ -970,18 +971,20 @@ a.board__day:hover { background: var(--surface); } a.board__day--today:hover { b
 .board__more { align-self: flex-end; margin-top: auto; }
 .board__cell--drop > * { opacity: 0.35; }
 .board__cell--drop::after { content: attr(data-drop-label); font-size: 13px; font-weight: 700; color: var(--outline); }
-.plan-desk .board { grid-template-columns: 64px repeat(7, minmax(0, 1fr)); gap: 6px; }
-.plan-desk .board__cell { padding: 8px; }
-.plan-desk .d-aside { width: 250px; padding: 0 0 0 20px; position: sticky; top: 22px; max-height: calc(100dvh - 44px); overflow-y: auto; }
+.plan-desk .board { grid-template-columns: 68px repeat(7, minmax(0, 1fr)); gap: 8px; }
+.plan-desk .d-aside { width: auto; padding: 0; border: 0; display: grid; grid-template-columns: auto minmax(0, 24rem) 1fr auto; align-items: center; gap: var(--s3) var(--s4); }
+.plan-desk .shelf__hint { margin: 0; }
+.plan-desk .shelf__results { grid-column: 1 / -1; }
+.plan-desk .shelf__results .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: var(--s2); }
+.plan-desk .shelf__results .list > .section-title, .plan-desk .shelf__results .list > p { grid-column: 1 / -1; margin: 0; }
 .shelf__results { display: flex; flex-direction: column; gap: var(--s4); }
 .shelf__item { gap: 10px; min-height: 52px; padding: 6px 8px 6px 10px; }
 .shelf__item[draggable="true"] { cursor: grab; }
 .shelf__item .row__title { font-size: 14px; } .shelf__item .row__sub { font-size: 12px; }
-.shelf__browse { margin-top: var(--s2); }
-@media (min-width: 90rem) {
-  .plan-desk .d-aside { width: 300px; }
-  .plan-desk .board { gap: 8px; }
-  .plan-desk .board__cell { padding: 10px; }
+@media (min-width: 100rem) {
+  .plan-desk { flex-direction: row; align-items: flex-start; gap: 32px; }
+  .plan-desk .d-aside { display: flex; align-items: stretch; width: 300px; position: sticky; top: 22px; max-height: calc(100dvh - 44px); overflow-y: auto; }
+  .plan-desk .shelf__results .list { display: flex; flex-direction: column; }
 }
 
 /* Kitchen timers (KitchenTimerStrip in cook mode, KitchenTimersPanel on the Cook tab and in d-cook's timers column):

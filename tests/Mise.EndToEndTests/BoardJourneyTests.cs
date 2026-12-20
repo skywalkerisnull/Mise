@@ -64,6 +64,35 @@ public class BoardJourneyTests(E2eFixture fixture)
         await Expect(page.Locator("aside.d-aside h2")).ToHaveTextAsync("Add to the week");
     }
 
+    [Theory]
+    [InlineData(1272, false)] // a laptop at 150%: the shelf goes under the board
+    [InlineData(1440, false)]
+    [InlineData(1600, true)]
+    [InlineData(1920, true)]
+    public async Task The_days_are_wide_enough_to_read(int width, bool beside)
+    {
+        var page = await fixture.SignInAsync("ashley", width: width, height: 785);
+        var recipe = await CreateRecipeAsync(page, $"Beef curried in sweet peanut sauce {Unique()}");
+        await CreatePlaceAsync(page, $"Fish corner {Unique()}");
+        var week = FreshWeek();
+        await PlanUi.PlanAsync(page, fixture.BaseUrl, Text(week.AddDays(1)), "recipe", recipe, servings: "4");
+
+        var cell = (await Cell(page, week.AddDays(1)).BoundingBoxAsync())!;
+        Assert.True(cell.Width >= 118, $"A day is {cell.Width}px wide at {width}.");
+        var board = (await page.Locator(".board").BoundingBoxAsync())!;
+        var shelf = (await page.Locator("aside.shelf").BoundingBoxAsync())!;
+        Assert.Equal(beside, shelf.X >= board.X + board.Width);
+        Assert.Equal(!beside, shelf.Y >= board.Y + board.Height);
+        // Nothing in a card sticks out of its day.
+        Assert.True(await Cell(page, week.AddDays(1)).EvaluateAsync<bool>("c => c.scrollWidth <= c.clientWidth"));
+        if (Environment.GetEnvironmentVariable("MISE_SHOTS") is { Length: > 0 } shots)
+        {
+            await page.EmulateMediaAsync(new() { ColorScheme = ColorScheme.Dark });
+            await page.ScreenshotAsync(new() { Path = Path.Combine(shots, $"board-{width}.png") });
+        }
+        await page.Context.CloseAsync();
+    }
+
     [Fact]
     public async Task Dragging_a_card_moves_the_meal()
     {
