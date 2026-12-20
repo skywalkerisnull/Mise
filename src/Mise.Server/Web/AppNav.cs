@@ -49,7 +49,7 @@ public static class AppNav
 
     public static IReadOnlyList<NavItem> Tabs => TabItems;
 
-    /// <summary>Each place's own colour, in the sidebar and on the More page. Recipes, the freezer and takeaway have their meals' colour.</summary>
+    /// <summary>Each place's own colour, in the sidebar, the phone's tab bar and on the More page. Recipes, the freezer and takeaway have their meals' colour.</summary>
     public static string? Tone(NavItem item) => item.Href switch
     {
         "/plan" => "k-plan",
@@ -63,6 +63,7 @@ public static class AppNav
         "/takeaway" => "k-takeaway",
         "/people" => "k-people",
         "/roasts" => "k-roasts",
+        "/more" => "k-more",
         _ => null,
     };
 

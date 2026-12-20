@@ -19,7 +19,7 @@
   --surface: #1A1E30; --raised: #23283D; --border: #33395A; --card: #161A2A;
   --outline: #A78BFA; --outline-ink: #0F1220; --tint: rgba(167,139,250,0.1);
   --btn: #FFFFFF; --btn-ink: #0F1220;
-  --tab-on: rgba(167,139,250,0.16); --tab-on-ink: #FFFFFF; --tab-on-ring: #A78BFA; --tab-count: #A78BFA; --tab-count-ink: #0F1220;
+  --tab-count: #A78BFA; --tab-count-ink: #0F1220;
   --rec: #FFC800; --left: #FF8A4C; --frz: #4DB8FF; --take: #A78BFA; --block-ink: #0F1220;
   --danger: #FF7A70; --danger-bg: #3A1A1F; --success: #4ADE80; --success-bg: #12301F; --warn-bg: #3A3214;
   --scrim: rgba(5,6,10,0.7); --shadow: 0 12px 28px rgba(0,0,0,0.6);
@@ -32,7 +32,7 @@
     --surface: #1A1E30; --raised: #23283D; --border: #33395A; --card: #161A2A;
     --outline: #A78BFA; --outline-ink: #0F1220; --tint: rgba(167,139,250,0.1);
     --btn: #FFFFFF; --btn-ink: #0F1220;
-    --tab-on: rgba(167,139,250,0.16); --tab-on-ink: #FFFFFF; --tab-on-ring: #A78BFA; --tab-count: #A78BFA; --tab-count-ink: #0F1220;
+    --tab-count: #A78BFA; --tab-count-ink: #0F1220;
     --rec: #FFC800; --left: #FF8A4C; --frz: #4DB8FF; --take: #A78BFA; --block-ink: #0F1220;
     --danger: #FF7A70; --danger-bg: #3A1A1F; --success: #4ADE80; --success-bg: #12301F; --warn-bg: #3A3214;
     --scrim: rgba(5,6,10,0.7); --shadow: 0 12px 28px rgba(0,0,0,0.6);
@@ -59,8 +59,8 @@
 /* Meal kinds: set --k on any element; .mag, .dayblock, .chip--kind read it. */
 .k-recipe { --k: var(--rec); } .k-freezer { --k: var(--frz); } .k-leftovers { --k: var(--left); } .k-takeaway { --k: var(--take); }
 /* The places in the sidebar and on the More page (AppNav.Tone). */
-.k-pantry { --k: var(--p5); } .k-products { --k: var(--prod); } .k-plan { --k: var(--plan); } .k-find { --k: var(--find); } .k-cook { --k: var(--cook); } .k-shopping { --k: var(--shop); } .k-people { --k: var(--ppl); } .k-roasts { --k: var(--left); }
-:is(.k-recipe, .k-freezer, .k-leftovers, .k-takeaway, .k-pantry, .k-products, .k-people, .k-roasts, .k-plan, .k-find, .k-cook, .k-shopping) { --k-ink: var(--block-ink); }
+.k-pantry { --k: var(--p5); } .k-products { --k: var(--prod); } .k-plan { --k: var(--plan); } .k-find { --k: var(--find); } .k-cook { --k: var(--cook); } .k-shopping { --k: var(--shop); } .k-more { --k: var(--ppl); } .k-people { --k: var(--ppl); } .k-roasts { --k: var(--left); }
+:is(.k-recipe, .k-freezer, .k-leftovers, .k-takeaway, .k-pantry, .k-products, .k-people, .k-roasts, .k-plan, .k-find, .k-cook, .k-shopping, .k-more) { --k-ink: var(--block-ink); }
 
 /* Type */
 .t-display { font-size: 34px; font-weight: 800; line-height: 1.05; letter-spacing: -0.5px; }
@@ -472,8 +472,9 @@ dialog.panel-dialog[open]:not(:modal) { position: fixed; inset: auto 0 0 0; z-in
   font-size: 11px; font-weight: 700; color: var(--muted); text-decoration: none; border-radius: var(--r-sm); }
 .tabbar a[aria-current="page"] { color: var(--ink); }
 /* The active tab's icon sits in a pill: navy in light; in dark a violet tint with a violet ring, never a white fill. */
-.tabbar a[aria-current="page"] svg { background: var(--tab-on, var(--btn)); color: var(--tab-on-ink, var(--btn-ink)); border-radius: var(--r-pill); padding: 3px 12px;
-  box-sizing: content-box; box-shadow: inset 0 0 0 1.5px var(--tab-on-ring, transparent); }
+/* Each tab's icon sits in its place's colour (AppNav.Tone); the current one widens to a ringed pill. */
+.tabbar a svg { background: var(--k, var(--raised)); color: var(--k-ink, var(--ink)); border-radius: 9px; padding: 3px; box-sizing: content-box; }
+.tabbar a[aria-current="page"] svg { border-radius: var(--r-pill); padding: 3px 12px; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); }
 
 /* Desktop frame */
 .d-app { width: 1440px; min-height: 900px; display: flex; position: relative; overflow: hidden; }

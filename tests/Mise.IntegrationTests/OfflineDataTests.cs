@@ -72,4 +72,14 @@ public class OfflineDataTests(MiseFixture fixture)
         Assert.Equal(before["/freezer"], after["/freezer"]);
         Assert.Equal(before["/recipes"], after["/recipes"]);
     }
+
+    [Fact]
+    public async Task The_first_page_after_signing_in_sets_the_antiforgery_cookie_even_with_no_form_on_it()
+    {
+        // Otherwise the pages saved side by side each set their own, and the next form posted is refused.
+        var client = await fixture.PageClientAsync("child-" + Guid.NewGuid().ToString("N")[..8]);
+        var page = await client.GetAsync("/recipes", Ct);
+        Assert.Equal(HttpStatusCode.OK, page.StatusCode);
+        Assert.Contains(page.Headers.TryGetValues("Set-Cookie", out var cookies) ? cookies : [], c => c.StartsWith("mise.af=", StringComparison.Ordinal));
+    }
 }

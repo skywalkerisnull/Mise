@@ -40,10 +40,13 @@
     </main>
     @if (member)
     {
+        @* Not for a form here: it sets the antiforgery cookie with the first page after signing in. Left to the first page with
+           a form, the pages js/pwa.js saves at the same moment each set their own, and that form is refused. *@
+        <AntiforgeryToken />
         <nav class="tabbar only-phone" aria-label="Main">
             @foreach (var item in AppNav.Tabs)
             {
-                <a href="@item.Href" aria-current="@(AppNav.IsActive(item, path) ? "page" : null)"><Icon Name="item.Icon" Size="22" />@item.Text@if (item.Href == "/shopping"){@ToBuyCount}@if (item.Href == "/cook"){@TimerCount}</a>
+                <a class="@AppNav.Tone(item)" href="@item.Href" aria-current="@(AppNav.IsActive(item, path) ? "page" : null)"><Icon Name="item.Icon" Size="22" />@item.Text@if (item.Href == "/shopping"){@ToBuyCount}@if (item.Href == "/cook"){@TimerCount}</a>
             }
         </nav>
     }

@@ -160,7 +160,13 @@ public partial class ShellJourneyTests(E2eFixture fixture)
         var colours = await page.EvaluateAsync<string[]>("[...document.querySelectorAll('main .mag')].map(m => getComputedStyle(m).backgroundColor)");
         Assert.Equal(6, colours.Length);
         Assert.Equal(6, colours.Distinct().Count());
-        if (width > 1024)
+        if (width < 1024)
+        {
+            var tabs = await page.EvaluateAsync<string[]>("[...document.querySelectorAll('.tabbar a svg')].map(m => getComputedStyle(m).backgroundColor)");
+            Assert.Equal(5, tabs.Length);
+            Assert.Equal(5, tabs.Distinct().Count());
+        }
+        else
         {
             var nav = await page.EvaluateAsync<string[]>("[...document.querySelectorAll('.sidebar .nav .mag')].map(m => getComputedStyle(m).backgroundColor)");
             Assert.Equal(11, nav.Length);
@@ -174,6 +180,11 @@ public partial class ShellJourneyTests(E2eFixture fixture)
         }
         if (Environment.GetEnvironmentVariable("MISE_SHOTS") is { Length: > 0 } shots)
             await page.ScreenshotAsync(new() { Path = Path.Combine(shots, $"more-{width}.png") });
+        if (width < 1024 && Environment.GetEnvironmentVariable("MISE_SHOTS") is { Length: > 0 } phone)
+        {
+            await page.EmulateMediaAsync(new() { ColorScheme = ColorScheme.Light });
+            await page.ScreenshotAsync(new() { Path = Path.Combine(phone, "more-390-light.png") });
+        }
         await page.Context.CloseAsync();
     }
 
