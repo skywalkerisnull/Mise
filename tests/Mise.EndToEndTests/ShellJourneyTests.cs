@@ -139,13 +139,30 @@ public partial class ShellJourneyTests(E2eFixture fixture)
         await page.GotoAsync(fixture.BaseUrl + "/recipes");
         await Expect(html).ToHaveAttributeAsync("data-theme", "dark");
 
-        // The sidebar switch goes back to the same page, query and all.
-        await page.GotoAsync(fixture.BaseUrl + "/recipes?q=pie");
-        var sidebarSwitch = page.GetByRole(AriaRole.Radiogroup, new() { Name = "Theme" });
-        await sidebarSwitch.GetByRole(AriaRole.Radio, new() { Name = "Auto" }).ClickAsync();
-        await page.WaitForURLAsync(fixture.BaseUrl + "/recipes?q=pie");
+        // It's on the profile page only, which the name at the foot of the sidebar opens.
+        await Expect(page.GetByRole(AriaRole.Radiogroup)).ToHaveCountAsync(0);
+        await page.Locator(".sidebar__foot a").ClickAsync();
+        await page.WaitForURLAsync(fixture.BaseUrl + "/more");
+        await appearance.GetByRole(AriaRole.Radio, new() { Name = "Auto" }).ClickAsync();
         await Expect(html).ToHaveAttributeAsync("data-theme", "auto");
-        await Expect(sidebarSwitch.GetByRole(AriaRole.Radio, new() { Name = "Auto" })).ToHaveAttributeAsync("aria-checked", "true");
+        await Expect(appearance.GetByRole(AriaRole.Radio, new() { Name = "Auto" })).ToHaveAttributeAsync("aria-checked", "true");
+    }
+
+    [Theory]
+    [InlineData(1272, 785)]
+    [InlineData(390, 844)]
+    public async Task Every_place_on_the_more_page_has_its_own_colour(int width, int height)
+    {
+        var page = await fixture.SignInAsync("ashley", width: width, height: height);
+        await page.EmulateMediaAsync(new() { ColorScheme = ColorScheme.Dark });
+        await page.GotoAsync(fixture.BaseUrl + "/more");
+
+        var colours = await page.EvaluateAsync<string[]>("[...document.querySelectorAll('main .mag')].map(m => getComputedStyle(m).backgroundColor)");
+        Assert.Equal(6, colours.Length);
+        Assert.Equal(6, colours.Distinct().Count());
+        if (Environment.GetEnvironmentVariable("MISE_SHOTS") is { Length: > 0 } shots)
+            await page.ScreenshotAsync(new() { Path = Path.Combine(shots, $"more-{width}.png") });
+        await page.Context.CloseAsync();
     }
 
     [Fact]

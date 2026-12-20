@@ -30,20 +30,27 @@
     if (checked) root.querySelector('[data-search-select-value]').textContent = checked.closest('label').textContent.trim();
   }
 
+  function clear(root) {
+    box(root).value = '';
+    filter(root);
+  }
+
   function close(root) {
     root.open = false;
+    clear(root);
     root.querySelector('summary').focus();
   }
 
   // A reload or the back button can put back a radio without the closed text: match them up.
   window.addEventListener('pageshow', function () { document.querySelectorAll(ROOT).forEach(showChoice); });
 
-  // toggle doesn't bubble, so listen on the way down.
+  // toggle doesn't bubble, so listen on the way down. It comes a moment after the list opens, when something may
+  // already be typed: the search is cleared on closing, never on opening.
   document.addEventListener('toggle', function (event) {
     var root = event.target;
-    if (!(root instanceof Element) || !root.matches(ROOT) || !root.open) return;
+    if (!(root instanceof Element) || !root.matches(ROOT)) return;
+    if (!root.open) { clear(root); return; }
     root.querySelector('[data-search-select-search]').hidden = false;
-    box(root).value = '';
     filter(root);
     box(root).focus();
   }, true);

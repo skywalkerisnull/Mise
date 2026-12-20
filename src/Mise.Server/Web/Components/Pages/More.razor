@@ -9,23 +9,10 @@
         @foreach (var item in AppNav.More(parent))
         {
             <ListRow Href="@item.Href" Title="@item.Text" Sub="@Subtitle(item)" Chevron="true">
-                <Lead><Magnet Icon="item.Icon" Kind="@Tone(item)" /></Lead>
+                <Lead><Magnet Icon="item.Icon" class="@Tone(item)" /></Lead>
             </ListRow>
         }
     </section>
-    <Card Variant="CardVariant.Plain" aria-labelledby="appearance">
-        <h2 class="t-h3" id="appearance">Appearance</h2>
-        <ThemeSwitch Current="theme" ReturnUrl="@returnUrl" Label="Appearance" />
-        <p class="t-small muted">Auto follows this device's light or dark setting. Each device remembers its own choice.</p>
-    </Card>
-    @* js/pwa.js hides this once installed, and shows the button where the browser can prompt. *@
-    <Card Variant="CardVariant.Plain" aria-labelledby="install-title" id="install">
-        <h2 class="t-h3" id="install-title">Install Mise</h2>
-        <p class="t-small muted">Put Mise on your home screen. This week's and next week's plan and shopping list stay on the phone, so you can open them and tick things off with no signal.</p>
-        <Button Type="button" Block="true" id="install-button" hidden>Install</Button>
-        <p class="t-small"><b>iPhone:</b> in Safari, tap Share, then Add to Home Screen. Open it once at home and sign in.</p>
-        <p class="t-small"><b>Android:</b> in Chrome, tap the ⋮ menu, then Add to Home screen or Install app.</p>
-    </Card>
     <Card Variant="CardVariant.Plain" aria-label="Your account">
         <div class="account">
             <Avatar Name="@name" Large="true" />
@@ -34,10 +21,23 @@
                 <span class="t-small muted">@(parent ? "Parent: can change the plan and the recipes" : "Child: can see the plan and vote")</span>
             </span>
         </div>
+        <div class="field">
+            <h2 class="t-label" id="appearance">Appearance</h2>
+            <ThemeSwitch Current="theme" ReturnUrl="@returnUrl" Label="Appearance" />
+            <p class="t-small muted">Auto follows this device's light or dark setting. Each device remembers its own choice.</p>
+        </div>
         <form method="post" action="/signout">
             <AntiforgeryToken />
             <Button Variant="ButtonVariant.Secondary" Block="true">Sign out</Button>
         </form>
+    </Card>
+    @* js/pwa.js hides this once installed, and shows the button where the browser can prompt. *@
+    <Card Variant="CardVariant.Plain" aria-labelledby="install-title" id="install">
+        <h2 class="t-h3" id="install-title">Install Mise</h2>
+        <p class="t-small muted">Put Mise on your home screen. This week's and next week's plan and shopping list stay on the phone, so you can open them and tick things off with no signal.</p>
+        <Button Type="button" Block="true" id="install-button" hidden>Install</Button>
+        <p class="t-small"><b>iPhone:</b> in Safari, tap Share, then Add to Home Screen. Open it once at home and sign in.</p>
+        <p class="t-small"><b>Android:</b> in Chrome, tap the ⋮ menu, then Add to Home screen or Install app.</p>
     </Card>
 </div>
 
@@ -62,10 +62,15 @@
         returnUrl = HttpContext.Request.Path.StartsWithSegments("/settings") ? "/settings" : "/more";
     }
 
-    private static KindTone? Tone(NavItem item) => item.Href switch
+    // Each place its own colour; the freezer and takeaway keep the one their meals have on the plan.
+    private static string? Tone(NavItem item) => item.Href switch
     {
-        "/freezer" => KindTone.Freezer,
-        "/takeaway" => KindTone.Takeaway,
+        "/pantry" => "k-pantry",
+        "/products" => "k-products",
+        "/freezer" => "k-freezer",
+        "/takeaway" => "k-takeaway",
+        "/people" => "k-people",
+        "/roasts" => "k-roasts",
         _ => null,
     };
 

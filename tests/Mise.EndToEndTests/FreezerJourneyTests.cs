@@ -56,6 +56,12 @@ public class FreezerJourneyTests(E2eFixture fixture)
         await Expect(picker.Locator("summary")).ToHaveTextAsync(wanted);
         Assert.EndsWith("/freezer", page.Url);
 
+        // Typing in the same moment it opens isn't lost (the browser says it has opened a little later).
+        await picker.EvaluateAsync("p => { p.open = true; const s = p.querySelector('input[type=search]'); s.value = 'typed at once'; s.dispatchEvent(new Event('input', { bubbles: true })); }");
+        await Expect(search).ToBeFocusedAsync();
+        await Expect(search).ToHaveValueAsync("typed at once");
+        await search.PressAsync("Escape");
+
         // Escape closes and keeps the choice.
         await picker.Locator("summary").ClickAsync();
         await search.PressAsync("Escape");

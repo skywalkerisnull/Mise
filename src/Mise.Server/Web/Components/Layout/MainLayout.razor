@@ -18,8 +18,8 @@
                 }
             </nav>
             <div class="sidebar__foot">
-                <ThemeSwitch Current="theme" ReturnUrl="@returnUrl" />
-                <span class="t-small muted sidebar__account"><a href="/more" aria-current="@(AppNav.IsActive(AccountItem, path) ? "page" : null)">@name</a> · <form method="post" action="/signout" class="inline-form"><AntiforgeryToken /><button type="submit" class="link-btn">Sign out</button></form></span>
+                @* Appearance and sign out are on this page. *@
+                <a class="@(AppNav.IsActive(AccountItem, path) ? "nav-item nav-item--active" : "nav-item")" href="/more" title="Profile and settings" aria-current="@(AppNav.IsActive(AccountItem, path) ? "page" : null)"><Avatar Name="@name" class="avatar--sm" />@name<span class="sr-only">, profile and settings</span></a>
             </div>
         </aside>
         <header class="m-header only-phone">
@@ -61,18 +61,15 @@
     private bool parent;
     private string name = "You";
     private string path = "/";
-    private string returnUrl = "/plan";
-    private ThemeChoice theme;
     private int? toBuy;
     private int timersRunning;
     private int timersDone;
 
     protected override async Task OnInitializedAsync()
     {
-        // "/" + the base-relative path: without the query for the active item, with it to come back to after /theme.
+        // "/" + the base-relative path, without the query, for the active item.
         var relative = Navigation.ToBaseRelativePath(Navigation.Uri).Split('#')[0];
         path = "/" + relative.Split('?')[0];
-        returnUrl = Theme.SafeReturnUrl("/" + relative);
 
         if (HttpContext is null)
         {
@@ -83,7 +80,6 @@
         member = SignedIn.IsMember(user);
         parent = SignedIn.IsParent(user);
         name = SignedIn.Name(user);
-        theme = Theme.FromRequest(HttpContext.Request);
 
         if (member)
         {
