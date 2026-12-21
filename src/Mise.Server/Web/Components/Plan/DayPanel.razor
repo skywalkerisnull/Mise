@@ -111,6 +111,7 @@
                 @if (e.Note.Length > 0 && e.Kind != MealKind.Takeaway) { <span>@e.Note</span> }
             </div>
             <FoodAlerts Warnings="e.Warnings" />
+            <PicksForm Entry="e" Lines="@Model.PickLines.GetValueOrDefault(e.Id, [])" Date="Model.Day.Date" />
             @if (Model.Plan.People.Count > 0)
             {
                 <EatersLine Plan="Model.Plan" Entry="e" Date="Model.Day.Date" />
@@ -160,6 +161,7 @@
                         <span class="row__title">@if (d.RecipeId.Length > 0) { <a href="/recipes/@d.RecipeId">@d.RecipeTitle</a> } else { @d.RecipeTitle }</span>
                         <span class="row__sub">@DishText.Name(d.Course)@(d.Kind == MealKind.Note ? "" : " · " + MealText.Detail(d, Model.Plan.People.Count))</span>
                         <FoodAlerts Warnings="d.Warnings" />
+                        <PicksForm Entry="d" Lines="@Model.PickLines.GetValueOrDefault(d.Id, [])" Date="Model.Day.Date" />
                     </span>
                     @if (d.Kind == MealKind.Recipe && d.RecipeId.Length > 0 && !d.Cooked)
                     {

@@ -42,6 +42,7 @@ internal sealed class CookTools(MiseApiClient api)
         [Description("Or when to start.")] DateTimeOffset? startAt = null,
         [Description("A meal's other recipes are cooked with it as one set of steps. True cooks just this one.")] bool onlyThisRecipe = false,
         [Description("Who else is cooking, as person ids. The person signed in is always one.")] string[]? cookPersonIds = null,
+        [Description(McpPicks.Description)] string[]? picks = null,
         CancellationToken ct = default)
     {
         var request = new StartCookSessionRequest
@@ -49,6 +50,7 @@ internal sealed class CookTools(MiseApiClient api)
             MealEntryId = mealId ?? "", RecipeId = recipeId ?? "", Servings = servings, WeightGrams = weightGrams, Doneness = doneness.ToDoneness(), OnlyThisRecipe = onlyThisRecipe,
             ServeTime = serveAt is { } serve ? Timestamp.FromDateTimeOffset(serve) : null,
             StartTime = startAt is { } start ? Timestamp.FromDateTimeOffset(start) : null,
+            Picks = McpPicks.Of(picks),
         };
         if (extraToFreeze is { } extra) request.ExtraToFreeze = extra;
         request.CookPersonIds.AddRange(cookPersonIds ?? []);

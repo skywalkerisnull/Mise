@@ -114,8 +114,131 @@ public static partial class IngredientParser
         return ingredient;
     }
 
-    public static IReadOnlyList<Ingredient> ParseLines(IEnumerable<string> lines) =>
-        lines.Where(l => !string.IsNullOrWhiteSpace(l)).Select(Parse).ToList();
+    // "Pick from Vegetables:" on a line of its own starts a pick group.
+    [GeneratedRegex(@"^\s*pick\s+from\s+(?<group>\S.*?)\s*:\s*$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex PickHeading();
+
+    /// <summary>
+    /// The ingredients box's lines, one ingredient each. A line <c>Pick from &lt;Group&gt;:</c> starts a pick group (it isn't
+    /// an ingredient itself): the lines after it belong to the group until a blank line or the next heading. In a group a line
+    /// starting <c>?</c> is offered but not picked by default; the others are picked by default. Outside a group blank lines are
+    /// skipped and a <c>?</c> means nothing. Group names match ignoring case and take their first spelling.
+    /// </summary>
+    public static IReadOnlyList<Ingredient> ParseLines(IEnumerable<string> lines)
+    {
+        var result = new List<Ingredient>();
+        var spellings = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var group = "";
+        foreach (var line in lines)
+        {
+            if (string.IsNullOrWhiteSpace(line))
+            {
+                group = "";
+                continue;
+            }
+
+            if (HeadingOf(line) is { } heading)
+            {
+                group = spellings.TryGetValue(heading, out var first) ? first : spellings[heading] = heading;
+                continue;
+            }
+
+            if (group.Length == 0)
+            {
+                result.Add(Parse(line));
+                continue;
+            }
+
+            var text = line.TrimStart();
+            var offered = text.StartsWith('?');
+            if (offered) text = text[1..];
+            if (string.IsNullOrWhiteSpace(text)) continue;
+            var ingredient = Parse(text);
+            ingredient.PickGroup = group;
+            ingredient.PickedByDefault = !offered;
+            result.Add(ingredient);
+        }
+
+        return result;
+    }
+
+    /// <summary>The group a <c>Pick from &lt;Group&gt;:</c> line starts, or null for any other line.</summary>
+    public static string? HeadingOf(string line)
+    {
+        var m = PickHeading().Match(line);
+        return m.Success ? Collapse(m.Groups["group"].Value) : null;
+    }
+
+    /// <summary>
+    /// The recipe's lines as the ingredients box shows them, so <see cref="ParseLines"/> reads them back the same: a group's
+    /// lines come out together under one heading where the group first appears, <c>?</c> before those not picked by
+    /// default, with a blank line around each group.
+    /// </summary>
+    public static string ToText(IEnumerable<Ingredient> lines)
+    {
+        var text = new List<string>();
+        foreach (var (group, members) in Sections(lines))
+        {
+            if (group.Length == 0)
+            {
+                // A group before it already ended with a blank line.
+                text.AddRange(members.Select(LineOf));
+                continue;
+            }
+
+            if (text.Count > 0 && text[^1].Length > 0) text.Add("");
+            text.Add($"Pick from {group}:");
+            text.AddRange(members.Select(i => i.PickedByDefault ? LineOf(i) : "? " + LineOf(i)));
+            text.Add("");
+        }
+
+        while (text.Count > 0 && text[^1].Length == 0) text.RemoveAt(text.Count - 1);
+        return string.Join('\n', text);
+    }
+
+    /// <summary>
+    /// The lines in sections, in the recipe's order: a run of lines outside any group is one section with group "", and each
+    /// group is one section where it first appears, holding all its lines (names matched ignoring case).
+    /// </summary>
+    public static IReadOnlyList<(string Group, IReadOnlyList<Ingredient> Lines)> Sections(IEnumerable<Ingredient> lines)
+    {
+        var all = lines.ToList();
+        var sections = new List<(string Group, IReadOnlyList<Ingredient> Lines)>();
+        var done = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        List<Ingredient>? run = null;
+        foreach (var line in all)
+        {
+            if (line.PickGroup.Length == 0)
+            {
+                if (run is null)
+                {
+                    run = [];
+                    sections.Add(("", run));
+                }
+
+                run.Add(line);
+                continue;
+            }
+
+            run = null;
+            if (!done.Add(line.PickGroup)) continue;
+            sections.Add((line.PickGroup, all.Where(l => string.Equals(l.PickGroup, line.PickGroup, StringComparison.OrdinalIgnoreCase)).ToList()));
+        }
+
+        return sections;
+    }
+
+    /// <summary>One line of the ingredients box: as written, else rebuilt from its parts.</summary>
+    public static string LineOf(Ingredient i)
+    {
+        if (!string.IsNullOrWhiteSpace(i.OriginalText)) return i.OriginalText;
+        var parts = new List<string>();
+        if (i.HasQuantity) parts.Add(QuantityFormatter.Format(i.Quantity));
+        if (i.Unit.Length > 0) parts.Add(i.Unit);
+        parts.Add(i.Name);
+        var line = string.Join(' ', parts);
+        return i.Note.Length > 0 ? $"{line}, {i.Note}" : line;
+    }
 
     internal static bool TryParseQuantity(string text, out decimal value)
     {

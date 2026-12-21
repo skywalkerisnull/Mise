@@ -140,6 +140,8 @@
         dishes: entry ? dishes.filter(function (d) { return !calc.needsWeight(d.recipe); }) : [], leftOut: entry ? dishes.filter(function (d) { return calc.needsWeight(d.recipe); }) : [],
         whole: !query('dishes_posted') || query('dishes') === '1',
         eating: query('eaters_posted') ? new URLSearchParams(location.search).getAll('eater') : entry ? entry.eatingIds : data.people.map(function (p) { return p.id; }),
+        // Ticked on the sheet; else the meal's (entry.picks); else the recipe's defaults (null).
+        picks: query('picks_posted') ? { names: new URLSearchParams(location.search).getAll('pick') } : entry && entry.picks ? entry.picks : null,
         makes: query('makes') === 'eaters' || (query('makes') !== 'recipe' && entry) ? 'eaters' : 'recipe',
         servings: typed >= 1 && typed <= 100 ? typed : null, extra: Number(query('extra') || (entry ? entry.extraToFreeze : 0)) || 0, kg: query('kg') || '',
         doneness: profile ? (profile.timings.some(function (t) { return t.doneness === wanted; }) ? wanted : calc.defaultDoneness(profile)) : 'DONENESS_UNSPECIFIED',
@@ -162,7 +164,7 @@
 
   // What the sheet comes to: { plan } or { error } or neither yet (a weight to type).
   function work(now) {
-    var s = sheet, input = { recipe: s.recipe, profile: s.profile, servings: (s.servings || ownServings()) + s.extra, doneness: s.doneness };
+    var s = sheet, input = { recipe: s.recipe, profile: s.profile, servings: (s.servings || ownServings()) + s.extra, doneness: s.doneness, picks: s.picks };
     if (calc.needsWeight(s.recipe)) {
       if (!s.kg.trim()) return {};
       input.grams = calc.grams(s.kg);
@@ -180,7 +182,7 @@
     return {
       plan: calc.together(input, s.whole ? s.dishes.map(function (d) {
         // A dish with servings of its own keeps them; the rest feed whoever the meal does.
-        return { recipe: d.recipe, profile: null, servings: d.entry.servingsFixed && d.entry.servings !== meal.servings ? d.entry.servings : each, serve: input.serve, start: input.start };
+        return { recipe: d.recipe, profile: null, servings: d.entry.servingsFixed && d.entry.servings !== meal.servings ? d.entry.servings : each, serve: input.serve, start: input.start, picks: d.entry.picks || null };
       }) : []),
     };
   }
@@ -204,6 +206,21 @@
             + '<span class="avatar p' + 'abcde'.charAt((p.avatarColour || 1) - 1) + ' avatar--lg" aria-hidden="true">' + esc(p.name.charAt(0).toUpperCase()) + '</span><span>' + esc(p.name) + '</span></label>';
         }).join('') + '</div></div>';
     }
+    var groups = [];
+    s.recipe.ingredients.forEach(function (l) {
+      if (!l.pickGroup) return;
+      var g = groups.find(function (x) { return x.name.toLowerCase() === l.pickGroup.toLowerCase(); });
+      if (!g) groups.push(g = { name: l.pickGroup, lines: [] });
+      g.lines.push(l);
+    });
+    groups.forEach(function (g, gi) {
+      html += '<fieldset class="field start-sheet__picks" aria-labelledby="oc-pick-' + gi + '"><span class="field__label" id="oc-pick-' + gi + '">' + esc(g.name) + '</span><div class="start-sheet__pick-list">'
+        + g.lines.map(function (l, n) {
+          var id = 'oc-pick-' + gi + '-' + n;
+          return '<label class="check-line" for="' + id + '"><input type="checkbox" id="' + id + '" name="pick" value="' + esc(l.name) + '"' + (calc.usesLine(l, s.picks) ? ' checked' : '') + ' /><span>' + esc(l.name.charAt(0).toUpperCase() + l.name.slice(1)) + '</span></label>';
+        }).join('') + '</div></fieldset>';
+    });
+    s.hasPicks = groups.length > 0;
     html += '<div class="field"><span class="field__label" id="oc-makes">How much</span><div class="segmented segmented--radios" role="radiogroup" aria-labelledby="oc-makes">'
       + radio('makes', 'recipe', 'What the recipe makes · ' + s.recipe.servings, s.makes === 'recipe')
       + (data.people.length > 0 || s.entry ? radio('makes', 'eaters', (s.entry ? 'For the meal' : 'For who\'s eating') + ' · ' + eatersServings(), s.makes === 'eaters') : '') + '</div></div>';
@@ -268,6 +285,7 @@
   function readSheet() {
     var form = document.getElementById('oc-sheet'), f = new FormData(form), s = sheet, typed = Number(f.get('servings')), extra = Number(f.get('extra'));
     s.eating = f.getAll('eater');
+    if (s.hasPicks) s.picks = { names: f.getAll('pick') };
     s.makes = f.get('makes') || 'recipe';
     s.servings = typed >= 1 && typed <= 100 ? Math.round(typed) : null;
     s.extra = extra >= 0 && extra <= 100 ? Math.round(extra) : 0;
@@ -282,6 +300,7 @@
     var s = sheet, q = new URLSearchParams();
     if (data.people.length > 0) { q.append('eaters_posted', '1'); s.eating.forEach(function (id) { q.append('eater', id); }); }
     if ((s.makes === 'recipe') !== !s.entry) q.append('makes', s.makes);
+    if (s.hasPicks && s.picks) { q.append('picks_posted', '1'); s.picks.names.forEach(function (n) { q.append('pick', n); }); }
     if (s.servings) q.append('servings', s.servings);
     if (s.kg) q.append('kg', s.kg);
     if (s.profile) q.append('doneness', calc.donenessName(s.doneness).replace(/ (\w)/g, function (m, c) { return c.toUpperCase(); }));

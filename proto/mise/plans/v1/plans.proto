@@ -167,6 +167,18 @@ service MealPlanService {
     };
   }
 
+  // Sets which lines of a planned recipe meal's pick groups are used ("pick from these":
+  // the roast vegetables, the toppings). Anyone in the household may. Refused
+  // (FAILED_PRECONDITION) once the meal is cooked or skipped; INVALID_ARGUMENT for a meal
+  // that isn't a recipe.
+  rpc SetMealEntryPicks(SetMealEntryPicksRequest) returns (SetMealEntryPicksResponse) {
+    option (google.api.http) = {
+      post: "/v1/meal-entries/{id}:picks"
+      body: "*"
+      response_body: "entry"
+    };
+  }
+
   // Sets how many extra portions a planned RECIPE meal cooks for the freezer (0 to 100), on top
   // of what it serves; the shopping list buys for them and cooking it freezes them as a batch.
   // Parents only. Refused (FAILED_PRECONDITION) once the meal is cooked or skipped; INVALID_ARGUMENT
@@ -379,6 +391,9 @@ message MealEntry {
   mise.recipes.v1.Course course = 36;
   // What the meal in with_entry_id is called. Output only.
   string with_title = 37;
+  // For a recipe with pick groups: what was picked (absent: the recipe's defaults). The
+  // shopping list buys only these, and cooking the meal uses them. Set with :picks.
+  mise.recipes.v1.IngredientPicks picks = 38;
 }
 
 // A planned leftovers meal made from a cooked meal.
@@ -628,6 +643,18 @@ message SetMealEntryEatersRequest {
   // Servings typed by a parent (1 to 100), which then don't follow who's eating; 0 means work
   // them out.
   int32 servings = 3;
+}
+
+message SetMealEntryPicksRequest {
+  // The meal's id.
+  string id = 1;
+  // What's picked. Absent puts the recipe's defaults back.
+  mise.recipes.v1.IngredientPicks picks = 2;
+}
+
+message SetMealEntryPicksResponse {
+  // The meal, with its picks.
+  MealEntry entry = 1;
 }
 
 message SetMealEntryEatersResponse {

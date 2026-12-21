@@ -27,23 +27,27 @@ public static class CookPlanSource
         return (entity.ToContract(), profile);
     }
 
+    /// <summary>A planned meal's picks (null: its recipe's defaults, or no such meal).</summary>
+    public static async Task<IngredientPicks?> EntryPicksAsync(MiseDbContext db, Guid mealEntryId, CancellationToken ct) =>
+        IngredientPicking.Load(await db.MealEntries.AsNoTracking().Where(m => m.Id == mealEntryId).Select(m => m.Picks).FirstOrDefaultAsync(ct));
+
     /// <summary>
     /// The other recipes served with a planned meal, still to cook, in course order, with the servings typed for each (null: the meal's).
     /// Those needing a weight of their own can't share its sheet: their titles come back as <c>LeftOut</c>.
     /// </summary>
-    public static async Task<(IReadOnlyList<(Recipe Recipe, int? Servings)> Dishes, IReadOnlyList<string> LeftOut)> DishesAsync(MiseDbContext db, Guid mealEntryId, CancellationToken ct)
+    public static async Task<(IReadOnlyList<(Recipe Recipe, int? Servings, IngredientPicks? Picks)> Dishes, IReadOnlyList<string> LeftOut)> DishesAsync(MiseDbContext db, Guid mealEntryId, CancellationToken ct)
     {
         var rows = await db.MealEntries.AsNoTracking()
             .Where(m => m.WithEntryId == mealEntryId && m.RecipeId != null && !m.Cooked && m.Kind == (short)MealKind.Recipe && m.Status == (short)MealEntryStatus.Planned)
             .OrderBy(m => m.Course).ThenBy(m => m.PlacedAt).ThenBy(m => m.CreatedAt).ThenBy(m => m.Id)
-            .Select(m => new { m.RecipeId, m.ServingsOverride }).ToListAsync(ct);
-        var dishes = new List<(Recipe, int?)>();
+            .Select(m => new { m.RecipeId, m.ServingsOverride, m.Picks }).ToListAsync(ct);
+        var dishes = new List<(Recipe, int?, IngredientPicks?)>();
         var leftOut = new List<string>();
         foreach (var row in rows)
         {
             if (await LoadAsync(db, row.RecipeId!.Value, ct) is not { } source) continue;
             if (CookPlanner.NeedsWeight(source.Recipe)) leftOut.Add(source.Recipe.Title);
-            else dishes.Add((source.Recipe, row.ServingsOverride));
+            else dishes.Add((source.Recipe, row.ServingsOverride, IngredientPicking.Load(row.Picks)));
         }
 
         return (dishes, leftOut);

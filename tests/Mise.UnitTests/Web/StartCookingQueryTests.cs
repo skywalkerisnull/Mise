@@ -43,6 +43,26 @@ public class StartCookingQueryTests
     }
 
     [Fact]
+    public void Ticked_picks_count_only_when_the_sheet_showed_them_and_only_the_recipes_own()
+    {
+        var recipe = Bolognese();
+        foreach (var (name, picked) in new[] { ("pumpkin", true), ("carrots", false) })
+        {
+            recipe.Ingredients.Add(new Mise.Contracts.Recipes.V1.Ingredient { Name = name, PickGroup = "Vegetables", PickedByDefault = picked });
+        }
+
+        StartCookingChoices Of(StartCookingQuery q) => StartCookingModel.Resolve(q, recipe, null, People(), At(14, 0), Zone);
+
+        Assert.Null(Of(new StartCookingQuery()).Picks);
+        Assert.Null(Of(new StartCookingQuery { Pick = ["carrots"] }).Picks); // not posted: the meal's or the defaults
+        var ticked = Of(new StartCookingQuery { PicksPosted = "1", Pick = ["Carrots", "beetroot"] });
+        Assert.Equal(["Carrots"], ticked.Picks!.Names);
+        Assert.True(ticked.PicksPosted);
+        Assert.Empty(Of(new StartCookingQuery { PicksPosted = "1" }).Picks!.Names);
+        Assert.Null(StartCookingModel.Resolve(new StartCookingQuery { PicksPosted = "1", Pick = ["x"] }, Bolognese(), null, People(), At(14, 0), Zone).Picks);
+    }
+
+    [Fact]
     public void A_typed_serving_wins()
     {
         var c = Resolve(new StartCookingQuery { Servings = "5" });

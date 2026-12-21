@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Mise.Contracts.Cooking.V1;
 using Mise.Contracts.Plans.V1;
+using Mise.Server.Recipes;
 using Mise.Server.Auth;
 using Mise.Server.Data;
 using Mise.Server.Household;
@@ -61,7 +62,8 @@ public sealed class CookSessionGrpcService(MiseDbContext db, CookSessionStore st
         var now = clock.GetUtcNow();
         DateTimeOffset? serve = request.ServeTime?.ToDateTimeOffset();
         DateTimeOffset? start = request.StartTime?.ToDateTimeOffset();
-        var input = new CookPlanInput(recipe, profile, eating + extra, request.WeightGrams, request.Doneness, serve, start, now);
+        var picks = request.Picks ?? IngredientPicking.Load(entry?.Picks);
+        var input = new CookPlanInput(recipe, profile, eating + extra, request.WeightGrams, request.Doneness, serve, start, now, picks);
         var errors = CookPlanner.Validate(input);
         if (eating is < 1 or > 100) errors["servings"] = "Servings must be between 1 and 100.";
         if (extra is < 0 or > 100) errors["extra_to_freeze"] = "Freeze between 0 and 100 extra portions.";
@@ -88,6 +90,8 @@ public sealed class CookSessionGrpcService(MiseDbContext db, CookSessionStore st
             Version = 1,
             StartedBy = me.Id,
             CreatedAt = now,
+            // Fixed at the start, as the dishes are: changing the meal's picks later doesn't change a cook under way.
+            Picks = IngredientPicking.Store(IngredientPicking.Resolve(recipe.Ingredients, picks)),
         };
         // Joined in the order given, the starter first; a microsecond apart so the order survives the round trip.
         session.Cooks.AddRange(cooks!.Select((person, i) => new CookSessionCookEntity
@@ -99,6 +103,7 @@ public sealed class CookSessionGrpcService(MiseDbContext db, CookSessionStore st
             session.Dishes.AddRange((await CookPlanSource.DishesAsync(db, entry.Id, ct)).Dishes.Select((d, i) => new CookSessionDishEntity
             {
                 SessionId = session.Id, Position = (short)i, RecipeId = Guid.Parse(d.Recipe.Id), Servings = d.Servings ?? eating,
+                Picks = IngredientPicking.Store(IngredientPicking.Resolve(d.Recipe.Ingredients, d.Picks)),
             }));
         }
 

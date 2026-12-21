@@ -164,7 +164,8 @@ public sealed class RecipeGrpcService(MiseDbContext db, RecipeImporter importer,
 
     public override Task<ParseIngredientsResponse> ParseIngredients(ParseIngredientsRequest request, ServerCallContext context)
     {
-        if (request.Lines.Count > 200 || request.Lines.Any(l => l.Length > 500))
+        // Blank lines end a pick group, so they don't count towards the 200.
+        if (request.Lines.Count(l => !string.IsNullOrWhiteSpace(l)) > 200 || request.Lines.Count > 400 || request.Lines.Any(l => l.Length > 500))
         {
             throw Invalid(new() { ["lines"] = "Send at most 200 lines of up to 500 characters." });
         }

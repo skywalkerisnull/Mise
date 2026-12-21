@@ -246,6 +246,9 @@ message GetCookPlanRequest {
   // With meal_entry_id: the servings of each dish that hasn't its own. 0 means servings (leave out any extra to freeze,
   // which only the main has).
   int32 dish_servings = 8;
+  // What's picked from the recipe's pick groups. Absent: the meal's picks with
+  // meal_entry_id, else the recipe's defaults. A meal's other dishes always use their own.
+  mise.recipes.v1.IngredientPicks picks = 9;
 }
 
 message GetCookPlanResponse {

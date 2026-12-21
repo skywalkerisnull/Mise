@@ -75,6 +75,8 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             e.Property(i => i.Name).HasColumnName("name").HasMaxLength(200).IsRequired();
             e.Property(i => i.Note).HasColumnName("note").HasMaxLength(500).IsRequired();
             e.Property(i => i.OriginalText).HasColumnName("original_text").HasMaxLength(500).IsRequired();
+            e.Property(i => i.PickGroup).HasColumnName("pick_group").HasMaxLength(50).IsRequired().HasDefaultValue("");
+            e.Property(i => i.PickedByDefault).HasColumnName("picked_by_default").HasDefaultValue(false);
         });
 
         model.Entity<RecipeStepEntity>(e =>
@@ -109,6 +111,7 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             e.Property(m => m.Slot).HasColumnName("slot");
             e.Property(m => m.RecipeId).HasColumnName("recipe_id");
             e.Property(m => m.ServingsOverride).HasColumnName("servings_override");
+            e.Property(m => m.Picks).HasColumnName("picks").HasColumnType("text[]");
             e.Property(m => m.PortionsTaken).HasColumnName("portions_taken").HasDefaultValue(0);
             e.Property(m => m.FreezerBatchId).HasColumnName("freezer_batch_id");
             e.Property(m => m.Title).HasColumnName("title").HasMaxLength(200).IsRequired().HasDefaultValue("");
@@ -387,6 +390,7 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
                 + " AND NOT (serve_time IS NOT NULL AND start_time IS NOT NULL)"));
             e.HasKey(s => s.Id);
             e.Property(s => s.Id).HasColumnName("id");
+            e.Property(s => s.Picks).HasColumnName("picks").HasColumnType("text[]");
             e.Property(s => s.RecipeId).HasColumnName("recipe_id");
             e.Property(s => s.MealEntryId).HasColumnName("meal_entry_id");
             e.Property(s => s.Servings).HasColumnName("servings");
@@ -427,6 +431,7 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             e.Property(d => d.Position).HasColumnName("position");
             e.Property(d => d.RecipeId).HasColumnName("recipe_id");
             e.Property(d => d.Servings).HasColumnName("servings");
+            e.Property(d => d.Picks).HasColumnName("picks").HasColumnType("text[]");
             e.HasOne<RecipeEntity>().WithMany().HasForeignKey(d => d.RecipeId).OnDelete(DeleteBehavior.Cascade);
         });
 

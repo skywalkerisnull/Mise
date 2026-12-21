@@ -128,3 +128,34 @@ public class RecipeValidatorTests
     public void The_appliance_must_be_one_we_know() =>
         Assert.Equal("Step 1: choose none, oven or air fryer for what it cooks in.", ValidateMethod(Heated("Bake", (Appliance)7, 0))["method"]);
 }
+
+public class RecipeValidatorPickGroupTests
+{
+    [Fact]
+    public void A_pick_group_name_up_to_50_characters_is_fine()
+    {
+        var r = new Recipe { Title = "Roast", Servings = 4 };
+        r.Ingredients.Add(new Ingredient { Name = "pumpkin", PickGroup = new string('v', 50), PickedByDefault = true });
+
+        Assert.Empty(RecipeValidator.Validate(r));
+    }
+
+    [Fact]
+    public void A_longer_pick_group_name_is_refused_on_ingredients()
+    {
+        var r = new Recipe { Title = "Roast", Servings = 4 };
+        r.Ingredients.Add(new Ingredient { Name = "pumpkin", PickGroup = new string('v', 51) });
+
+        Assert.Contains("50 characters", RecipeValidator.Validate(r)["ingredients"]);
+    }
+
+    [Fact]
+    public void Picked_by_default_without_a_group_is_not_an_error()
+    {
+        // The mapping drops it on save: outside a group a line is always used.
+        var r = new Recipe { Title = "Roast", Servings = 4 };
+        r.Ingredients.Add(new Ingredient { Name = "salt", PickedByDefault = true });
+
+        Assert.Empty(RecipeValidator.Validate(r));
+    }
+}

@@ -3,6 +3,7 @@ using Mise.Contracts.Household.V1;
 using Mise.Contracts.Plans.V1;
 using Mise.Contracts.Recipes.V1;
 using Mise.Server.Plans;
+using Mise.Server.Recipes;
 
 namespace Mise.Server.Web;
 
@@ -189,6 +190,9 @@ public sealed record DayPanelModel(string WeekStart, DayPlan Day, bool IsParent,
     /// <summary>A refusal from the last change made in the sheet (a who's home toggle).</summary>
     public string? Error { get; init; }
 
+    /// <summary>Entry id → its recipe's lines, for each recipe meal with pick groups ("pick from these").</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<Ingredient>> PickLines { get; init; } = new Dictionary<string, IReadOnlyList<Ingredient>>();
+
     /// <summary>"December · 2 meals planned", or "December · nothing planned yet".</summary>
     public string Subtitle
     {
@@ -207,15 +211,17 @@ public sealed record DayPanelModel(string WeekStart, DayPlan Day, bool IsParent,
     public static async Task<DayPanelModel> LoadAsync(MiseApiClient api, PlanModel plan, DateOnly date, CancellationToken ct)
     {
         var guides = new Dictionary<string, string>();
+        var picks = new Dictionary<string, IReadOnlyList<Ingredient>>();
         foreach (var entry in plan.Days.Single(d => d.Date == date).Entries.Where(e => e.Status == MealEntryStatus.Planned && e.RecipeId.Length > 0))
         {
             var recipe = await api.GetRecipeAsync(entry.RecipeId, ct);
+            if (recipe is not null && entry.Kind == MealKind.Recipe && IngredientPicking.HasGroups(recipe.Ingredients)) picks[entry.Id] = [.. recipe.Ingredients];
             if (recipe is null || recipe.RoastProfileId.Length == 0) continue;
             var profile = await api.GetRoastProfileAsync(recipe.RoastProfileId, ct);
             if (profile is not null) guides[entry.Id] = profile.Name;
         }
 
-        return From(plan, date, guides);
+        return From(plan, date, guides) with { PickLines = picks };
     }
 }
 

@@ -80,9 +80,11 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
         if (entry.Servings is < 0 or > 100) errors["servings"] = "Servings must be between 1 and 100.";
         if (entry.ExtraToFreeze is < 0 or > 100) errors["extra_to_freeze"] = "Extra to freeze must be between 0 and 100.";
         var eaterIds = await EaterIdsAsync(entry.EaterIds, errors, ct);
+        if (PicksProblem(entry.Picks) is { } picksProblem) errors["picks"] = picksProblem;
 
         var (kind, kindErrors) = MealKinds.Resolve(entry);
         foreach (var (field, message) in kindErrors) errors.TryAdd(field, message);
+        if (entry.Picks is not null && kind != MealKind.Recipe) errors.TryAdd("picks", NotPickable);
         Guid recipeId = default, batchId = default, sourceId = default, placeId = default;
         switch (kind)
         {
@@ -187,6 +189,7 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
             entity.RecipeId = recipe.Id;
             entity.Recipe = null;
             entity.Title = recipe.Title;
+            entity.Picks = IngredientPicking.Store(entry.Picks);
             if (entity.Course == 0) entity.Course = recipe.Course;
             else if (recipe.Course == 0)
             {
@@ -557,7 +560,8 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
         var items = ShoppingListBuilder.Build(planned.Where(m => servingsToBuy[m.Id] > 0).Select(m =>
         {
             var recipe = m.Recipe!.ToContract();
-            return new ShoppingListBuilder.PlannedRecipe(recipe.Title, recipe.Servings, servingsToBuy[m.Id], recipe.Ingredients, m.Id.ToString(), m.RecipeId);
+            return new ShoppingListBuilder.PlannedRecipe(recipe.Title, recipe.Servings, servingsToBuy[m.Id], recipe.Ingredients, m.Id.ToString(), m.RecipeId,
+                IngredientPicking.Load(m.Picks));
         }), products);
 
         var list = new ShoppingList { WeekStart = Weeks.ToText(start) };
@@ -814,6 +818,35 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
         return new SetMealEntryEatersResponse { Entry = await ContractAsync(entry, Caller(context).Subject, ct) };
     }
 
+    // Anyone in the household may: what's picked is a suggestion like a vote, and the class policy still needs a member.
+    public override async Task<SetMealEntryPicksResponse> SetMealEntryPicks(SetMealEntryPicksRequest request, ServerCallContext context)
+    {
+        var ct = context.CancellationToken;
+        var id = ParseId(request.Id);
+        if (PicksProblem(request.Picks) is { } problem) throw RpcErrors.Invalid("picks", problem);
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        _ = await LockAsync(id, ct) ?? throw RpcErrors.NotFound("Meal");
+        var entry = await LoadAsync(id, ct);
+        if (entry.Kind != RecipeKind || entry.RecipeId is null) throw RpcErrors.Invalid("picks", NotPickable);
+        if (entry.Status == Skipped) throw RpcErrors.FailedPrecondition("That meal was skipped.");
+        if (entry.Cooked) throw RpcErrors.FailedPrecondition("That meal is already cooked.");
+
+        entry.Picks = IngredientPicking.Store(request.Picks);
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return new SetMealEntryPicksResponse { Entry = await ContractAsync(entry, Caller(context).Subject, ct) };
+    }
+
+    private const string NotPickable = "Only a recipe meal has anything to pick from.";
+
+    /// <summary>Why picks can't be taken as given: too many, or a name longer than any line's.</summary>
+    private static string? PicksProblem(Contracts.Recipes.V1.IngredientPicks? picks) =>
+        picks is null ? null
+        : picks.Names.Count > IngredientPicking.MaxPicks ? $"That's a lot: keep it to {IngredientPicking.MaxPicks}."
+        : picks.Names.Any(n => n.Trim().Length > 200) ? "Each pick is a line's name, under 200 characters."
+        : null;
+
     [Authorize(Policy = MisePolicies.Parent)]
     public override async Task<SetMealEntryExtraToFreezeResponse> SetMealEntryExtraToFreeze(SetMealEntryExtraToFreezeRequest request,
         ServerCallContext context)
@@ -995,6 +1028,7 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
             WithEntryId = e.WithEntryId?.ToString() ?? "",
             WithTitle = e.With?.Title ?? "",
             Course = (Contracts.Recipes.V1.Course)e.Course,
+            Picks = IngredientPicking.Load(e.Picks),
             VotedByMe = e.Votes.Any(v => v.VoterSubject == me),
             CreateTime = Timestamp.FromDateTimeOffset(e.CreatedAt),
             PlaceTime = Timestamp.FromDateTimeOffset(e.PlacedAt),

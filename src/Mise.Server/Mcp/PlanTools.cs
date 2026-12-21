@@ -51,6 +51,7 @@ internal sealed class PlanTools(MiseApiClient api, TimeProvider clock, IConfigur
         [Description("Something that needs no recipe, e.g. \"Steamed greens\".")] string? somethingSimple = null,
         [Description("Makes it a dish of this planned meal, for the same people.")] string? servedWithMealId = null,
         [Description("Which part of the meal it is. Leave out for what the recipe usually is.")] ServedAs? servedAs = null,
+        [Description("For a recipe with \"pick from these\" groups (get_recipe: pickGroup), the line names picked. Leave out for the recipe's defaults.")] string[]? picks = null,
         CancellationToken ct = default)
     {
         var entry = new MealEntry
@@ -70,6 +71,7 @@ internal sealed class PlanTools(MiseApiClient api, TimeProvider clock, IConfigur
             Status = suggest ? MealEntryStatus.Candidate : MealEntryStatus.Planned,
         };
         entry.EaterIds.AddRange(eaterIds ?? []);
+        entry.Picks = McpPicks.Of(picks);
         return McpJson.Of(await api.CreateMealEntryAsync(entry, ct));
     }
 
@@ -163,6 +165,14 @@ internal sealed class PlanTools(MiseApiClient api, TimeProvider clock, IConfigur
     [McpServerTool(Name = "set_extra_to_freeze", Title = "Extra to freeze", Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Sets how many extra portions of a planned recipe to cook and freeze. The shopping list buys for them.")]
     public async Task<string> Extra([Description(MealId)] string mealId, int portions, CancellationToken ct) => McpJson.Of(await api.SetMealEntryExtraToFreezeAsync(mealId, portions, ct));
+
+    [Rpc("SetMealEntryPicks")]
+    [McpServerTool(Name = "set_meal_picks", Title = "Pick from these", Destructive = false, Idempotent = true, OpenWorld = false)]
+    [Description("Sets which lines of a planned recipe meal's \"pick from these\" groups (get_recipe: pickGroup, e.g. the roast vegetables) are used; the shopping list buys only those, and cooking uses them. Anyone in the household may, until it's cooked.")]
+    public async Task<string> Picks([Description(MealId)] string mealId,
+        [Description("The picked lines' names. Leave out to go back to the recipe's defaults (pickedByDefault); an empty list picks none.")] string[]? picks = null,
+        CancellationToken ct = default) =>
+        McpJson.Of(await api.SetMealEntryPicksAsync(mealId, picks, ct));
 
     [Rpc("SetAbsence", "ClearAbsence")]
     [McpServerTool(Name = "set_home_or_out", Title = "Home or out", Destructive = false, Idempotent = true, OpenWorld = false)]

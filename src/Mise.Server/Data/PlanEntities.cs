@@ -20,6 +20,8 @@ public sealed class MealEntryEntity
     public string Title { get; set; } = "";
     /// <summary>Servings a parent typed, which win over who's eating; null means work them out.</summary>
     public int? ServingsOverride { get; set; }
+    /// <summary>The picked lines of the recipe's pick groups, by name; null means the recipe's defaults.</summary>
+    public string[]? Picks { get; set; }
     /// <summary>For a planned freezer meal, the portions taken out of its batch; 0 otherwise.</summary>
     public int PortionsTaken { get; set; }
     public int ExtraToFreeze { get; set; }

@@ -2,21 +2,26 @@
 {
     <p class="muted">No ingredients listed.</p>
 }
+else if (!Grouped || !IngredientPicking.HasGroups(Ingredients))
+{
+    @Lines(Ingredients)
+}
 else
 {
-    <ul class="ingredient-list">
-        @foreach (var i in Ingredients)
+    @foreach (var (group, lines) in IngredientParser.Sections(Ingredients))
+    {
+        if (group.Length == 0)
         {
-            <li class="ing">
-                <span class="ing__qty">@if (i.HasQuantity){@QuantityFormatter.Format(i.Quantity * Factor)@(string.IsNullOrEmpty(i.Unit) ? "" : " " + i.Unit)}</span>
-                <span class="ing__name">@i.Name@if (!string.IsNullOrEmpty(i.Note)){<span class="muted">, @i.Note</span>}</span>
-                @foreach (var (text, danger) in WarningText.IngredientChips(i.Name, Warnings))
-                {
-                    <Chip Variant="@(danger ? ChipVariant.Danger : ChipVariant.Default)" Icon="@(danger ? IconName.Warning : null)" class="ing__warn">@text</Chip>
-                }
-            </li>
+            @Lines(lines)
         }
-    </ul>
+        else
+        {
+            <div class="ing-group">
+                <h3 class="ing-group__title">@group<span class="muted"> · pick some</span></h3>
+                @Lines(lines)
+            </div>
+        }
+    }
 }
 
 @code {
@@ -24,4 +29,21 @@ else
     [Parameter] public double Factor { get; set; } = 1;
     /// <summary>The eaters' allergy and dislike warnings: matched ingredients get a chip with the food.</summary>
     [Parameter] public IReadOnlyList<FoodWarning> Warnings { get; set; } = [];
+    /// <summary>Show "Pick from" groups under their own headings, the lines not picked by default marked optional (the recipe page).</summary>
+    [Parameter] public bool Grouped { get; set; }
+
+    private RenderFragment Lines(IEnumerable<Ingredient> lines) =>
+        @<ul class="ingredient-list">
+            @foreach (var i in lines)
+            {
+                <li class="ing">
+                    <span class="ing__qty">@if (i.HasQuantity){@QuantityFormatter.Format(i.Quantity * Factor)@(string.IsNullOrEmpty(i.Unit) ? "" : " " + i.Unit)}</span>
+                    <span class="ing__name">@i.Name@if (!string.IsNullOrEmpty(i.Note)){<span class="muted">, @i.Note</span>}@if (Grouped && i.PickGroup.Length > 0 && !i.PickedByDefault){<span class="ing__optional muted"> optional</span>}</span>
+                    @foreach (var (text, danger) in WarningText.IngredientChips(i.Name, Warnings))
+                    {
+                        <Chip Variant="@(danger ? ChipVariant.Danger : ChipVariant.Default)" Icon="@(danger ? IconName.Warning : null)" class="ing__warn">@text</Chip>
+                    }
+                </li>
+            }
+        </ul>;
 }

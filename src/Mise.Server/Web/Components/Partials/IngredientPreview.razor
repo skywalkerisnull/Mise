@@ -1,7 +1,7 @@
 @if (Ingredients.Count > 0)
 {
     <Table Caption="How the lines read" ShowCaption="true" class="ingredient-preview">
-        <Head><th scope="col">Qty</th><th scope="col">Unit</th><th scope="col">Ingredient</th><th scope="col">Note</th></Head>
+        <Head><th scope="col">Qty</th><th scope="col">Unit</th><th scope="col">Ingredient</th><th scope="col">Note</th>@if (HasGroups){<th scope="col">Pick from</th>}</Head>
         <Body>
             @foreach (var i in Ingredients)
             {
@@ -10,6 +10,10 @@
                     <td>@i.Unit</td>
                     <td>@i.Name</td>
                     <td>@i.Note</td>
+                    @if (HasGroups)
+                    {
+                        <td>@(i.PickGroup.Length == 0 ? "" : i.PickedByDefault ? i.PickGroup : $"{i.PickGroup} (optional)")</td>
+                    }
                 </tr>
             }
         </Body>
@@ -18,4 +22,6 @@
 
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<Ingredient> Ingredients { get; set; } = [];
+
+    private bool HasGroups => IngredientPicking.HasGroups(Ingredients);
 }

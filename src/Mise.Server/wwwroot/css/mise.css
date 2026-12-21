@@ -580,6 +580,9 @@ html.mise body { background: var(--bg); color: var(--ink); }
 .recipe__body { display: flex; flex-direction: column; gap: var(--s6); }
 .recipe__body > section { display: flex; flex-direction: column; gap: var(--s3); }
 .ingredient-list, .method { list-style: none; margin: 0; padding: 0; }
+/* A "Pick from" group on the recipe page: its own small heading, then its lines. */
+.ing-group { margin-top: var(--s4); } .ing-group:first-child { margin-top: 0; } .ing-group + .ingredient-list { margin-top: var(--s4); }
+.ing-group__title { font-size: 15px; font-weight: 700; margin: 0 0 var(--s1); } .ing__optional { font-size: 13px; }
 .scale { display: flex; align-items: flex-end; gap: var(--s2); } .scale .field { width: 7rem; }
 .search-form { display: flex; gap: var(--s2); align-items: center; } .search-form .search { flex: 1; min-width: 0; }
 .form-stack { display: flex; flex-direction: column; gap: var(--s4); }
@@ -749,6 +752,10 @@ ul.list { list-style: none; margin: 0; padding: 0; }
 .freezer-item, .pantry-item { flex-wrap: wrap; }
 .freezer-item .row__body, .pantry-item .row__body { flex: 1 1 10rem; gap: 6px; }
 .freezer-item__part { font-weight: 700; color: var(--ink); }
+/* "Pick from these" on a planned meal: the picks in a line that opens to their ticks. */
+.meal-picks > summary { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; cursor: pointer; color: var(--muted); }
+.meal-picks__summary { text-decoration: underline; text-underline-offset: 3px; }
+.meal-picks__form { display: flex; flex-direction: column; gap: var(--s3); margin: 0 0 var(--s2); }
 .freezer-item__edit { flex: 1 0 100%; margin: -8px 0; }
 .freezer-item__edit[open] { margin-bottom: 0; }
 .freezer-item__edit > summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; color: var(--muted); text-decoration: underline; }
@@ -975,6 +982,11 @@ button.ing.cook-ing:focus-visible { outline: 3px solid var(--outline); outline-o
 .dish .row__body { flex: 1; min-width: 0; }
 .dishes__add { align-self: flex-start; }
 .cook-dish { max-width: 100%; overflow-wrap: anywhere; }
+/* The start sheet's "pick from these" groups (StartCookingSheet). */
+.start-sheet__picks { border: 0; margin: 0; padding: 0; min-width: 0; }
+.start-sheet__pick-list { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); }
+.start-sheet__pick-list .check-line { display: flex; align-items: center; gap: var(--s2); min-height: 44px; cursor: pointer; }
+.start-sheet__pick-list input { width: 22px; height: 22px; flex: none; accent-color: var(--ink); }
 .start-sheet__dishes { display: flex; align-items: flex-start; gap: var(--s3); min-height: 44px; cursor: pointer; }
 .start-sheet__dishes input { width: 22px; height: 22px; margin-top: 2px; flex: none; accent-color: var(--ink); }
 .start-sheet__dishes > span { display: flex; flex-direction: column; gap: 2px; }

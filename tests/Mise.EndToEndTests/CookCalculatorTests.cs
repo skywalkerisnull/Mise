@@ -53,6 +53,15 @@ public class CookCalculatorTests(E2eFixture fixture)
             Line(500, "g", "beef mince"), Line(1.5, "tbsp", "olive oil"), Line(1, "", "onion", "diced"), Line(null, "", "salt and pepper"), Line(1.0 / 3, "cup", "cherry tomatoes"),
             Line(2.125, "kg", "potatoes"), Line(0.1, "tsp", "chilli"), Line(12.5, "ml", "radishes"), Line(400, "ml", "stock"), Line(7, "", "bay leaves"), Line(0.6, "l", "peaches"),
         ]);
+        // A pick group: pumpkin and parsnip by default, carrots offered.
+        foreach (var (name, picked) in new[] { ("pumpkin", true), ("Carrots", false), ("parsnip", true) })
+        {
+            var line = Line(300, "g", name);
+            line.PickGroup = "Vegetables";
+            line.PickedByDefault = picked;
+            recipe.Ingredients.Insert(3, line);
+        }
+
         return recipe;
     }
 
@@ -78,9 +87,17 @@ public class CookCalculatorTests(E2eFixture fixture)
         foreach (var grams in CookPlanner.NeedsWeight(recipe) ? [100, 1250, 2600, 3333] : new[] { 0 })
         foreach (var doneness in profile is null ? [Doneness.Unspecified] : new[] { Doneness.Unspecified, Doneness.Rare, Doneness.WellDone })
         foreach (var serve in new DateTimeOffset?[] { null, Now.AddHours(1), new DateTimeOffset(2026, 12, 21, 8, 30, 0, TimeSpan.Zero) })
+        foreach (var picks in servings is 1 or 7 ? new[] { null, Picks(" CARROTS ", "pumpkin", "gone"), Picks() } : [null])
         {
-            yield return new CookPlanInput(recipe, profile, servings, grams, doneness, serve, serve is null ? Now : null, Now);
+            yield return new CookPlanInput(recipe, profile, servings, grams, doneness, serve, serve is null ? Now : null, Now, picks);
         }
+    }
+
+    private static IngredientPicks Picks(params string[] names)
+    {
+        var picks = new IngredientPicks();
+        picks.Names.AddRange(names);
+        return picks;
     }
 
     [Fact]
@@ -95,6 +112,7 @@ public class CookCalculatorTests(E2eFixture fixture)
             ["recipe"] = JsonNode.Parse(Json.Format(c.Recipe)), ["profile"] = c.Profile is null ? null : JsonNode.Parse(Json.Format(c.Profile)), ["servings"] = c.Servings,
             ["grams"] = c.WeightGrams, ["doneness"] = JsonNode.Parse(Json.Format(new PlanRoastRequest { Doneness = c.Doneness }))!["doneness"]!.DeepClone(),
             ["serve"] = c.ServeTime?.ToUnixTimeMilliseconds(), ["start"] = c.StartTime?.ToUnixTimeMilliseconds(),
+            ["picks"] = c.Picks is null ? null : JsonNode.Parse(Json.Format(c.Picks)),
         })]);
         var answered = JsonDocument.Parse(await page.EvaluateAsync<string>(
             """
@@ -144,6 +162,7 @@ public class CookCalculatorTests(E2eFixture fixture)
             ["recipe"] = JsonNode.Parse(Json.Format(c.Recipe)), ["profile"] = c.Profile is null ? null : JsonNode.Parse(Json.Format(c.Profile)), ["servings"] = c.Servings,
             ["grams"] = c.WeightGrams, ["doneness"] = JsonNode.Parse(Json.Format(new PlanRoastRequest { Doneness = c.Doneness }))!["doneness"]!.DeepClone(),
             ["serve"] = c.ServeTime?.ToUnixTimeMilliseconds(), ["start"] = c.StartTime?.ToUnixTimeMilliseconds(),
+            ["picks"] = c.Picks is null ? null : JsonNode.Parse(Json.Format(c.Picks)),
         })]);
         var dishes = new JsonArray([.. new[] { sauce, mash, veg, pie }.Select(r => new JsonObject { ["recipe"] = JsonNode.Parse(Json.Format(r)), ["profile"] = null, ["servings"] = 6 })]);
         var answered = JsonDocument.Parse(await page.EvaluateAsync<string>(
@@ -158,7 +177,7 @@ public class CookCalculatorTests(E2eFixture fixture)
             """, new object[] { asked.ToJsonString(), dishes.ToJsonString() })).RootElement;
         for (var i = 0; i < mains.Count; i++)
         {
-            var mine = CookPlanner.Together(mains[i], [.. new[] { sauce, mash, veg, pie }.Select(r => mains[i] with { Recipe = r, Profile = null, Servings = 6, WeightGrams = 0, Doneness = Doneness.Unspecified })]);
+            var mine = CookPlanner.Together(mains[i], [.. new[] { sauce, mash, veg, pie }.Select(r => mains[i] with { Recipe = r, Profile = null, Servings = 6, WeightGrams = 0, Doneness = Doneness.Unspecified, Picks = null })]);
             var phone = JsonParser.Default.Parse<CookPlan>(answered[i].GetProperty("plan").GetRawText());
             Assert.True(mine.Equals(phone), $"case {i}\nserver {mine}\nphone  {phone}");
             Assert.Equal(CookPlanText.Rows(mine, mains[i].Profile, Zone).Select(r => $"{r.Time}|{r.Title}|{r.Sub}|{r.Minutes}"), Texts(answered[i], "rows"));

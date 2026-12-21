@@ -30,6 +30,9 @@ public sealed class RecipeIngredientEntity
     public required string Name { get; set; }
     public string Note { get; set; } = "";
     public string OriginalText { get; set; } = "";
+    /// <summary>The "pick from these" group the line belongs to ("" for a line always used).</summary>
+    public string PickGroup { get; set; } = "";
+    public bool PickedByDefault { get; set; }
 }
 
 public sealed class RecipeStepEntity

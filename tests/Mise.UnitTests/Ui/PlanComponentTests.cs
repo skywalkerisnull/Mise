@@ -1,5 +1,6 @@
 using AngleSharp.Dom;
 using Mise.Contracts.Plans.V1;
+using Mise.Contracts.Recipes.V1;
 using Mise.Server.Web;
 using Mise.Server.Web.Components.Plan;
 using Mise.UnitTests.Web;
@@ -288,6 +289,33 @@ public class PlanComponentTests
         var start = entry.QuerySelector("a.btn[href^='/recipes/r-bolognese/prep?entry=']")!;
         Assert.Equal("Start cooking", start.TextContent.Trim());
         Assert.StartsWith("/recipes/r-bolognese/_prep?entry=", start.GetAttribute("hx-get"));
+    }
+
+    [Fact]
+    public async Task Day_panel_shows_a_recipe_meals_picks_as_ticks_posting_to_its_picks_form()
+    {
+        var plan = Model(today: new DateOnly(2026, 12, 20));
+        Ingredient[] lines =
+        [
+            new() { Name = "beef" },
+            new() { Name = "pumpkin", PickGroup = "Vegetables", PickedByDefault = true },
+            new() { Name = "carrot", PickGroup = "Vegetables" },
+        ];
+        var model = DayPanelModel.From(plan, new DateOnly(2026, 12, 20), new Dictionary<string, string>())
+            with { PickLines = new Dictionary<string, IReadOnlyList<Ingredient>> { ["roast"] = lines } };
+        var root = await RenderDayAsync(model, open: true);
+
+        var picks = root.QuerySelector(".entry.planned details.meal-picks[data-picks=roast]")!;
+        Assert.Equal("Vegetables: Pumpkin", picks.QuerySelector("summary")!.TextContent.Trim());
+        var form = picks.QuerySelector("form[action='/plan/entries/roast/picks']")!;
+        Assert.Equal("#plan", form.GetAttribute("hx-target"));
+        Assert.Equal("2026-12-20", form.QuerySelector("input[name=date]")!.GetAttribute("value"));
+        var ticks = form.QuerySelectorAll("input[type=checkbox][name=pick]").Select(i => (i.GetAttribute("value"), i.HasAttribute("checked"))).ToList();
+        Assert.Equal([("pumpkin", true), ("carrot", false)], ticks);
+        Assert.Equal("Vegetables", form.QuerySelector("legend")!.TextContent.Trim());
+        // Only a meal whose recipe has groups shows them, and a meal on its defaults offers no reset.
+        Assert.Single(root.QuerySelectorAll("details.meal-picks"));
+        Assert.Null(form.QuerySelector("button[name=reset]"));
     }
 
     [Fact]

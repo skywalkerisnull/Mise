@@ -77,17 +77,20 @@ public sealed class CookingGrpcService(MiseDbContext db, TimeProvider clock) : C
         var recipeId = Guid.TryParse(request.RecipeId, out var g) ? g : throw RpcErrors.NotFound("Recipe");
         var (recipe, profile) = await CookPlanSource.LoadAsync(db, recipeId, ct) ?? throw RpcErrors.NotFound("Recipe");
 
+        var entryId = Guid.Empty;
+        if (request.MealEntryId.Length > 0 && !Guid.TryParse(request.MealEntryId, out entryId)) throw RpcErrors.NotFound("Meal");
+        // Picks given win; else the meal's; else the recipe's defaults.
+        var picks = request.Picks ?? (request.MealEntryId.Length > 0 ? await CookPlanSource.EntryPicksAsync(db, entryId, ct) : null);
         var input = new CookPlanInput(recipe, profile, request.Servings, request.WeightGrams, request.Doneness,
-            request.ServeTime?.ToDateTimeOffset(), request.StartTime?.ToDateTimeOffset(), clock.GetUtcNow());
+            request.ServeTime?.ToDateTimeOffset(), request.StartTime?.ToDateTimeOffset(), clock.GetUtcNow(), picks);
         var errors = CookPlanner.Validate(input);
         if (errors.Count > 0) throw RpcErrors.Invalid(errors);
         if (request.MealEntryId.Length == 0) return new GetCookPlanResponse { Plan = CookPlanner.Plan(input) };
 
-        var entryId = Guid.TryParse(request.MealEntryId, out var e) ? e : throw RpcErrors.NotFound("Meal");
         var (dishes, leftOut) = await CookPlanSource.DishesAsync(db, entryId, ct);
         if (request.DishServings is < 0 or > 100) throw RpcErrors.Invalid("dish_servings", "Servings must be between 1 and 100.");
         var each = request.DishServings > 0 ? request.DishServings : request.Servings > 0 ? request.Servings : recipe.Servings;
-        var plan = CookPlanner.Together(input, [.. dishes.Select(d => input with { Recipe = d.Recipe, Profile = null, Servings = d.Servings ?? each, WeightGrams = 0, Doneness = Doneness.Unspecified })]);
+        var plan = CookPlanner.Together(input, [.. dishes.Select(d => input with { Recipe = d.Recipe, Profile = null, Servings = d.Servings ?? each, WeightGrams = 0, Doneness = Doneness.Unspecified, Picks = d.Picks })]);
         plan.LeftOut.AddRange(leftOut);
         return new GetCookPlanResponse { Plan = plan };
     }

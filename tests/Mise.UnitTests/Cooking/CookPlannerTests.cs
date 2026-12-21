@@ -352,4 +352,27 @@ public class CookPlannerTests
 
         Assert.Equal(["17:00 Oven 0->180 Bake", "18:00 Oven 180->0 Bake"], plan.Heat.Select(Said));
     }
+
+    [Fact]
+    public void Only_the_picked_lines_of_a_pick_group_are_cooked_and_steps_name_only_those()
+    {
+        var veg = new Recipe { Id = "veg", Title = "Roast vegetables", Servings = 6 };
+        foreach (var (name, picked, group) in new[] { ("olive oil", false, ""), ("pumpkin", true, "Vegetables"), ("parsnip", true, "Vegetables"), ("carrot", false, "Vegetables") })
+        {
+            var line = Line(1, "", name);
+            line.PickGroup = group;
+            line.PickedByDefault = picked;
+            veg.Ingredients.Add(line);
+        }
+
+        veg.Method.Add(Step("Toss the pumpkin, parsnip and carrot in olive oil."));
+        var defaults = CookPlanner.Plan(Input(veg, serve: At(18, 0)));
+        Assert.Equal(["olive oil", "pumpkin", "parsnip"], defaults.Ingredients.Select(i => i.Name));
+
+        var picks = new IngredientPicks();
+        picks.Names.AddRange(["Carrot", "pumpkin", "beetroot"]);
+        var chosen = CookPlanner.Plan(Input(veg, serve: At(18, 0)) with { Picks = picks });
+        Assert.Equal(["olive oil", "pumpkin", "carrot"], chosen.Ingredients.Select(i => i.Name));
+        Assert.Equal([0, 1, 2], chosen.Steps[0].IngredientIndexes);
+    }
 }

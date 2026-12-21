@@ -10,8 +10,9 @@ namespace Mise.Server.Cooking;
 /// <param name="WeightGrams">Used only when <see cref="CookPlanner.NeedsWeight"/>.</param>
 /// <param name="ServeTime">Work back from this. At most one of <paramref name="ServeTime"/> and <paramref name="StartTime"/>.</param>
 /// <param name="StartTime">Work forward from this. With neither, the plan starts at <paramref name="Now"/>.</param>
+/// <param name="Picks">What's picked from the recipe's pick groups; null: its defaults (<see cref="Recipes.IngredientPicking"/>).</param>
 public sealed record CookPlanInput(Recipe Recipe, RoastProfile? Profile, int Servings, int WeightGrams, Doneness Doneness,
-    DateTimeOffset? ServeTime, DateTimeOffset? StartTime, DateTimeOffset Now);
+    DateTimeOffset? ServeTime, DateTimeOffset? StartTime, DateTimeOffset Now, IngredientPicks? Picks = null);
 
 /// <summary>
 /// Turns a recipe into a cook plan: ingredients scaled to the servings, and every method step timed from its rule
@@ -33,6 +34,7 @@ public static class CookPlanner
         if (NeedsWeight(input.Recipe) && input.WeightGrams is < 100 or > 15000) errors["weight_grams"] = "Weigh it between 0.1 and 15 kg.";
         if (input.Profile is { } profile && DonenessError(profile, input.Doneness) is { } doneness) errors["doneness"] = doneness;
         if (input.ServeTime is not null && input.StartTime is not null) errors["serve_time"] = "Give a serve time or a start time, not both.";
+        if (input.Picks is { } picks && picks.Names.Count > Recipes.IngredientPicking.MaxPicks) errors["picks"] = "Pick at most 100 things.";
         return errors;
     }
 
@@ -259,8 +261,10 @@ public static class CookPlanner
             WeightGrams = grams,
             Doneness = roast?.Doneness ?? Doneness.Unspecified,
         };
-        plan.Ingredients.AddRange(recipe.Ingredients.Select(i => Scale(i, scale)));
-        var ingredientsByStep = StepIngredients.Assign(recipe.Ingredients, recipe.Method.Select(s => s.Text).ToList());
+        // Only the lines in use: those outside a pick group, and the picked ones.
+        var lines = Recipes.IngredientPicking.Used(recipe.Ingredients, input.Picks);
+        plan.Ingredients.AddRange(lines.Select(i => Scale(i, scale)));
+        var ingredientsByStep = StepIngredients.Assign(lines, recipe.Method.Select(s => s.Text).ToList());
         for (var i = 0; i < steps.Count; i++)
         {
             steps[i].Step.StartTime = Timestamp.FromDateTimeOffset(starts[i]);

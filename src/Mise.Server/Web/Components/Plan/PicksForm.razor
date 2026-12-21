@@ -1,0 +1,46 @@
+@* "Pick from these" on a planned recipe meal: its picks in a line ("Vegetables: Pumpkin, sweet potato, parsnip"), opening
+   to each group's lines as ticks. Saving is a plan action (a plain post, or htmx swapping #plan); "Recipe's picks" puts the
+   recipe's defaults back. Anyone in the household may change them, until the meal is cooked. *@
+@if (Groups.Count > 0)
+{
+    <details class="meal-picks" data-picks="@Entry.Id">
+        <summary><Icon Name="IconName.Recipe" Size="16" /><span class="meal-picks__summary">@PickText.Summary(Lines, Entry.Picks)</span></summary>
+        @if (!Entry.Cooked)
+        {
+            <PlanForm Action="@($"/plan/entries/{Entry.Id}/picks")" Date="Date" class="meal-picks__form">
+                @foreach (var (group, lines) in Groups)
+                {
+                    <fieldset class="fieldset">
+                        <legend class="field__label">@group</legend>
+                        <div class="tags">
+                            @foreach (var line in lines)
+                            {
+                                <Chip Element="ChipElement.Label" class="check-label">
+                                    <input type="checkbox" name="pick" value="@line.Name" class="sr-only" checked="@IngredientPicking.Uses(line, Entry.Picks)" />
+                                    <span class="check" aria-hidden="true"><Icon Name="IconName.Check" Size="16" /></span>
+                                    @line.Name
+                                </Chip>
+                            }
+                        </div>
+                    </fieldset>
+                }
+                <div class="form-actions">
+                    <Button Variant="ButtonVariant.Secondary" Size="UiSize.Sm" aria-label="@($"Save picks for {Entry.RecipeTitle}")">Save picks</Button>
+                    @if (Entry.Picks is not null)
+                    {
+                        <Button Variant="ButtonVariant.Ghost" Size="UiSize.Sm" name="reset" value="1">Recipe's picks</Button>
+                    }
+                </div>
+            </PlanForm>
+        }
+    </details>
+}
+
+@code {
+    [Parameter, EditorRequired] public MealEntry Entry { get; set; } = null!;
+    /// <summary>The recipe's lines (empty: nothing to pick, and nothing shows).</summary>
+    [Parameter] public IReadOnlyList<Ingredient> Lines { get; set; } = [];
+    [Parameter, EditorRequired] public DateOnly Date { get; set; }
+
+    private IReadOnlyList<(string Group, IReadOnlyList<Ingredient> Lines)> Groups => IngredientPicking.Groups(Lines);
+}

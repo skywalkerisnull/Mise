@@ -49,7 +49,7 @@ public sealed class RecipeForm
             PrepMinutes = r.PrepMinutes,
             CookMinutes = r.CookMinutes,
             SourceUrl = r.SourceUrl,
-            IngredientsText = string.Join('\n', r.Ingredients.Select(ToLine)),
+            IngredientsText = IngredientParser.ToText(r.Ingredients),
             TagsText = string.Join(", ", r.Tags),
             RoastProfileId = r.RoastProfileId,
             Batchable = r.Batchable,
@@ -63,8 +63,28 @@ public sealed class RecipeForm
         return form;
     }
 
-    public static IEnumerable<string> Lines(string text) =>
-        text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    /// <summary>
+    /// The ingredients box's lines, trimmed. Blank lines are kept (one for a run of them, none at either end) because a blank
+    /// line ends a "Pick from" group.
+    /// </summary>
+    public static IEnumerable<string> Lines(string text)
+    {
+        var blank = false;
+        var any = false;
+        foreach (var line in text.Split('\n', StringSplitOptions.TrimEntries))
+        {
+            if (line.Length == 0)
+            {
+                blank = any;
+                continue;
+            }
+
+            if (blank) yield return "";
+            blank = false;
+            any = true;
+            yield return line;
+        }
+    }
 
     /// <summary>
     /// Carries out <see cref="Command"/> and clears it. True when the post was a step command (re-render, don't save),
@@ -123,17 +143,6 @@ public sealed class RecipeForm
         r.Method.AddRange(Steps.Where(s => !string.IsNullOrWhiteSpace(s.Text)).Select(s => s.ToStep()));
         r.Tags.AddRange(TagsText.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
         return r;
-    }
-
-    private static string ToLine(Ingredient i)
-    {
-        if (!string.IsNullOrWhiteSpace(i.OriginalText)) return i.OriginalText;
-        var parts = new List<string>();
-        if (i.HasQuantity) parts.Add(QuantityFormatter.Format(i.Quantity));
-        if (i.Unit.Length > 0) parts.Add(i.Unit);
-        parts.Add(i.Name);
-        var line = string.Join(' ', parts);
-        return i.Note.Length > 0 ? $"{line}, {i.Note}" : line;
     }
 }
 

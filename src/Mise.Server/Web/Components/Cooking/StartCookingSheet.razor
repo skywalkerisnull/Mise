@@ -47,6 +47,26 @@
             </div>
         }
 
+        @* Pick from these: each group's lines as checkboxes, ticked from the meal's picks or the recipe's defaults. *@
+        @{ var groups = IngredientPicking.Groups(Model.Recipe.Ingredients); }
+        @if (groups.Count > 0) { <input type="hidden" name="picks_posted" value="1" /> }
+        @for (var g = 0; g < groups.Count; g++)
+        {
+            var (group, lines) = groups[g];
+            var groupId = $"start-pick-{g}";
+            <fieldset class="field start-sheet__picks" aria-labelledby="@groupId">
+                <span class="field__label" id="@groupId">@group</span>
+                <div class="start-sheet__pick-list">
+                    @for (var n = 0; n < lines.Count; n++)
+                    {
+                        var line = lines[n];
+                        var id = $"{groupId}-{n}";
+                        <label class="check-line" for="@id"><input type="checkbox" id="@id" name="pick" value="@line.Name" checked="@Model.Choices.Picked(line)" /><span>@Capitalised(line.Name)</span></label>
+                    }
+                </div>
+            </fieldset>
+        }
+
         <div class="field">
             <span class="field__label" id="start-makes">How much</span>
             <div class="segmented segmented--radios" role="radiogroup" aria-labelledby="start-makes">
@@ -146,6 +166,8 @@
 
 @code {
     [Parameter, EditorRequired] public StartCookingModel Model { get; set; } = null!;
+
+    private static string Capitalised(string name) => name.Length == 0 ? name : char.ToUpperInvariant(name[0]) + name[1..];
 
     private string ExtraHint => Model.Choices.Extra > 0 ? $"Plus {Model.Choices.Extra} extra to freeze" : "Cook extra portions for the freezer.";
 

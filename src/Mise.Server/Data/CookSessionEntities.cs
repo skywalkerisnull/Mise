@@ -13,6 +13,8 @@ public sealed class CookSessionEntity
     public Guid RecipeId { get; set; }
     /// <summary>The planned meal being cooked; null when started from the recipe, or once the meal is deleted.</summary>
     public Guid? MealEntryId { get; set; }
+    /// <summary>The recipe's picks, fixed when the session starts; null means the recipe's defaults.</summary>
+    public string[]? Picks { get; set; }
     public int Servings { get; set; }
     public int ExtraToFreeze { get; set; }
     public int WeightGrams { get; set; }
@@ -46,6 +48,8 @@ public sealed class CookSessionDishEntity
     public short Position { get; set; }
     public Guid RecipeId { get; set; }
     public int Servings { get; set; }
+    /// <summary>The dish's picks, fixed when the session starts; null means its recipe's defaults.</summary>
+    public string[]? Picks { get; set; }
 }
 
 public sealed class CookSessionCookEntity

@@ -39,7 +39,7 @@ internal static class WebEndpoints
                 : people.Count > 0 ? RecipeEatersQuery.Serves(people, eating, recipe.Servings) : recipe.Servings;
             var factor = recipe.Servings < 1 ? 1d : (double)shown / recipe.Servings;
             IReadOnlyList<FoodWarning> warnings = people.Count == 0 || eating.Count == 0 ? [] : await api.ListFoodWarningsAsync([recipe.Id], eating, ct);
-            return new RazorComponentResult<IngredientList>(new { Ingredients = recipe.Ingredients, Factor = factor, Warnings = warnings });
+            return new RazorComponentResult<IngredientList>(new { Ingredients = recipe.Ingredients, Factor = factor, Warnings = warnings, Grouped = true });
         });
 
         // htmx: the start sheet over the recipe page (the /recipes/{id}/prep page is its no-JS form), and its form,
@@ -59,7 +59,7 @@ internal static class WebEndpoints
 
         // htmx: preview of how the ingredient lines parse. Antiforgery-checked: it carries form data.
         app.MapPost("/recipes/_parse", async ([FromForm(Name = "Form.IngredientsText")] string? text, MiseApiClient api, CancellationToken ct) =>
-            new RazorComponentResult<IngredientPreview>(new { Ingredients = await api.ParseIngredientsAsync(RecipeForm.Lines(text ?? "").Take(200), ct) }))
+            new RazorComponentResult<IngredientPreview>(new { Ingredients = await api.ParseIngredientsAsync(RecipeForm.Lines(text ?? "").Take(400), ct) }))
             .RequireAuthorization(MisePolicies.Parent);
 
         app.MapPost("/recipes/{id}/delete", async (string id, [FromForm] string? confirm, MiseApiClient api, CancellationToken ct) =>
@@ -437,6 +437,14 @@ internal static class WebEndpoints
             var shelf = await PlanLoader.LoadShelfAsync(api, today, q, freezer, ct);
             return new RazorComponentResult<ShelfResults>(new { WeekStart = Weeks.ToText(start), Today = today, Shelf = shelf });
         }).RequireAuthorization(MisePolicies.Parent);
+
+        // "Pick from these" on a planned recipe meal: the ticked lines (pick), all of them unticked counting; reset puts the
+        // recipe's defaults back. Anyone in the household may (the API checks), so it needs only the fallback policy.
+        app.MapPost("/plan/entries/{id}/picks", async (string id, [FromForm] PicksForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
+        {
+            return await PlanActionAsync(http, api, form.Date,
+                () => api.SetMealEntryPicksAsync(id, form.Reset == "1" ? null : form.Pick ?? [], ct), ct);
+        });
 
         app.MapPost("/plan/entries/{id}/vote", async (string id, [FromForm] DayForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
         {
@@ -1366,6 +1374,15 @@ internal static class WebEndpoints
         /// <summary>Typed servings; blank (or what who's eating works out to) follows who's eating. Text, as a blank box
         /// posts "servings=".</summary>
         public string? Servings { get; set; }
+    }
+
+    internal sealed class PicksForm
+    {
+        public string? Date { get; set; }
+        /// <summary>The names of the lines ticked.</summary>
+        public string[]? Pick { get; set; }
+        /// <summary>"1": back to the recipe's defaults.</summary>
+        public string? Reset { get; set; }
     }
 
     internal sealed class DayForm

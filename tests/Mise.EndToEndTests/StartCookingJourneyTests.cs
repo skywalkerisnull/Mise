@@ -307,4 +307,49 @@ public class StartCookingJourneyTests(E2eFixture fixture)
         await Expect(timeline).ToContainTextAsync("Turn the oven off");
         await page.Context.CloseAsync();
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_sheet_offers_the_pick_from_these_group_and_cooks_only_whats_ticked(bool javaScript)
+    {
+        var setup = await fixture.SignInAsync("ashley");
+        await setup.GotoAsync(fixture.BaseUrl + "/recipes/new");
+        await setup.FillAsync("#title", $"Veg {Tag()}");
+        await setup.FillAsync("#servings", "6");
+        await setup.FillAsync("textarea#ingredients", "2 tbsp olive oil\n\nPick from Vegetables:\n800 g pumpkin\n? 3 carrots");
+        await StepsUi.FillAsync(setup, "Toss.", "Roast.");
+        await setup.ClickAsync("button:has-text('Save recipe')");
+        await Expect(setup.Locator(".method")).ToBeVisibleAsync();
+        var id = RecipeId(setup);
+        await setup.Context.CloseAsync();
+
+        var page = await fixture.SignInAsync("ashley-start-picks", javaScript: javaScript);
+        await page.GotoAsync($"{fixture.BaseUrl}/recipes/{id}/prep?when=now");
+        var sheet = Sheet(page);
+        await Expect(sheet.Locator("fieldset.start-sheet__picks")).ToContainTextAsync("Vegetables");
+        await Expect(sheet.GetByLabel("Pumpkin")).ToBeCheckedAsync();
+        await Expect(sheet.GetByLabel("Carrots")).Not.ToBeCheckedAsync();
+
+        await sheet.GetByLabel("Pumpkin").UncheckAsync();
+        await sheet.GetByLabel("Carrots").CheckAsync();
+        if (javaScript) await HtmxIdleAsync(page);
+        else await sheet.GetByRole(AriaRole.Button, new() { Name = "Update the times" }).ClickAsync();
+        await Expect(Sheet(page).GetByLabel("Carrots")).ToBeCheckedAsync();
+        await Expect(Sheet(page).GetByLabel("Pumpkin")).Not.ToBeCheckedAsync();
+
+        await Sheet(page).Locator("button[name=start][value='1']").ClickAsync();
+        if (!javaScript)
+        {
+            await Expect(page.Locator(".start-confirm h2")).ToHaveTextAsync("Ready to start");
+            await page.Locator(".start-confirm button", new() { HasTextString = "Start cooking" }).ClickAsync();
+        }
+
+        await page.WaitForURLAsync(u => u.Contains("/cook/sessions/"));
+        var session = new Uri(page.Url).AbsolutePath.Split('/')[3];
+        await page.GotoAsync($"{fixture.BaseUrl}/cook/sessions/{session}/ingredients");
+        await Expect(page.Locator("main, .cook-body").First).ToContainTextAsync("carrots");
+        await Expect(page.Locator("main, .cook-body").First).Not.ToContainTextAsync("pumpkin");
+        await page.Context.CloseAsync();
+    }
 }

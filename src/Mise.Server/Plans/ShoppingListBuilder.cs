@@ -1,6 +1,7 @@
 using Mise.Contracts.Plans.V1;
 using Mise.Contracts.Recipes.V1;
 using Mise.Server.Products;
+using Mise.Server.Recipes;
 
 namespace Mise.Server.Plans;
 
@@ -11,9 +12,12 @@ namespace Mise.Server.Plans;
 /// </summary>
 public static class ShoppingListBuilder
 {
-    /// <summary>A planned meal's recipe; <paramref name="EntryId"/> is the meal it is planned as, named on each item it uses.</summary>
+    /// <summary>
+    /// A planned meal's recipe; <paramref name="EntryId"/> is the meal it is planned as, named on each item it uses. Only the lines
+    /// <paramref name="Picks"/> uses are bought (null: the recipe's defaults; see <see cref="IngredientPicking"/>).
+    /// </summary>
     public sealed record PlannedRecipe(string Title, int RecipeServings, int PlannedServings, IReadOnlyList<Ingredient> Ingredients, string EntryId = "",
-        Guid? RecipeId = null);
+        Guid? RecipeId = null, IngredientPicks? Picks = null);
 
     // Units that merge: each maps to its family's base unit and the factor to get there.
     private static readonly Dictionary<string, (string Base, decimal Factor)> Convertible = new(StringComparer.OrdinalIgnoreCase)
@@ -29,7 +33,7 @@ public static class ShoppingListBuilder
         foreach (var recipe in recipes)
         {
             var factor = recipe.RecipeServings < 1 ? 1m : (decimal)recipe.PlannedServings / recipe.RecipeServings;
-            foreach (var ingredient in recipe.Ingredients)
+            foreach (var ingredient in IngredientPicking.Used(recipe.Ingredients, recipe.Picks))
             {
                 var key = Key(ingredient.Name);
                 if (key.Length == 0) continue;

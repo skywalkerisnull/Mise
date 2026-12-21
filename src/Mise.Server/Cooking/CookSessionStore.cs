@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Google.Protobuf.WellKnownTypes;
 using Microsoft.EntityFrameworkCore;
 using Mise.Contracts.Cooking.V1;
+using Mise.Server.Recipes;
 using Mise.Server.Data;
 using Mise.Server.Household;
 using Mise.Server.Infrastructure;
@@ -106,10 +107,12 @@ public sealed class CookSessionStore(MiseDbContext db, PersonDirectory people, T
     private static CookPlan Plan(CookSessionEntity s, IReadOnlyDictionary<Guid, (Mise.Contracts.Recipes.V1.Recipe Recipe, RoastProfile? Profile)> sources, DateTimeOffset now)
     {
         var (recipe, profile) = sources[s.RecipeId];
-        var main = new CookPlanInput(recipe, profile, s.Servings + s.ExtraToFreeze, s.WeightGrams, (Doneness)s.Doneness, s.ServeTime, s.StartTime, now);
+        var main = new CookPlanInput(recipe, profile, s.Servings + s.ExtraToFreeze, s.WeightGrams, (Doneness)s.Doneness, s.ServeTime, s.StartTime, now,
+            IngredientPicking.Load(s.Picks));
         return CookPlanner.Together(main, [.. s.Dishes.OrderBy(d => d.Position).Select(d => main with
         {
             Recipe = sources[d.RecipeId].Recipe, Profile = null, Servings = d.Servings, WeightGrams = 0, Doneness = Doneness.Unspecified,
+            Picks = IngredientPicking.Load(d.Picks),
         })]);
     }
 
@@ -134,6 +137,7 @@ public sealed class CookSessionStore(MiseDbContext db, PersonDirectory people, T
             Id = s.Id.ToString(),
             RecipeId = s.RecipeId.ToString(),
             MealEntryId = s.MealEntryId?.ToString() ?? "",
+            Picks = IngredientPicking.Load(s.Picks),
             Title = recipe.Title,
             State = (CookSessionState)s.State,
             Plan = plan,

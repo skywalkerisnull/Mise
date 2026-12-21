@@ -133,6 +133,13 @@
     return heat(p, input.recipe.roastProfileId !== '' ? input.profile : null, input.recipe.title);
   }
 
+  // ---- Pick from these (IngredientPicking) ----
+  function same(a, b) { return a.trim().toLowerCase() === b.trim().toLowerCase(); }
+  function usesLine(line, picks) {
+    return !line.pickGroup || (picks ? picks.names.some(function (n) { return same(n, line.name); }) : !!line.pickedByDefault);
+  }
+  function used(lines, picks) { return lines.filter(function (l) { return usesLine(l, picks); }); }
+
   // ---- The oven and the air fryer (CookPlanner.Heat) ----
   var APPLIANCES = ['APPLIANCE_OVEN', 'APPLIANCE_AIR_FRYER'];
   function heatUp(appliance) { return appliance === 'APPLIANCE_AIR_FRYER' ? 3 : PREHEAT; }
@@ -243,10 +250,11 @@
     if (work * MINUTE > serve - begins) begins = serve - work * MINUTE;
     for (i = 0; i < firstTimed; i++) starts[i] = begins;
 
-    var uses = stepIngredients(recipe.ingredients, recipe.method.map(function (s) { return s.text; }));
+    var lines = used(recipe.ingredients, input.picks);
+    var uses = stepIngredients(lines, recipe.method.map(function (s) { return s.text; }));
     return {
       recipeId: recipe.id, servings: servings, scale: scale,
-      ingredients: recipe.ingredients.map(function (line) {
+      ingredients: lines.map(function (line) {
         return hasQuantity(line) ? Object.assign({}, line, { quantity: round(line.quantity * scale * 10000) / 10000 }) : line;
       }),
       steps: steps.map(function (s, n) { return Object.assign(s.step, { startTime: iso(starts[n]), ingredientIndexes: uses[n] }); }),
@@ -412,7 +420,7 @@
   }
 
   window.miseCalc = {
-    plan: plan, together: together, clashText: clashText, scaleOf: scaleOf, roast: roast, needsWeight: needsWeight, stepIngredients: stepIngredients, quantity: quantity, amount: amount, scaledFrom: scaledFrom,
+    plan: plan, together: together, clashText: clashText, usesLine: usesLine, scaleOf: scaleOf, roast: roast, needsWeight: needsWeight, stepIngredients: stepIngredients, quantity: quantity, amount: amount, scaledFrom: scaledFrom,
     duration: duration, clock: clock, local: local, addDays: addDays, dayName: dayName, at: at, scaleText: scaleText, summary: summary,
     lateWarning: lateWarning, rows: rows, donenessHint: donenessHint, defaultDoneness: defaultDoneness, donenessName: function (d) { return DONENESS[d] || ''; },
     grams: grams, kg: kg, servingsFor: servingsFor, clause: clause, countdown: countdown, setZone: function (z) { zone = z; },

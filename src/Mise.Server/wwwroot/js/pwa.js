@@ -3,7 +3,7 @@
 // - The bar (#offline-bar, rendered hidden by MainLayout) says we're offline and when this page was saved.
 // - Ticks on the shopping list ("Have it", "Need to buy" and the rows) work offline: each shows at once, is kept in
 //   localStorage, the last answer for an item winning, and is sent once Mise answers again while the app is open.
-// - Votes, pantry and freezer changes, meals removed, picked, added or cooked (CHANGES) are kept the same way, in order,
+// - Votes, pantry and freezer changes, meals removed, picked, added or cooked, a meal's "pick from these" (CHANGES) are kept the same way, in order,
 //   each with an id so that sending it twice does it once (SentChangeMiddleware). The bar lists them, with Undo. One that
 //   Mise refuses is dropped and the bar says why. js/offline-cook.js adds its own through window.misePwa.queue.
 // - Everything else that fails still gets the error toast (errors.js, which loads after this).
@@ -139,6 +139,7 @@
       } },
     { url: /^\/plan\/entries\/[^/]+\/delete$/, label: function (form) { return 'Remove ' + title(form); }, show: gone },
     { url: /^\/plan\/entries\/[^/]+\/choose$/, label: function (form) { return 'Pick ' + title(form); }, show: function (form) { press(form, 'Picked'); } },
+    { url: /^\/plan\/entries\/[^/]+\/picks$/, label: function (form) { return title(form) + ': picks'; }, show: function (form) { press(form, 'Saved'); } },
     { url: /^\/plan\/entries\/[^/]+\/(cook|had)$/, label: function (form) { return title(form) + ': had it'; }, show: function (form) { press(form, 'Cooked ✓'); } },
     { url: /^\/plan\/[\d-]+\/entries$/, label: null, show: null },
     { url: /^\/pantry$/, label: function (form) { return 'Add ' + form.elements.name.value.trim(); }, show: null, reset: true },

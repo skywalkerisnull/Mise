@@ -16,7 +16,7 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261221104601_StepHeat";
+    public override string LastMigrationId => "20261221111359_IngredientPicks";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -98,6 +98,10 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("smallint")
                     .HasColumnName("position");
 
+                b.Property<string[]>("Picks")
+                    .HasColumnType("text[]")
+                    .HasColumnName("picks");
+
                 b.Property<Guid>("RecipeId")
                     .HasColumnType("uuid")
                     .HasColumnName("recipe_id");
@@ -155,6 +159,10 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(500)")
                     .HasDefaultValue("")
                     .HasColumnName("note");
+
+                b.Property<string[]>("Picks")
+                    .HasColumnType("text[]")
+                    .HasColumnName("picks");
 
                 b.Property<Guid>("RecipeId")
                     .HasColumnType("uuid")
@@ -539,6 +547,10 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(200)")
                     .HasDefaultValue("")
                     .HasColumnName("note");
+
+                b.Property<string[]>("Picks")
+                    .HasColumnType("text[]")
+                    .HasColumnName("picks");
 
                 b.Property<DateTimeOffset>("PlacedAt")
                     .HasColumnType("timestamp with time zone")
@@ -988,6 +1000,20 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(500)
                     .HasColumnType("character varying(500)")
                     .HasColumnName("original_text");
+
+                b.Property<string>("PickGroup")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasDefaultValue("")
+                    .HasColumnName("pick_group");
+
+                b.Property<bool>("PickedByDefault")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false)
+                    .HasColumnName("picked_by_default");
 
                 b.Property<decimal?>("Quantity")
                     .HasPrecision(12, 4)

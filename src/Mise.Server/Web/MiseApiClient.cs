@@ -77,8 +77,9 @@ public sealed class MiseApiClient(HttpClient http)
     public async Task<IReadOnlyList<Ingredient>> ParseIngredientsAsync(IEnumerable<string> lines, CancellationToken ct = default)
     {
         var request = new ParseIngredientsRequest();
-        request.Lines.AddRange(lines.Where(l => !string.IsNullOrWhiteSpace(l)).Select(l => l.Trim()));
-        if (request.Lines.Count == 0) return [];
+        // Blank lines stay: one ends a "Pick from" group.
+        request.Lines.AddRange(lines.Select(l => l.Trim()));
+        if (request.Lines.All(l => l.Length == 0)) return [];
         return (await SendAsync<ParseIngredientsResponse>(HttpMethod.Post, "v1/ingredients:parse", request, ct)).Ingredients;
     }
 
@@ -125,6 +126,19 @@ public sealed class MiseApiClient(HttpClient http)
         var request = new SetMealEntryEatersRequest { Servings = servings };
         request.EaterIds.AddRange(eaterIds);
         return SendAsync<MealEntry>(HttpMethod.Post, $"v1/meal-entries/{Uri.EscapeDataString(id)}:eaters", request, ct);
+    }
+
+    /// <summary>Sets what's picked from a recipe meal's pick groups; null puts the recipe's defaults back.</summary>
+    public Task<MealEntry> SetMealEntryPicksAsync(string id, IEnumerable<string>? names, CancellationToken ct = default)
+    {
+        var request = new SetMealEntryPicksRequest();
+        if (names is not null)
+        {
+            request.Picks = new IngredientPicks();
+            request.Picks.Names.AddRange(names);
+        }
+
+        return SendAsync<MealEntry>(HttpMethod.Post, $"v1/meal-entries/{Uri.EscapeDataString(id)}:picks", request, ct);
     }
 
     public Task<MealEntry> SetMealEntryExtraToFreezeAsync(string id, int extraToFreeze, CancellationToken ct = default) =>
@@ -285,7 +299,8 @@ public sealed class MiseApiClient(HttpClient http)
     }
 
     public Task<CookPlan> GetCookPlanAsync(string recipeId, int servings, int weightGrams, Doneness doneness,
-        DateTimeOffset? serveTime, DateTimeOffset? startTime, CancellationToken ct = default, string? mealEntryId = null, int dishServings = 0)
+        DateTimeOffset? serveTime, DateTimeOffset? startTime, CancellationToken ct = default, string? mealEntryId = null, int dishServings = 0,
+        IngredientPicks? picks = null)
     {
         static string Rfc3339(DateTimeOffset t) =>
             Uri.EscapeDataString(t.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture));
@@ -293,6 +308,8 @@ public sealed class MiseApiClient(HttpClient http)
         if (serveTime is { } serve) url += "&serveTime=" + Rfc3339(serve);
         if (startTime is { } start) url += "&startTime=" + Rfc3339(start);
         if (!string.IsNullOrEmpty(mealEntryId)) url += $"&mealEntryId={Uri.EscapeDataString(mealEntryId)}&dishServings={dishServings}";
+        // Nothing picked still has to say so: one blank name, which matches no line.
+        if (picks is not null) url += string.Concat((picks.Names.Count == 0 ? [""] : picks.Names).Select(n => "&picks.names=" + Uri.EscapeDataString(n)));
         return SendAsync<CookPlan>(HttpMethod.Get, url, null, ct);
     }
 

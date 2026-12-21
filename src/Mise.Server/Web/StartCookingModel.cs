@@ -6,6 +6,7 @@ using Mise.Contracts.Plans.V1;
 using Mise.Contracts.Recipes.V1;
 using Mise.Server.Cooking;
 using Mise.Server.Plans;
+using Mise.Server.Recipes;
 
 namespace Mise.Server.Web;
 
@@ -41,6 +42,10 @@ public sealed class StartCookingQuery
     /// <summary>"recipe": cook what the recipe makes; "eaters": enough for who's eating. Missing: the recipe's own amount, or
     /// the planned meal's when there is one. A typed <see cref="Servings"/> beats both.</summary>
     [FromQuery(Name = "makes")] public string? Makes { get; set; }
+    /// <summary>The ticked lines of the recipe's pick groups (by name), read when <see cref="PicksPosted"/>.</summary>
+    [FromQuery(Name = "pick")] public string[]? Pick { get; set; }
+    /// <summary>"1" when the sheet showed the pick groups, so no <see cref="Pick"/> means nothing picked.</summary>
+    [FromQuery(Name = "picks_posted")] public string? PicksPosted { get; set; }
     /// <summary>The planned meal being cooked (its id): it pre-fills who's eating, servings and extra.</summary>
     [FromQuery(Name = "entry")] public string? Entry { get; set; }
     /// <summary>The Saturday of the meal's week (yyyy-MM-dd), where the sheet finds <see cref="Entry"/>.</summary>
@@ -59,7 +64,7 @@ public sealed class StartCookingQuery
         static string[]? Many(IFormCollection f, string key) => f.TryGetValue(key, out var v) ? v.Where(x => x is not null).Select(x => x!).ToArray() : null;
         return new StartCookingQuery
         {
-            Eater = Many(form, "eater"), EatersPosted = One(form, "eaters_posted"), Servings = One(form, "servings"), Makes = One(form, "makes"), Kg = One(form, "kg"),
+            Eater = Many(form, "eater"), EatersPosted = One(form, "eaters_posted"), Servings = One(form, "servings"), Makes = One(form, "makes"), Pick = Many(form, "pick"), PicksPosted = One(form, "picks_posted"), Kg = One(form, "kg"),
             Doneness = One(form, "doneness"), When = One(form, "when"), Serve = One(form, "serve"), Started = One(form, "started"),
             Cook = Many(form, "cook"), CooksPosted = One(form, "cooks_posted"), Extra = One(form, "extra"), Entry = One(form, "entry"),
             Week = One(form, "week"), DishesPosted = One(form, "dishes_posted"), Dishes = One(form, "dishes"),
@@ -95,6 +100,13 @@ public sealed record StartCookingChoices(IReadOnlyList<string> Eating, bool Eate
     public bool AsWritten { get; init; }
     /// <summary>The servings for who's eating (or the planned meal's), offered beside the recipe's own.</summary>
     public int EatersServings { get; init; }
+    /// <summary>What's picked from the recipe's pick groups; null: the meal's picks, else the recipe's defaults.</summary>
+    public IngredientPicks? Picks { get; init; }
+    /// <summary>The sheet showed the pick groups.</summary>
+    public bool PicksPosted { get; init; }
+
+    /// <summary>Whether the sheet's checkbox for <paramref name="line"/> is ticked.</summary>
+    public bool Picked(Ingredient line) => IngredientPicking.Uses(line, Picks);
 }
 
 /// <summary>
@@ -131,7 +143,7 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
         var request = new StartCookSessionRequest
         {
             RecipeId = Recipe.Id, MealEntryId = Choices.EntryId ?? "", Servings = r.Servings, ExtraToFreeze = r.Extra, WeightGrams = r.WeightGrams,
-            Doneness = r.Doneness, OnlyThisRecipe = Choices.OnlyThis,
+            Doneness = r.Doneness, OnlyThisRecipe = Choices.OnlyThis, Picks = Choices.Picks,
         };
         if (r.ServeTime is { } serve) request.ServeTime = Google.Protobuf.WellKnownTypes.Timestamp.FromDateTimeOffset(serve);
         if (r.StartTime is { } start) request.StartTime = Google.Protobuf.WellKnownTypes.Timestamp.FromDateTimeOffset(start);
@@ -193,6 +205,11 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
         }
 
         if (c.AsWritten != (c.EntryId is null)) Add("makes", c.AsWritten ? "recipe" : "eaters");
+        if (c.PicksPosted && c.Picks is { } picks)
+        {
+            Add("picks_posted", "1");
+            foreach (var name in picks.Names) Add("pick", name);
+        }
         if (c.ServingsOverridden && !resetServings) Add("servings", c.Servings.ToString(CultureInfo.InvariantCulture));
         if (c.NeedsWeight && c.KgText.Trim().Length > 0) Add("kg", c.KgText.Trim());
         if (Profile is not null && c.Doneness != Doneness.Unspecified) Add("doneness", c.Doneness.ToString());
@@ -333,7 +350,22 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
             Cooking = cooking, CooksPosted = cooksPosted, Extra = extra, EntryId = entry?.Id, Week = entry is null ? null : q.Week,
             OnlyThis = entry is not null && q.DishesPosted == "1" && q.Dishes != "1",
             AsWritten = asWritten, EatersServings = eatersAuto,
+            Picks = PicksOf(q, recipe, entry), PicksPosted = q.PicksPosted is "1" or "true" && IngredientPicking.HasGroups(recipe.Ingredients),
         };
+    }
+
+    // Ticked on the sheet; else the planned meal's; else the recipe's defaults (null). Only names in the recipe's groups count.
+    private static IngredientPicks? PicksOf(StartCookingQuery q, Recipe recipe, MealEntry? entry)
+    {
+        if (!IngredientPicking.HasGroups(recipe.Ingredients)) return null;
+        if (q.PicksPosted is "1" or "true")
+        {
+            var ticked = new IngredientPicks();
+            ticked.Names.AddRange((q.Pick ?? []).Where(n => recipe.Ingredients.Any(l => l.PickGroup.Length > 0 && string.Equals(l.Name, n.Trim(), StringComparison.OrdinalIgnoreCase))).Take(IngredientPicking.MaxPicks));
+            return ticked;
+        }
+
+        return entry?.Picks;
     }
 
     /// <summary>
@@ -366,7 +398,7 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
             {
                 // Extra to freeze scales the whole recipe (the plan is for servings + extra).
                 plan = await api.GetCookPlanAsync(recipe.Id, r.Servings + r.Extra, r.WeightGrams, r.Doneness, r.ServeTime, r.StartTime, ct,
-                    choices.OnlyThis ? null : choices.EntryId, r.Servings);
+                    choices.OnlyThis ? null : choices.EntryId, r.Servings, choices.Picks);
             }
             catch (ApiValidationException e)
             {

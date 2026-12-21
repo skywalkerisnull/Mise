@@ -61,13 +61,17 @@ internal sealed class RecipeTools(MiseApiClient api)
         return ingredients.Length == 0 ? "The pantry is empty: say which ingredients to use." : McpJson.Of(("matches", await api.MatchRecipesAsync(ingredients, ct)));
     }
 
+    private const string IngredientLines = "One line each, e.g. \"2 cups flour, sifted\". For a choice the cook makes, a line \"Pick from Vegetables:\" starts a group; "
+        + "the lines after it, until an empty line or the next \"Pick from\" line, are its options, picked by default unless they start with \"?\" (e.g. \"? 2 carrots\"). "
+        + "Only the picked options are bought and cooked.";
+
     [Rpc("CreateRecipe", "ParseIngredients")]
     [McpServerTool(Name = "create_recipe", Title = "Add a recipe", Destructive = false, OpenWorld = false)]
     [Description("Saves a new recipe. To take one from a web page, call read_recipe_from_web first and save what it finds with this.")]
     public async Task<string> Create(
         string title,
         int servings,
-        [Description("One line each, e.g. \"2 cups flour, sifted\".")] string[] ingredients,
+        [Description(IngredientLines)] string[] ingredients,
         StepInput[] steps,
         string? description = null,
         int prepMinutes = 0,
@@ -98,7 +102,7 @@ internal sealed class RecipeTools(MiseApiClient api)
         string recipeId,
         string? title = null,
         int? servings = null,
-        [Description("Every ingredient line, not just the changed ones.")] string[]? ingredients = null,
+        [Description("Every ingredient line, not just the changed ones. " + IngredientLines)] string[]? ingredients = null,
         [Description("Every step, not just the changed ones. A step whose words don't change keeps its roast or per-kilo timing, and what it cooks in unless CooksIn is given.")] StepInput[]? steps = null,
         string? description = null,
         int? prepMinutes = null,
@@ -204,8 +208,9 @@ internal sealed class RecipeTools(MiseApiClient api)
         Done? doneness = null,
         [Description("When to eat, with its offset, e.g. 2026-12-20T18:30:00+10:00. Leave out to start now.")] DateTimeOffset? serveAt = null,
         [Description("The planned meal it's for, from get_week: the dishes served with it are timed too, all ready together.")] string? mealId = null,
+        [Description(McpPicks.Description)] string[]? picks = null,
         CancellationToken ct = default) =>
-        McpJson.Of(await api.GetCookPlanAsync(recipeId, servings, weightGrams, doneness.ToDoneness(), serveAt, null, ct, mealId));
+        McpJson.Of(await api.GetCookPlanAsync(recipeId, servings, weightGrams, doneness.ToDoneness(), serveAt, null, ct, mealId, picks: McpPicks.Of(picks)));
 
     private async Task<Recipe> FindAsync(string id, CancellationToken ct) =>
         await api.GetRecipeAsync(id, ct) ?? throw new McpException("Not found: check the id with search_recipes.");

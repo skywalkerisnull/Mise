@@ -81,3 +81,105 @@ public class IngredientParserTests
         Assert.Equal("- 1 cup rice", i.OriginalText);
     }
 }
+
+public class IngredientPickGroupParsingTests
+{
+    private static IReadOnlyList<Mise.Contracts.Recipes.V1.Ingredient> Parse(string text) =>
+        IngredientParser.ParseLines(Mise.Server.Web.RecipeForm.Lines(text));
+
+    private const string RoastVeg = "1 kg lamb leg\nPick from Vegetables:\n500g pumpkin, cubed\n2 sweet potatoes\n? 2 carrots, chopped\n?beetroot\n\nsalt, to taste";
+
+    [Fact]
+    public void A_heading_starts_a_group_and_is_not_an_ingredient()
+    {
+        var lines = Parse(RoastVeg);
+
+        Assert.Equal(["lamb leg", "pumpkin", "sweet potatoes", "carrots", "beetroot", "salt"], lines.Select(l => l.Name));
+        Assert.Equal(["", "Vegetables", "Vegetables", "Vegetables", "Vegetables", ""], lines.Select(l => l.PickGroup));
+    }
+
+    [Fact]
+    public void A_question_mark_offers_a_line_without_picking_it_by_default()
+    {
+        var lines = Parse(RoastVeg);
+
+        Assert.Equal([false, true, true, false, false, false], lines.Select(l => l.PickedByDefault));
+        var carrots = lines[3];
+        Assert.Equal((2d, "", "carrots", "chopped", "2 carrots, chopped"), (carrots.Quantity, carrots.Unit, carrots.Name, carrots.Note, carrots.OriginalText));
+        Assert.Equal(500, lines[1].Quantity);
+        Assert.Equal("g", lines[1].Unit);
+    }
+
+    [Fact]
+    public void A_blank_line_or_another_heading_ends_a_group()
+    {
+        var lines = Parse("PICK FROM greens:\nspinach\n\nrice\npick from  Sauces :\n? satay\nnam jim");
+
+        Assert.Equal(["greens", "", "Sauces", "Sauces"], lines.Select(l => l.PickGroup));
+        Assert.Equal([true, false, false, true], lines.Select(l => l.PickedByDefault));
+    }
+
+    [Fact]
+    public void A_group_named_twice_takes_its_first_spelling()
+    {
+        var lines = Parse("Pick from Veg:\npeas\n\nrice\n\npick from VEG:\ncorn");
+
+        Assert.Equal(["Veg", "", "Veg"], lines.Select(l => l.PickGroup));
+    }
+
+    [Theory]
+    [InlineData("? 2 carrots")]
+    [InlineData("Pick from the garden: 2 tomatoes")]
+    [InlineData("Pick from:")]
+    public void Outside_a_heading_lines_read_as_before(string line)
+    {
+        var parsed = Assert.Single(IngredientParser.ParseLines([line]));
+
+        Assert.Equal(IngredientParser.Parse(line).ToString(), parsed.ToString());
+        Assert.Equal("", parsed.PickGroup);
+        Assert.False(parsed.PickedByDefault);
+    }
+
+    [Fact]
+    public void Ordinary_lines_parse_exactly_as_they_did()
+    {
+        string[] lines = ["2 cups plain flour, sifted", "", "200g butter", "  ", "salt, to taste"];
+
+        Assert.Equal(lines.Where(l => l.Trim().Length > 0).Select(l => IngredientParser.Parse(l).ToString()),
+            IngredientParser.ParseLines(lines).Select(i => i.ToString()));
+    }
+
+    [Fact]
+    public void The_edit_form_writes_groups_back_so_saving_unchanged_changes_nothing()
+    {
+        var recipe = new Mise.Contracts.Recipes.V1.Recipe { Title = "Roast" };
+        recipe.Ingredients.AddRange(Parse(RoastVeg));
+
+        var text = Mise.Server.Web.RecipeForm.From(recipe).IngredientsText;
+
+        Assert.Equal("1 kg lamb leg\n\nPick from Vegetables:\n500g pumpkin, cubed\n2 sweet potatoes\n? 2 carrots, chopped\n? beetroot\n\nsalt, to taste", text);
+        Assert.Equal(recipe.Ingredients.Select(i => i.ToString()), Parse(text).Select(i => i.ToString()));
+    }
+
+    [Fact]
+    public void A_group_split_up_in_the_recipe_comes_back_together_where_it_first_appears()
+    {
+        Mise.Contracts.Recipes.V1.Ingredient I(string name, string group = "", bool picked = true) =>
+            new() { Name = name, OriginalText = name, PickGroup = group, PickedByDefault = group.Length > 0 && picked };
+
+        var text = IngredientParser.ToText([I("rice"), I("peas", "Veg"), I("chicken"), I("corn", "Veg", picked: false), I("Satay", "Sauce")]);
+
+        Assert.Equal("rice\n\nPick from Veg:\npeas\n? corn\n\nchicken\n\nPick from Sauce:\nSatay", text);
+        Assert.Equal(["rice", "peas", "corn", "chicken", "Satay"], Parse(text).Select(i => i.Name));
+        Assert.Equal(["", "Veg", "Veg", "", "Sauce"], Parse(text).Select(i => i.PickGroup));
+    }
+
+    [Fact]
+    public void A_recipe_without_groups_writes_back_one_line_each()
+    {
+        var recipe = new Mise.Contracts.Recipes.V1.Recipe();
+        recipe.Ingredients.AddRange(Parse("2 eggs\n\n\n1 cup milk"));
+
+        Assert.Equal("2 eggs\n1 cup milk", Mise.Server.Web.RecipeForm.From(recipe).IngredientsText);
+    }
+}

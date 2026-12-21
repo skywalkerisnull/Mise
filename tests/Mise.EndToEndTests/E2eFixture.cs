@@ -41,13 +41,14 @@ public sealed class E2eFixture : IAsyncLifetime
     private IPlaywright? playwright;
     public IBrowser Browser { get; private set; } = null!;
     public string BaseUrl { get; private set; } = "";
+    private string issuer = "";
 
     public async ValueTask InitializeAsync()
     {
         await Task.WhenAll(postgres.StartAsync(), oidc.StartAsync(), browserServer.StartAsync());
         var port = FreePort();
         BaseUrl = $"http://localhost:{port}";
-        var issuer = $"http://localhost:{oidc.GetMappedPublicPort(8080)}/mise";
+        issuer = $"http://localhost:{oidc.GetMappedPublicPort(8080)}/mise";
 
         factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
         {
@@ -109,6 +110,28 @@ public sealed class E2eFixture : IAsyncLifetime
         await page.ClickAsync("input[type=submit]");
         await page.WaitForURLAsync(url => url.StartsWith(BaseUrl + "/recipes", StringComparison.Ordinal));
         return page;
+    }
+
+    /// <summary>
+    /// A REST client for Mise's /v1 routes with a bearer token whose role is chosen by scope ("parent" or "child"), for
+    /// setting up what the editor can't yet say. The caller disposes it.
+    /// </summary>
+    public async Task<HttpClient> ApiClientAsync(string role)
+    {
+        using var provider = new HttpClient();
+        var response = await provider.PostAsync($"{issuer}/token", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["grant_type"] = "client_credentials",
+            ["client_id"] = "mise-e2e",
+            ["client_secret"] = "unused",
+            ["scope"] = $"openid {role}",
+        }));
+        response.EnsureSuccessStatusCode();
+        using var json = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var client = new HttpClient { BaseAddress = new Uri(BaseUrl + "/") };
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer",
+            json.RootElement.GetProperty("access_token").GetString());
+        return client;
     }
 
     private static int FreePort()

@@ -214,6 +214,20 @@ message Ingredient {
   string note = 4;
   // The line as originally written, kept so nothing is lost by parsing.
   string original_text = 5;
+  // The "pick from these" group the line belongs to, e.g. "Vegetables": whoever plans or
+  // cooks the recipe picks some of the lines sharing it, and only those are bought and
+  // cooked. Empty for a line that's always used. At most 50 characters.
+  string pick_group = 6;
+  // In a pick group: picked unless someone picks otherwise. Ignored outside a group.
+  bool picked_by_default = 7;
+}
+
+// Which lines of a recipe's pick groups were picked. Absent wherever it's used means the
+// recipe's defaults (Ingredient.picked_by_default).
+message IngredientPicks {
+  // The picked lines' names (Ingredient.name), at most 100. A name no longer in the
+  // recipe is ignored; lines outside a pick group are always used.
+  repeated string names = 1;
 }
 
 message ListRecipesRequest {
@@ -280,12 +294,17 @@ message ImportRecipeResponse {
 }
 
 message ParseIngredientsRequest {
-  // Ingredient lines; blank lines are ignored.
+  // Ingredient lines, at most 200 that aren't blank. A line "Pick from <Group>:" starts a
+  // pick group (it isn't an ingredient): the lines after it belong to the group, until a
+  // blank line or the next such line. In a group, a line starting "?" is offered but not
+  // picked by default; the group's other lines are picked by default. Outside a group,
+  // blank lines are ignored.
   repeated string lines = 1;
 }
 
 message ParseIngredientsResponse {
-  // One parsed ingredient per non-blank input line, in order.
+  // One parsed ingredient per ingredient line, in order, with pick_group and
+  // picked_by_default set from any "Pick from" heading and "?".
   repeated Ingredient ingredients = 1;
 }
 

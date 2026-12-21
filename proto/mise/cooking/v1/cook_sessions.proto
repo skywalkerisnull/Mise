@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package mise.cooking.v1;
 
+import "mise/recipes/v1/recipes.proto";
 import "google/api/annotations.proto";
 import "google/protobuf/timestamp.proto";
 import "mise/cooking/v1/cooking.proto";
@@ -247,6 +248,9 @@ message CookSession {
   string frozen_batch_id = 17;
   // A note left on finishing, e.g. "Sam asked for seconds".
   string note = 18;
+  // What was picked from the recipe's pick groups when the session started (absent: the
+  // recipe's defaults, as for sessions started before picks existed).
+  mise.recipes.v1.IngredientPicks picks = 19;
 }
 
 message StartCookSessionRequest {
@@ -281,6 +285,9 @@ message StartCookSessionRequest {
   // Cook this recipe by itself. Otherwise a meal's other recipes are cooked with it, as one set of steps, except any
   // that needs a weight of its own.
   bool only_this_recipe = 10;
+  // What's picked from the recipe's pick groups. Absent: the meal's picks with
+  // meal_entry_id, else the recipe's defaults. A meal's other dishes use their own.
+  mise.recipes.v1.IngredientPicks picks = 11;
 }
 
 message StartCookSessionResponse {
