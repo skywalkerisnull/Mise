@@ -84,4 +84,34 @@ public class TabSwapJourneyTests(E2eFixture fixture)
         Assert.Contains("/shopping", asked);
         await page.Context.CloseAsync();
     }
+
+    [Fact]
+    public async Task Links_within_a_page_swap_in_too_and_mores_list_is_fetched_ahead()
+    {
+        var page = await fixture.SignInAsync("ashley", width: 390, height: 844);
+        var asked = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        page.Request += (_, r) => { if (r.Method == "GET" && r.Headers.ContainsKey("hx-request")) asked.Enqueue(new Uri(r.Url).AbsolutePath); };
+        await page.GotoAsync(fixture.BaseUrl + "/more");
+        await page.EvaluateAsync("window.kept = 1");
+        for (var i = 0; i < 100 && !asked.Contains("/people"); i++) await page.WaitForTimeoutAsync(50);
+        Assert.Contains("/people", asked);
+        await page.WaitForTimeoutAsync(300);
+        asked.Clear();
+
+        await page.Locator("main").GetByRole(AriaRole.Link, new() { Name = "People" }).ClickAsync();
+        await Expect(page.Locator("h1")).ToHaveTextAsync("People");
+        Assert.EndsWith("/people", page.Url, StringComparison.Ordinal);
+        Assert.DoesNotContain("/people", asked);
+        Assert.Equal(1, await page.EvaluateAsync<int>("window.kept"));
+
+        // A link to a page of another layout loads it the ordinary way.
+        await page.EvaluateAsync("""
+            const a = document.createElement('a'); a.href = '/cook/sessions/00000000-0000-0000-0000-000000000000'; a.id = 'elsewhere'; a.textContent = 'Elsewhere';
+            document.querySelector('main').append(a);
+            """);
+        await page.Locator("#elsewhere").ClickAsync();
+        await page.WaitForURLAsync("**/cook/sessions/**");
+        Assert.True(await page.EvaluateAsync<bool>("window.kept === undefined"));
+        await page.Context.CloseAsync();
+    }
 }

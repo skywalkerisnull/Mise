@@ -5,7 +5,8 @@
 
 <PageHeader><TitleContent><span class="only-phone">More</span><span class="only-desktop">Settings</span></TitleContent></PageHeader>
 <div class="settings-grid">
-    <section class="list" aria-label="Household">
+    @* data-ahead: js/pwa.js fetches these ahead, as it does the tabs. *@
+    <section class="list" aria-label="Household" data-ahead>
         @foreach (var item in AppNav.More(parent))
         {
             <ListRow Href="@item.Href" Title="@item.Text" Sub="@Subtitle(item)" Chevron="true">

@@ -233,6 +233,8 @@
   });
 
   function upgrade() { openIn(panelHost()); }
+  // A page swapped in by js/pwa.js may come with its panel open, as a loaded one may.
+  document.addEventListener('mise:page', upgrade);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', upgrade);
   else upgrade();
 })();

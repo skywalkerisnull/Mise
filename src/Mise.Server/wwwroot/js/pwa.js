@@ -425,11 +425,21 @@
     if (tab && plainClick(event)) light(tab);
   }, true);
 
-  // ---- Tabs fetched ahead ----
-  // Once a page has been left alone for a moment the other tabs are fetched, and a tap within FRESH shows one at once; an
-  // older one is fetched again from the moment a finger lands. Any change made here throws them away, so a page from before
-  // it is never shown. Swapped in as MainLayout's hx-boost would (#app, the title, the address); if it can't be had, the tab
-  // loads the ordinary way.
+  // ---- Pages swapped in, and fetched ahead ----
+  // Every link within Mise's own pages (#app) swaps the page in place rather than loading it (on an iPhone a new page waits
+  // 150-400 ms before Safari starts reading it). Once a page has been left alone for a moment the tabs and any [data-ahead]
+  // links are fetched, and a tap within FRESH shows one at once; any other link is fetched from the moment a finger lands.
+  // Any change made here throws them away, so a page from before it is never shown. Swapped in as MainLayout's hx-boost
+  // would (#app, the title, the address); a page that can't be had, or isn't one of MainLayout's, loads the ordinary way.
+  var NOT_SWAPPED = /^\/(cook\/(sessions|offline)|signout|signin|signin-oidc|offline|v1|hubs|mcp|timing|health)(\/|$)|\.[a-z0-9]+$/i;
+  function swappable(event) {
+    var a = event.target instanceof Element ? event.target.closest('a[href]') : null;
+    if (!a || !a.closest('#app') || a.target || a.hasAttribute('download') || a.hasAttribute('data-panel') || a.hasAttribute('hx-get')) return null;
+    var url = new URL(a.href, location.href);
+    if (url.origin !== location.origin || NOT_SWAPPED.test(url.pathname)) return null;
+    if (url.hash && url.pathname === location.pathname && url.search === location.search) return null;
+    return a;
+  }
   var ahead = {}, FRESH = 30000, AHEAD_AFTER = 2000, aheadTimer = null, taps = 0;
   function fetchTab(href) {
     var entry = { at: Date.now() };
@@ -448,17 +458,17 @@
     clearTimeout(aheadTimer);
     aheadTimer = setTimeout(function () {
       if (offline || document.hidden || !window.htmx) return;
-      document.querySelectorAll(TABS).forEach(function (a) {
+      document.querySelectorAll(TABS + ', [data-ahead] a[href]').forEach(function (a) {
         if (a.offsetParent !== null && a.href !== location.href && !freshTab(a.href)) fetchTab(a.href);
       });
     }, AHEAD_AFTER);
   }
   document.addEventListener('pointerdown', function (event) {
-    var tab = tabOf(event);
-    if (tab && !offline && window.htmx && !(event.button > 0) && !freshTab(tab.href)) fetchTab(tab.href);
+    var link = swappable(event);
+    if (link && !offline && window.htmx && !(event.button > 0) && !freshTab(link.href)) fetchTab(link.href);
   }, { passive: true });
   document.addEventListener('click', function (event) {
-    var tab = tabOf(event);
+    var tab = swappable(event);
     if (!tab || offline || !window.htmx || !plainClick(event)) return;
     event.preventDefault();
     event.stopPropagation();
@@ -467,6 +477,7 @@
     entry.page.then(function (got) {
       if (mine !== taps) return; // another tab was tapped meanwhile
       delete ahead[href];
+      if (got.html.indexOf('id="app"') < 0) { location.assign(href); return; } // not one of MainLayout's pages
       swap = { at: tapped, asked: tapped, answered: performance.now(), server: got.server, how: wasAhead ? 'ahead, ' + Math.round((Date.now() - entry.at) / 1000) + ' s old' : 'on press' };
       htmx.swap('#app', got.html, { swapStyle: 'outerHTML' }, { select: '#app' });
       history.pushState({ htmx: true }, '', href);

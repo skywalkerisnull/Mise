@@ -41,7 +41,8 @@ One ASP.NET Core host (`src/Mise.Server`) holds both halves; `src/Mise.AppHost` 
   session's access token as a bearer. htmx fragments are minimal-API endpoints returning `RazorComponentResult`
   (`Web/WebEndpoints.cs`). The tab bar and sidebar are `hx-boost`ed: a tab swaps `#app` in place, and `js/pwa.js` loads it the
   ordinary way when Mise doesn't answer (so the worker can serve the saved copy); per-page set-up must run on `mise:page` as well as
-  on load. The other tabs are fetched ahead once a page is left alone for 2 s and shown at once for 30 s; any change made here
+  on load. Every other link inside `#app` swaps the same way (not cook mode, files, `data-panel` or `hx-get` links; a page without
+  `#app` loads normally). The other tabs and `[data-ahead]` links are fetched ahead once a page is left alone for 2 s and shown at once for 30 s; any change made here
   (a post, a non-GET htmx request, a queued offline change) throws them away. An `async OnInitializedAsync` renders once *before* it completes: guard markup that
   needs loaded state.
   Outside Development, `ErrorPages.UseMiseErrorPages` renders failures and 404s as `Pages/Error.razor` in the shell

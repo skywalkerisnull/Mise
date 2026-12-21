@@ -43,6 +43,7 @@
 
   // A reload or the back button can put back a radio without the closed text: match them up.
   window.addEventListener('pageshow', function () { document.querySelectorAll(ROOT).forEach(showChoice); });
+  document.addEventListener('mise:page', function () { document.querySelectorAll(ROOT).forEach(showChoice); });
 
   // toggle doesn't bubble, so listen on the way down. It comes a moment after the list opens, when something may
   // already be typed: the search is cleared on closing, never on opening.
