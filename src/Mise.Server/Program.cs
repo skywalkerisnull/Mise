@@ -53,6 +53,7 @@ var app = builder.Build();
 await app.MigrateDatabaseAsync();
 
 app.UseForwardedHeaders();
+app.UsePageTiming();
 // Every answer says it's Mise's own: the service worker (wwwroot/sw.js) takes one without this, such as the proxy's 403
 // away from home, as being offline.
 app.Use((context, next) =>
@@ -104,6 +105,7 @@ app.MapWebEndpoints();
 app.MapCookEndpoints();
 app.MapKitchenTimerEndpoints();
 app.MapOfflineEndpoints();
+app.MapPageTiming();
 app.MapRazorComponents<App>();
 
 app.Run();

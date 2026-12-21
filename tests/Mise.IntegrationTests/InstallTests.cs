@@ -83,4 +83,17 @@ public partial class InstallTests(MiseFixture fixture)
         // Another build's: what's here now, and not to be kept as that.
         Assert.True((await client.GetAsync("/css/mise.css?v=000000000000", Ct)).Headers.CacheControl?.NoCache);
     }
+
+    [Fact]
+    public async Task A_page_says_how_long_it_took_and_only_members_report_timings()
+    {
+        var page = await fixture.PageClientAsync($"Installer{Guid.NewGuid():N}"[..14]);
+        var plan = await page.GetAsync("/plan", Ct);
+        Assert.Matches(@"^app;dur=\d+\.\d$", Assert.Single(plan.Headers.GetValues("Server-Timing")));
+
+        var report = new StringContent("""{"path":"/plan","tap":180,"worker":2,"fetch":3,"ttfb":90,"server":40,"end":95,"interactive":120,"paint":140}""", System.Text.Encoding.UTF8, "application/json");
+        Assert.Equal(HttpStatusCode.NoContent, (await page.PostAsync("/timing", report, Ct)).StatusCode);
+        var anonymous = await fixture.ApiClientAsync(null);
+        Assert.NotEqual(HttpStatusCode.NoContent, (await anonymous.PostAsync("/timing", new StringContent("{}", System.Text.Encoding.UTF8, "application/json"), Ct)).StatusCode);
+    }
 }

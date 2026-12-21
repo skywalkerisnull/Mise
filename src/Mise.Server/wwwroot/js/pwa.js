@@ -409,6 +409,8 @@
   // The tapped tab is the lit one straight away, and the old one again if this page is come back to.
   var lit = null;
   document.addEventListener('click', function (event) {
+    var link = event.target instanceof Element && event.target.closest('a[href]');
+    if (link) try { sessionStorage.setItem('mise-tap', JSON.stringify({ href: link.href, at: performance.timeOrigin + performance.now() })); } catch (e) { /* private mode */ }
     var tab = tabOf(event);
     if (!tab || event.defaultPrevented || event.button > 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     var bar = tab.closest('nav'), old = bar.querySelector('[aria-current="page"]');
@@ -547,6 +549,31 @@
     if (cook && !offline) forget('session-' + cook.dataset.session);
     reconnect();
     save(true);
+    timing();
+  }
+
+  // How long this page took, from the tap that opened it (PageTiming on the server logs it). Times only.
+  function timing() {
+    if (offline || !window.PerformanceObserver) return;
+    var n = performance.getEntriesByType('navigation')[0];
+    if (!n || n.type !== 'navigate') return;
+    var tap = null;
+    try { tap = JSON.parse(sessionStorage.getItem('mise-tap')); sessionStorage.removeItem('mise-tap'); } catch (e) { /* none */ }
+    new PerformanceObserver(function (list, observer) {
+      var paint = list.getEntries().find(function (e) { return e.name === 'first-contentful-paint'; });
+      if (!paint) return;
+      observer.disconnect();
+      var server = (n.serverTiming || []).find(function (t) { return t.name === 'app'; });
+      var r = function (x) { return Math.round(x || 0); };
+      var report = {
+        path: location.pathname, tap: tap && tap.href === location.href ? r(performance.timeOrigin + paint.startTime - tap.at) : -1,
+        worker: r(n.workerStart), fetch: r(n.fetchStart), ttfb: r(n.responseStart), server: server ? r(server.duration) : -1,
+        end: r(n.responseEnd), interactive: r(n.domInteractive), paint: r(paint.startTime),
+      };
+      setTimeout(function () {
+        fetch('/timing', { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'Content-Type': 'application/json', 'X-Mise-Live': '1' }, body: JSON.stringify(report) }).catch(function () { /* only a measurement */ });
+      }, 1000);
+    }).observe({ type: 'paint', buffered: true });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
