@@ -569,6 +569,10 @@
         path: location.pathname, tap: tap && tap.href === location.href ? r(performance.timeOrigin + paint.startTime - tap.at) : -1,
         worker: r(n.workerStart), fetch: r(n.fetchStart), ttfb: r(n.responseStart), server: server ? r(server.duration) : -1,
         end: r(n.responseEnd), interactive: r(n.domInteractive), paint: r(paint.startTime),
+        // Each script and stylesheet: name, asked at, worker took it at, answered at, done at (ms), and whether it came over the network.
+        files: performance.getEntriesByType('resource').filter(function (e) { return /\/(css|js)\//.test(e.name); }).map(function (e) {
+          return e.name.replace(/^.*\/|\?.*$/g, '').replace(/\.(min\.)?(js|css)$/, '') + ' ' + [e.startTime, e.workerStart, e.responseStart, e.responseEnd].map(r).join('/') + (e.transferSize > 0 ? ' net' : '');
+        }).join(', '),
       };
       // At once: the next tap may come within a second, and keepalive sees it out.
       fetch('/timing', { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'Content-Type': 'application/json', 'X-Mise-Live': '1' }, body: JSON.stringify(report) }).catch(function () { /* only a measurement */ });
