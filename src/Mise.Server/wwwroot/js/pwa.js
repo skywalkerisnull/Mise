@@ -173,6 +173,7 @@
   function queue(url, fields, label, options) {
     options = options || {};
     var change = { id: newId(), url: url, fields: fields, label: label, user: options.user || user, undo: options.undo !== false };
+    forgetTabs();
     if (!setList(OUTBOX, list(OUTBOX).concat(change))) return null;
     bar();
     return change;
@@ -406,18 +407,77 @@
 
   var TABS = '.tabbar a, .nav a';
   function tabOf(event) { return event.target instanceof Element ? event.target.closest(TABS) : null; }
+  function plainClick(event) { return !event.defaultPrevented && !(event.button > 0) && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey; }
   // The tapped tab is the lit one straight away, and the old one again if this page is come back to.
   var lit = null;
-  document.addEventListener('click', function (event) {
-    var link = event.target instanceof Element && event.target.closest('a[href]');
-    if (link) try { sessionStorage.setItem('mise-tap', JSON.stringify({ href: link.href, at: performance.timeOrigin + performance.now() })); } catch (e) { /* private mode */ }
-    var tab = tabOf(event);
-    if (!tab || event.defaultPrevented || event.button > 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  function light(tab) {
     var bar = tab.closest('nav'), old = bar.querySelector('[aria-current="page"]');
     if (old === tab) return;
     lit = { tab: tab, old: old };
     if (old) old.removeAttribute('aria-current');
     tab.setAttribute('aria-current', 'page');
+  }
+  // Before anything else hears the click (htmx included), so the time is the tap's.
+  document.addEventListener('click', function (event) {
+    var link = event.target instanceof Element && event.target.closest('a[href]');
+    if (link) try { sessionStorage.setItem('mise-tap', JSON.stringify({ href: link.href, at: performance.timeOrigin + performance.now() })); } catch (e) { /* private mode */ }
+    var tab = tabOf(event);
+    if (tab && plainClick(event)) light(tab);
+  }, true);
+
+  // ---- Tabs fetched ahead ----
+  // Once a page has been left alone for a moment the other tabs are fetched, and a tap within FRESH shows one at once; an
+  // older one is fetched again from the moment a finger lands. Any change made here throws them away, so a page from before
+  // it is never shown. Swapped in as MainLayout's hx-boost would (#app, the title, the address); if it can't be had, the tab
+  // loads the ordinary way.
+  var ahead = {}, FRESH = 30000, AHEAD_AFTER = 2000, aheadTimer = null, taps = 0;
+  function fetchTab(href) {
+    var entry = { at: Date.now() };
+    entry.page = fetch(href, { credentials: 'same-origin', headers: { 'HX-Request': 'true', 'HX-Boosted': 'true', 'X-Mise-Live': '1' } }).then(function (r) {
+      var build = r.headers.get('X-Mise');
+      if (!r.ok || r.redirected || !build) throw new Error('not Mise');
+      return r.text().then(function (html) { return { html: html, build: build, server: /app;dur=([\d.]+)/.exec(r.headers.get('Server-Timing') || '') }; });
+    });
+    entry.page.catch(function () { if (ahead[href] === entry) delete ahead[href]; });
+    ahead[href] = entry;
+    return entry;
+  }
+  function freshTab(href) { var e = ahead[href]; return e && Date.now() - e.at < FRESH ? e : null; }
+  function forgetTabs() { ahead = {}; }
+  function fetchAheadSoon() {
+    clearTimeout(aheadTimer);
+    aheadTimer = setTimeout(function () {
+      if (offline || document.hidden || !window.htmx) return;
+      document.querySelectorAll(TABS).forEach(function (a) {
+        if (a.offsetParent !== null && a.href !== location.href && !freshTab(a.href)) fetchTab(a.href);
+      });
+    }, AHEAD_AFTER);
+  }
+  document.addEventListener('pointerdown', function (event) {
+    var tab = tabOf(event);
+    if (tab && !offline && window.htmx && !(event.button > 0) && !freshTab(tab.href)) fetchTab(tab.href);
+  }, { passive: true });
+  document.addEventListener('click', function (event) {
+    var tab = tabOf(event);
+    if (!tab || offline || !window.htmx || !plainClick(event)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    var href = tab.href, tapped = performance.now(), mine = ++taps, entry = freshTab(href), wasAhead = !!entry;
+    entry = entry || fetchTab(href);
+    entry.page.then(function (got) {
+      if (mine !== taps) return; // another tab was tapped meanwhile
+      delete ahead[href];
+      swap = { at: tapped, asked: tapped, answered: performance.now(), server: got.server, how: wasAhead ? 'ahead, ' + Math.round((Date.now() - entry.at) / 1000) + ' s old' : 'on press' };
+      htmx.swap('#app', got.html, { swapStyle: 'outerHTML' }, { select: '#app' });
+      history.pushState({ htmx: true }, '', href);
+      window.scrollTo(0, 0);
+      newest(got.build);
+    }, function () { if (mine === taps) location.assign(href); });
+  }, true);
+  document.addEventListener('submit', function (event) { if (event.target instanceof HTMLFormElement && event.target.method === 'post') forgetTabs(); });
+  document.addEventListener('htmx:afterRequest', function (event) {
+    var config = event.detail.requestConfig;
+    if (config && String(config.verb).toLowerCase() !== 'get') forgetTabs();
   });
   window.addEventListener('pageshow', function (event) {
     if (!event.persisted || !lit) return;
@@ -591,17 +651,19 @@
     page();
     document.dispatchEvent(new CustomEvent('mise:page'));
     save(true);
+    fetchAheadSoon();
     requestAnimationFrame(function () {
       setTimeout(function () {
         var r = function (x) { return Math.round(x); }, shown = performance.now() - s.at;
         send({ path: location.pathname, tap: r(shown), worker: -1, fetch: r(s.asked - s.at), ttfb: r(s.answered - s.at), server: s.server ? r(Number(s.server[1])) : -1,
-          end: r(s.answered - s.at), interactive: r(shown), paint: r(shown), files: 'swapped in' });
+          end: r(s.answered - s.at), interactive: r(shown), paint: r(shown), files: 'swapped in' + (s.how ? ' (' + s.how + ')' : '') });
       }, 0);
     });
   });
 
   function start() {
     page();
+    fetchAheadSoon();
     // Back in the live session: what this phone kept of it is old.
     var cook = document.getElementById('cook-live');
     if (cook && !offline) forget('session-' + cook.dataset.session);

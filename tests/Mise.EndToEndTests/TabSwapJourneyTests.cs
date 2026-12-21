@@ -50,4 +50,38 @@ public class TabSwapJourneyTests(E2eFixture fixture)
         await Expect(page.Locator("#error-toast")).ToBeHiddenAsync();
         await page.Context.CloseAsync();
     }
+
+    [Fact]
+    public async Task Tabs_fetched_ahead_show_without_asking_again_until_something_changes()
+    {
+        var page = await fixture.SignInAsync("ashley", width: 390, height: 844);
+        var asked = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        page.Request += (_, r) => { if (r.Method == "GET" && r.Headers.ContainsKey("hx-request")) asked.Enqueue(new Uri(r.Url).AbsolutePath); };
+        await page.GotoAsync(fixture.BaseUrl + "/plan");
+        await page.EvaluateAsync("window.kept = 1");
+        // Left alone for a moment, the other tabs are fetched.
+        for (var i = 0; i < 100 && !(asked.Contains("/recipes") && asked.Contains("/shopping")); i++) await page.WaitForTimeoutAsync(50);
+        Assert.Contains("/recipes", asked);
+        Assert.DoesNotContain("/plan", asked);
+        await page.WaitForTimeoutAsync(300);
+        asked.Clear();
+
+        var tabs = page.Locator("nav.tabbar");
+        await tabs.GetByRole(AriaRole.Link, new() { Name = "Recipes" }).ClickAsync();
+        await Expect(page.Locator("h1")).ToHaveTextAsync("Recipes");
+        Assert.EndsWith("/recipes", page.Url, StringComparison.Ordinal);
+        await Expect(page).ToHaveTitleAsync(new System.Text.RegularExpressions.Regex("^Recipes"));
+        Assert.DoesNotContain("/recipes", asked);
+        Assert.Equal(1, await page.EvaluateAsync<int>("window.kept"));
+
+        // A change made here: what was fetched before it isn't shown.
+        for (var i = 0; i < 100 && !asked.Contains("/shopping"); i++) await page.WaitForTimeoutAsync(50);
+        await page.EvaluateAsync("htmx.ajax('POST', '/nothing-here', { target: '#offline-bar', swap: 'none' })");
+        await page.WaitForTimeoutAsync(300);
+        asked.Clear();
+        await tabs.GetByRole(AriaRole.Link, new() { Name = "Shopping" }).ClickAsync();
+        await Expect(page.Locator("h1")).ToHaveTextAsync("Shopping");
+        Assert.Contains("/shopping", asked);
+        await page.Context.CloseAsync();
+    }
 }
