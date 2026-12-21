@@ -570,9 +570,8 @@
         worker: r(n.workerStart), fetch: r(n.fetchStart), ttfb: r(n.responseStart), server: server ? r(server.duration) : -1,
         end: r(n.responseEnd), interactive: r(n.domInteractive), paint: r(paint.startTime),
       };
-      setTimeout(function () {
-        fetch('/timing', { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'Content-Type': 'application/json', 'X-Mise-Live': '1' }, body: JSON.stringify(report) }).catch(function () { /* only a measurement */ });
-      }, 1000);
+      // At once: the next tap may come within a second, and keepalive sees it out.
+      fetch('/timing', { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'Content-Type': 'application/json', 'X-Mise-Live': '1' }, body: JSON.stringify(report) }).catch(function () { /* only a measurement */ });
     }).observe({ type: 'paint', buffered: true });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
