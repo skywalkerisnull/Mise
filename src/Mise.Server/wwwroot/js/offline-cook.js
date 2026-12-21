@@ -140,6 +140,7 @@
         dishes: entry ? dishes.filter(function (d) { return !calc.needsWeight(d.recipe); }) : [], leftOut: entry ? dishes.filter(function (d) { return calc.needsWeight(d.recipe); }) : [],
         whole: !query('dishes_posted') || query('dishes') === '1',
         eating: query('eaters_posted') ? new URLSearchParams(location.search).getAll('eater') : entry ? entry.eatingIds : data.people.map(function (p) { return p.id; }),
+        makes: query('makes') === 'eaters' || (query('makes') !== 'recipe' && entry) ? 'eaters' : 'recipe',
         servings: typed >= 1 && typed <= 100 ? typed : null, extra: Number(query('extra') || (entry ? entry.extraToFreeze : 0)) || 0, kg: query('kg') || '',
         doneness: profile ? (profile.timings.some(function (t) { return t.doneness === wanted; }) ? wanted : calc.defaultDoneness(profile)) : 'DONENESS_UNSPECIFIED',
         when: query('when') || (local.hour * 60 + local.minute < 1110 ? 'at' : 'now'), serve: query('serve') || '18:30',
@@ -148,7 +149,11 @@
     }, function () { missing("This recipe hasn't been saved on this phone yet. Open Mise at home and it saves them all."); });
   }
 
+  // The same rule as StartCookingModel.Resolve: what the recipe makes, or enough for who's eating.
   function ownServings() {
+    return sheet.makes === 'recipe' ? Math.max(sheet.recipe.servings, 1) : eatersServings();
+  }
+  function eatersServings() {
     var s = sheet, same = s.entry && s.entry.eatingIds.length === s.eating.length && s.eating.every(function (id) { return s.entry.eatingIds.indexOf(id) >= 0; });
     if (same && s.entry.servings >= 1) return s.entry.servings;
     if (data.people.length === 0) return Math.max(s.recipe.servings, 1);
@@ -185,21 +190,24 @@
     document.title = 'Start cooking ' + s.recipe.title + ' · Mise';
     var html = heading(s.recipe.title, 'Base recipe serves ' + s.recipe.servings, '/recipes/' + s.recipe.id, 'Back to the recipe')
       + '<form class="start-sheet" id="oc-sheet"><div class="start-sheet__fields">';
+    if (calc.needsWeight(s.recipe)) {
+      html += '<div class="field"><label class="field__label" for="oc-kg">How heavy is the meat?</label><div class="input-unit"><input class="input t-num start-sheet__kg" id="oc-kg" name="kg" inputmode="decimal" autocomplete="off" value="' + esc(s.kg) + '" /><span>kg</span></div><span class="field__hint">From the label on the meat</span></div>';
+    }
     if (s.dishes.length > 0) {
       html += '<label class="check-line start-sheet__dishes" for="oc-dishes"><input type="checkbox" id="oc-dishes" name="dishes" value="1"' + (s.whole ? ' checked' : '') + ' /><span><b>Cook the whole meal</b><span class="field__hint">With '
         + esc(s.dishes.map(function (d) { return d.recipe.title; }).join(', ')) + ', all ready together.</span></span></label>';
     }
     if (data.people.length > 0) {
-      html += '<div class="field eaters" role="group" aria-labelledby="oc-eating"><span id="oc-eating" class="field__label">Who\'s eating</span><div class="eaters__people">'
+      html += '<div class="field eaters" id="oc-eaters" role="group" aria-labelledby="oc-eating"' + (s.makes === 'recipe' ? ' hidden' : '') + '><span id="oc-eating" class="field__label">Who\'s eating</span><div class="eaters__people">'
         + data.people.map(function (p, i) {
           return '<label class="person-toggle person-check"><input type="checkbox" class="sr-only" name="eater" id="oc-eater-' + i + '" value="' + p.id + '"' + (s.eating.indexOf(p.id) >= 0 ? ' checked' : '') + ' />'
             + '<span class="avatar p' + 'abcde'.charAt((p.avatarColour || 1) - 1) + ' avatar--lg" aria-hidden="true">' + esc(p.name.charAt(0).toUpperCase()) + '</span><span>' + esc(p.name) + '</span></label>';
         }).join('') + '</div></div>';
     }
+    html += '<div class="field"><span class="field__label" id="oc-makes">How much</span><div class="segmented segmented--radios" role="radiogroup" aria-labelledby="oc-makes">'
+      + radio('makes', 'recipe', 'What the recipe makes · ' + s.recipe.servings, s.makes === 'recipe')
+      + (data.people.length > 0 || s.entry ? radio('makes', 'eaters', (s.entry ? 'For the meal' : 'For who\'s eating') + ' · ' + eatersServings(), s.makes === 'eaters') : '') + '</div></div>';
     html += '<div class="start-sheet__servings">' + number('servings', 'Servings', s.servings, 1, auto) + number('extra', 'Extra to freeze', s.extra, 0, '') + '</div>';
-    if (calc.needsWeight(s.recipe)) {
-      html += '<div class="field"><label class="field__label" for="oc-kg">Weight</label><div class="input-unit"><input class="input t-num start-sheet__kg" id="oc-kg" name="kg" inputmode="decimal" autocomplete="off" value="' + esc(s.kg) + '" /><span>kg</span></div><span class="field__hint">From the label on the meat</span></div>';
-    }
     if (s.profile) {
       html += '<div class="field"><span class="field__label" id="oc-done">Doneness</span><div class="segmented segmented--radios" role="radiogroup" aria-labelledby="oc-done">'
         + s.profile.timings.map(function (t) { return radio('doneness', t.doneness, calc.donenessName(t.doneness), t.doneness === s.doneness); }).join('') + '</div><span class="field__hint" id="oc-probe"></span></div>';
@@ -223,7 +231,9 @@
   function preview() {
     var s = sheet, now = Date.now(), result = work(now), html = '', eating = data.people.filter(function (p) { return s.eating.indexOf(p.id) >= 0; });
     document.getElementById('oc-servings').placeholder = ownServings();
-    document.getElementById('oc-servings-hint').textContent = eating.length ? (s.servings ? 'You changed it to ' + s.servings + '.' : 'From who\'s eating and their portions.') : 'The recipe serves ' + s.recipe.servings + '.';
+    var eaters = document.getElementById('oc-eaters');
+    if (eaters) eaters.hidden = s.makes === 'recipe';
+    document.getElementById('oc-servings-hint').textContent = s.makes === 'recipe' ? (s.servings ? 'The recipe makes ' + s.recipe.servings + '. You changed it to ' + s.servings + '.' : 'As the recipe is written.') : eating.length ? (s.servings ? 'You changed it to ' + s.servings + '.' : 'From who\'s eating and their portions.') : 'The recipe serves ' + s.recipe.servings + '.';
     document.getElementById('oc-extra-hint').textContent = s.extra > 0 ? 'Plus ' + s.extra + ' extra to freeze' : 'Cook extra portions for the freezer.';
     if (s.profile) document.getElementById('oc-probe').textContent = calc.donenessHint(s.profile, s.doneness);
     var plan = result.plan;
@@ -257,6 +267,7 @@
   function readSheet() {
     var form = document.getElementById('oc-sheet'), f = new FormData(form), s = sheet, typed = Number(f.get('servings')), extra = Number(f.get('extra'));
     s.eating = f.getAll('eater');
+    s.makes = f.get('makes') || 'recipe';
     s.servings = typed >= 1 && typed <= 100 ? Math.round(typed) : null;
     s.extra = extra >= 0 && extra <= 100 ? Math.round(extra) : 0;
     s.kg = f.get('kg') || '';
@@ -269,6 +280,7 @@
   function sheetUrl() {
     var s = sheet, q = new URLSearchParams();
     if (data.people.length > 0) { q.append('eaters_posted', '1'); s.eating.forEach(function (id) { q.append('eater', id); }); }
+    if ((s.makes === 'recipe') !== !s.entry) q.append('makes', s.makes);
     if (s.servings) q.append('servings', s.servings);
     if (s.kg) q.append('kg', s.kg);
     if (s.profile) q.append('doneness', calc.donenessName(s.doneness).replace(/ (\w)/g, function (m, c) { return c.toUpperCase(); }));

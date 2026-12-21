@@ -58,7 +58,9 @@ public class CookingComponentTests
         Assert.Equal(4, form.QuerySelectorAll("input[type=checkbox][name=eater][checked]").Length);
         Assert.Equal("1", form.QuerySelector("input[type=hidden][name=eaters_posted]")!.GetAttribute("value"));
         Assert.Equal("4", form.QuerySelector("input#servings")!.GetAttribute("placeholder"));
-        Assert.Contains("3¼ portions round up to 4.", form.TextContent);
+        Assert.Contains("As the recipe is written.", form.TextContent);
+        Assert.NotNull(form.QuerySelector("input[name=makes][value=recipe][checked]"));
+        Assert.NotNull(form.QuerySelector(".eaters[hidden]"));
         Assert.NotNull(form.QuerySelector("input[name=when][value=at][checked]"));
         Assert.Equal("18:30", form.QuerySelector("input#serve[type=time]")!.GetAttribute("value"));
     }

@@ -155,7 +155,7 @@ public class StartCookingJourneyTests(E2eFixture fixture)
         var name = await CreatePersonAsync();
 
         var page = await fixture.SignInAsync("ashley-start-eaters", javaScript: false);
-        await page.GotoAsync($"{fixture.BaseUrl}/recipes/{id}/prep?when=now");
+        await page.GotoAsync($"{fixture.BaseUrl}/recipes/{id}/prep?when=now&makes=eaters");
         var sheet = Sheet(page);
         var keep = page.Locator("span:not(.avatar)", new() { HasTextRegex = new Regex($"^{Regex.Escape(name)}$") });
         var others = sheet.Locator("label.person-check:has(input[name=eater]:checked)").Filter(new() { HasNot = keep });
@@ -274,6 +274,7 @@ public class StartCookingJourneyTests(E2eFixture fixture)
         Assert.True(await Sheet(page).Locator("input[name=doneness]").CountAsync() >= 3);
         await ArrowThroughAsync("doneness");
         await ArrowThroughAsync("when");
+        await ArrowThroughAsync("makes"); // to "For who's eating", which shows who's eating
 
         var personId = await Sheet(page).Locator("label.person-check:has(input[name=eater])", new() { Has = page.Locator("span:not(.avatar)", new() { HasTextRegex = new Regex($"^{Regex.Escape(name)}$") }) })
             .Locator("input[type=checkbox]").GetAttributeAsync("value");

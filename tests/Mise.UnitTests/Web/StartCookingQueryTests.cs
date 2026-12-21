@@ -23,6 +23,26 @@ public class StartCookingQueryTests
     }
 
     [Fact]
+    public void From_the_recipe_it_cooks_what_the_recipe_makes_and_for_whos_eating_when_asked()
+    {
+        var recipe = Bolognese();
+        recipe.Servings = 30;
+        StartCookingChoices Of(StartCookingQuery q) => StartCookingModel.Resolve(q, recipe, null, People(), At(14, 0), Zone);
+
+        var written = Of(new StartCookingQuery());
+        Assert.True(written.AsWritten);
+        Assert.Equal(30, written.Servings);
+        Assert.Equal(30, written.Request!.Servings);
+        Assert.Equal(4, written.EatersServings);
+
+        var eaters = Of(new StartCookingQuery { Makes = "eaters" });
+        Assert.False(eaters.AsWritten);
+        Assert.Equal(4, eaters.Servings);
+
+        Assert.Equal(12, Of(new StartCookingQuery { Makes = "recipe", Servings = "12" }).Servings);
+    }
+
+    [Fact]
     public void A_typed_serving_wins()
     {
         var c = Resolve(new StartCookingQuery { Servings = "5" });
@@ -52,7 +72,7 @@ public class StartCookingQueryTests
     [Fact]
     public void Ticked_people_are_the_ones_eating()
     {
-        var c = Resolve(new StartCookingQuery { EatersPosted = "1", Eater = ["mum", "nobody-here"] });
+        var c = Resolve(new StartCookingQuery { Makes = "eaters", EatersPosted = "1", Eater = ["mum", "nobody-here"] });
 
         Assert.Equal(["mum"], c.Eating);
         Assert.Equal(1, c.Servings);

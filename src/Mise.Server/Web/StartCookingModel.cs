@@ -38,6 +38,9 @@ public sealed class StartCookingQuery
     [FromQuery(Name = "cooks_posted")] public string? CooksPosted { get; set; }
     /// <summary>Extra portions to cook and freeze, as typed (0 to 100).</summary>
     [FromQuery(Name = "extra")] public string? Extra { get; set; }
+    /// <summary>"recipe": cook what the recipe makes; "eaters": enough for who's eating. Missing: the recipe's own amount, or
+    /// the planned meal's when there is one. A typed <see cref="Servings"/> beats both.</summary>
+    [FromQuery(Name = "makes")] public string? Makes { get; set; }
     /// <summary>The planned meal being cooked (its id): it pre-fills who's eating, servings and extra.</summary>
     [FromQuery(Name = "entry")] public string? Entry { get; set; }
     /// <summary>The Saturday of the meal's week (yyyy-MM-dd), where the sheet finds <see cref="Entry"/>.</summary>
@@ -56,7 +59,7 @@ public sealed class StartCookingQuery
         static string[]? Many(IFormCollection f, string key) => f.TryGetValue(key, out var v) ? v.Where(x => x is not null).Select(x => x!).ToArray() : null;
         return new StartCookingQuery
         {
-            Eater = Many(form, "eater"), EatersPosted = One(form, "eaters_posted"), Servings = One(form, "servings"), Kg = One(form, "kg"),
+            Eater = Many(form, "eater"), EatersPosted = One(form, "eaters_posted"), Servings = One(form, "servings"), Makes = One(form, "makes"), Kg = One(form, "kg"),
             Doneness = One(form, "doneness"), When = One(form, "when"), Serve = One(form, "serve"), Started = One(form, "started"),
             Cook = Many(form, "cook"), CooksPosted = One(form, "cooks_posted"), Extra = One(form, "extra"), Entry = One(form, "entry"),
             Week = One(form, "week"), DishesPosted = One(form, "dishes_posted"), Dishes = One(form, "dishes"),
@@ -88,6 +91,10 @@ public sealed record StartCookingChoices(IReadOnlyList<string> Eating, bool Eate
     public bool OnlyThis { get; init; }
     /// <summary>The Saturday of the meal's week, as given.</summary>
     public string? Week { get; init; }
+    /// <summary>Servings follow what the recipe makes rather than who's eating.</summary>
+    public bool AsWritten { get; init; }
+    /// <summary>The servings for who's eating (or the planned meal's), offered beside the recipe's own.</summary>
+    public int EatersServings { get; init; }
 }
 
 /// <summary>
@@ -144,6 +151,8 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
     {
         get
         {
+            if (Choices.AsWritten)
+                return Choices.ServingsOverridden ? $"The recipe makes {Recipe.Servings}. You changed it to {Choices.Servings}." : $"As the recipe is written.";
             var eating = People.Where(p => Choices.Eating.Contains(p.Id)).ToList();
             var total = eating.Sum(p => (decimal)p.Portion);
             var auto = eating.Count == 0
@@ -183,6 +192,7 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
             foreach (var id in c.Eating) Add("eater", id);
         }
 
+        if (c.AsWritten != (c.EntryId is null)) Add("makes", c.AsWritten ? "recipe" : "eaters");
         if (c.ServingsOverridden && !resetServings) Add("servings", c.Servings.ToString(CultureInfo.InvariantCulture));
         if (c.NeedsWeight && c.KgText.Trim().Length > 0) Add("kg", c.KgText.Trim());
         if (Profile is not null && c.Doneness != Doneness.Unspecified) Add("doneness", c.Doneness.ToString());
@@ -240,6 +250,10 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
         var auto = people.Count > 0 ? RecipeEatersQuery.Serves(people, eating, recipe.Servings) : Math.Max(recipe.Servings, 1);
         // The meal's own servings (typed by a parent, or worked out on the plan) hold while its eaters are the ones ticked.
         if (entry is { Servings: >= 1 and <= 100 } && entryEating is not null && eating.ToHashSet().SetEquals(entryEating)) auto = entry.Servings;
+        // From the recipe it's what the recipe makes; from the plan, what the meal is for.
+        var eatersAuto = auto;
+        var asWritten = q.Makes is "recipe" || (q.Makes is not "eaters" && entry is null);
+        if (asWritten) auto = Math.Max(recipe.Servings, 1);
         var typed = int.TryParse(q.Servings?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) && n is >= 1 and <= 100 ? n : (int?)null;
         var servings = typed ?? auto;
 
@@ -318,6 +332,7 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
         {
             Cooking = cooking, CooksPosted = cooksPosted, Extra = extra, EntryId = entry?.Id, Week = entry is null ? null : q.Week,
             OnlyThis = entry is not null && q.DishesPosted == "1" && q.Dishes != "1",
+            AsWritten = asWritten, EatersServings = eatersAuto,
         };
     }
 

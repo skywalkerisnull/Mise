@@ -17,6 +17,12 @@
         @if (Model.Choices.Week is { Length: > 0 } week) { <input type="hidden" name="week" value="@week" /> }
     }
     <div class="start-sheet__fields">
+        @if (Model.Choices.NeedsWeight)
+        {
+            <TextField Id="kg" Name="kg" Label="How heavy is the meat?" Value="@Model.Choices.KgText" Unit="kg" Hint="From the label on the meat"
+                       Error="@Model.Errors.GetValueOrDefault("kg")" inputmode="decimal" autocomplete="off" class="t-num start-sheet__kg" />
+        }
+
         @if (Model.Dishes.Count > 0)
         {
             <input type="hidden" name="dishes_posted" value="1" />
@@ -27,7 +33,8 @@
         }
         @if (Model.People.Count > 0)
         {
-            <div class="field eaters" role="group" aria-labelledby="start-eating">
+            @* Kept (hidden) while the recipe's amount is cooked, so switching back finds the same people ticked. *@
+            <div class="field eaters" role="group" aria-labelledby="start-eating" hidden="@Model.Choices.AsWritten">
                 <span id="start-eating" class="field__label">Who's eating</span>
                 <input type="hidden" name="eaters_posted" value="1" />
                 <div class="eaters__people">
@@ -39,6 +46,17 @@
                 </div>
             </div>
         }
+
+        <div class="field">
+            <span class="field__label" id="start-makes">How much</span>
+            <div class="segmented segmented--radios" role="radiogroup" aria-labelledby="start-makes">
+                <label><input type="radio" id="makes-recipe" name="makes" value="recipe" checked="@Model.Choices.AsWritten" />What the recipe makes · @Model.Recipe.Servings</label>
+                @if (Model.People.Count > 0 || Model.Choices.EntryId is not null)
+                {
+                    <label><input type="radio" id="makes-eaters" name="makes" value="eaters" checked="@(!Model.Choices.AsWritten)" />@(Model.Choices.EntryId is null ? "For who's eating" : "For the meal") · @Model.Choices.EatersServings</label>
+                }
+            </div>
+        </div>
 
         <div class="start-sheet__servings">
             <InputStepper Id="servings" Name="servings" Label="Servings" Value="@(Model.Choices.ServingsOverridden ? Model.Choices.Servings : null)"
@@ -53,12 +71,6 @@
                           DecreaseLabel="One fewer to freeze" IncreaseLabel="One more to freeze" />
             @if (Model.Errors.TryGetValue("extra", out var extraError)) { <p class="field__error" role="alert">@extraError</p> }
         </div>
-
-        @if (Model.Choices.NeedsWeight)
-        {
-            <TextField Id="kg" Name="kg" Label="Weight" Value="@Model.Choices.KgText" Unit="kg" Hint="From the label on the meat"
-                       Error="@Model.Errors.GetValueOrDefault("kg")" inputmode="decimal" autocomplete="off" class="t-num start-sheet__kg" />
-        }
 
         @if (Model.Profile is { } profile && profile.Timings.Count > 0)
         {
