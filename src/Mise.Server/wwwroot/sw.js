@@ -40,8 +40,8 @@ self.addEventListener('activate', (event) => {
     // The page is asked for while this worker wakes up, which on a phone can take a while (Safari 15.4+, Chrome).
     if (self.registration.navigationPreload) await self.registration.navigationPreload.enable().catch(() => { /* not supported */ });
     await self.clients.claim();
+    // Each page reloads, and asks for the pages to be saved again once nobody is tapping (js/pwa.js).
     for (const client of await self.clients.matchAll({ type: 'window' })) client.postMessage({ version: VERSION });
-    await saveAll();
   })());
 });
 

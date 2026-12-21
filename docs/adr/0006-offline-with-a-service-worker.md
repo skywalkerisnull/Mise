@@ -25,6 +25,9 @@ ADR-0002 keeps rendering on the server: there is no client-side app to run offli
   a cache of its own, deletes the old one and makes every open page reload. A page also asks for itself when the app is looked
   at. Someone mid-edit or cooking gets an "Update now" bar, and the reload as soon as they finish. Scripts and the stylesheet are
   linked by a hash of their content (`AssetVersions`) and kept for good; asked for by their plain name they are `no-cache`.
+- **Saving waits for quiet.** The pages are saved again after a change, an update, or a page load at most every 5 minutes, and
+  only once the screen has been left alone for 4 seconds: on an iPhone the worker's saving held up the next page by 100–300 ms
+  (measured with `PageTiming`).
 - **D5: signing out clears the device**: the saved pages and any unsent ticks.
 
 ## Consequences

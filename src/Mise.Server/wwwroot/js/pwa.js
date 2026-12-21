@@ -453,6 +453,7 @@
     var el = document.getElementById('update-bar');
     if (!now && busy()) { if (el) el.hidden = false; return; }
     sessionStorage.setItem('mise-reloaded', wanted);
+    sessionStorage.removeItem(SAVED_AT); // the new build's pages are saved once things are quiet
     wanted = null;
     location.reload();
   }
@@ -469,18 +470,27 @@
 
   // ---- Keeping the saved pages fresh ----
 
-  // After a page load only now and then (each save asks Mise for everything's stamps), but always after a change.
-  var saving = null, SAVED_AT = 'mise-saved-at';
+  // After a page load only every few minutes (each save asks Mise for everything's stamps and the weeks again), but always
+  // after a change or an update. Never while someone is tapping about: on an iPhone the worker's saving holds up the next
+  // page by a few hundred milliseconds, so it waits for the screen to be left alone for a few seconds.
+  var saving = null, pending = false, SAVED_AT = 'mise-saved-at', EVERY = 300000, QUIET = 4000;
   function save(loaded) {
-    if (loaded === true && Date.now() - Number(sessionStorage.getItem(SAVED_AT) || 0) < 60000) return;
+    if (loaded === true && Date.now() - Number(sessionStorage.getItem(SAVED_AT) || 0) < EVERY) return;
+    pending = true;
+    later();
+  }
+  function later() {
+    if (!pending) return;
     clearTimeout(saving);
     saving = setTimeout(function () {
       if (!offline && navigator.serviceWorker && navigator.serviceWorker.controller) {
+        pending = false;
         sessionStorage.setItem(SAVED_AT, Date.now());
         navigator.serviceWorker.controller.postMessage('save');
       }
-    }, 1500);
+    }, QUIET);
   }
+  ['pointerdown', 'keydown', 'scroll'].forEach(function (name) { document.addEventListener(name, later, { passive: true, capture: true }); });
 
   // Signing out leaves nothing behind: sw.js drops the pages, this drops the ticks.
   document.addEventListener('submit', function (event) {
