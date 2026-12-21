@@ -150,11 +150,20 @@ public sealed class StepRow
     public int? PlusMinutes { get; set; }
     /// <summary>Roast guide: which stage of the guide times this step.</summary>
     public RoastStage Stage { get; set; } = RoastStage.Oven;
+    /// <summary>What the step cooks in, for the cook plan's temperature changes. Unspecified is none.</summary>
+    public Appliance Appliance { get; set; } = Appliance.Unspecified;
+    /// <summary>The appliance's °C for the step. Blank is 0: whatever it is already at. Dropped on save with no appliance.</summary>
+    public int? Celsius { get; set; }
 
     public static StepRow From(RecipeStep step)
     {
         var t = step.Timing ?? new StepTiming();
-        var row = new StepRow { Text = step.Text };
+        var row = new StepRow
+        {
+            Text = step.Text,
+            Appliance = step.Appliance,
+            Celsius = step.Appliance != Appliance.Unspecified && step.Celsius > 0 ? step.Celsius : null,
+        };
         switch (t.Kind)
         {
             case StepTimingKind.Fixed:
@@ -174,8 +183,14 @@ public sealed class StepRow
         return row;
     }
 
-    /// <summary>The step as the API takes it: trimmed text, and only the chosen rule's fields.</summary>
-    public RecipeStep ToStep() => new() { Text = Text.Trim(), Timing = ToTiming() };
+    /// <summary>The step as the API takes it: trimmed text, only the chosen rule's fields, and a temperature only with an appliance.</summary>
+    public RecipeStep ToStep() => new()
+    {
+        Text = Text.Trim(),
+        Timing = ToTiming(),
+        Appliance = Appliance,
+        Celsius = Appliance == Appliance.Unspecified ? 0 : Celsius ?? 0,
+    };
 
     public StepTiming ToTiming() => Rule switch
     {

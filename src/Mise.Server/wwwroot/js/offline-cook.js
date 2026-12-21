@@ -243,8 +243,9 @@
       var late = s.when === 'at' && calc.lateWarning(plan, now);
       html = late ? '<div class="alert alert--warn" role="status">' + icon('Warning') + '<span>' + esc(late) + '</span></div>'
         : note('<b>' + esc(calc.scaleText(plan)) + '</b><br />' + esc(calc.summary(plan, now)));
+      (plan.clashes || []).forEach(function (c) { html += '<div class="alert alert--warn" role="status">' + icon('Warning') + '<span>' + esc(calc.clashText(c)) + '</span></div>'; });
       if (s.whole && s.leftOut.length) html += '<div class="alert alert--warn" role="status">' + icon('Warning') + '<span>' + esc(s.leftOut.map(function (d) { return d.recipe.title; }).join(', ')) + ': start separately, with its own weight.</span></div>';
-      if (plan.roast || plan.dishes) html += '<div class="card card--plain start-sheet__timeline"><div class="section-head"><h3 class="t-h3">Your timeline</h3>' + (plan.roast ? '<span class="rule">' + icon('Timer', 14) + esc(s.profile.name) + '</span>' : '') + '</div>' + timeline(calc.rows(plan, s.profile)) + '</div>';
+      if (plan.roast || plan.dishes || (plan.heat && plan.heat.length)) html += '<div class="card card--plain start-sheet__timeline"><div class="section-head"><h3 class="t-h3">Your timeline</h3>' + (plan.roast ? '<span class="rule">' + icon('Timer', 14) + esc(s.profile.name) + '</span>' : '') + '</div>' + timeline(calc.rows(plan, s.profile)) + '</div>';
       html += ingredients(plan);
     }
     document.getElementById('oc-preview').innerHTML = html;

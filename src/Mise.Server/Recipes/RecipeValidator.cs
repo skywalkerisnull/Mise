@@ -40,6 +40,9 @@ public static class RecipeValidator
         foreach (var step in r.Method.Where(s => !string.IsNullOrWhiteSpace(s.Text)))
         {
             n++;
+            if (!Enum.IsDefined(step.Appliance)) return $"Step {n}: choose none, oven or air fryer for what it cooks in.";
+            if (step.Celsius != 0 && step.Appliance == Appliance.Unspecified) return $"Step {n}: choose what it cooks in for the temperature.";
+            if (step.Celsius is not 0 and (< 30 or > 300)) return $"Step {n}: give a temperature of 30 to 300 °C, or leave it blank.";
             var t = step.Timing ?? new StepTiming();
             switch (t.Kind)
             {

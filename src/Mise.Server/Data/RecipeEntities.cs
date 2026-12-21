@@ -52,4 +52,10 @@ public sealed class RecipeStepEntity
 
     /// <summary>Roast guide: the stage, as <c>mise.recipes.v1.RoastStage</c> (1 bench, 2 oven, 3 rest). Zero for other kinds.</summary>
     public short RoastStage { get; set; }
+
+    /// <summary>What the step cooks in, as <c>mise.recipes.v1.Appliance</c>: 0 none, 1 oven, 2 air fryer.</summary>
+    public short Appliance { get; set; }
+
+    /// <summary>The appliance's temperature for the step, °C; 0 means whatever it is already at (or no appliance).</summary>
+    public int Celsius { get; set; }
 }

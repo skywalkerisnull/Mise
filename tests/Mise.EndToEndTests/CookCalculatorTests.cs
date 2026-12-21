@@ -30,6 +30,13 @@ public class CookCalculatorTests(E2eFixture fixture)
     private static RecipeStep Step(string text, StepTimingKind kind = StepTimingKind.None, int minutes = 0, double perKg = 0, int plus = 0, RoastStage stage = RoastStage.Unspecified) =>
         new() { Text = text, Timing = new StepTiming { Kind = kind, Minutes = minutes, MinutesPerKg = perKg, PlusMinutes = plus, RoastStage = stage } };
 
+    private static RecipeStep Heat(RecipeStep step, Appliance appliance, int celsius)
+    {
+        step.Appliance = appliance;
+        step.Celsius = celsius;
+        return step;
+    }
+
     private static Ingredient Line(double? quantity, string unit, string name, string note = "")
     {
         var line = new Ingredient { Unit = unit, Name = name, Note = note };
@@ -62,6 +69,8 @@ public class CookCalculatorTests(E2eFixture fixture)
                 Profile("beef", 60, 20, "220°C to brown", 20)),
             (Recipe("pork", 0, 300, Step("Straight in.", StepTimingKind.RoastGuide), Step("Crackle.")), Profile("pork", 0, 30, "hot for the crackling", 15)),
             (Recipe("lamb", 0, 0, Step("Bench.", StepTimingKind.RoastGuide, stage: RoastStage.Bench), Step("Carve.", StepTimingKind.PerKg, 0, 3, 0)), Profile("lamb", 0, 0, "", 0)),
+            (Recipe("", 0, 0, Heat(Step("Bake.", StepTimingKind.Fixed, 40), Appliance.Oven, 180), Heat(Step("Grill.", StepTimingKind.Fixed, 5), Appliance.Oven, 240),
+                Heat(Step("Air fry.", StepTimingKind.Fixed, 12), Appliance.AirFryer, 200)), null),
             (Recipe("", 0, 0, Step("A guide that's gone.", StepTimingKind.RoastGuide, stage: RoastStage.Oven), Step("Serve.", StepTimingKind.Fixed, 1)), null),
         };
         foreach (var (recipe, profile) in recipes)
@@ -126,6 +135,9 @@ public class CookCalculatorTests(E2eFixture fixture)
         Recipe Named(string title, Recipe recipe) { recipe.Id = recipe.Title = title; return recipe; }
         var sauce = Named("Pepper sauce", Recipe("", 5, 0, Step("Melt the onion."), Step("Simmer the stock.", StepTimingKind.Fixed, 12)));
         var mash = Named("Mash", Recipe("", 0, 40, Step("Boil the potatoes.", StepTimingKind.Fixed, 20), Step("Mash.", StepTimingKind.Fixed, 12)));
+        var veg = Named("Vegetables", Recipe("", 0, 0, Heat(Step("In with it.", StepTimingKind.Fixed, 30), Appliance.Oven, 0), Heat(Step("Crisp.", StepTimingKind.Fixed, 30), Appliance.Oven, 200),
+            Heat(Step("Zucchini.", StepTimingKind.Fixed, 15), Appliance.AirFryer, 180)));
+        var pie = Named("Pie", Recipe("", 0, 0, Heat(Step("Bake.", StepTimingKind.Fixed, 70), Appliance.Oven, 190)));
         var mains = Cases().Where(c => c.Servings is 0 or 7).ToList();
         var asked = new JsonArray([.. mains.Select(c => new JsonObject
         {
@@ -133,23 +145,24 @@ public class CookCalculatorTests(E2eFixture fixture)
             ["grams"] = c.WeightGrams, ["doneness"] = JsonNode.Parse(Json.Format(new PlanRoastRequest { Doneness = c.Doneness }))!["doneness"]!.DeepClone(),
             ["serve"] = c.ServeTime?.ToUnixTimeMilliseconds(), ["start"] = c.StartTime?.ToUnixTimeMilliseconds(),
         })]);
-        var dishes = new JsonArray([.. new[] { sauce, mash }.Select(r => new JsonObject { ["recipe"] = JsonNode.Parse(Json.Format(r)), ["profile"] = null, ["servings"] = 6 })]);
+        var dishes = new JsonArray([.. new[] { sauce, mash, veg, pie }.Select(r => new JsonObject { ["recipe"] = JsonNode.Parse(Json.Format(r)), ["profile"] = null, ["servings"] = 6 })]);
         var answered = JsonDocument.Parse(await page.EvaluateAsync<string>(
             """
             ([asked, dishes]) => {
               const c = window.miseCalc;
               return JSON.stringify(JSON.parse(asked).map((input) => {
                 const p = c.together(input, JSON.parse(dishes));
-                return { plan: p, rows: c.rows(p, input.profile).map((r) => `${r.time}|${r.title}|${r.sub}|${r.minutes}`), scale: c.scaleText(p), from: p.ingredients.map((i, n) => c.scaledFrom(i, c.scaleOf(p, n))) };
+                return { plan: p, rows: c.rows(p, input.profile).map((r) => `${r.time}|${r.title}|${r.sub}|${r.minutes}`), scale: c.scaleText(p), from: p.ingredients.map((i, n) => c.scaledFrom(i, c.scaleOf(p, n))), clashes: p.clashes.map((x) => c.clashText(x)) };
               }));
             }
             """, new object[] { asked.ToJsonString(), dishes.ToJsonString() })).RootElement;
         for (var i = 0; i < mains.Count; i++)
         {
-            var mine = CookPlanner.Together(mains[i], [.. new[] { sauce, mash }.Select(r => mains[i] with { Recipe = r, Profile = null, Servings = 6, WeightGrams = 0, Doneness = Doneness.Unspecified })]);
+            var mine = CookPlanner.Together(mains[i], [.. new[] { sauce, mash, veg, pie }.Select(r => mains[i] with { Recipe = r, Profile = null, Servings = 6, WeightGrams = 0, Doneness = Doneness.Unspecified })]);
             var phone = JsonParser.Default.Parse<CookPlan>(answered[i].GetProperty("plan").GetRawText());
             Assert.True(mine.Equals(phone), $"case {i}\nserver {mine}\nphone  {phone}");
             Assert.Equal(CookPlanText.Rows(mine, mains[i].Profile, Zone).Select(r => $"{r.Time}|{r.Title}|{r.Sub}|{r.Minutes}"), Texts(answered[i], "rows"));
+            Assert.Equal(mine.Clashes.Select(x => CookPlanText.ClashText(x, Zone)), Texts(answered[i], "clashes"));
             Assert.Equal(CookPlanText.Scale(mine), answered[i].GetProperty("scale").GetString());
             Assert.Equal(mine.Ingredients.Select((x, n) => CookText.ScaledFrom(x, CookText.ScaleOf(mine, n))), Texts(answered[i], "from"));
         }

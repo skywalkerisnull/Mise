@@ -11,7 +11,13 @@ namespace Mise.Server.Mcp;
 /// <summary>One step of a recipe's method, as an assistant writes it.</summary>
 public sealed record StepInput([property: Description("What to do.")] string Text, [property: Description("How long it takes, for a timer. 0 for none.")] int Minutes = 0,
     [property: Description("For meat timed by weight: minutes per kilo. Minutes is then added on top.")] double MinutesPerKg = 0,
-    [property: Description("For a recipe with a roasting guide: the stage of the roast this step is, timed by the guide.")] Stage? Roast = null);
+    [property: Description("For a recipe with a roasting guide: the stage of the roast this step is, timed by the guide.")] Stage? Roast = null,
+    [property: Description("What the step cooks in, so the cook plan can say when to turn it on or change its temperature. Leave out to keep what an unchanged step had; None for the stove, the bench or anything else.")] CooksIn? CooksIn = null,
+    [property: Description("The temperature for the step in °C, 30 to 300, as the household's own appliance reads. 0 for whatever it's already at. Only with CooksIn.")] int Celsius = 0);
+
+/// <summary>What a step cooks in, when the cook plan should keep track of its temperature.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<CooksIn>))]
+public enum CooksIn { None = 0, Oven, AirFryer }
 
 /// <summary>One dish of a saved meal.</summary>
 public sealed record DishInput(
@@ -93,7 +99,7 @@ internal sealed class RecipeTools(MiseApiClient api)
         string? title = null,
         int? servings = null,
         [Description("Every ingredient line, not just the changed ones.")] string[]? ingredients = null,
-        [Description("Every step, not just the changed ones. A step whose words don't change keeps its roast or per-kilo timing.")] StepInput[]? steps = null,
+        [Description("Every step, not just the changed ones. A step whose words don't change keeps its roast or per-kilo timing, and what it cooks in unless CooksIn is given.")] StepInput[]? steps = null,
         string? description = null,
         int? prepMinutes = null,
         int? cookMinutes = null,
@@ -204,9 +210,11 @@ internal sealed class RecipeTools(MiseApiClient api)
     private async Task<Recipe> FindAsync(string id, CancellationToken ct) =>
         await api.GetRecipeAsync(id, ct) ?? throw new McpException("Not found: check the id with search_recipes.");
 
-    private static RecipeStep ToStep(StepInput step, List<RecipeStep> before) =>
-        step is { Minutes: <= 0, MinutesPerKg: <= 0, Roast: null } && before.FirstOrDefault(b => b.Text == step.Text.Trim() && b.Timing?.Kind is StepTimingKind.PerKg or StepTimingKind.RoastGuide) is { } kept
-            ? kept
+    private static RecipeStep ToStep(StepInput step, List<RecipeStep> before)
+    {
+        var same = before.FirstOrDefault(b => b.Text == step.Text.Trim());
+        var result = step is { Minutes: <= 0, MinutesPerKg: <= 0, Roast: null } && before.FirstOrDefault(b => b.Text == step.Text.Trim() && b.Timing?.Kind is StepTimingKind.PerKg or StepTimingKind.RoastGuide) is { } kept
+            ? new RecipeStep { Text = kept.Text, Timing = kept.Timing.Clone() }
             : new RecipeStep
             {
                 Text = step.Text,
@@ -214,4 +222,10 @@ internal sealed class RecipeTools(MiseApiClient api)
                     : step.MinutesPerKg > 0 ? new StepTiming { Kind = StepTimingKind.PerKg, MinutesPerKg = step.MinutesPerKg, PlusMinutes = step.Minutes }
                     : step.Minutes > 0 ? new StepTiming { Kind = StepTimingKind.Fixed, Minutes = step.Minutes } : new StepTiming { Kind = StepTimingKind.None },
             };
+        // A temperature with no appliance is passed on as given, so the API's own message says what's missing.
+        result.Appliance = step.CooksIn is { } cooks ? (Appliance)cooks : same?.Appliance ?? Appliance.Unspecified;
+        result.Celsius = step.CooksIn is null && step.Celsius == 0 && same is not null ? same.Celsius
+            : result.Appliance == Appliance.Unspecified && step.CooksIn is not null ? 0 : step.Celsius;
+        return result;
+    }
 }

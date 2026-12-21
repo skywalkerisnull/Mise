@@ -1,5 +1,5 @@
 @* The recipe page's method (m-recipe, m-recipe-roast, d-recipe): numbered steps, each with its timer rule as a .rule
-   pill. Timers only run in cook mode; here they say what each step will time. With Times (the cook timeline), each
+   pill, and what it cooks in ("Oven 200 °C") as a second. Timers only run in cook mode; here they say what each step will time. With Times (the cook timeline), each
    step leads with its clock time. *@
 <section class="method-section" aria-labelledby="method-heading">
     <div class="section-head">
@@ -21,6 +21,7 @@
             {
                 var step = Steps[i];
                 var pill = StepTimingText.Pill(step.Timing, Profile, HasGuide);
+                var heat = StepTimingText.Heat(step);
                 <li class="method__step">
                     <span class="method__num" aria-hidden="true">@(i + 1)</span>
                     <div class="method__body">
@@ -32,6 +33,10 @@
                         @if (pill is not null)
                         {
                             <span class="@PillClass(step)"><Icon Name="IconName.Timer" Size="14" />@pill</span>
+                        }
+                        @if (heat is not null)
+                        {
+                            <span class="rule rule--heat"><Icon Name="IconName.Flame" Size="14" />@heat</span>
                         }
                     </div>
                 </li>

@@ -52,11 +52,18 @@ public static class CookPlanner
 
         // The plan is the same shape whatever the clock says, so lay it out against the serve time; when working
         // forward, lay it out once against the start, measure the lead time, and lay it out again.
-        if (input.ServeTime is { } serve) return Build(input, servings, scale, grams, serve);
-        var start = input.StartTime ?? input.Now;
-        var trial = Build(input, servings, scale, grams, start);
-        var lead = trial.ServeTime.ToDateTimeOffset() - trial.StartTime.ToDateTimeOffset();
-        return Build(input, servings, scale, grams, start + lead);
+        CookPlan plan;
+        if (input.ServeTime is { } serve) plan = Build(input, servings, scale, grams, serve);
+        else
+        {
+            var start = input.StartTime ?? input.Now;
+            var trial = Build(input, servings, scale, grams, start);
+            var lead = trial.ServeTime.ToDateTimeOffset() - trial.StartTime.ToDateTimeOffset();
+            plan = Build(input, servings, scale, grams, start + lead);
+        }
+
+        Heat(plan, recipe.RoastProfileId.Length > 0 ? input.Profile : null, recipe.Title);
+        return plan;
     }
 
     /// <summary>
@@ -106,7 +113,94 @@ public static class CookPlanner
         var begins = plans.Min(p => p.StartTime.ToDateTimeOffset());
         meal.StartTime = Timestamp.FromDateTimeOffset(begins);
         meal.TotalMinutes = (int)Math.Round((serve - begins).TotalMinutes, MidpointRounding.AwayFromZero);
+        Heat(meal, main.Recipe.RoastProfileId.Length > 0 ? main.Profile : null, main.Recipe.Title);
         return meal;
+    }
+
+    /// <summary>How long an appliance takes to heat up: the oven as <see cref="RoastCalculator.PreheatMinutes"/>.</summary>
+    public static int HeatUpMinutes(Appliance appliance) => appliance == Appliance.AirFryer ? 3 : RoastCalculator.PreheatMinutes;
+
+    private sealed record Use(Appliance Appliance, int Celsius, DateTimeOffset From, DateTimeOffset To, string Dish, bool Announced);
+
+    /// <summary>
+    /// The plan's <see cref="CookPlan.Heat"/> and <see cref="CookPlan.Clashes"/>, from every step that names an appliance and the
+    /// roast's time in the oven. Each appliance is followed through the steps in clock order: a step at a new temperature changes it
+    /// (turning it on early enough to heat when it was off), unless another step still in there wants a different one, which is a
+    /// clash and changes nothing; a step at 0 takes it as it is. It goes off when its last step ends. The roast's own steps already
+    /// say when the oven goes on and down, so those changes are followed but not repeated, and a roast alone gets no "off".
+    /// </summary>
+    private static void Heat(CookPlan plan, RoastProfile? profile, string title)
+    {
+        plan.Heat.Clear();
+        plan.Clashes.Clear();
+        var uses = new List<Use>();
+        if (plan.Roast is { } roast && profile is not null)
+        {
+            foreach (var s in roast.Steps.Where(s => s.Kind is RoastStepKind.Initial or RoastStepKind.Roast && s.StartTime is not null))
+            {
+                var from = s.StartTime.ToDateTimeOffset();
+                var celsius = s.Kind == RoastStepKind.Initial ? RoastCalculator.InitialCelsius(profile) : profile.OvenC;
+                uses.Add(new Use(Appliance.Oven, celsius, from, from.AddMinutes(s.Minutes), title, true));
+            }
+        }
+
+        foreach (var s in plan.Steps.Where(s => s.Appliance != Appliance.Unspecified && s.Minutes > 0))
+        {
+            if (s.Timing?.Kind == StepTimingKind.RoastGuide && plan.Roast is not null) continue; // the roast's, above
+            var from = s.StartTime.ToDateTimeOffset();
+            uses.Add(new Use(s.Appliance, s.Celsius, from, from.AddMinutes(s.Minutes), s.Dish.Length > 0 ? s.Dish : title, false));
+        }
+
+        foreach (var appliance in uses.Select(u => u.Appliance).Distinct().Order())
+        {
+            var mine = uses.Where(u => u.Appliance == appliance).OrderBy(u => u.From).ToList(); // stable: the plan's order on a tie
+            var setting = 0;
+            var setBy = "";
+            var started = new List<Use>();
+            foreach (var u in mine)
+            {
+                if (u.Celsius > 0 && u.Celsius != setting)
+                {
+                    var other = started.FirstOrDefault(o => o.To > u.From && o.Celsius > 0 && o.Celsius != u.Celsius);
+                    if (other is not null)
+                    {
+                        plan.Clashes.Add(new HeatClash
+                        {
+                            Appliance = appliance, Dish = u.Dish, Celsius = u.Celsius, WithDish = other.Dish, WithCelsius = other.Celsius,
+                            Time = Timestamp.FromDateTimeOffset(u.From),
+                        });
+                    }
+                    else
+                    {
+                        if (!u.Announced)
+                        {
+                            plan.Heat.Add(new HeatChange
+                            {
+                                Appliance = appliance, Celsius = u.Celsius, FromCelsius = setting, Dish = u.Dish,
+                                Time = Timestamp.FromDateTimeOffset(setting == 0 ? u.From.AddMinutes(-HeatUpMinutes(appliance)) : u.From),
+                            });
+                        }
+
+                        setting = u.Celsius;
+                        setBy = u.Dish;
+                    }
+                }
+
+                started.Add(u);
+            }
+
+            if (setting > 0 && mine.Any(u => !u.Announced)) // a roast by itself: its own steps say it all
+            {
+                plan.Heat.Add(new HeatChange
+                {
+                    Appliance = appliance, Celsius = 0, FromCelsius = setting, Dish = setBy, Time = Timestamp.FromDateTimeOffset(mine.Max(u => u.To)),
+                });
+            }
+        }
+
+        var ordered = plan.Heat.OrderBy(h => h.Time.ToDateTimeOffset()).ToList(); // stable: the oven before the air fryer on a tie
+        plan.Heat.Clear();
+        plan.Heat.AddRange(ordered);
     }
 
     private static CookPlan Build(CookPlanInput input, int servings, double scale, int grams, DateTimeOffset serve)
@@ -182,7 +276,7 @@ public static class CookPlanner
     private static Timed Time(int number, RecipeStep source, RoastProfile? profile, RoastPlan? roast, int grams)
     {
         var timing = source.Timing ?? new StepTiming { Kind = StepTimingKind.None };
-        var step = new CookStep { Number = number, Text = source.Text, Timing = timing };
+        var step = new CookStep { Number = number, Text = source.Text, Timing = timing, Appliance = source.Appliance, Celsius = source.Celsius };
         switch (timing.Kind)
         {
             case StepTimingKind.Fixed:

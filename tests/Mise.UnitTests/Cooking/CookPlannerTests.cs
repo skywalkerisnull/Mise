@@ -287,4 +287,69 @@ public class CookPlannerTests
         Assert.Equal((At(17, 0), At(18, 30), 90), (plan.StartTime.ToDateTimeOffset(), plan.ServeTime.ToDateTimeOffset(), plan.TotalMinutes));
         Assert.Equal(["Simmer.", "Toast."], plan.Steps.Select(s => s.Text));
     }
+
+    // The family's whiteboard: rib eye browned at 220 then 160 until 5:30, vegetables in with it at 5:00 and the oven up to 200 when
+    // it comes out, zucchini in the air fryer at 5:45, eat at 6.
+    private static (CookPlanInput Main, CookPlanInput[] Dishes) Whiteboard(params Recipe[] more)
+    {
+        var profile = new RoastProfile
+        {
+            Id = "ours", Name = "Rib eye, 160 fan-forced", OvenC = 160, BenchMinutes = 20, InitialMinutes = 15, InitialNote = "220°C fan-forced to brown", RestMinutes = 30,
+            Timings = { new RoastTiming { Doneness = Doneness.Medium, MinutesPerKg = 60, TargetCoreC = 65 } },
+        };
+        var beef = new Recipe { Id = "beef", Title = "Rib eye", Servings = 6, RoastProfileId = "ours" };
+        beef.Method.Add(Step("In it goes", StepTimingKind.RoastGuide, stage: RoastStage.Oven));
+        beef.Method.Add(Step("Rest", StepTimingKind.RoastGuide, stage: RoastStage.Rest));
+        var veg = new Recipe { Id = "veg", Title = "Roast vegetables", Servings = 6 };
+        veg.Method.Add(Heat(Step("In with the beef.", StepTimingKind.Fixed, 30), Appliance.Oven, 0));
+        veg.Method.Add(Heat(Step("Crisp them up.", StepTimingKind.Fixed, 30), Appliance.Oven, 200));
+        var zucchini = new Recipe { Id = "zucchini", Title = "Zucchini", Servings = 6 };
+        zucchini.Method.Add(Heat(Step("Air fry.", StepTimingKind.Fixed, 15), Appliance.AirFryer, 180));
+        var main = Input(beef, profile, grams: 2900, doneness: Doneness.Medium, serve: At(18, 0));
+        return (main, [.. new[] { veg, zucchini }.Concat(more).Select(r => main with { Recipe = r, Profile = null, WeightGrams = 0, Doneness = Doneness.Unspecified })]);
+    }
+
+    private static RecipeStep Heat(RecipeStep step, Appliance appliance, int celsius)
+    {
+        step.Appliance = appliance;
+        step.Celsius = celsius;
+        return step;
+    }
+
+    private static string Said(HeatChange h) => $"{h.Time.ToDateTimeOffset().ToOffset(Brisbane):HH:mm} {h.Appliance} {h.FromCelsius}->{h.Celsius} {h.Dish}";
+
+    [Fact]
+    public void The_oven_goes_up_when_the_roast_comes_out_and_everything_goes_off_at_dinner()
+    {
+        var (main, dishes) = Whiteboard();
+        var plan = CookPlanner.Together(main, dishes);
+
+        // The roast's own steps already say on at 220 and down to 160; what's left is the vegetables' 200 and the air fryer.
+        Assert.Equal(["17:30 Oven 160->200 Roast vegetables", "17:42 AirFryer 0->180 Zucchini", "18:00 Oven 200->0 Roast vegetables", "18:00 AirFryer 180->0 Zucchini"],
+            plan.Heat.Select(Said));
+        Assert.Empty(plan.Clashes);
+        Assert.Equal(Appliance.Oven, plan.Steps.Single(s => s.Text == "Crisp them up.").Appliance);
+    }
+
+    [Fact]
+    public void A_dish_wanting_the_oven_hotter_while_the_roast_is_in_is_a_clash_and_changes_nothing()
+    {
+        var pie = new Recipe { Id = "pie", Title = "Pie", Servings = 6 };
+        pie.Method.Add(Heat(Step("Bake.", StepTimingKind.Fixed, 45), Appliance.Oven, 190));
+        var (main, dishes) = Whiteboard(pie);
+        var plan = CookPlanner.Together(main, dishes);
+
+        Assert.Equal(["Pie 190 / Rib eye 160", "Roast vegetables 200 / Pie 190"], plan.Clashes.Select(c => $"{c.Dish} {c.Celsius} / {c.WithDish} {c.WithCelsius}"));
+        Assert.DoesNotContain(plan.Heat, h => h.Appliance == Appliance.Oven && h.Celsius > 0);
+    }
+
+    [Fact]
+    public void A_recipe_alone_turns_its_oven_on_early_enough_to_heat()
+    {
+        var bake = new Recipe { Id = "bake", Title = "Bake", Servings = 4 };
+        bake.Method.Add(Heat(Step("Bake.", StepTimingKind.Fixed, 40), Appliance.Oven, 180));
+        var plan = CookPlanner.Plan(Input(bake, serve: At(18, 0)));
+
+        Assert.Equal(["17:00 Oven 0->180 Bake", "18:00 Oven 180->0 Bake"], plan.Heat.Select(Said));
+    }
 }

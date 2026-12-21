@@ -25,6 +25,11 @@
         </section>
     }
 
+    @foreach (var clash in plan.Clashes)
+    {
+        <Alert Tone="AlertTone.Warn">@CookPlanText.ClashText(clash, Zone)</Alert>
+    }
+
     <div class="cook-view__chips">
         @if (roast)
         {

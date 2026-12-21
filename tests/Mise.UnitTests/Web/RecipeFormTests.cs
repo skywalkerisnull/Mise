@@ -153,4 +153,39 @@ public class RecipeFormTests
         form.Batchable = true;
         Assert.True(form.ToRecipe("id", []).Batchable);
     }
+
+    [Fact]
+    public void A_step_keeps_what_it_cooks_in_both_ways()
+    {
+        var recipe = new Recipe { Title = "Wedges", Servings = 4 };
+        recipe.Method.Add(new RecipeStep { Text = "Bake", Timing = new StepTiming { Kind = StepTimingKind.Fixed, Minutes = 30 }, Appliance = Appliance.Oven, Celsius = 200 });
+        recipe.Method.Add(new RecipeStep { Text = "Crisp", Appliance = Appliance.AirFryer });
+        recipe.Method.Add(new RecipeStep { Text = "Serve" });
+
+        var form = RecipeForm.From(recipe);
+
+        Assert.Equal((Appliance.Oven, 200), (form.Steps[0].Appliance, form.Steps[0].Celsius));
+        Assert.Equal((Appliance.AirFryer, (int?)null), (form.Steps[1].Appliance, form.Steps[1].Celsius));
+        Assert.Equal((Appliance.Unspecified, (int?)null), (form.Steps[2].Appliance, form.Steps[2].Celsius));
+
+        var back = form.ToRecipe("id", []);
+        Assert.Equal([(Appliance.Oven, 200), (Appliance.AirFryer, 0), (Appliance.Unspecified, 0)], back.Method.Select(s => (s.Appliance, s.Celsius)));
+    }
+
+    [Fact]
+    public void A_temperature_left_with_no_appliance_is_dropped()
+    {
+        var form = Rows(new StepRow { Text = "Simmer", Appliance = Appliance.Unspecified, Celsius = 180 });
+        var step = Assert.Single(form.ToRecipe("", []).Method);
+        Assert.Equal((Appliance.Unspecified, 0), (step.Appliance, step.Celsius));
+    }
+
+    [Fact]
+    public void Moving_a_step_moves_its_appliance()
+    {
+        var form = Rows(Row("A"), new StepRow { Text = "B", Appliance = Appliance.Oven, Celsius = 220 });
+        form.Command = "up:1";
+        Assert.True(form.ApplyCommand());
+        Assert.Equal([("B", Appliance.Oven, (int?)220), ("A", Appliance.Unspecified, null)], form.Steps.Select(s => (s.Text, s.Appliance, s.Celsius)));
+    }
 }

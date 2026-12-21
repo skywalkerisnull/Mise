@@ -137,6 +137,23 @@ message RecipeStep {
   string text = 1;
   // How long the step takes, if it has a timer. Absent means no timer.
   StepTiming timing = 2;
+  // What the step cooks in, when the timeline should keep track of it (the oven's
+  // temperature, the air fryer). Unspecified for anything else.
+  Appliance appliance = 3;
+  // The temperature the appliance is set to for this step, °C as the household's own
+  // appliance reads (fan-forced or not). 0 means whatever it is already at. 30 to 300;
+  // only with an appliance.
+  int32 celsius = 4;
+}
+
+// What a step cooks in, when the cook plan should keep track of its temperature.
+enum Appliance {
+  // None, or nothing the timeline tracks (the stove, the bench).
+  APPLIANCE_UNSPECIFIED = 0;
+  // The oven. A meal's dishes share the one oven.
+  APPLIANCE_OVEN = 1;
+  // The air fryer.
+  APPLIANCE_AIR_FRYER = 2;
 }
 
 // How a step's timer is worked out.

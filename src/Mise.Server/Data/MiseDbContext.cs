@@ -94,6 +94,10 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
                 + " AND (timing_kind <> 2 OR timing_minutes BETWEEN 1 AND 1440)"
                 + " AND (timing_kind <> 3 OR (minutes_per_kg > 0 AND minutes_per_kg <= 600 AND plus_minutes BETWEEN 0 AND 1440))"
                 + " AND (timing_kind <> 4 OR roast_stage BETWEEN 1 AND 3)"));
+            e.Property(s => s.Appliance).HasColumnName("appliance").HasDefaultValue((short)0);
+            e.Property(s => s.Celsius).HasColumnName("celsius").HasDefaultValue(0);
+            e.ToTable(t => t.HasCheckConstraint("ck_recipe_steps_heat",
+                "appliance BETWEEN 0 AND 2 AND (celsius = 0 OR (appliance > 0 AND celsius BETWEEN 30 AND 300))"));
         });
 
         model.Entity<MealEntryEntity>(e =>

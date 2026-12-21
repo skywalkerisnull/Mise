@@ -42,4 +42,23 @@ public class StepTimingTextTests
         Assert.Equal("Step 1 timer: none", StepTimingText.AriaLabel(1, new StepTiming { Kind = StepTimingKind.None }, null, false));
         Assert.Equal("Step 2 timer: Roast guide · rest 20 min", StepTimingText.AriaLabel(2, Guide(RoastStage.Rest), RibEye, true));
     }
+
+    [Fact]
+    public void Heat_pills_name_the_appliance_and_its_temperature()
+    {
+        Assert.Equal("Oven 200 °C", StepTimingText.Heat(Appliance.Oven, 200));
+        Assert.Equal("Air fryer 180 °C", StepTimingText.Heat(Appliance.AirFryer, 180));
+        Assert.Equal("Oven", StepTimingText.Heat(Appliance.Oven, 0));
+        Assert.Null(StepTimingText.Heat(Appliance.Unspecified, 0));
+        Assert.Null(StepTimingText.Heat(Appliance.Unspecified, 200));
+        Assert.Equal("Oven 200 °C", StepTimingText.Heat(new RecipeStep { Appliance = Appliance.Oven, Celsius = 200 }));
+    }
+
+    [Fact]
+    public void The_accessible_name_says_what_a_step_cooks_in()
+    {
+        Assert.Equal("Step 2 timer: 25 min, cooks in the oven at 200 °C", StepTimingText.AriaLabel(2, Fixed(25), null, false, Appliance.Oven, 200));
+        Assert.Equal("Step 1 timer: none, cooks in the air fryer", StepTimingText.AriaLabel(1, null, null, false, Appliance.AirFryer, 0));
+        Assert.Equal("Step 1 timer: none", StepTimingText.AriaLabel(1, null, null, false));
+    }
 }

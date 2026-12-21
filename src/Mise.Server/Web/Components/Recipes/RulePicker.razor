@@ -1,10 +1,12 @@
 @* One step's timer (m-recipe-edit's "Step 6 timer" sheet). The summary is the step's .rule pill; the body is the
    timer sheet, a bottom sheet on phone and a card under the pill on desktop (mise.css .rule-picker). Its fields post
    with the recipe form: the rule radios pick which fields count, and CSS :has() shows only those. Without JavaScript
-   the details element opens and closes natively; panel.js makes "Set timer" close it. *@
+   the details element opens and closes natively; panel.js makes "Set timer" close it. Under the timer, "Cooks in" says
+   which appliance the step uses and at what °C, for the cook plan's temperature changes; it shows as a second pill. *@
 @using System.Globalization
 <details class="rule-picker">
-    <summary aria-label="@StepTimingText.AriaLabel(Number, Timing, Profile, HasGuide)"><span class="@PillClass"><Icon Name="IconName.Timer" Size="14" />@(Pill ?? "Add timer")</span></summary>
+    <summary aria-label="@StepTimingText.AriaLabel(Number, Timing, Profile, HasGuide, Row.Appliance, Celsius)"><span class="@PillClass"><Icon Name="IconName.Timer" Size="14" />@(Pill ?? "Add timer")</span>@if (Heat is not null)
+        {<span class="rule rule--heat"><Icon Name="IconName.Flame" Size="14" />@Heat</span>}</summary>
     <div class="rule-picker__body" role="group" aria-labelledby="@($"{Prefix}-timer")">
         <div class="rule-picker__head">
             <h3 class="t-h3" id="@($"{Prefix}-timer")">Step @Number timer</h3>
@@ -31,6 +33,22 @@
             <SelectField Id="@($"{Prefix}-stage")" Name="@($"Form.Steps[{Index}].Stage")" Label="Roast guide stage" Options="Stages" Value="@Row.Stage.ToString()"
                          Hint="@(HasGuide ? "The recipe's roast guide works out this stage's time." : "Choose a roast guide for the recipe under Roast timer.")" />
         </div>
+        <div class="rule-picker__heat">
+            <div class="field">
+                <span class="field__label" id="@($"{Prefix}-cooks-in")">Cooks in</span>
+                <div class="segmented segmented--radios" role="radiogroup" aria-labelledby="@($"{Prefix}-cooks-in")">
+                    @foreach (var (value, text) in Appliances)
+                    {
+                        <label><input type="radio" name="@($"Form.Steps[{Index}].Appliance")" value="@value" checked="@(Row.Appliance == value)" />@text</label>
+                    }
+                </div>
+            </div>
+            <div class="rule-picker__celsius">
+                <TextField Id="@($"{Prefix}-celsius")" Name="@($"Form.Steps[{Index}].Celsius")" Label="Temperature" Type="number" Unit="°C"
+                           Value="@Row.Celsius?.ToString(CultureInfo.InvariantCulture)" min="30" max="300" inputmode="numeric"
+                           Hint="Blank keeps it at whatever it's already at." />
+            </div>
+        </div>
         <button type="button" class="btn btn--primary btn--lg btn--block" data-close-details>Set timer</button>
     </div>
 </details>
@@ -49,7 +67,12 @@
     private static readonly SelectOption[] Stages =
         [new(nameof(RoastStage.Bench), "Bench"), new(nameof(RoastStage.Oven), "In the oven"), new(nameof(RoastStage.Rest), "Resting")];
 
+    private static readonly (Appliance Value, string Text)[] Appliances =
+        [(Appliance.Unspecified, "None"), (Appliance.Oven, "Oven"), (Appliance.AirFryer, "Air fryer")];
+
     private int Number => Index + 1;
+    private int Celsius => Row.Appliance == Appliance.Unspecified ? 0 : Row.Celsius ?? 0;
+    private string? Heat => StepTimingText.Heat(Row.Appliance, Celsius);
     private string Prefix => $"step-{Number}";
     private StepTiming Timing => Row.ToTiming();
     private string? Pill => StepTimingText.Pill(Timing, Profile, HasGuide);

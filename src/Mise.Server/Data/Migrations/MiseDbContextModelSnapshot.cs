@@ -16,7 +16,7 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220104446_CookSessionDishes";
+    public override string LastMigrationId => "20261221104601_StepHeat";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1015,6 +1015,18 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("position");
 
+                b.Property<short>("Appliance")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("smallint")
+                    .HasDefaultValue((short)0)
+                    .HasColumnName("appliance");
+
+                b.Property<int>("Celsius")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0)
+                    .HasColumnName("celsius");
+
                 b.Property<decimal>("MinutesPerKg")
                     .ValueGeneratedOnAdd()
                     .HasPrecision(6, 2)
@@ -1056,6 +1068,8 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("recipe_steps", t =>
                     {
+                        t.HasCheckConstraint("ck_recipe_steps_heat", "appliance BETWEEN 0 AND 2 AND (celsius = 0 OR (appliance > 0 AND celsius BETWEEN 30 AND 300))");
+
                         t.HasCheckConstraint("ck_recipe_steps_timing", "timing_kind BETWEEN 1 AND 4 AND (timing_kind <> 2 OR timing_minutes BETWEEN 1 AND 1440) AND (timing_kind <> 3 OR (minutes_per_kg > 0 AND minutes_per_kg <= 600 AND plus_minutes BETWEEN 0 AND 1440)) AND (timing_kind <> 4 OR roast_stage BETWEEN 1 AND 3)");
                     });
             });

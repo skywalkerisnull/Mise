@@ -118,6 +118,9 @@ One ASP.NET Core host (`src/Mise.Server`) holds both halves; `src/Mise.AppHost` 
   `/what-can-we-make`.
 - **Step timing rules** — `Recipe.method` (`RecipeStep` + `StepTiming`) stored as `recipe_steps.timing_*`: none /
   fixed / per kg / roast guide stage (bench, oven, rest). `steps` stays a read/write text mirror for old clients.
+  A step may name an `appliance` (oven, air fryer) and `celsius` (0 = as it is). `CookPlanner.Heat` follows each appliance through a
+  meal's steps (one shared oven) into `CookPlan.heat` (on early enough to heat, up/down, off) and `clashes`; a roast's own steps already
+  say on and down, so those aren't repeated, and a roast alone gets no "off". Mirrored in `cook-calc.js`.
 - **Stories** — `ui/Mise.Stories` is the dev-only BlazingStory catalogue (ADR-0005): never in the `Dockerfile`, Aspire or the runtime image. One file per Ui component at `Stories/Ui/<Component>.stories.razor`, key screens under `Stories/Screens` (names start "Phone" or "Desktop"), each file holding exactly one `<Stories>` block. The `ThemePair` layout renders every story twice, light and dark side by side; screens use `ThemeStack` (stacked). The real `mise.css` and Rubik font are embedded from `src/Mise.Server/wwwroot` and served at `/mise-assets/…`. Data comes from the unit tests' `PlanSamples`/`CookSamples` (linked files) plus `StorySamples` (SCREENS-SPEC values), and `FixedClock` stops time at 5:30 pm Saturday 19 December 2026 Brisbane. A new `Web/Components/Ui` component fails `StoriesCatalogueTests` until it has a stories file.
 - **Offline & install** — ADR-0006, ADR-0007. `wwwroot/sw.js` (network first, always) keeps this and next week's `/plan` and `/shopping`
   pages and every address `/offline/data` lists (`OfflineEndpoints`; stamped, so only what changed is fetched). Offline, `/cook`, the

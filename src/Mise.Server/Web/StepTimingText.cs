@@ -30,9 +30,28 @@ public static class StepTimingText
         _ => null,
     };
 
-    /// <summary>"Step 6 timer: 45 min"; "Step 1 timer: none".</summary>
-    public static string AriaLabel(int number, StepTiming? timing, RoastProfile? profile, bool hasGuide) =>
-        $"Step {number} timer: {Pill(timing, profile, hasGuide) ?? "none"}";
+    /// <summary>"Step 6 timer: 45 min"; "Step 1 timer: none"; with an appliance, "Step 2 timer: 25 min, cooks in the oven at 200 °C".</summary>
+    public static string AriaLabel(int number, StepTiming? timing, RoastProfile? profile, bool hasGuide, Appliance appliance = Appliance.Unspecified, int celsius = 0) =>
+        $"Step {number} timer: {Pill(timing, profile, hasGuide) ?? "none"}" + (Heat(appliance, celsius) is null ? ""
+            : $", cooks in {Spoken(appliance)}" + (celsius > 0 ? $" at {celsius.ToString(CultureInfo.InvariantCulture)} °C" : ""));
+
+    /// <summary>What a step cooks in, for its pill: "Oven 200 °C", "Air fryer 180 °C", "Oven" (whatever it is already at); null for none.</summary>
+    public static string? Heat(Appliance appliance, int celsius)
+    {
+        var name = appliance switch
+        {
+            Appliance.Oven => "Oven",
+            Appliance.AirFryer => "Air fryer",
+            _ => null,
+        };
+        if (name is null) return null;
+        return celsius > 0 ? $"{name} {celsius.ToString(CultureInfo.InvariantCulture)} °C" : name;
+    }
+
+    /// <inheritdoc cref="Heat(Appliance, int)"/>
+    public static string? Heat(RecipeStep step) => Heat(step.Appliance, step.Celsius);
+
+    private static string Spoken(Appliance appliance) => appliance == Appliance.AirFryer ? "the air fryer" : "the oven";
 
     /// <summary>"A 45 min timer starts…" or "An 8 min timer starts…": the article for a spoken number.</summary>
     public static string Article(string spoken) =>

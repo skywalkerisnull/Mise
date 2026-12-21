@@ -678,7 +678,7 @@ html.mise body { background: var(--bg); color: var(--ink); }
 .steps-editor__row > .rule-picker { grid-area: rule; }
 .steps-editor__actions { grid-area: actions; display: flex; gap: var(--s1); justify-content: flex-end; }
 .steps-editor__add { align-self: flex-start; }
-.rule-picker > summary { list-style: none; cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; }
+.rule-picker > summary { list-style: none; cursor: pointer; min-height: 44px; display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s1); }
 .rule-picker > summary::-webkit-details-marker { display: none; }
 .rule-picker > summary:focus-visible { outline: 3px solid var(--outline); outline-offset: 2px; border-radius: var(--r-pill); }
 .rule-picker__body { display: flex; flex-direction: column; gap: var(--s4); background: var(--bg); box-shadow: var(--shadow); z-index: 30; }
@@ -691,6 +691,8 @@ html.mise body { background: var(--bg); color: var(--ink); }
 .rule-picker:has(input[value="RoastGuide"]:checked) .rule-picker__guide { display: flex; flex-direction: column; gap: var(--s3); }
 .rule-picker:has(input[value="PerKg"]:checked) .rule-picker__perkg { display: grid; }
 .rule-picker__perkg > .field__hint { grid-column: 1 / -1; margin: 0; }
+.rule-picker__heat { display: flex; flex-direction: column; gap: var(--s3); padding-top: var(--s3); border-top: 1px solid var(--border); }
+.rule-picker:has(input[name$=".Appliance"][value="Unspecified"]:checked) .rule-picker__celsius { display: none; }
 @media (max-width: 63.999rem) {
   .rule-picker[open] > .rule-picker__body { position: fixed; left: 0; right: 0; bottom: 0; max-height: 85vh; overflow: auto;
     border-radius: 28px 28px 0 0; padding: var(--s5) var(--s4) var(--s6); }
@@ -880,6 +882,9 @@ details.shopping-check[open] .shopping-check__edit { display: none; }
 .cook-nav--single > :last-child { justify-self: stretch; }
 .cook-form { display: block; margin: 0; }
 .cook-minis { display: flex; flex-wrap: wrap; gap: var(--s2); }
+/* The next oven or air fryer change, above the step (CookStepView). */
+.cook-heat { display: flex; align-items: center; gap: var(--s2); color: inherit; text-decoration: none; }
+.cook-heat svg { color: var(--cook); flex: none; }
 a.cook-mini { align-self: flex-start; color: var(--ink); text-decoration: none; min-height: 44px; }
 .step__head, .step__claim { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); flex-wrap: wrap; }
 .cook-step-ings { display: flex; flex-direction: column; gap: var(--s2); }

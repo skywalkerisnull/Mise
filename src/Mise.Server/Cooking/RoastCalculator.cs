@@ -59,10 +59,13 @@ public static class RoastCalculator
     }
 
     // The initial note usually names its temperature ("220°C for the crackling"); fall back to the main one.
-    private static string InitialTemperature(RoastProfile profile)
+    private static string InitialTemperature(RoastProfile profile) => $"{InitialCelsius(profile)}°C";
+
+    /// <summary>The first stage's temperature: the first "220°C" in its note, else the main one.</summary>
+    public static int InitialCelsius(RoastProfile profile)
     {
-        var m = System.Text.RegularExpressions.Regex.Match(profile.InitialNote, @"\d{2,3}\s*°C");
-        return m.Success ? m.Value.Replace(" ", "") : $"{profile.OvenC}°C";
+        var m = System.Text.RegularExpressions.Regex.Match(profile.InitialNote, @"(\d{2,3})\s*°C");
+        return m.Success ? int.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) : profile.OvenC;
     }
 
     private static RoastStep Step(RoastStepKind kind, string label, int minutes, int offset) =>

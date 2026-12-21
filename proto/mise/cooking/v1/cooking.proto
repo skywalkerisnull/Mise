@@ -285,9 +285,42 @@ message CookPlan {
   repeated CookPlanDish dishes = 12;
   // Dishes of the meal that aren't in the plan as they need a weight of their own: cook them by themselves. Only from GetCookPlan.
   repeated string left_out = 13;
+  // When to turn an appliance on, change its temperature or turn it off, in time order,
+  // worked out from the steps' appliances and temperatures (and the roast guide's, whose
+  // own steps already say when the oven goes on and down, so those aren't repeated here).
+  repeated HeatChange heat = 14;
+  // Two steps wanting one appliance at different temperatures at the same time. The
+  // appliance stays where the earlier one set it.
+  repeated HeatClash clashes = 15;
 }
 
 // One recipe of a meal cooked together. Its ingredients follow those of the dishes before it in CookPlan.ingredients.
+// One change to an appliance's setting.
+message HeatChange {
+  mise.recipes.v1.Appliance appliance = 1;
+  // The new temperature, °C; 0 means turn it off.
+  int32 celsius = 2;
+  // What it was before: 0 means it was off, so this turns it on (early enough to heat up).
+  int32 from_celsius = 3;
+  // When to do it.
+  google.protobuf.Timestamp time = 4;
+  // The dish whose step needs it (the recipe's title).
+  string dish = 5;
+}
+
+// A step that wants an appliance at a temperature while another step has it at a different one.
+message HeatClash {
+  mise.recipes.v1.Appliance appliance = 1;
+  // The step that arrives: its dish and the temperature it wants.
+  string dish = 2;
+  int32 celsius = 3;
+  // The step already in there: its dish and temperature.
+  string with_dish = 4;
+  int32 with_celsius = 5;
+  // When the second step starts.
+  google.protobuf.Timestamp time = 6;
+}
+
 message CookPlanDish {
   // The recipe's id.
   string recipe_id = 1;
@@ -333,4 +366,7 @@ message CookStep {
   google.protobuf.Timestamp done_time = 10;
   // The dish it's for, when several are cooked together. Empty for a recipe by itself.
   string dish = 11;
+  // The step's appliance and temperature, as the recipe gives them.
+  mise.recipes.v1.Appliance appliance = 12;
+  int32 celsius = 13;
 }

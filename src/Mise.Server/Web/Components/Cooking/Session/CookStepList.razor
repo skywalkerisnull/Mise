@@ -11,11 +11,11 @@
         <span class="row__body"><span class="row__title">All ingredients (scaled)</span><span class="row__sub">@CookText.TickedCount(Model.Session)</span></span>
         <span class="row__chev"><Icon Name="IconName.ChevronRight" /></span>
     </a>
-    @if (Model.HasRoast)
+    @if (Model.HasRoast || Model.Plan.Heat.Count > 0)
     {
         <a href="@Model.TimelineUrl" class="row" id="roast-timeline">
             <span class="mag mag--sm k-recipe"><Icon Name="IconName.Timer" Size="18" /></span>
-            <span class="row__body"><span class="row__title">Roast timeline</span><span class="row__sub">Serve @CookPlanText.Clock(Model.Plan.ServeTime.ToDateTimeOffset(), Model.Zone)</span></span>
+            <span class="row__body"><span class="row__title">@(Model.HasRoast ? "Roast timeline" : "Timeline: oven and air fryer")</span><span class="row__sub">Serve @CookPlanText.Clock(Model.Plan.ServeTime.ToDateTimeOffset(), Model.Zone)</span></span>
             <span class="row__chev"><Icon Name="IconName.ChevronRight" /></span>
         </a>
     }

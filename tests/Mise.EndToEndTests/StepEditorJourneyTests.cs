@@ -144,4 +144,36 @@ public class StepEditorJourneyTests(E2eFixture fixture)
         await Expect(page.Locator("#step-1")).ToHaveValueAsync("Soften the capsicum");
         await Expect(page.Locator("#step-2")).ToHaveValueAsync("Crack in the eggs");
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_step_says_it_cooks_in_the_oven_at_200(bool javaScript)
+    {
+        var page = await fixture.SignInAsync($"ashley-steps-heat-{(javaScript ? "js" : "nojs")}", javaScript: javaScript);
+        var title = Unique("Roast potatoes");
+        await page.GotoAsync(fixture.BaseUrl + "/recipes/new");
+        await page.FillAsync("#title", title);
+        await page.FillAsync("#step-1", "Roast until golden");
+        await StepsUi.SetHeatAsync(page, 1, "Oven", 200);
+        if (javaScript) await Row(page, 1).GetByRole(AriaRole.Button, new() { Name = "Set timer" }).ClickAsync();
+
+        // Adding a step re-posts the form (swapped in place with htmx, a full page without): the row keeps its appliance.
+        await page.GetByRole(AriaRole.Button, new() { Name = "Add a step" }).ClickAsync();
+        await Expect(page.Locator("#step-2")).ToHaveCountAsync(1);
+        await Expect(StepsUi.Timer(page, 1).Locator(".rule--heat")).ToHaveTextAsync("Oven 200 °C");
+        await Expect(StepsUi.Timer(page, 1)).ToHaveAttributeAsync("aria-label", "Step 1 timer: none, cooks in the oven at 200 °C");
+        await page.FillAsync("#step-2", "Salt and serve");
+        await page.ClickAsync("button:has-text('Save recipe')");
+        await Expect(page.Locator("h1")).ToHaveTextAsync(title);
+
+        var steps = page.Locator("ol.method > li.method__step");
+        await Expect(steps.Nth(0).Locator(".rule--heat")).ToHaveTextAsync("Oven 200 °C");
+        await Expect(steps.Nth(1).Locator(".rule")).ToHaveCountAsync(0);
+
+        await page.GotoAsync($"{fixture.BaseUrl}/recipes/{RecipeId(page)}/edit");
+        await Expect(Row(page, 1).Locator("input[name='Form.Steps[0].Appliance'][value=Oven]")).ToBeCheckedAsync();
+        await Expect(page.Locator("#step-1-celsius")).ToHaveValueAsync("200");
+        await Expect(Row(page, 2).Locator("input[name='Form.Steps[1].Appliance'][value=Unspecified]")).ToBeCheckedAsync();
+    }
 }

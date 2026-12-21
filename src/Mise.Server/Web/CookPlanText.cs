@@ -95,6 +95,8 @@ public static partial class CookPlanText
             rows.Add(Row(plan.StartTime.ToDateTimeOffset(), "Start", plan.Steps.FirstOrDefault()?.Text ?? "", 0));
         }
 
+        foreach (var heat in plan.Heat) rows.Add(Row(heat.Time.ToDateTimeOffset(), HeatTitle(heat), HeatSub(heat), 0));
+
         foreach (var step in plan.Steps.Where(s => s.Minutes > 0 && (s.Timing?.Kind != StepTimingKind.RoastGuide || !hasGuide)))
         {
             var sub = step.TimingNote.Length > 0 ? step.TimingNote : StepTimingText.Pill(step.Timing, profile, hasGuide) ?? Time.Format(step.Minutes);
@@ -106,6 +108,23 @@ public static partial class CookPlanText
         // In clock order; on a tie the roast's own stage (or Start) stays first, and Serve stays last.
         return rows.Select((r, i) => (r, i)).OrderBy(x => x.r.Start).ThenBy(x => x.i).Select(x => x.r).ToList();
     }
+
+    /// <summary>"Turn the oven on to 200 °C", "Turn the oven up to 200 °C", "Turn the air fryer off".</summary>
+    public static string HeatTitle(HeatChange h)
+    {
+        var name = h.Appliance == Mise.Contracts.Recipes.V1.Appliance.AirFryer ? "air fryer" : "oven";
+        if (h.Celsius == 0) return $"Turn the {name} off";
+        if (h.FromCelsius == 0) return $"Turn the {name} on to {h.Celsius} °C";
+        return $"Turn the {name} {(h.Celsius > h.FromCelsius ? "up" : "down")} to {h.Celsius} °C";
+    }
+
+    /// <summary>"Roast vegetables · 20 min to heat", "Roast vegetables", or "" when it goes off.</summary>
+    public static string HeatSub(HeatChange h) =>
+        h.Celsius == 0 ? "" : h.FromCelsius == 0 ? $"{h.Dish} · {Mise.Server.Cooking.CookPlanner.HeatUpMinutes(h.Appliance)} min to heat" : h.Dish;
+
+    /// <summary>"Roast vegetables wants the oven at 200 °C at 5:30 pm, while Beef roast has it at 160 °C."</summary>
+    public static string ClashText(HeatClash c, TimeZoneInfo zone) =>
+        $"{c.Dish} wants the {(c.Appliance == Mise.Contracts.Recipes.V1.Appliance.AirFryer ? "air fryer" : "oven")} at {c.Celsius} °C at {Clock(c.Time.ToDateTimeOffset(), zone)}, while {c.WithDish} has it at {c.WithCelsius} °C.";
 
     private static string Day(DateTimeOffset t, TimeZoneInfo zone, DateOnly today)
     {

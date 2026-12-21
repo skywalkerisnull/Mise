@@ -229,4 +229,42 @@ public class RecipeComponentTests
         Assert.Equal("Plan it", form.QuerySelector("button[type=submit]")!.TextContent.Trim());
         Assert.Equal("/plan/2026-12-19/add?kind=recipe&pick=r%3Abolognese&q=Spaghetti%20bolognese", AddToPlanCard.Href("bolognese", "Spaghetti bolognese", today));
     }
+
+    [Fact]
+    public async Task A_step_shows_what_it_cooks_in()
+    {
+        var root = await RenderMethod(
+        [
+            new RecipeStep { Text = "Bake.", Timing = new StepTiming { Kind = StepTimingKind.Fixed, Minutes = 25 }, Appliance = Appliance.Oven, Celsius = 200 },
+            new RecipeStep { Text = "Crisp.", Appliance = Appliance.AirFryer },
+            new RecipeStep { Text = "Serve." },
+        ]);
+
+        Assert.Equal("25 min", root.QuerySelector("li.method__step:nth-child(1) .rule:not(.rule--heat)")!.TextContent.Trim());
+        Assert.Equal("Oven 200 °C", root.QuerySelector("li.method__step:nth-child(1) .rule--heat")!.TextContent.Trim());
+        Assert.Equal("Air fryer", root.QuerySelector("li.method__step:nth-child(2) .rule--heat")!.TextContent.Trim());
+        Assert.Null(root.QuerySelector("li.method__step:nth-child(3) .rule"));
+    }
+
+    [Fact]
+    public async Task Each_row_posts_what_it_cooks_in()
+    {
+        var form = TwoRows();
+        form.Steps[1].Appliance = Appliance.Oven;
+        form.Steps[1].Celsius = 200;
+        var root = await RenderEditor(form);
+
+        var first = root.QuerySelectorAll("input[name='Form.Steps[0].Appliance']");
+        Assert.Equal(["Unspecified", "Oven", "AirFryer"], first.Select(i => i.GetAttribute("value")));
+        Assert.True(first[0].HasAttribute("checked"));
+        Assert.True(root.QuerySelector("input[name='Form.Steps[1].Appliance'][value=Oven]")!.HasAttribute("checked"));
+        var celsius = root.QuerySelector("input#step-2-celsius")!;
+        Assert.Equal("Form.Steps[1].Celsius", celsius.GetAttribute("name"));
+        Assert.Equal("200", celsius.GetAttribute("value"));
+        Assert.Equal("", root.QuerySelector("input#step-1-celsius")!.GetAttribute("value") ?? "");
+        Assert.Equal("Oven 200 °C", root.QuerySelector("li.steps-editor__row:nth-child(2) summary .rule--heat")!.TextContent.Trim());
+        Assert.Null(root.QuerySelector("li.steps-editor__row:nth-child(1) summary .rule--heat"));
+        Assert.Equal("Step 2 timer: 8 min, cooks in the oven at 200 °C",
+            root.QuerySelector("li.steps-editor__row:nth-child(2) summary")!.GetAttribute("aria-label"));
+    }
 }

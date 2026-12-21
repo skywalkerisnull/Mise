@@ -43,6 +43,9 @@ public sealed record CookSessionModel(CookSession Session, IReadOnlyList<Person>
     /// <summary>A roast: the timeline view has something to show.</summary>
     public bool HasRoast => Plan.Roast is not null;
 
+    /// <summary>The next oven or air fryer change still to come, if the plan has one.</summary>
+    public HeatChange? NextHeat => Plan.Heat.FirstOrDefault(h => h.Time.ToDateTimeOffset() > Now);
+
     public string TimelineUrl => $"{Base}/timeline";
 
     public CookPlan Plan => Session.Plan ?? new CookPlan();

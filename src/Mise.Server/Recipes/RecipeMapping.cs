@@ -34,7 +34,7 @@ internal static class RecipeMapping
             }));
             foreach (var step in e.Steps.OrderBy(s => s.Position))
             {
-                r.Method.Add(new RecipeStep { Text = step.Text, Timing = ToTiming(step) });
+                r.Method.Add(new RecipeStep { Text = step.Text, Timing = ToTiming(step), Appliance = (Appliance)step.Appliance, Celsius = step.Appliance == 0 ? 0 : step.Celsius });
                 r.Steps.Add(step.Text);
             }
         }
@@ -84,8 +84,8 @@ internal static class RecipeMapping
         }).ToList();
         if (r.Method.Count > 0)
         {
-            e.Steps = r.Method.Select(s => (Text: s.Text.Trim(), s.Timing)).Where(s => s.Text.Length > 0)
-                .Select((s, n) => WithTiming(new RecipeStepEntity { RecipeId = e.Id, Position = n, Text = s.Text }, s.Timing))
+            e.Steps = r.Method.Select(s => (Text: s.Text.Trim(), Step: s)).Where(s => s.Text.Length > 0)
+                .Select((s, n) => WithHeat(WithTiming(new RecipeStepEntity { RecipeId = e.Id, Position = n, Text = s.Text }, s.Step.Timing), s.Step))
                 .ToList();
         }
         else
@@ -101,11 +101,21 @@ internal static class RecipeMapping
                     step.MinutesPerKg = old.MinutesPerKg;
                     step.PlusMinutes = old.PlusMinutes;
                     step.RoastStage = old.RoastStage;
+                    step.Appliance = old.Appliance;
+                    step.Celsius = old.Celsius;
                 }
 
                 return step;
             }).ToList();
         }
+    }
+
+    /// <summary>Stores a validated step's appliance and temperature; no appliance keeps no temperature.</summary>
+    private static RecipeStepEntity WithHeat(RecipeStepEntity step, RecipeStep source)
+    {
+        step.Appliance = (short)source.Appliance;
+        step.Celsius = source.Appliance == Appliance.Unspecified ? 0 : source.Celsius;
+        return step;
     }
 
     /// <summary>Stores a validated timer on a step, keeping only the fields its kind uses.</summary>

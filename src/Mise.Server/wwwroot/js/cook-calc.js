@@ -123,10 +123,67 @@
     var servings = input.servings > 0 ? input.servings : input.recipe.servings;
     var scale = input.recipe.servings > 0 && servings > 0 ? servings / input.recipe.servings : 1;
     var grams = needsWeight(input.recipe) ? input.grams || 0 : 0;
-    if (input.serve) return build(input, servings, scale, grams, input.serve);
-    var start = input.start || Date.now();
-    var trial = build(input, servings, scale, grams, start);
-    return build(input, servings, scale, grams, start + Date.parse(trial.serveTime) - Date.parse(trial.startTime));
+    var p;
+    if (input.serve) p = build(input, servings, scale, grams, input.serve);
+    else {
+      var start = input.start || Date.now();
+      var trial = build(input, servings, scale, grams, start);
+      p = build(input, servings, scale, grams, start + Date.parse(trial.serveTime) - Date.parse(trial.startTime));
+    }
+    return heat(p, input.recipe.roastProfileId !== '' ? input.profile : null, input.recipe.title);
+  }
+
+  // ---- The oven and the air fryer (CookPlanner.Heat) ----
+  var APPLIANCES = ['APPLIANCE_OVEN', 'APPLIANCE_AIR_FRYER'];
+  function heatUp(appliance) { return appliance === 'APPLIANCE_AIR_FRYER' ? 3 : PREHEAT; }
+  function initialCelsius(profile) { var m = /(\d{2,3})\s*°C/.exec(profile.initialNote); return m ? Number(m[1]) : profile.ovenC; }
+  function heat(p, profile, title) {
+    var uses = [], changes = [], clashes = [];
+    if (p.roast && profile) {
+      p.roast.steps.forEach(function (s) {
+        if ((s.kind !== 'ROAST_STEP_KIND_INITIAL' && s.kind !== 'ROAST_STEP_KIND_ROAST') || !s.startTime) return;
+        var from = Date.parse(s.startTime);
+        uses.push({ appliance: 'APPLIANCE_OVEN', celsius: s.kind === 'ROAST_STEP_KIND_INITIAL' ? initialCelsius(profile) : profile.ovenC, from: from, to: from + s.minutes * MINUTE, dish: title, announced: true });
+      });
+    }
+    p.steps.forEach(function (s) {
+      if (s.appliance === 'APPLIANCE_UNSPECIFIED' || s.minutes <= 0) return;
+      if (s.timing && s.timing.kind === 'STEP_TIMING_KIND_ROAST_GUIDE' && p.roast) return;
+      var from = Date.parse(s.startTime);
+      uses.push({ appliance: s.appliance, celsius: s.celsius, from: from, to: from + s.minutes * MINUTE, dish: s.dish || title, announced: false });
+    });
+    APPLIANCES.forEach(function (appliance) {
+      var mine = uses.map(function (u, i) { return [u, i]; }).filter(function (x) { return x[0].appliance === appliance; })
+        .sort(function (a, b) { return a[0].from - b[0].from || a[1] - b[1]; }).map(function (x) { return x[0]; });
+      if (!mine.length) return;
+      var setting = 0, setBy = '', started = [];
+      mine.forEach(function (u) {
+        if (u.celsius > 0 && u.celsius !== setting) {
+          var other = started.find(function (o) { return o.to > u.from && o.celsius > 0 && o.celsius !== u.celsius; });
+          if (other) clashes.push({ appliance: appliance, dish: u.dish, celsius: u.celsius, withDish: other.dish, withCelsius: other.celsius, time: iso(u.from) });
+          else {
+            if (!u.announced) changes.push({ appliance: appliance, celsius: u.celsius, fromCelsius: setting, time: iso(setting === 0 ? u.from - heatUp(appliance) * MINUTE : u.from), dish: u.dish });
+            setting = u.celsius;
+            setBy = u.dish;
+          }
+        }
+        started.push(u);
+      });
+      if (setting > 0 && mine.some(function (u) { return !u.announced; })) changes.push({ appliance: appliance, celsius: 0, fromCelsius: setting, time: iso(Math.max.apply(null, mine.map(function (u) { return u.to; }))), dish: setBy });
+    });
+    p.heat = changes.map(function (h, i) { return [h, i]; }).sort(function (a, b) { return Date.parse(a[0].time) - Date.parse(b[0].time) || a[1] - b[1]; }).map(function (x) { return x[0]; });
+    p.clashes = clashes;
+    return p;
+  }
+  function heatTitle(h) {
+    var name = h.appliance === 'APPLIANCE_AIR_FRYER' ? 'air fryer' : 'oven';
+    if (h.celsius === 0) return 'Turn the ' + name + ' off';
+    if (h.fromCelsius === 0) return 'Turn the ' + name + ' on to ' + h.celsius + ' °C';
+    return 'Turn the ' + name + ' ' + (h.celsius > h.fromCelsius ? 'up' : 'down') + ' to ' + h.celsius + ' °C';
+  }
+  function heatSub(h) { return h.celsius === 0 ? '' : h.fromCelsius === 0 ? h.dish + ' · ' + heatUp(h.appliance) + ' min to heat' : h.dish; }
+  function clashText(c) {
+    return c.dish + ' wants the ' + (c.appliance === 'APPLIANCE_AIR_FRYER' ? 'air fryer' : 'oven') + ' at ' + c.celsius + ' °C at ' + clock(Date.parse(c.time)) + ', while ' + c.withDish + ' has it at ' + c.withCelsius + ' °C.';
   }
 
   // A meal of several recipes ready together (CookPlanner.Together): the main's input and each dish's.
@@ -148,10 +205,10 @@
       steps.push(Object.assign({}, step, { number: steps.length + 1, dish: inputs[d].recipe.title, ingredientIndexes: step.ingredientIndexes.map(function (x) { return x + first; }) }));
     }
     var begins = Math.min.apply(null, plans.map(function (p) { return Date.parse(p.startTime); }));
-    return Object.assign({}, plans[0], {
+    return heat(Object.assign({}, plans[0], {
       steps: steps, ingredients: ingredients, startTime: iso(begins), totalMinutes: round((serve - begins) / MINUTE),
       dishes: plans.map(function (p, i) { return { recipeId: p.recipeId, title: inputs[i].recipe.title, servings: p.servings, scale: p.scale, ingredientCount: p.ingredients.length }; }),
-    });
+    }), main.recipe.roastProfileId !== '' ? main.profile : null, main.recipe.title);
   }
   function scaleOf(p, index) {
     var dish = (p.dishes || []).find(function (d) { index -= d.ingredientCount; return index < 0; });
@@ -200,7 +257,7 @@
 
   function time(number, source, profile, meat, grams) {
     var timing = source.timing || { kind: 'STEP_TIMING_KIND_NONE', minutes: 0, minutesPerKg: 0, plusMinutes: 0, roastStage: 'ROAST_STAGE_UNSPECIFIED' };
-    var step = { number: number, text: source.text, timing: timing, minutes: 0, timingNote: '' };
+    var step = { number: number, text: source.text, timing: timing, minutes: 0, timingNote: '', appliance: source.appliance || 'APPLIANCE_UNSPECIFIED', celsius: source.celsius || 0 };
     var pinned = null;
     function at() {
       for (var k = 0; k < arguments.length; k++) {
@@ -309,6 +366,7 @@
     } else {
       row(Date.parse(p.startTime), 'Start', p.steps.length ? p.steps[0].text : '', 0);
     }
+    (p.heat || []).forEach(function (h) { row(Date.parse(h.time), heatTitle(h), heatSub(h), 0); });
     p.steps.forEach(function (s) {
       if (s.minutes <= 0 || (guide && s.timing && s.timing.kind === 'STEP_TIMING_KIND_ROAST_GUIDE')) return;
       row(Date.parse(s.startTime), s.text, (s.dish ? s.dish + ' · ' : '') + (s.timingNote || duration(s.minutes)), s.minutes);
@@ -354,7 +412,7 @@
   }
 
   window.miseCalc = {
-    plan: plan, together: together, scaleOf: scaleOf, roast: roast, needsWeight: needsWeight, stepIngredients: stepIngredients, quantity: quantity, amount: amount, scaledFrom: scaledFrom,
+    plan: plan, together: together, clashText: clashText, scaleOf: scaleOf, roast: roast, needsWeight: needsWeight, stepIngredients: stepIngredients, quantity: quantity, amount: amount, scaledFrom: scaledFrom,
     duration: duration, clock: clock, local: local, addDays: addDays, dayName: dayName, at: at, scaleText: scaleText, summary: summary,
     lateWarning: lateWarning, rows: rows, donenessHint: donenessHint, defaultDoneness: defaultDoneness, donenessName: function (d) { return DONENESS[d] || ''; },
     grams: grams, kg: kg, servingsFor: servingsFor, clause: clause, countdown: countdown, setZone: function (z) { zone = z; },

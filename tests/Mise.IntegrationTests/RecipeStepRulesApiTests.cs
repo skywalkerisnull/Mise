@@ -33,6 +33,7 @@ public class RecipeStepRulesApiTests(MiseFixture fixture)
     private static string Text(JsonNode? node, string name) => node?[name]?.GetValue<string>() ?? "";
     private static int Int(JsonNode? node, string name) => node?[name]?.GetValue<int>() ?? 0;
     private static double Double(JsonNode? node, string name) => node?[name]?.GetValue<double>() ?? 0;
+    private static string Appliance(JsonNode? step) => Text(step, "appliance") is { Length: > 0 } a ? a : "APPLIANCE_UNSPECIFIED";
     private static JsonNode Timing(JsonNode recipe, int i) => recipe["method"]![i]!["timing"]!;
 
     private async Task<string> RibEyeAsync(HttpClient client)
@@ -181,5 +182,74 @@ public class RecipeStepRulesApiTests(MiseFixture fixture)
         var after = await ReadAsync(await parent.GetAsync($"/v1/recipes/{Text(created, "id")}", Ct));
         Assert.Equal("", Text(after, "roastProfileId"));
         Assert.Equal("STEP_TIMING_KIND_ROAST_GUIDE", Text(Timing(after, 0), "kind"));
+    }
+
+    [Fact]
+    public async Task A_steps_appliance_and_temperature_round_trip_through_create_get_and_update()
+    {
+        var parent = await fixture.ApiClientAsync("parent");
+        var created = await ReadAsync(await parent.PostAsJsonAsync("/v1/recipes", new
+        {
+            title = $"Wedges {Tag()}",
+            servings = 4,
+            method = new object[]
+            {
+                new { text = "Toss in oil" },
+                new { text = "Bake", timing = new { kind = "STEP_TIMING_KIND_FIXED", minutes = 30 }, appliance = "APPLIANCE_OVEN", celsius = 200 },
+                new { text = "Crisp", appliance = "APPLIANCE_AIR_FRYER" },
+            },
+        }, Ct));
+        var id = Text(created, "id");
+
+        var got = await ReadAsync(await parent.GetAsync($"/v1/recipes/{id}", Ct));
+        var method = got["method"]!.AsArray();
+        Assert.Equal("APPLIANCE_UNSPECIFIED", Appliance(method[0]));
+        Assert.Equal(0, Int(method[0], "celsius"));
+        Assert.Equal("APPLIANCE_OVEN", Appliance(method[1]));
+        Assert.Equal(200, Int(method[1], "celsius"));
+        Assert.Equal(30, Int(Timing(got, 1), "minutes"));
+        Assert.Equal("APPLIANCE_AIR_FRYER", Appliance(method[2]));
+        Assert.Equal(0, Int(method[2], "celsius"));
+
+        await ReadAsync(await parent.PutAsJsonAsync($"/v1/recipes/{id}", new
+        {
+            id,
+            title = Text(created, "title"),
+            servings = 4,
+            method = new object[]
+            {
+                new { text = "Toss in oil" },
+                new { text = "Bake", appliance = "APPLIANCE_OVEN", celsius = 220 },
+                new { text = "Crisp", appliance = "APPLIANCE_AIR_FRYER", celsius = 180 },
+            },
+        }, Ct));
+
+        var after = (await ReadAsync(await parent.GetAsync($"/v1/recipes/{id}", Ct)))["method"]!.AsArray();
+        Assert.Equal([("APPLIANCE_UNSPECIFIED", 0), ("APPLIANCE_OVEN", 220), ("APPLIANCE_AIR_FRYER", 180)], after.Select(s => (Appliance(s), Int(s, "celsius"))));
+
+        // A steps-only client keeps what an unchanged step cooks in.
+        var stepsOnly = (await ReadAsync(await parent.PutAsJsonAsync($"/v1/recipes/{id}", new
+        {
+            id, title = Text(created, "title"), servings = 4, steps = new[] { "Toss in oil", "Bake", "Crisp changed" },
+        }, Ct)))["method"]!.AsArray();
+        Assert.Equal([("APPLIANCE_UNSPECIFIED", 0), ("APPLIANCE_OVEN", 220), ("APPLIANCE_UNSPECIFIED", 0)], stepsOnly.Select(s => (Appliance(s), Int(s, "celsius"))));
+    }
+
+    [Theory]
+    [InlineData("APPLIANCE_OVEN", 301)]
+    [InlineData("APPLIANCE_OVEN", 10)]
+    [InlineData("APPLIANCE_UNSPECIFIED", 200)]
+    public async Task Bad_temperatures_are_400_on_method(string appliance, int celsius)
+    {
+        var parent = await fixture.ApiClientAsync("parent");
+
+        var response = await parent.PostAsJsonAsync("/v1/recipes", new
+        {
+            title = $"Bake {Tag()}",
+            servings = 4,
+            method = new[] { new { text = "Bake", appliance, celsius } },
+        }, Ct);
+
+        Assert.Contains("method", await FieldViolationsAsync(response));
     }
 }

@@ -285,4 +285,26 @@ public class StartCookingJourneyTests(E2eFixture fixture)
         if (wasChecked) await Expect(box).Not.ToBeCheckedAsync(); else await Expect(box).ToBeCheckedAsync();
         await Expect(box).ToBeFocusedAsync();
     }
+
+    [Fact]
+    public async Task The_timeline_says_when_to_turn_the_oven_on_and_off()
+    {
+        var page = await fixture.SignInAsync("ashley");
+        await page.GotoAsync(fixture.BaseUrl + "/recipes/new");
+        await page.FillAsync("#title", $"Bake {Tag()}");
+        await page.FillAsync("#servings", "4");
+        await StepsUi.FillAsync(page, "Mix it.", "Bake.");
+        await SetRuleAsync(page, 2, "Fixed", minutes: 40);
+        await StepsUi.SetHeatAsync(page, 2, "Oven", 180);
+        await page.ClickAsync("button:has-text('Save recipe')");
+        await Expect(page.Locator(".method")).ToContainTextAsync("Oven 180 °C");
+        var id = RecipeId(page);
+
+        await page.GotoAsync($"{fixture.BaseUrl}/recipes/{id}/prep?when=at&serve=23:30");
+        var timeline = Sheet(page).Locator(".start-sheet__timeline");
+        await Expect(timeline).ToContainTextAsync("10:30 pm");
+        await Expect(timeline).ToContainTextAsync("Turn the oven on to 180 °C");
+        await Expect(timeline).ToContainTextAsync("Turn the oven off");
+        await page.Context.CloseAsync();
+    }
 }

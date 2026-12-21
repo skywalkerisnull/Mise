@@ -9,6 +9,10 @@
 }
 <div class="cook-phone only-phone">
     <StepProgress Session="Model.Session" Current="Model.Step" People="Model.People" MeId="@Model.MeId" />
+    @if (Model.NextHeat is { } heat)
+    {
+        <a href="@Model.TimelineUrl" class="cook-heat t-small" id="next-heat"><Icon Name="IconName.Flame" Size="16" /><span>@CookPlanText.Clock(heat.Time.ToDateTimeOffset(), Model.Zone): @CookPlanText.HeatTitle(heat)</span></a>
+    }
     @if (minis.Count > 0)
     {
         <div class="cook-minis">

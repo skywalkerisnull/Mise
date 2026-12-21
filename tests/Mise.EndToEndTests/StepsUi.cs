@@ -34,4 +34,14 @@ internal static class StepsUi
         await picker.Locator("input[name$='Minutes']").First.FillAsync(minutes.ToString(System.Globalization.CultureInfo.InvariantCulture));
         await picker.GetByRole(AriaRole.Button, new() { Name = "Set timer" }).ClickAsync();
     }
+
+    /// <summary>Says what step <paramref name="n"/> cooks in ("Oven", "Air fryer" or "None") and at what °C (null leaves it blank).
+    /// Opens the step's sheet if it's shut and leaves it open: without JavaScript there's nothing to shut it but the summary.</summary>
+    public static async Task SetHeatAsync(IPage page, int n, string appliance, int? celsius)
+    {
+        var picker = page.Locator($"#steps-editor li.steps-editor__row:nth-child({n}) details.rule-picker");
+        if (await picker.GetAttributeAsync("open") is null) await Timer(page, n).ClickAsync();
+        await picker.Locator($"[role=radiogroup][aria-labelledby='step-{n}-cooks-in'] label", new() { HasTextString = appliance }).ClickAsync();
+        if (celsius is { } c) await page.FillAsync($"#step-{n}-celsius", c.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    }
 }

@@ -100,4 +100,31 @@ public class RecipeValidatorTests
         r.Steps.Add(new string('a', 4001));
         Assert.Equal(message, RecipeValidator.Validate(r)["method"]);
     }
+
+    private static RecipeStep Heated(string text, Appliance appliance, int celsius) => new() { Text = text, Appliance = appliance, Celsius = celsius };
+
+    [Theory]
+    [InlineData(Appliance.Oven, 0)]
+    [InlineData(Appliance.Oven, 30)]
+    [InlineData(Appliance.Oven, 200)]
+    [InlineData(Appliance.AirFryer, 300)]
+    [InlineData(Appliance.Unspecified, 0)]
+    public void A_step_may_say_what_it_cooks_in_and_at_what_temperature(Appliance appliance, int celsius) =>
+        Assert.Empty(ValidateMethod(Heated("Bake", appliance, celsius)));
+
+    [Theory]
+    [InlineData(29)]
+    [InlineData(301)]
+    [InlineData(-5)]
+    public void Temperatures_are_30_to_300(int celsius) =>
+        Assert.Equal("Step 2: give a temperature of 30 to 300 °C, or leave it blank.",
+            ValidateMethod(Step("Prep"), Heated("Bake", Appliance.Oven, celsius))["method"]);
+
+    [Fact]
+    public void A_temperature_needs_an_appliance() =>
+        Assert.Equal("Step 1: choose what it cooks in for the temperature.", ValidateMethod(Heated("Bake", Appliance.Unspecified, 200))["method"]);
+
+    [Fact]
+    public void The_appliance_must_be_one_we_know() =>
+        Assert.Equal("Step 1: choose none, oven or air fryer for what it cooks in.", ValidateMethod(Heated("Bake", (Appliance)7, 0))["method"]);
 }
