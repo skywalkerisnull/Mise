@@ -114,4 +114,28 @@ public class TabSwapJourneyTests(E2eFixture fixture)
         Assert.True(await page.EvaluateAsync<bool>("window.kept === undefined"));
         await page.Context.CloseAsync();
     }
+
+    [Fact]
+    public async Task A_pages_buttons_sit_above_the_tab_bar_whatever_the_home_indicator_takes()
+    {
+        // A short screen, so the page scrolls and the buttons stick above the tab bar rather than sit where the page ends.
+        var page = await fixture.SignInAsync("ashley", width: 390, height: 420);
+        await page.GotoAsync(fixture.BaseUrl + "/recipes/new");
+        await page.FillAsync("#title", $"Buttons {Guid.NewGuid():N}");
+        await page.FillAsync("#ingredients", string.Join("\n", Enumerable.Range(1, 12).Select(n => $"{n} cups flour")));
+        await page.ClickAsync("button:has-text('Save recipe')");
+        await Expect(page.Locator(".actionbar.only-phone")).ToBeVisibleAsync();
+        foreach (var indicator in new[] { 0, 34 })
+        {
+            // Installed on an iPhone, --safe-b is the home indicator's height and the tab bar grows by it.
+            await page.EvaluateAsync($"document.documentElement.style.setProperty('--safe-b', '{indicator}px')");
+            await page.EvaluateAsync("window.scrollTo(0, 0)");
+            Assert.True(await page.EvaluateAsync<bool>("document.documentElement.scrollHeight > innerHeight + 200"));
+            var gap = await page.EvaluateAsync<double>(
+                "document.querySelector('nav.tabbar').getBoundingClientRect().top - document.querySelector('.actionbar.only-phone').getBoundingClientRect().bottom");
+            Assert.True(gap >= -0.5, $"with a {indicator}px home indicator the buttons go {-gap}px behind the tab bar");
+        }
+
+        await page.Context.CloseAsync();
+    }
 }
