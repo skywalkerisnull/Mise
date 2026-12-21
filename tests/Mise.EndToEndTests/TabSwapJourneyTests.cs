@@ -136,6 +136,11 @@ public class TabSwapJourneyTests(E2eFixture fixture)
             Assert.True(gap >= -0.5, $"with a {indicator}px home indicator the buttons go {-gap}px behind the tab bar");
         }
 
+        // Its title is one long word: on the narrowest phone the recipe list still doesn't scroll sideways.
+        await page.SetViewportSizeAsync(320, 640);
+        await page.GotoAsync(fixture.BaseUrl + "/recipes");
+        Assert.True(await page.EvaluateAsync<int>("document.documentElement.scrollWidth") <= 320, "/recipes scrolls sideways with a long title");
+
         await page.Context.CloseAsync();
     }
 }

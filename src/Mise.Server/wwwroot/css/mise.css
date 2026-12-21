@@ -155,6 +155,8 @@
   color: var(--ink); text-decoration: none; }
 .row__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .row__title { font-weight: 700; } .row__sub { font-size: 13px; color: var(--muted); }
+/* A word longer than the row (a pasted code, a long name) wraps rather than pushing the page sideways. */
+.row__title, .row__sub { overflow-wrap: anywhere; }
 .row--selected { border: 2px solid var(--outline); background: var(--card); }
 .row--done .row__title { text-decoration: line-through; color: var(--muted); font-weight: 500; }
 button.row, .check-row { border: 0; font: inherit; text-align: left; width: 100%; cursor: pointer; }
