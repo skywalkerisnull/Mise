@@ -39,7 +39,9 @@ One ASP.NET Core host (`src/Mise.Server`) holds both halves; `src/Mise.AppHost` 
 - **Web** — `Web/Components` are static-SSR Razor components. They get data **only** through `MiseApiClient`,
   which calls the transcoded `/v1/...` routes over HTTP (loopback in production via `Api:BaseUrl`), forwarding the
   session's access token as a bearer. htmx fragments are minimal-API endpoints returning `RazorComponentResult`
-  (`Web/WebEndpoints.cs`). An `async OnInitializedAsync` renders once *before* it completes: guard markup that
+  (`Web/WebEndpoints.cs`). The tab bar and sidebar are `hx-boost`ed: a tab swaps `#app` in place, and `js/pwa.js` loads it the
+  ordinary way when Mise doesn't answer (so the worker can serve the saved copy); per-page set-up must run on `mise:page` as well as
+  on load. An `async OnInitializedAsync` renders once *before* it completes: guard markup that
   needs loaded state.
   Outside Development, `ErrorPages.UseMiseErrorPages` renders failures and 404s as `Pages/Error.razor` in the shell
   (re-executed as GET, so failed form posts get it too) and leaves `/v1`, gRPC, hubs, health and htmx alone; a failed

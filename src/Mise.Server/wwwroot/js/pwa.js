@@ -536,9 +536,11 @@
   }
 
   // The recipe search asks Mise; on the saved list it looks through the rows.
+  var searching = false;
   function searchOffline() {
     var box = location.pathname === '/recipes' && document.querySelector('main input[name=q]');
-    if (!saved || !box) return;
+    if (!saved || !box || searching) return;
+    searching = true;
     box.addEventListener('input', function () {
       var want = box.value.trim().toLowerCase();
       document.querySelectorAll('.recipe-row').forEach(function (row) { row.style.display = row.textContent.toLowerCase().indexOf(want) >= 0 ? '' : 'none'; });
@@ -548,18 +550,69 @@
 
   window.misePwa = { queue: queue, waiting: function () { return list(OUTBOX); }, forget: forget, offline: function () { return offline; } };
 
-  function start() {
+  // What each page needs, loaded or swapped in.
+  function page() {
     var card = document.getElementById('install');
     if (card && installed) card.hidden = true;
     showTicks();
     showChanges();
     searchOffline();
+  }
+
+  // ---- Tabs swapped in place (MainLayout's hx-boost) ----
+  // Anything but Mise's own good answer (no answer, an error, the proxy away from home) loads the tab the ordinary way,
+  // which the worker answers, from what's saved if need be. A saved page being looked at does the same, to leave it.
+  var swap = null;
+  function ordinary(detail) { location.assign(detail.pathInfo && detail.pathInfo.requestPath || location.href); }
+  document.addEventListener('htmx:beforeRequest', function (event) {
+    if (!event.detail.boosted) return;
+    if (offline) { event.preventDefault(); ordinary(event.detail); return; }
+    var tap = null;
+    try { tap = JSON.parse(sessionStorage.getItem('mise-tap')); sessionStorage.removeItem('mise-tap'); } catch (e) { /* none */ }
+    swap = { at: tap ? tap.at - performance.timeOrigin : performance.now(), asked: performance.now() };
+  });
+  document.addEventListener('htmx:beforeSwap', function (event) {
+    if (!event.detail.boosted) return;
+    var xhr = event.detail.xhr, build = xhr.getResponseHeader('X-Mise');
+    if (!build || xhr.status >= 400) {
+      event.detail.shouldSwap = false;
+      event.detail.isError = false;
+      ordinary(event.detail);
+      return;
+    }
+    if (swap) { swap.answered = performance.now(); swap.server = /app;dur=([\d.]+)/.exec(xhr.getResponseHeader('Server-Timing') || ''); }
+    newest(build);
+  });
+  document.addEventListener('htmx:sendError', function (event) { if (event.detail.boosted) ordinary(event.detail); });
+  document.addEventListener('htmx:afterSettle', function () {
+    if (!swap || !swap.answered) return;
+    var s = swap;
+    swap = null;
+    page();
+    document.dispatchEvent(new CustomEvent('mise:page'));
+    save(true);
+    requestAnimationFrame(function () {
+      setTimeout(function () {
+        var r = function (x) { return Math.round(x); }, shown = performance.now() - s.at;
+        send({ path: location.pathname, tap: r(shown), worker: -1, fetch: r(s.asked - s.at), ttfb: r(s.answered - s.at), server: s.server ? r(Number(s.server[1])) : -1,
+          end: r(s.answered - s.at), interactive: r(shown), paint: r(shown), files: 'swapped in' });
+      }, 0);
+    });
+  });
+
+  function start() {
+    page();
     // Back in the live session: what this phone kept of it is old.
     var cook = document.getElementById('cook-live');
     if (cook && !offline) forget('session-' + cook.dataset.session);
     reconnect();
     save(true);
     timing();
+  }
+
+  // At once: the next tap may come within a second, and keepalive sees it out.
+  function send(report) {
+    fetch('/timing', { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'Content-Type': 'application/json', 'X-Mise-Live': '1' }, body: JSON.stringify(report) }).catch(function () { /* only a measurement */ });
   }
 
   // How long this page took, from the tap that opened it (PageTiming on the server logs it). Times only.
@@ -584,8 +637,7 @@
           return e.name.replace(/^.*\/|\?.*$/g, '').replace(/\.(min\.)?(js|css)$/, '') + ' ' + [e.startTime, e.workerStart, e.responseStart, e.responseEnd].map(r).join('/') + (e.transferSize > 0 ? ' net' : '');
         }).join(', '),
       };
-      // At once: the next tap may come within a second, and keepalive sees it out.
-      fetch('/timing', { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'Content-Type': 'application/json', 'X-Mise-Live': '1' }, body: JSON.stringify(report) }).catch(function () { /* only a measurement */ });
+      send(report);
     }).observe({ type: 'paint', buffered: true });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();

@@ -13,6 +13,8 @@
 <PageTitle>Cook · Mise</PageTitle>
 @* The kitchen timers hear the hub (ADR-0004 D6): the SignalR client loads here and in cook mode only. *@
 <HeadContent><script src="@Versions.Url("js/signalr.min.js")" defer></script></HeadContent>
+@* For a tab swapped in, kitchen-timers.js loads it from here. *@
+<span id="signalr-src" data-src="@Versions.Url("js/signalr.min.js")" hidden></span>
 
 @if (loaded)
 {

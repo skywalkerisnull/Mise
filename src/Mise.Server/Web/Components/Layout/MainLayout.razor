@@ -5,10 +5,13 @@
 @inject IConfiguration Configuration
 
 <a class="sr-only sr-only--focusable" href="#main">Skip to content</a>
-<div class="app">
+@* The tab bar and sidebar swap the whole of #app in place (htmx boost): the page, its styles and scripts stay, so a tab
+   shows as soon as it arrives. Without JavaScript they are plain links; js/pwa.js falls back to an ordinary load when
+   Mise doesn't answer, so the worker can show what is saved. *@
+<div class="app" id="app">
     @if (member)
     {
-        <aside class="sidebar only-desktop">
+        <aside class="sidebar only-desktop" hx-boost="true" hx-target="#app" hx-select="#app" hx-swap="outerHTML show:window:top">
             <a class="wordmark" href="/plan">mise</a>
             <nav class="nav" aria-label="Main">
                 @foreach (var item in AppNav.Sidebar(parent))
@@ -43,7 +46,7 @@
         @* Not for a form here: it sets the antiforgery cookie with the first page after signing in. Left to the first page with
            a form, the pages js/pwa.js saves at the same moment each set their own, and that form is refused. *@
         <AntiforgeryToken />
-        <nav class="tabbar only-phone" aria-label="Main">
+        <nav class="tabbar only-phone" aria-label="Main" hx-boost="true" hx-target="#app" hx-select="#app" hx-swap="outerHTML show:window:top">
             @foreach (var item in AppNav.Tabs)
             {
                 <a class="@AppNav.Tone(item)" href="@item.Href" aria-current="@(AppNav.IsActive(item, path) ? "page" : null)"><Icon Name="item.Icon" Size="22" />@item.Text@if (item.Href == "/shopping"){@ToBuyCount}@if (item.Href == "/cook"){@TimerCount}</a>

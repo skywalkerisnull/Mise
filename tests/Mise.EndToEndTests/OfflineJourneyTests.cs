@@ -216,7 +216,7 @@ public sealed class OfflineJourneyTests(E2eFixture fixture) : IAsyncDisposable
     }
 
     [Fact]
-    public async Task A_tab_asks_for_its_page_and_nothing_else()
+    public async Task A_tab_is_one_request_for_its_page_and_nothing_else()
     {
         var page = await SignInAsync();
         await page.SetViewportSizeAsync(390, 844);
@@ -226,8 +226,7 @@ public sealed class OfflineJourneyTests(E2eFixture fixture) : IAsyncDisposable
         var asked = new System.Collections.Concurrent.ConcurrentQueue<string>();
         page.Context.Request += (_, r) =>
         {
-            // Not the pages being saved for offline, which accept anything.
-            if (FromTheWorker(r) && (r.Url.Contains("?v=", StringComparison.Ordinal) || r.Headers.GetValueOrDefault("accept", "").StartsWith("text/html", StringComparison.Ordinal))) asked.Enqueue(new Uri(r.Url).AbsolutePath);
+            if (r.Method == "GET") asked.Enqueue((FromTheWorker(r) ? "worker " : "page ") + new Uri(r.Url).PathAndQuery + (r.Headers.ContainsKey("hx-request") ? " (swap)" : ""));
         };
 
         var tab = page.Locator(".tabbar a[href='/recipes']");
@@ -235,8 +234,8 @@ public sealed class OfflineJourneyTests(E2eFixture fixture) : IAsyncDisposable
         await page.WaitForURLAsync("**/recipes");
         await Expect(page.Locator("h1")).ToHaveTextAsync("Recipes");
         await Expect(tab).ToHaveAttributeAsync("aria-current", "page");
-        // The page once, and none of its files: they're kept.
-        Assert.Equal(["/recipes"], asked);
+        // Swapped in: no new page, so no files and nothing through the worker.
+        Assert.Equal(["page /recipes (swap)"], asked);
         await page.Context.CloseAsync();
     }
 

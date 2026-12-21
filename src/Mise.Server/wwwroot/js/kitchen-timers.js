@@ -227,15 +227,36 @@
 
   document.addEventListener("htmx:afterSwap", function () { tick(); });
 
+  // Once per page, live or swapped in (the Cook tab, from another tab: pwa.js sends mise:page); the SignalR client is loaded
+  // first when the page came without it.
+  var connected = false;
+  function watchIfShown() {
+    if (connected || document.getElementById("cook-live") || !panel()) return;
+    connected = true;
+    var go = function () {
+      connect();
+      document.addEventListener("visibilitychange", function () { if (!document.hidden) refresh(); });
+      window.addEventListener("online", refresh);
+    };
+    var src = document.getElementById("signalr-src");
+    if (window.signalR || !src) { go(); return; }
+    var script = document.createElement("script");
+    script.src = src.getAttribute("data-src");
+    script.onload = go;
+    document.head.appendChild(script);
+  }
+
+  document.addEventListener("mise:page", function () {
+    baseTitle = document.title;
+    tick();
+    watchIfShown();
+  });
+
   document.addEventListener("DOMContentLoaded", function () {
     baseTitle = document.title;
     tick();
     setInterval(tick, 250);
-    if (!document.getElementById("cook-live") && panel()) {
-      connect();
-      document.addEventListener("visibilitychange", function () { if (!document.hidden) refresh(); });
-      window.addEventListener("online", refresh);
-    }
+    watchIfShown();
   });
 
   window.miseKitchen = { refresh: refresh, tick: tick };

@@ -45,6 +45,8 @@
     var detail = event.detail || {};
     var elt = detail.elt;
     if (elt instanceof HTMLAnchorElement && elt.hasAttribute('data-panel') && elt.href) return;
+    // A tab that didn't come: pwa.js loads it the ordinary way.
+    if (detail.boosted) return;
     var verb = detail.requestConfig && detail.requestConfig.verb;
     if (elt instanceof Element && elt.id === 'cook-live' && String(verb).toLowerCase() === 'get') return;
     show();

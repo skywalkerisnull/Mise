@@ -11,6 +11,8 @@
     <meta name="mise-version" content="@Mise.Server.Infrastructure.AppVersion.Id" />
     @if (HttpContext?.User is { Identity.IsAuthenticated: true } user) { <meta name="mise-user" content="@SignedIn.Key(user)" /> }
     <base href="/" />
+    @* Back to a swapped-in tab loads it afresh rather than replaying an old copy. *@
+    <meta name="htmx-config" content='{"historyCacheSize":0,"refreshOnHistoryMiss":true}' />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="icon" href="icons/mise.svg" type="image/svg+xml" />
     <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png" />
