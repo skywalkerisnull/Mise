@@ -329,15 +329,15 @@ public class StartCookingJourneyTests(E2eFixture fixture)
         var sheet = Sheet(page);
         await Expect(sheet.Locator("fieldset.start-sheet__picks")).ToContainTextAsync("Vegetables");
         await Expect(sheet.Locator("[aria-labelledby=start-eating]")).ToBeHiddenAsync(); // the recipe's amount: who's eating isn't asked
-        await Expect(sheet.GetByLabel("Pumpkin")).ToBeCheckedAsync();
-        await Expect(sheet.GetByLabel("Carrots")).Not.ToBeCheckedAsync();
+        await Expect(sheet.GetByLabel("Pumpkin", new() { Exact = true })).ToBeCheckedAsync();
+        await Expect(sheet.GetByLabel("Carrots", new() { Exact = true })).Not.ToBeCheckedAsync();
 
-        await sheet.GetByLabel("Pumpkin").UncheckAsync();
-        await sheet.GetByLabel("Carrots").CheckAsync();
+        await sheet.GetByLabel("Pumpkin", new() { Exact = true }).UncheckAsync();
+        await sheet.GetByLabel("Carrots", new() { Exact = true }).CheckAsync();
         if (javaScript) await HtmxIdleAsync(page);
         else await sheet.GetByRole(AriaRole.Button, new() { Name = "Update the times" }).ClickAsync();
-        await Expect(Sheet(page).GetByLabel("Carrots")).ToBeCheckedAsync();
-        await Expect(Sheet(page).GetByLabel("Pumpkin")).Not.ToBeCheckedAsync();
+        await Expect(Sheet(page).GetByLabel("Carrots", new() { Exact = true })).ToBeCheckedAsync();
+        await Expect(Sheet(page).GetByLabel("Pumpkin", new() { Exact = true })).Not.ToBeCheckedAsync();
 
         await Sheet(page).Locator("button[name=start][value='1']").ClickAsync();
         if (!javaScript)

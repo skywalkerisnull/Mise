@@ -130,7 +130,12 @@ public class BatchPlanJourneyTests(E2eFixture fixture)
         var sunday = week.AddDays(1);
 
         var panel = await OpenAddAsync(page, week, sunday, 3);
-        await Expect(panel.Locator("#meal-choices h3.section-title").First).ToHaveTextAsync("From the freezer");
+        // The freezer comes before the recipes (saved meals, when any test has made one, come first of all).
+        var sections = panel.Locator("#meal-choices h3.section-title");
+        await Expect(sections.Filter(new() { HasTextString = "From the freezer" })).ToHaveCountAsync(1);
+        var titles = await sections.AllTextContentsAsync();
+        Assert.True(Array.IndexOf([.. titles.Select(t => t.Trim())], "From the freezer") < Array.IndexOf([.. titles.Select(t => t.Trim())], "Recipes"),
+            "From the freezer should come before Recipes: " + string.Join(", ", titles));
         var row = panel.Locator("label.row", new() { HasTextString = name });
         await Expect(row).ToContainTextAsync("4 portions left");
         await row.ClickAsync();
