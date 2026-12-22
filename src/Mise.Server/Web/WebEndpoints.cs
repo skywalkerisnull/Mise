@@ -454,6 +454,20 @@ internal static class WebEndpoints
                 () => api.SetMealEntryServeTimeAsync(id, form.Clear == "1" ? "" : form.Serve ?? "", ct), ct);
         });
 
+        // "Meat weight" on a planned roast (kg as typed: "2.9", "2,9", "2.9 kg"; doneness a Doneness name, e.g. "MediumRare");
+        // clear takes both away. Anyone in the household may (the API checks), so it needs only the fallback policy.
+        app.MapPost("/plan/entries/{id}/roast", async (string id, [FromForm] RoastWeightForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
+        {
+            return await PlanActionAsync(http, api, form.Date, () =>
+            {
+                if (form.Clear == "1") return api.SetMealEntryRoastAsync(id, 0, Doneness.Unspecified, ct);
+                if (MealRoasts.ParseKg(form.Kg) is not { } grams)
+                    throw new ApiValidationException(MealRoasts.WeightProblem, new Dictionary<string, string> { ["weight_grams"] = MealRoasts.WeightProblem });
+                var doneness = Enum.TryParse<Doneness>(form.Doneness, ignoreCase: true, out var d) && Enum.IsDefined(d) ? d : Doneness.Unspecified;
+                return api.SetMealEntryRoastAsync(id, grams, doneness, ct);
+            }, ct);
+        });
+
         // "Who's cooking" on a planned meal (cook: person ids ticked); clear says nobody yet. Anyone in the household may (the
         // API checks), so it needs only the fallback policy.
         app.MapPost("/plan/entries/{id}/cooks", async (string id, [FromForm] CooksForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
@@ -1402,6 +1416,17 @@ internal static class WebEndpoints
         /// <summary>"HH:mm", as an &lt;input type=time&gt; sends it; empty clears.</summary>
         public string? Serve { get; set; }
         /// <summary>"1": take the serve time away.</summary>
+        public string? Clear { get; set; }
+    }
+
+    internal sealed class RoastWeightForm
+    {
+        public string? Date { get; set; }
+        /// <summary>The weight as typed, in kg: "2.9", "2,9", "2.9 kg".</summary>
+        public string? Kg { get; set; }
+        /// <summary>A <see cref="Doneness"/> name, e.g. "MediumRare"; missing means the guide's default.</summary>
+        public string? Doneness { get; set; }
+        /// <summary>"1": take the weight and doneness away.</summary>
         public string? Clear { get; set; }
     }
 

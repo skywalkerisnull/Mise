@@ -1,0 +1,7 @@
+# Automatic HTTPS for Mise (Let's Encrypt). MISE_HOST (e.g. mise.example.com) must resolve to this machine, with ports
+# 80 and 443 reaching it.
+{$MISE_HOST} {
+	encode zstd gzip
+	# Caddy sends X-Forwarded-For/-Proto/-Host; Mise trusts them from this container only (ForwardedHeaders__KnownProxies).
+	reverse_proxy mise:8080
+}

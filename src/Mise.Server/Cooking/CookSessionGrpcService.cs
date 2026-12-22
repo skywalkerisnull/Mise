@@ -111,6 +111,8 @@ public sealed class CookSessionGrpcService(MiseDbContext db, CookSessionStore st
             {
                 SessionId = session.Id, Position = (short)i, RecipeId = Guid.Parse(d.Recipe.Id), Servings = d.Servings ?? eating,
                 Picks = IngredientPicking.Store(IngredientPicking.Resolve(d.Recipe.Ingredients, d.Picks)),
+                // A roast dish's weight is fixed now, as its picks are.
+                WeightGrams = d.WeightGrams, Doneness = (short)d.Doneness,
             }));
         }
 

@@ -513,6 +513,61 @@ public sealed class OfflineJourneyTests(E2eFixture fixture) : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_roast_weighed_on_the_plan_opens_offline_with_it_and_a_new_weight_is_saved_on_return()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var page = await SignInAsync();
+        var title = $"Offline rib eye {Tag()}";
+        // Next week (saved on the phone as this week is), away from tonight's shared slot.
+        var date = DateOnly.ParseExact(PlanUi.Today(), "yyyy-MM-dd").AddDays(7).ToString("yyyy-MM-dd");
+        using var api = await fixture.ApiClientAsync("parent");
+        async Task<System.Text.Json.Nodes.JsonNode> ReadAsync(HttpResponseMessage r)
+        {
+            var text = await r.Content.ReadAsStringAsync(ct);
+            Assert.True(r.IsSuccessStatusCode, text);
+            return System.Text.Json.Nodes.JsonNode.Parse(text)!;
+        }
+
+        var guide = (await ReadAsync(await api.GetAsync("v1/roast-profiles", ct)))["profiles"]!.AsArray()
+            .First(p => p!["name"]!.GetValue<string>().StartsWith("Beef: rolled rib eye"))!["id"]!.GetValue<string>();
+        var recipeId = (await ReadAsync(await api.PostAsJsonAsync("v1/recipes", new
+        {
+            title, servings = 6, roastProfileId = guide, ingredients = new[] { new { name = "rib eye", quantity = 2.0, unit = "kg" } },
+            method = new object[] { new { text = "Into the oven", timing = new { kind = "STEP_TIMING_KIND_ROAST_GUIDE", roastStage = "ROAST_STAGE_OVEN" } } },
+        }, ct)))["id"]!.GetValue<string>();
+        var meal = (await ReadAsync(await api.PostAsJsonAsync("v1/meal-entries",
+            new { date, slot = "MEAL_SLOT_DINNER", recipeId, servings = 6, weightGrams = 2900, doneness = "DONENESS_RARE" }, ct)))["id"]!.GetValue<string>();
+        try
+        {
+            await page.GotoAsync(fixture.BaseUrl + "/recipes");
+            await SavedAsync(page, "/offline/data", title);
+            await SavedAsync(page, "/offline/recipes/" + recipeId);
+            await AwayAsync(page);
+
+            await page.GotoAsync($"{fixture.BaseUrl}/recipes/{recipeId}/prep?entry={meal}&week={PlanUi.WeekOf(date)}");
+            await Expect(page.Locator("#oc-kg")).ToHaveValueAsync("2.9");
+            await Expect(page.Locator("#offline-cook input[name=doneness][value=DONENESS_RARE]")).ToBeCheckedAsync();
+            await Expect(page.Locator("#oc-preview")).ToContainTextAsync("× 2.9 kg");
+
+            await page.FillAsync("#oc-kg", "3.1");
+            await Expect(page.Locator("#oc-preview")).ToContainTextAsync("× 3.1 kg");
+            await page.ClickAsync("#oc-start");
+            await Expect(page.Locator("#sync-bar summary")).ToHaveTextAsync("1 change to send");
+
+            await HomeAsync(page);
+            await BackOnlineAsync(page);
+            await Expect(page.Locator("#sync-bar")).ToHaveCountAsync(0);
+            var kept = (await ReadAsync(await api.GetAsync($"v1/weeks/{date}", ct)))["entries"]!.AsArray().Single(e => e!["id"]!.GetValue<string>() == meal)!;
+            Assert.Equal((3100, "DONENESS_RARE"), (kept["weightGrams"]!.GetValue<int>(), kept["doneness"]!.GetValue<string>()));
+        }
+        finally
+        {
+            await api.DeleteAsync($"v1/meal-entries/{meal}", ct);
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [Fact]
     public async Task A_roast_gets_the_same_timeline_offline_as_online()
     {
         var page = await SignInAsync();

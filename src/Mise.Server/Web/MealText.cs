@@ -64,6 +64,11 @@ public static class MealText
     /// <summary>"Serve 6:00 pm"; null when the meal has no serve time.</summary>
     public static string? Serve(MealEntry entry) => ServeClock(entry) is { } clock ? $"Serve {clock}" : null;
 
+    /// <summary>"2.9 kg · medium" for a planned roast's weight and doneness, "1.2 kg" with no doneness; null when no weight is kept.</summary>
+    public static string? Roast(MealEntry entry) => entry.WeightGrams <= 0 ? null
+        : entry.Doneness == Mise.Contracts.Cooking.V1.Doneness.Unspecified ? $"{MealRoasts.KgText(entry.WeightGrams)} kg"
+        : $"{MealRoasts.KgText(entry.WeightGrams)} kg · {Cooking.RoastCalculator.DonenessName(entry.Doneness).ToLowerInvariant()}";
+
     /// <summary>"Monday".</summary>
     public static string DayName(DateOnly date) => date.ToString("dddd", Au);
 

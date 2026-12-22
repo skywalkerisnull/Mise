@@ -38,6 +38,9 @@ internal static class CookEndpoints
                         foreach (var dish in model.DishPicks.Where(d => d.Changed)) await api.SetMealEntryPicksAsync(dish.Entry.Id, dish.Picks?.Names ?? [], ct);
                     }
 
+                    // The weight weighed (and doneness) are kept on the planned meal, so the plan remembers them.
+                    if (model.RoastToSave() is { } roast) await api.SetMealEntryRoastAsync(model.Entry!.Id, roast.Grams, roast.Doneness, ct);
+
                     var session = await api.StartCookSessionAsync(request, ct);
                     return Go(http, $"/cook/sessions/{Uri.EscapeDataString(session.Id)}");
                 }

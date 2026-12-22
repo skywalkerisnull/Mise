@@ -17,7 +17,7 @@ namespace Mise.EndToEndTests;
 /// The whole system as a browser sees it: Postgres and the mock OIDC provider in containers, the real
 /// server on Kestrel, and Chromium driving it through the provider's login page.
 /// </summary>
-public sealed class E2eFixture : IAsyncLifetime
+public class E2eFixture : IAsyncLifetime
 {
     private readonly PostgreSqlContainer postgres = new PostgreSqlBuilder("postgres:17-alpine").Build();
 
@@ -63,7 +63,11 @@ public sealed class E2eFixture : IAsyncLifetime
             b.UseUrls(BaseUrl);
             b.ConfigureServices(s => s.AddSingleton<IStartupFilter, AwayFromHome>());
             // Never a real push service from a test: pushes are only counted.
-            b.ConfigureTestServices(s => s.AddSingleton<Mise.Server.Notifications.IPushTransport>(Pushes));
+            b.ConfigureTestServices(s =>
+            {
+                s.AddSingleton<Mise.Server.Notifications.IPushTransport>(Pushes);
+                ConfigureTestServices(s);
+            });
         });
         factory.UseKestrel();
         factory.StartServer();
@@ -83,6 +87,14 @@ public sealed class E2eFixture : IAsyncLifetime
 
         playwright = await Playwright.CreateAsync();
         Browser = await playwright.Chromium.ConnectAsync($"ws://127.0.0.1:{BrowserPort}/");
+    }
+
+    /// <summary>The mock provider's issuer, for a subclass that needs its own tokens.</summary>
+    protected string Issuer => issuer;
+
+    /// <summary>A subclass's own test services (e.g. a clock), registered after the fixture's.</summary>
+    protected virtual void ConfigureTestServices(IServiceCollection services)
+    {
     }
 
     public async ValueTask DisposeAsync()

@@ -128,7 +128,8 @@
 
   var sheet = null; // { recipe, profile, entry, eating, servings, extra, kg, doneness, when, serve }
 
-  // The other recipes of the meal, to cook with it: those saved here that don't need a weight of their own (CookPlanSource.DishesAsync).
+  // The other recipes of the meal, to cook with it: those saved here that don't need a weight of their own, or whose planned meal
+  // keeps one (CookPlanSource.DishesAsync).
   var COURSES = ['COURSE_UNSPECIFIED', 'COURSE_ENTREE', 'COURSE_MAIN', 'COURSE_SAUCE', 'COURSE_SIDE', 'COURSE_DESSERT'];
   function dishesOf(entryId) {
     var dishes = entryId ? data.entries.filter(function (e) { return e.withEntryId === entryId && toCook(e); }) : [];
@@ -148,15 +149,18 @@
       var mealAhead = mealDay && calc.at(mealDay.date, mealDay.time) > Date.now();
       var typed = Number(query('servings')), wanted = query('doneness');
       wanted = wanted && 'DONENESS_' + wanted.replace(/([a-z])([A-Z])/g, '$1_$2').toUpperCase();
+      // As StartCookingModel.Resolve: the address wins; else the weight and doneness the planned meal keeps.
+      var keptGrams = entry && calc.needsWeight(recipe) && entry.weightGrams > 0 ? entry.weightGrams : 0;
+      if (!(profile && profile.timings.some(function (t) { return t.doneness === wanted; })) && entry && entry.weightGrams > 0) wanted = entry.doneness;
       sheet = {
         recipe: recipe, profile: profile, entry: entry,
-        dishes: entry ? dishes.filter(function (d) { return !calc.needsWeight(d.recipe); }) : [], leftOut: entry ? dishes.filter(function (d) { return calc.needsWeight(d.recipe); }) : [],
+        dishes: entry ? dishes.filter(function (d) { return !calc.needsWeight(d.recipe) || kept(d.entry); }) : [], leftOut: entry ? dishes.filter(function (d) { return calc.needsWeight(d.recipe) && !kept(d.entry); }) : [],
         whole: !query('dishes_posted') || query('dishes') === '1',
         eating: query('eaters_posted') ? new URLSearchParams(location.search).getAll('eater') : entry ? entry.eatingIds : data.people.map(function (p) { return p.id; }),
         // Ticked on the sheet; else the meal's (entry.picks); else the recipe's defaults (null).
         picks: query('picks_posted') ? { names: new URLSearchParams(location.search).getAll('pick') } : entry && entry.picks ? entry.picks : null,
         makes: query('makes') === 'eaters' || (query('makes') !== 'recipe' && entry) ? 'eaters' : 'recipe',
-        servings: typed >= 1 && typed <= 100 ? typed : null, extra: Number(query('extra') || (entry ? entry.extraToFreeze : 0)) || 0, kg: query('kg') || '',
+        servings: typed >= 1 && typed <= 100 ? typed : null, extra: Number(query('extra') || (entry ? entry.extraToFreeze : 0)) || 0, kg: query('kg') !== null ? query('kg') : keptGrams ? calc.kg(keptGrams) : '',
         doneness: profile ? (profile.timings.some(function (t) { return t.doneness === wanted; }) ? wanted : calc.defaultDoneness(profile)) : 'DONENESS_UNSPECIFIED',
         when: query('when') || (mealAhead ? 'at' : local.hour * 60 + local.minute < 1110 ? 'at' : 'now'),
         serve: query('serve') || (mealDay ? mealDay.time : '18:30'), day: mealDay ? mealDay.date : null,
@@ -171,6 +175,16 @@
       });
       prepDraw();
     }, function () { missing("This recipe hasn't been saved on this phone yet. Open Mise at home and it saves them all."); });
+  }
+
+  // A planned meal keeping a weight to cook with (MealRoasts.Stored).
+  function kept(entry) { return entry.weightGrams >= 100 && entry.weightGrams <= 15000; }
+  // A roast dish's guide and doneness: its own, else the guide's default (RoastCalculator.DonenessOr).
+  function dishRoast(d) {
+    if (!calc.needsWeight(d.recipe)) return { profile: null, grams: 0, doneness: 'DONENESS_UNSPECIFIED' };
+    var profile = profileOf(d.recipe);
+    var doneness = !profile ? 'DONENESS_UNSPECIFIED' : profile.timings.some(function (t) { return t.doneness === d.entry.doneness; }) ? d.entry.doneness : calc.defaultDoneness(profile);
+    return { profile: profile, grams: d.entry.weightGrams, doneness: doneness };
   }
 
   // The same rule as StartCookingModel.Resolve: what the recipe makes, or enough for who's eating.
@@ -206,7 +220,8 @@
     return {
       plan: calc.together(input, s.whole ? s.dishes.map(function (d) {
         // A dish with servings of its own keeps them; the rest feed whoever the meal does.
-        return { recipe: d.recipe, profile: null, servings: d.entry.servingsFixed && d.entry.servings !== meal.servings ? d.entry.servings : each, serve: input.serve, start: input.start, picks: d.picks || null };
+        var roast = dishRoast(d);
+        return { recipe: d.recipe, profile: roast.profile, grams: roast.grams, doneness: roast.doneness, servings: d.entry.servingsFixed && d.entry.servings !== meal.servings ? d.entry.servings : each, serve: input.serve, start: input.start, picks: d.picks || null };
       }) : []),
     };
   }
@@ -376,6 +391,16 @@
         pwa.queue('/plan/entries/' + d.entry.id + '/picks', [['date', d.entry.date]].concat(d.picks.names.map(function (n) { return ['pick', n]; })), d.recipe.title + ': picks', { user: data.user });
         d.entry.picks = d.picks;
       });
+    }
+    // As the online start: the weight weighed (and doneness) are kept on the planned meal, sent once Mise answers.
+    if (s.entry && s.entry.kind === 'MEAL_KIND_RECIPE' && calc.needsWeight(s.recipe)) {
+      var grams = calc.grams(s.kg), doneness = s.profile ? s.doneness : 'DONENESS_UNSPECIFIED';
+      if (grams !== null && (grams !== (s.entry.weightGrams || 0) || doneness !== (s.entry.doneness || 'DONENESS_UNSPECIFIED'))) {
+        pwa.queue('/plan/entries/' + s.entry.id + '/roast', [['date', s.entry.date], ['kg', calc.kg(grams)]]
+          .concat(s.profile ? [['doneness', calc.donenessName(doneness).replace(/ (\w)/g, function (m, c) { return c.toUpperCase(); })]] : []), s.recipe.title + ': meat weight', { user: data.user });
+        s.entry.weightGrams = grams;
+        s.entry.doneness = doneness;
+      }
     }
     cook = {
       id: 'phone-' + Date.now().toString(36), sessionId: null, title: s.recipe.title, recipeId: s.recipe.id, entryId: s.entry ? s.entry.id : null, date: s.entry ? s.entry.date : null,

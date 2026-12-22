@@ -231,14 +231,13 @@
         if (recipe is null) return null;
         // A freezer meal's finishing recipe is for everyone it should feed.
         var servings = meal.Kind == MealKind.Freezer ? meal.ServingsNeeded : meal.Servings;
-        // No weight is kept for a planned meal, so a roast waits for the start sheet.
-        if (StartCookingModel.NeedsWeight(recipe)) return (CookText.WeighToStart(MealText.ServeClock(meal)!), false, true);
         var zone = Weeks.Zone(Configuration);
         var profile = recipe.RoastProfileId.Length > 0 ? await Api.GetRoastProfileAsync(recipe.RoastProfileId) : null;
-        var doneness = profile is null ? Doneness.Unspecified : StartCookingModel.DefaultDoneness(profile);
+        // A roast works back from the weight kept on the meal; without one it waits for the start sheet.
+        if (CookText.RoastInput(recipe, profile, meal) is not var (grams, doneness)) return (CookText.WeighToStart(MealText.ServeClock(meal)!), false, true);
         try
         {
-            var plan = await Api.GetCookPlanAsync(recipe.Id, servings + meal.ExtraToFreeze, 0, doneness, ServeTimes.At(date, at, zone), null,
+            var plan = await Api.GetCookPlanAsync(recipe.Id, servings + meal.ExtraToFreeze, grams, doneness, ServeTimes.At(date, at, zone), null,
                 default, meal.Id, servings, meal.Picks);
             var first = CookPlanText.Rows(plan, profile, zone).FirstOrDefault();
             if (first is null) return null;

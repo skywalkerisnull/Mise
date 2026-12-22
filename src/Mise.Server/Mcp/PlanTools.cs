@@ -53,6 +53,8 @@ internal sealed class PlanTools(MiseApiClient api, TimeProvider clock, IConfigur
         [Description("Which part of the meal it is. Leave out for what the recipe usually is.")] ServedAs? servedAs = null,
         [Description("For a recipe with \"pick from these\" groups (get_recipe: pickGroup), the line names picked. Leave out for the recipe's defaults.")] string[]? picks = null,
         [Description("When it's served, as HH:mm (24-hour), e.g. 18:00; cooking works back from it. Not for a dish: it's served with its meal.")] string? serveTime = null,
+        [Description("For a roast (a recipe with a roast guide or a per-kg step): how heavy the meat is, in grams (100 to 15000), so cooking can say when to start. Leave out if nobody knows yet.")] int weightGrams = 0,
+        [Description("With weightGrams: how well done. Leave out for the guide's default.")] Done? doneness = null,
         CancellationToken ct = default)
     {
         var entry = new MealEntry
@@ -71,6 +73,8 @@ internal sealed class PlanTools(MiseApiClient api, TimeProvider clock, IConfigur
             Course = (Contracts.Recipes.V1.Course)(servedAs ?? 0),
             Status = suggest ? MealEntryStatus.Candidate : MealEntryStatus.Planned,
             ServeTime = serveTime ?? "",
+            WeightGrams = weightGrams,
+            Doneness = doneness.ToDoneness(),
         };
         entry.EaterIds.AddRange(eaterIds ?? []);
         entry.Picks = McpPicks.Of(picks);
@@ -185,6 +189,15 @@ internal sealed class PlanTools(MiseApiClient api, TimeProvider clock, IConfigur
         [Description("The time as HH:mm (24-hour, household time), e.g. 18:00. Leave out or empty to clear it.")] string? serveTime = null,
         CancellationToken ct = default) =>
         McpJson.Of(await api.SetMealEntryServeTimeAsync(mealId, serveTime ?? "", ct));
+
+    [Rpc("SetMealEntryRoast")]
+    [McpServerTool(Name = "set_meal_roast", Title = "Meat weight", Destructive = false, Idempotent = true, OpenWorld = false)]
+    [Description("Keeps how heavy a planned roast is (and how well done) on the meal, so the start sheet opens with it and the Cook tab and start-by reminders can say when to start. For a recipe with a roast guide or a per-kg step only. A dish's weight is its own. Anyone in the household may, until it's cooked.")]
+    public async Task<string> Roast([Description(MealId)] string mealId,
+        [Description("How heavy the meat is, in grams (100 to 15000), e.g. 2900 for 2.9 kg. 0 clears the weight and doneness.")] int weightGrams,
+        [Description("How well done: one the recipe's guide has (list_roast_guides). Leave out for the guide's default.")] Done? doneness = null,
+        CancellationToken ct = default) =>
+        McpJson.Of(await api.SetMealEntryRoastAsync(mealId, weightGrams, doneness.ToDoneness(), ct));
 
     [Rpc("SetMealEntryCooks")]
     [McpServerTool(Name = "set_meal_cooks", Title = "Who's cooking", Destructive = false, Idempotent = true, OpenWorld = false)]

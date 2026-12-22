@@ -12,6 +12,17 @@ public sealed class MiseAuthOptions
     public string Authority { get; set; } = "";
     public string ClientId { get; set; } = "mise-web";
     public string ClientSecret { get; set; } = "";
+    /// <summary>
+    /// A PKCS#12 (.pfx) certificate with its private key, used instead of <see cref="ClientSecret"/> to prove who Mise is
+    /// at the code exchange (a signed client assertion). Entra ID's preferred credential. Empty: none.
+    /// </summary>
+    public string ClientCertificatePath { get; set; } = "";
+    public string ClientCertificatePassword { get; set; } = "";
+    /// <summary>
+    /// Scopes asked for at sign-in beyond openid and profile. Entra ID needs Mise's own API scope here
+    /// (<c>api://{client-id}/access_as_user</c>) so the access token the pages forward to <c>/v1</c> is for Mise, not Graph.
+    /// </summary>
+    public string[] Scopes { get; set; } = [];
     /// <summary>The audience API bearer tokens must carry.</summary>
     public string Audience { get; set; } = "mise-api";
     public bool RequireHttpsMetadata { get; set; } = true;

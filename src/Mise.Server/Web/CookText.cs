@@ -3,6 +3,8 @@ using Mise.Contracts.Cooking.V1;
 using Mise.Contracts.Household.V1;
 using Mise.Contracts.Plans.V1;
 using Mise.Contracts.Recipes.V1;
+using Mise.Server.Cooking;
+using Mise.Server.Plans;
 using Mise.Server.Recipes;
 
 namespace Mise.Server.Web;
@@ -32,6 +34,16 @@ public static class CookText
         if (first.Start < now.AddMinutes(-1)) return $"Should have started at {first.Time}";
         var what = first.Title == "Start" ? first.Sub : first.Title;
         return what.Length > 0 ? $"Start by {first.Time} · {what}" : $"Start by {first.Time}";
+    }
+
+    /// <summary>
+    /// The weight and doneness the Cook tab plans a meal's recipe with: none for a recipe that needs no weight, the one kept on the
+    /// meal for a roast (its doneness, else the guide's default); null for a roast with no weight kept, which can't be worked back.
+    /// </summary>
+    public static (int Grams, Doneness Doneness)? RoastInput(Recipe recipe, RoastProfile? profile, MealEntry meal)
+    {
+        if (!CookPlanner.NeedsWeight(recipe)) return (0, profile is null ? Doneness.Unspecified : RoastCalculator.DefaultDoneness(profile));
+        return MealRoasts.Stored(meal.WeightGrams, (short)meal.Doneness, profile);
     }
 
     /// <summary>"Serve 6:00 pm · set the weight to see when to start": a roast can't be worked back until it's weighed.</summary>

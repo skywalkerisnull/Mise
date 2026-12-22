@@ -160,6 +160,20 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
     private static List<DishPicks> PicksFor(IEnumerable<DishPickChoice> dishes) =>
         [.. dishes.Where(d => d.Posted).Select(d => new DishPicks { MealEntryId = d.Entry.Id, Picks = d.Picks })];
 
+    /// <summary>The planned meal being cooked, when the sheet cooks one (<see cref="StartCookingChoices.EntryId"/>).</summary>
+    public MealEntry? Entry { get; init; }
+
+    /// <summary>
+    /// The weight and doneness starting saves back to the planned meal (SetMealEntryRoast), so the plan remembers what was cooked:
+    /// those the sheet cooks with, when the meal is a recipe meal asking for a weight and doesn't keep them already. Null otherwise.
+    /// </summary>
+    public (int Grams, Doneness Doneness)? RoastToSave()
+    {
+        if (Entry is not { Kind: MealKind.Recipe } meal || Choices.EntryId != meal.Id || !Choices.NeedsWeight || Choices.Request is not { WeightGrams: > 0 } r) return null;
+        var doneness = Profile is null ? Doneness.Unspecified : r.Doneness;
+        return meal.WeightGrams == r.WeightGrams && meal.Doneness == doneness ? null : (r.WeightGrams, doneness);
+    }
+
     /// <summary>The active cook session for this meal, when someone has already started it: the sheet offers to join.</summary>
     public CookSession? Running { get; init; }
 
@@ -312,9 +326,7 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
     public static string FreezerName(MealEntry entry) => entry.FrozenPart.Length > 0 ? $"{entry.RecipeTitle} ({entry.FrozenPart})" : entry.RecipeTitle;
 
     /// <summary>Medium rare, else medium, else the guide's first timing.</summary>
-    public static Doneness DefaultDoneness(RoastProfile profile) =>
-        new[] { Doneness.MediumRare, Doneness.Medium }.FirstOrDefault(d => profile.Timings.Any(t => t.Doneness == d),
-            profile.Timings.FirstOrDefault()?.Doneness ?? Doneness.Unspecified);
+    public static Doneness DefaultDoneness(RoastProfile profile) => RoastCalculator.DefaultDoneness(profile);
 
     /// <summary>The client side of <see cref="CookPlanner.NeedsWeight"/>: the sheet asks for a weight by the same rule.</summary>
     public static bool NeedsWeight(Recipe recipe) => CookPlanner.NeedsWeight(recipe);
@@ -359,7 +371,8 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
         }
 
         var needsWeight = NeedsWeight(recipe);
-        var kgText = q.Kg ?? "";
+        // The address wins; else the weight the planned meal keeps (MealEntry.weight_grams).
+        var kgText = q.Kg ?? (needsWeight && entry is { WeightGrams: > 0 } kept ? MealRoasts.KgText(kept.WeightGrams) : "");
         var grams = 0;
         var weightMissing = false;
         if (needsWeight)
@@ -372,9 +385,10 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
         var doneness = Doneness.Unspecified;
         if (profile is not null)
         {
+            // The address wins; else the planned meal's (kept with its weight); else the guide's default.
             doneness = Enum.TryParse<Doneness>(q.Doneness, ignoreCase: true, out var d) && d != Doneness.Unspecified && profile.Timings.Any(t => t.Doneness == d)
                 ? d
-                : DefaultDoneness(profile);
+                : RoastCalculator.DonenessOr(profile, entry is { WeightGrams: > 0 } meal ? meal.Doneness : Doneness.Unspecified);
         }
 
         var local = TimeZoneInfo.ConvertTime(now, zone);
@@ -499,8 +513,8 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
         var dishRecipes = new List<(MealEntry, Recipe)>();
         foreach (var dish in dishEntries.Where(e => e.Status == MealEntryStatus.Planned))
         {
-            // Those needing a weight of their own are cooked separately: nothing to pick here.
-            if (await api.GetRecipeAsync(dish.RecipeId, ct) is { } dishRecipe && !NeedsWeight(dishRecipe)) dishRecipes.Add((dish, dishRecipe));
+            // Those needing a weight of their own are cooked separately (nothing to pick here), unless the plan keeps their weight.
+            if (await api.GetRecipeAsync(dish.RecipeId, ct) is { } dishRecipe && (!NeedsWeight(dishRecipe) || MealRoasts.IsWeight(dish.WeightGrams))) dishRecipes.Add((dish, dishRecipe));
         }
 
         var dishPicks = entry is null ? [] : ResolveDishPicks(q, entry, dishRecipes);
@@ -532,7 +546,7 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
 
         return new StartCookingModel(recipe, profile, people, choices, plan, errors, now, zone)
         {
-            Running = running, Dishes = dishes, DishPicks = dishPicks,
+            Running = running, Dishes = dishes, DishPicks = dishPicks, Entry = choices.EntryId is null ? null : entry,
             WithFreezer = entry is { Kind: MealKind.Freezer } && choices.EntryId is not null ? FreezerName(entry) : null,
         };
     }
@@ -558,13 +572,5 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
     }
 
     // "2.6", "2,6", "2.6 kg", " 2.6KG " → 2600; null outside 100 g – 15 kg.
-    private static int? ParseGrams(string text)
-    {
-        var t = text.Trim();
-        if (t.EndsWith("kg", StringComparison.OrdinalIgnoreCase)) t = t[..^2].TrimEnd();
-        t = t.Replace(',', '.');
-        if (!double.TryParse(t, NumberStyles.Float, CultureInfo.InvariantCulture, out var kg) || double.IsNaN(kg)) return null;
-        var grams = Math.Round(kg * 1000, MidpointRounding.AwayFromZero);
-        return grams is >= 100 and <= 15000 ? (int)grams : null;
-    }
+    private static int? ParseGrams(string text) => MealRoasts.ParseKg(text);
 }

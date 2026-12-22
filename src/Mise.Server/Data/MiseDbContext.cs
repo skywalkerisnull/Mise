@@ -118,6 +118,10 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             e.Property(m => m.ServingsOverride).HasColumnName("servings_override");
             e.Property(m => m.Picks).HasColumnName("picks").HasColumnType("text[]");
             e.Property(m => m.ServeTime).HasColumnName("serve_time").HasColumnType("time");
+            e.Property(m => m.WeightGrams).HasColumnName("weight_grams");
+            e.Property(m => m.Doneness).HasColumnName("doneness");
+            e.ToTable(t => t.HasCheckConstraint("ck_meal_entries_roast",
+                "(weight_grams IS NULL OR weight_grams BETWEEN 100 AND 15000) AND (doneness IS NULL OR doneness BETWEEN 0 AND 5)"));
             e.Property(m => m.PortionsTaken).HasColumnName("portions_taken").HasDefaultValue(0);
             e.Property(m => m.FreezerBatchId).HasColumnName("freezer_batch_id");
             e.Property(m => m.Title).HasColumnName("title").HasMaxLength(200).IsRequired().HasDefaultValue("");
@@ -442,6 +446,8 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             e.Property(d => d.RecipeId).HasColumnName("recipe_id");
             e.Property(d => d.Servings).HasColumnName("servings");
             e.Property(d => d.Picks).HasColumnName("picks").HasColumnType("text[]");
+            e.Property(d => d.WeightGrams).HasColumnName("weight_grams").HasDefaultValue(0);
+            e.Property(d => d.Doneness).HasColumnName("doneness").HasDefaultValue((short)0);
             e.HasOne<RecipeEntity>().WithMany().HasForeignKey(d => d.RecipeId).OnDelete(DeleteBehavior.Cascade);
         });
 

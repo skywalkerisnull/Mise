@@ -155,6 +155,11 @@ public sealed class MiseApiClient(HttpClient http)
         SendAsync<MealEntry>(HttpMethod.Post, $"v1/meal-entries/{Uri.EscapeDataString(id)}:serveTime",
             new SetMealEntryServeTimeRequest { ServeTime = serveTime }, ct);
 
+    /// <summary>Sets how heavy a planned roast is (grams) and how well done; 0 grams clears both. A dish's id sets the dish's own.</summary>
+    public Task<MealEntry> SetMealEntryRoastAsync(string id, int weightGrams, Mise.Contracts.Cooking.V1.Doneness doneness, CancellationToken ct = default) =>
+        SendAsync<MealEntry>(HttpMethod.Post, $"v1/meal-entries/{Uri.EscapeDataString(id)}:roast",
+            new SetMealEntryRoastRequest { WeightGrams = weightGrams, Doneness = doneness }, ct);
+
     public Task<MealEntry> SetMealEntryExtraToFreezeAsync(string id, int extraToFreeze, CancellationToken ct = default) =>
         SendAsync<MealEntry>(HttpMethod.Post, $"v1/meal-entries/{Uri.EscapeDataString(id)}:extraToFreeze",
             new SetMealEntryExtraToFreezeRequest { ExtraToFreeze = extraToFreeze }, ct);

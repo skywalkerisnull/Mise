@@ -24,6 +24,10 @@ public sealed class MealEntryEntity
     public string[]? Picks { get; set; }
     /// <summary>When the meal is served, local time on <see cref="Date"/>; null when nobody has said. Dishes take their meal's.</summary>
     public TimeOnly? ServeTime { get; set; }
+    /// <summary>How heavy the meat is (grams, 100 to 15000) for a recipe that asks for a weight; null when nobody has said. A dish's is its own.</summary>
+    public int? WeightGrams { get; set; }
+    /// <summary>The <c>Doneness</c> wanted with <see cref="WeightGrams"/>; null or 0 means the guide's default.</summary>
+    public short? Doneness { get; set; }
     /// <summary>For a planned freezer meal, the portions taken out of its batch; 0 otherwise.</summary>
     public int PortionsTaken { get; set; }
     public int ExtraToFreeze { get; set; }

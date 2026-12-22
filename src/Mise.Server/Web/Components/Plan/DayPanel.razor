@@ -109,6 +109,7 @@
                 @if (MealText.Serve(e) is { } serve) { <span class="meal-serve"><Icon Name="IconName.Timer" Size="16" />@serve</span> }
                 @if (e.LeftoversPastFridge) { <span class="leftovers-freeze"><Icon Name="IconName.Freezer" Size="14" />@LeftoversRules.FreezeWarning</span> }
                 @if (guide is not null) { <span><Icon Name="IconName.Flame" Size="16" />Roast guide: @guide</span> }
+                @if (MealText.Roast(e) is { } weight) { <span class="meal-roast"><Icon Name="IconName.Flame" Size="16" />@weight</span> }
                 @if (e.Note.Length > 0 && e.Kind != MealKind.Takeaway) { <span>@e.Note</span> }
             </div>
             <StillNeeds RecipeId="@e.FinishRecipeId" Title="@e.FinishRecipeTitle" />
@@ -116,6 +117,10 @@
             @if (StartCookingModel.CookRecipeId(e).Length > 0)
             {
                 <ServeTimeForm Entry="e" Date="Model.Day.Date" />
+            }
+            @if (Model.Roasts.GetValueOrDefault(e.Id) is { } roast)
+            {
+                <RoastWeightForm Entry="e" Date="Model.Day.Date" Profile="roast.Profile" />
             }
             <PicksForm Entry="e" Lines="@Model.PickLines.GetValueOrDefault(e.Id, [])" Date="Model.Day.Date" />
             <CooksForm Entry="e" People="Model.Plan.People" Date="Model.Day.Date" />
@@ -166,8 +171,12 @@
                     <Magnet Icon="MealText.Icon(d)" Kind="MealText.Tone(d)" Size="UiSize.Sm" />
                     <span class="row__body">
                         <span class="row__title">@if (d.RecipeId.Length > 0) { <a href="/recipes/@d.RecipeId">@d.RecipeTitle</a> } else { @d.RecipeTitle }</span>
-                        <span class="row__sub">@DishText.Name(d.Course)@(d.Kind == MealKind.Note ? "" : " · " + MealText.Detail(d, Model.Plan.People.Count))</span>
+                        <span class="row__sub">@DishText.Name(d.Course)@(d.Kind == MealKind.Note ? "" : " · " + MealText.Detail(d, Model.Plan.People.Count))@(MealText.Roast(d) is { } dishWeight ? " · " + dishWeight : "")</span>
                         <FoodAlerts Warnings="d.Warnings" />
+                        @if (Model.Roasts.GetValueOrDefault(d.Id) is { } dishRoast)
+                        {
+                            <RoastWeightForm Entry="d" Date="Model.Day.Date" Profile="dishRoast.Profile" />
+                        }
                         <PicksForm Entry="d" Lines="@Model.PickLines.GetValueOrDefault(d.Id, [])" Date="Model.Day.Date" />
                     </span>
                     @if (d.Kind == MealKind.Recipe && d.RecipeId.Length > 0 && !d.Cooked)

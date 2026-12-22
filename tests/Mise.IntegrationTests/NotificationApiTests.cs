@@ -284,6 +284,29 @@ public class NotificationApiTests(MiseFixture fixture)
         Assert.Equal(2, To(cookPhone).Count);
         // Not the cook: nothing.
         Assert.DoesNotContain(To(otherPhone), p => p.Title.Contains(title, StringComparison.Ordinal));
+
+        // A roast (40 minutes a kilo) says when to start once its weight is kept on the meal: 1.5 kg served at 18:00 starts at 17:00.
+        // The same people: every person added grows everyone-home servings for the whole suite's shared household.
+        var roastDate = FreshDay();
+        var roast = Unique("Roast pork ");
+        var roastRecipe = (await ReadAsync(await parent.PostAsJsonAsync("/v1/recipes", new
+        {
+            title = roast,
+            servings = 4,
+            ingredients = new object[] { new { name = "pork shoulder", quantity = 1.5, unit = "kg" } },
+            method = new object[] { new { text = "Roast it.", timing = new { kind = "STEP_TIMING_KIND_PER_KG", minutesPerKg = 40 } } },
+        }, Ct)))["id"]!.GetValue<string>();
+        var roastMeal = await ReadAsync(await parent.PostAsJsonAsync("/v1/meal-entries",
+            new { date = $"{roastDate:yyyy-MM-dd}", slot = "MEAL_SLOT_DINNER", recipeId = roastRecipe, servings = 4, serveTime = "18:00" }, Ct));
+        await ReadAsync(await parent.PostAsJsonAsync($"/v1/meal-entries/{roastMeal["id"]}:cooks", new { personIds = new[] { cook } }, Ct));
+
+        await RunAsync(Local(roastDate, 17, 0)); // not weighed: it can't be worked back
+        Assert.DoesNotContain(To(cookPhone), p => p.Title.Contains(roast, StringComparison.Ordinal));
+
+        await ReadAsync(await parent.PostAsJsonAsync($"/v1/meal-entries/{roastMeal["id"]}:roast", new { weightGrams = 1500 }, Ct));
+        await RunAsync(Local(roastDate, 17, 1));
+        var started = Assert.Single(To(cookPhone), p => p.Title == $"Time to start {roast}");
+        Assert.Contains("6:00 pm", started.Body);
     }
 
     [Fact]

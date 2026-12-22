@@ -130,7 +130,7 @@
       var trial = build(input, servings, scale, grams, start);
       p = build(input, servings, scale, grams, start + Date.parse(trial.serveTime) - Date.parse(trial.startTime));
     }
-    return heat(p, input.recipe.roastProfileId !== '' ? input.profile : null, input.recipe.title);
+    return heat(p, p.roast && input.recipe.roastProfileId !== '' && input.profile ? [{ roast: p.roast, profile: input.profile, dish: input.recipe.title, announced: true }] : [], input.recipe.title);
   }
 
   // ---- Pick from these (IngredientPicking) ----
@@ -144,20 +144,22 @@
   var APPLIANCES = ['APPLIANCE_OVEN', 'APPLIANCE_AIR_FRYER'];
   function heatUp(appliance) { return appliance === 'APPLIANCE_AIR_FRYER' ? 3 : PREHEAT; }
   function initialCelsius(profile) { var m = /(\d{2,3})\s*°C/.exec(profile.initialNote); return m ? Number(m[1]) : profile.ovenC; }
-  function heat(p, profile, title) {
+  // roasts: [{ roast, profile, dish, announced }]: each roast in the plan; announced is the plan's own, whose timeline says it all.
+  function heat(p, roasts, title) {
     var uses = [], changes = [], clashes = [];
-    if (p.roast && profile) {
-      p.roast.steps.forEach(function (s) {
+    roasts.forEach(function (r) {
+      r.roast.steps.forEach(function (s) {
         if ((s.kind !== 'ROAST_STEP_KIND_INITIAL' && s.kind !== 'ROAST_STEP_KIND_ROAST') || !s.startTime) return;
         var from = Date.parse(s.startTime);
-        uses.push({ appliance: 'APPLIANCE_OVEN', celsius: s.kind === 'ROAST_STEP_KIND_INITIAL' ? initialCelsius(profile) : profile.ovenC, from: from, to: from + s.minutes * MINUTE, dish: title, announced: true });
+        uses.push({ appliance: 'APPLIANCE_OVEN', celsius: s.kind === 'ROAST_STEP_KIND_INITIAL' ? initialCelsius(r.profile) : r.profile.ovenC, from: from, to: from + s.minutes * MINUTE, dish: r.dish, announced: r.announced });
       });
-    }
+    });
     p.steps.forEach(function (s) {
       if (s.appliance === 'APPLIANCE_UNSPECIFIED' || s.minutes <= 0) return;
-      if (s.timing && s.timing.kind === 'STEP_TIMING_KIND_ROAST_GUIDE' && p.roast) return;
+      var dish = s.dish || title;
+      if (s.timing && s.timing.kind === 'STEP_TIMING_KIND_ROAST_GUIDE' && roasts.some(function (r) { return r.dish === dish; })) return;
       var from = Date.parse(s.startTime);
-      uses.push({ appliance: s.appliance, celsius: s.celsius, from: from, to: from + s.minutes * MINUTE, dish: s.dish || title, announced: false });
+      uses.push({ appliance: s.appliance, celsius: s.celsius, from: from, to: from + s.minutes * MINUTE, dish: dish, announced: false });
     });
     APPLIANCES.forEach(function (appliance) {
       var mine = uses.map(function (u, i) { return [u, i]; }).filter(function (x) { return x[0].appliance === appliance; })
@@ -212,10 +214,13 @@
       steps.push(Object.assign({}, step, { number: steps.length + 1, dish: inputs[d].recipe.title, ingredientIndexes: step.ingredientIndexes.map(function (x) { return x + first; }) }));
     }
     var begins = Math.min.apply(null, plans.map(function (p) { return Date.parse(p.startTime); }));
+    // The main's roast has its own timeline; a dish's roast says so through heat changes.
+    var roasts = [];
+    plans.forEach(function (p, i) { if (p.roast && inputs[i].recipe.roastProfileId !== '' && inputs[i].profile) roasts.push({ roast: p.roast, profile: inputs[i].profile, dish: inputs[i].recipe.title, announced: i === 0 }); });
     return heat(Object.assign({}, plans[0], {
       steps: steps, ingredients: ingredients, startTime: iso(begins), totalMinutes: round((serve - begins) / MINUTE),
       dishes: plans.map(function (p, i) { return { recipeId: p.recipeId, title: inputs[i].recipe.title, servings: p.servings, scale: p.scale, ingredientCount: p.ingredients.length }; }),
-    }), main.recipe.roastProfileId !== '' ? main.profile : null, main.recipe.title);
+    }), roasts, main.recipe.title);
   }
   function scaleOf(p, index) {
     var dish = (p.dishes || []).find(function (d) { index -= d.ingredientCount; return index < 0; });

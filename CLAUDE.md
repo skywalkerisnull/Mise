@@ -104,14 +104,16 @@ One ASP.NET Core host (`src/Mise.Server`) holds both halves; `src/Mise.AppHost` 
   `PantryAndRoasting` migration. A recipe links one via `roast_profile_id`. `/recipes/{id}/prep` is the start sheet
   (who's eating, servings, weight, doneness, serve time), opened by "Start cooking" on the recipe and the plan;
   `GetCookPlan` (`CookPlanner`) times each step from its rule and `RoastCalculator`, worked back from the serve time
-  (or forward from now); `start=1` is "Ready to start", a POST that starts a cook session. `wwwroot/js/roast-timer.js`
+  (or forward from now); `start=1` is "Ready to start", a POST that starts a cook session. A planned roast keeps its weight and doneness
+  (`MealEntry.weight_grams`/`doneness`, `:roast`, the day sheet's "Meat weight"; a dish's is its own): the start sheet defaults to them and
+  starting saves the weight used back, and the Cook tab, start-by reminders and `CookPlanner.Together` (a weighed roast dish) plan from them. `wwwroot/js/roast-timer.js`
   only adds countdowns and chimes (shared with cook mode through `cook-sound.js`); bench time is capped at 2 hours (FSANZ).
 - **Cook sessions** — `CookSessionGrpcService` (`cook_sessions.proto`, `/v1/cook-sessions`): several members cook one
   recipe together, claiming steps, ticking ingredients and running shared timers. A session stores its **inputs**, not a
   plan (recipe, optional meal entry, servings + extra to freeze, weight, doneness, serve/start time) plus per-person state
   in native tables; every read re-plans through `CookPlanner`.
   Cooking a meal with dishes cooks its other recipes too (`cook_session_dishes`, fixed at the start): `CookPlanner.Together` merges their steps in
-  clock order, all ready at the serve time, numbered as one; a dish needing its own weight is left out, and `only_this_recipe` cooks one alone. Each mutation is one transaction that first bumps
+  clock order, all ready at the serve time, numbered as one; a dish needing its own weight is left out unless its planned dish keeps one, and `only_this_recipe` cooks one alone. Each mutation is one transaction that first bumps
   `cook_sessions.version` (the row lock that serialises concurrent cooks), then `CookSessionNotifier` sends
   `changed(id, version)` to the hub. `/hubs/cook` (`CookHub`, ADR-0004) is **notify-only**: one client method, `Watch`,
   never a state change and never a circuit. Cook mode (`/cook/sessions/{id}`, `/steps`, `/ingredients`, `/finish`,

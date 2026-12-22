@@ -99,7 +99,10 @@ public static partial class CookPlanText
 
         foreach (var step in plan.Steps.Where(s => s.Minutes > 0 && (s.Timing?.Kind != StepTimingKind.RoastGuide || !hasGuide)))
         {
-            var sub = step.TimingNote.Length > 0 ? step.TimingNote : StepTimingText.Pill(step.Timing, profile, hasGuide) ?? Time.Format(step.Minutes);
+            // A timed roast guide step without the plan's own guide is a roast dish's (timed by its guide): its length says it.
+            var sub = step.TimingNote.Length > 0 ? step.TimingNote
+                : step.Timing?.Kind == StepTimingKind.RoastGuide && !hasGuide ? Time.Format(step.Minutes)
+                : StepTimingText.Pill(step.Timing, profile, hasGuide) ?? Time.Format(step.Minutes);
             rows.Add(Row(step.StartTime.ToDateTimeOffset(), step.Text, step.Dish.Length > 0 ? $"{step.Dish} · {sub}" : sub, step.Minutes));
         }
 

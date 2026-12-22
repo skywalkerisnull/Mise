@@ -64,14 +64,15 @@ public static class CookPlanner
             plan = Build(input, servings, scale, grams, start + lead);
         }
 
-        Heat(plan, recipe.RoastProfileId.Length > 0 ? input.Profile : null, recipe.Title);
+        Heat(plan, plan.Roast is { } roast && recipe.RoastProfileId.Length > 0 && input.Profile is { } profile ? [new Roasting(roast, profile, recipe.Title, true)] : [], recipe.Title);
         return plan;
     }
 
     /// <summary>
     /// A meal of several recipes, all ready at the same time: each planned as it would be alone against the one serve time, their steps
     /// taken in clock order (each recipe's own order kept, the earlier dish first on a tie) and renumbered, their ingredients one
-    /// recipe after another. Working forward, the longest recipe sets the serve time. The roast, weight, scale and servings are the main's.
+    /// recipe after another. Working forward, the longest recipe sets the serve time. The roast, weight, scale and servings are the main's;
+    /// a dish that is a roast too (its own guide and weight) is timed by its guide, and its time in the oven is followed as heat changes.
     /// </summary>
     public static CookPlan Together(CookPlanInput main, IReadOnlyList<CookPlanInput> dishes)
     {
@@ -115,7 +116,15 @@ public static class CookPlanner
         var begins = plans.Min(p => p.StartTime.ToDateTimeOffset());
         meal.StartTime = Timestamp.FromDateTimeOffset(begins);
         meal.TotalMinutes = (int)Math.Round((serve - begins).TotalMinutes, MidpointRounding.AwayFromZero);
-        Heat(meal, main.Recipe.RoastProfileId.Length > 0 ? main.Profile : null, main.Recipe.Title);
+        // The main's roast has its own timeline (oven on, in, down); a dish's roast says so through heat changes.
+        var roasts = new List<Roasting>();
+        for (var d = 0; d < plans.Count; d++)
+        {
+            if (plans[d].Roast is { } roast && inputs[d].Recipe.RoastProfileId.Length > 0 && inputs[d].Profile is { } profile)
+                roasts.Add(new Roasting(roast, profile, inputs[d].Recipe.Title, d == 0));
+        }
+
+        Heat(meal, roasts, main.Recipe.Title);
         return meal;
     }
 
@@ -124,6 +133,10 @@ public static class CookPlanner
 
     private sealed record Use(Appliance Appliance, int Celsius, DateTimeOffset From, DateTimeOffset To, string Dish, bool Announced);
 
+    /// <summary>A roast in the plan: its guide's timeline, for <paramref name="Dish"/>. <paramref name="Announced"/>: the plan's own
+    /// roast, whose timeline already says when the oven goes on and down.</summary>
+    private sealed record Roasting(RoastPlan Roast, RoastProfile Profile, string Dish, bool Announced);
+
     /// <summary>
     /// The plan's <see cref="CookPlan.Heat"/> and <see cref="CookPlan.Clashes"/>, from every step that names an appliance and the
     /// roast's time in the oven. Each appliance is followed through the steps in clock order: a step at a new temperature changes it
@@ -131,26 +144,27 @@ public static class CookPlanner
     /// clash and changes nothing; a step at 0 takes it as it is. It goes off when its last step ends. The roast's own steps already
     /// say when the oven goes on and down, so those changes are followed but not repeated, and a roast alone gets no "off".
     /// </summary>
-    private static void Heat(CookPlan plan, RoastProfile? profile, string title)
+    private static void Heat(CookPlan plan, IReadOnlyList<Roasting> roasts, string title)
     {
         plan.Heat.Clear();
         plan.Clashes.Clear();
         var uses = new List<Use>();
-        if (plan.Roast is { } roast && profile is not null)
+        foreach (var (roast, profile, dish, announced) in roasts)
         {
             foreach (var s in roast.Steps.Where(s => s.Kind is RoastStepKind.Initial or RoastStepKind.Roast && s.StartTime is not null))
             {
                 var from = s.StartTime.ToDateTimeOffset();
                 var celsius = s.Kind == RoastStepKind.Initial ? RoastCalculator.InitialCelsius(profile) : profile.OvenC;
-                uses.Add(new Use(Appliance.Oven, celsius, from, from.AddMinutes(s.Minutes), title, true));
+                uses.Add(new Use(Appliance.Oven, celsius, from, from.AddMinutes(s.Minutes), dish, announced));
             }
         }
 
         foreach (var s in plan.Steps.Where(s => s.Appliance != Appliance.Unspecified && s.Minutes > 0))
         {
-            if (s.Timing?.Kind == StepTimingKind.RoastGuide && plan.Roast is not null) continue; // the roast's, above
+            var stepDish = s.Dish.Length > 0 ? s.Dish : title;
+            if (s.Timing?.Kind == StepTimingKind.RoastGuide && roasts.Any(r => r.Dish == stepDish)) continue; // the roast's, above
             var from = s.StartTime.ToDateTimeOffset();
-            uses.Add(new Use(s.Appliance, s.Celsius, from, from.AddMinutes(s.Minutes), s.Dish.Length > 0 ? s.Dish : title, false));
+            uses.Add(new Use(s.Appliance, s.Celsius, from, from.AddMinutes(s.Minutes), stepDish, false));
         }
 
         foreach (var appliance in uses.Select(u => u.Appliance).Distinct().Order())

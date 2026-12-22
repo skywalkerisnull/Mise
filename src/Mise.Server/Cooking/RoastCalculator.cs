@@ -62,6 +62,15 @@ public static class RoastCalculator
     private static string InitialTemperature(RoastProfile profile) => $"{InitialCelsius(profile)}°C";
 
     /// <summary>The first stage's temperature: the first "220°C" in its note, else the main one.</summary>
+    /// <summary>The doneness a guide is cooked to when nobody says: medium rare, else medium, else its first timing.</summary>
+    public static Doneness DefaultDoneness(RoastProfile profile) =>
+        new[] { Doneness.MediumRare, Doneness.Medium }.FirstOrDefault(d => profile.Timings.Any(t => t.Doneness == d),
+            profile.Timings.FirstOrDefault()?.Doneness ?? Doneness.Unspecified);
+
+    /// <summary><paramref name="wanted"/> when the guide has a timing for it, else its <see cref="DefaultDoneness"/>.</summary>
+    public static Doneness DonenessOr(RoastProfile profile, Doneness wanted) =>
+        wanted != Doneness.Unspecified && profile.Timings.Any(t => t.Doneness == wanted) ? wanted : DefaultDoneness(profile);
+
     public static int InitialCelsius(RoastProfile profile)
     {
         var m = System.Text.RegularExpressions.Regex.Match(profile.InitialNote, @"(\d{2,3})\s*°C");

@@ -8,3 +8,5 @@ TestResults/
 artifacts/
 deploy/.env
 .claude-offload/
+deploy/selfhost/.env
+deploy/selfhost/certs/

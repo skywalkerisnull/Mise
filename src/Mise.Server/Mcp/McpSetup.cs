@@ -56,13 +56,20 @@ internal static class McpSetup
 
         services.AddAuthentication().AddMcp();
         services.AddOptions<McpAuthenticationOptions>(McpAuthenticationDefaults.AuthenticationScheme)
-            .Configure<IOptions<MiseAuthOptions>>((mcp, auth) => mcp.ResourceMetadata = new ProtectedResourceMetadata
+            .Configure<IOptions<MiseAuthOptions>>((mcp, auth) =>
             {
-                // Where to sign in: the same provider as the pages. The resource itself is worked out from the request.
-                AuthorizationServers = { auth.Value.Authority },
-                ScopesSupported = { "openid", "profile" },
-                BearerMethodsSupported = { "header" },
-                ResourceName = "Mise",
+                mcp.ResourceMetadata = new ProtectedResourceMetadata
+                {
+                    // Where to sign in: the same provider as the pages. The resource itself is worked out from the request.
+                    AuthorizationServers = { auth.Value.Authority },
+                    ScopesSupported = { "openid", "profile" },
+                    ResourceName = "Mise", // bearer_methods_supported is "header" by default: never a query string (IDN-022)
+                };
+                // Mise's own API scope (Entra ID's api://…/access_as_user): what an assistant must ask for to get a token for Mise.
+                foreach (var scope in auth.Value.Scopes.Where(s => !string.IsNullOrWhiteSpace(s)))
+                {
+                    mcp.ResourceMetadata.ScopesSupported.Add(scope.Trim());
+                }
             });
         return services;
     }

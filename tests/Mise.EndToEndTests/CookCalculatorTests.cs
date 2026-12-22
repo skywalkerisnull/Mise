@@ -189,5 +189,55 @@ public class CookCalculatorTests(E2eFixture fixture)
         await page.Context.CloseAsync();
     }
 
+    [Fact]
+    public async Task The_phone_cooks_a_meal_with_a_roast_dish_as_the_server_does()
+    {
+        var page = await fixture.SignInAsync("ashley");
+        await page.GotoAsync(fixture.BaseUrl + "/offline-cook.html");
+        Recipe Named(string title, Recipe recipe) { recipe.Id = recipe.Title = title; return recipe; }
+        var sauce = Named("Pepper sauce", Recipe("", 5, 0, Step("Melt the onion."), Step("Simmer the stock.", StepTimingKind.Fixed, 12)));
+        // A roast of its own beside the main, kept weighed on its planned dish (MealEntry.weight_grams).
+        var lamb = Named("Lamb", Recipe("beef", 0, 0, Step("Bench it.", StepTimingKind.RoastGuide, stage: RoastStage.Bench), Heat(Step("In it goes.", StepTimingKind.RoastGuide, stage: RoastStage.Oven), Appliance.Oven, 180),
+            Step("Rest.", StepTimingKind.RoastGuide, stage: RoastStage.Rest)));
+        var lambProfile = Profile("beef", 30, 15, "230°C to brown", 15);
+        var veg = Named("Vegetables", Recipe("", 0, 0, Heat(Step("Crisp.", StepTimingKind.Fixed, 30), Appliance.Oven, 200)));
+        var mains = Cases().Where(c => c.Servings is 0 or 7 && c.Picks is null).ToList();
+        CookPlanInput[] Dishes(CookPlanInput main) =>
+        [
+            main with { Recipe = sauce, Profile = null, Servings = 6, WeightGrams = 0, Doneness = Doneness.Unspecified, Picks = null },
+            main with { Recipe = lamb, Profile = lambProfile, Servings = 6, WeightGrams = 1800, Doneness = Doneness.Rare, Picks = null },
+            main with { Recipe = veg, Profile = null, Servings = 6, WeightGrams = 0, Doneness = Doneness.Unspecified, Picks = null },
+        ];
+        JsonObject Input(CookPlanInput c) => new()
+        {
+            ["recipe"] = JsonNode.Parse(Json.Format(c.Recipe)), ["profile"] = c.Profile is null ? null : JsonNode.Parse(Json.Format(c.Profile)), ["servings"] = c.Servings,
+            ["grams"] = c.WeightGrams, ["doneness"] = JsonNode.Parse(Json.Format(new PlanRoastRequest { Doneness = c.Doneness }))!["doneness"]!.DeepClone(),
+            ["serve"] = c.ServeTime?.ToUnixTimeMilliseconds(), ["start"] = c.StartTime?.ToUnixTimeMilliseconds(), ["picks"] = null,
+        };
+        var asked = new JsonArray([.. mains.Select(c => new JsonObject { ["main"] = Input(c), ["dishes"] = new JsonArray([.. Dishes(c).Select(Input)]) })]);
+        var answered = JsonDocument.Parse(await page.EvaluateAsync<string>(
+            """
+            (asked) => {
+              const c = window.miseCalc;
+              return JSON.stringify(JSON.parse(asked).map((x) => {
+                const p = c.together(x.main, x.dishes);
+                return { plan: p, rows: c.rows(p, x.main.profile).map((r) => `${r.time}|${r.title}|${r.sub}|${r.minutes}`), clashes: p.clashes.map((y) => c.clashText(y)) };
+              }));
+            }
+            """, asked.ToJsonString())).RootElement;
+        for (var i = 0; i < mains.Count; i++)
+        {
+            var mine = CookPlanner.Together(mains[i], Dishes(mains[i]));
+            // The lamb's oven is followed: on for it, or already there for the main's roast (or a clash with it).
+            if (mains[i].Profile is null) Assert.Contains(mine.Heat, h => h.Dish == "Lamb");
+            var phone = JsonParser.Default.Parse<CookPlan>(answered[i].GetProperty("plan").GetRawText());
+            Assert.True(mine.Equals(phone), $"case {i}\nserver {mine}\nphone  {phone}");
+            Assert.Equal(CookPlanText.Rows(mine, mains[i].Profile, Zone).Select(r => $"{r.Time}|{r.Title}|{r.Sub}|{r.Minutes}"), Texts(answered[i], "rows"));
+            Assert.Equal(mine.Clashes.Select(x => CookPlanText.ClashText(x, Zone)), Texts(answered[i], "clashes"));
+        }
+
+        await page.Context.CloseAsync();
+    }
+
     private static IEnumerable<string?> Texts(JsonElement element, string name) => element.GetProperty(name).EnumerateArray().Select(x => x.GetString());
 }

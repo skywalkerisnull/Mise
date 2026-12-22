@@ -1,0 +1,104 @@
+# Mise, self-hosted: the one all-in-one image, PostgreSQL 17 and (optionally) Caddy for HTTPS.
+#
+#   cp .env.example .env        # then fill it in: docs/self-hosting.md, docs/entra-id.md
+#   docker compose up -d                    # Mise on http://127.0.0.1:8080, behind your own proxy
+#   docker compose --profile caddy up -d    # or with Caddy: automatic HTTPS on MISE_HOST
+#
+# Nothing secret lives here: every value comes from .env beside this file.
+name: mise
+
+services:
+  mise:
+    image: ${MISE_IMAGE:-ghcr.io/skywalkerisnull/mise:latest}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      # Loopback by default: put a proxy with HTTPS in front (the caddy profile, or your own). Sign-in cookies need HTTPS.
+      - "${MISE_BIND:-127.0.0.1}:${MISE_PORT:-8080}:8080"
+    environment:
+      ConnectionStrings__mise: "Host=postgres;Port=5432;Database=mise;Username=mise;Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}"
+      # Sign-in (OIDC; Entra ID in docs/entra-id.md). The provider is configuration, never code.
+      Auth__Authority: ${MISE_AUTH_AUTHORITY:?set MISE_AUTH_AUTHORITY in .env}
+      Auth__ClientId: ${MISE_AUTH_CLIENT_ID:?set MISE_AUTH_CLIENT_ID in .env}
+      Auth__Audience: ${MISE_AUTH_AUDIENCE:-${MISE_AUTH_CLIENT_ID}}
+      Auth__Scopes__0: ${MISE_AUTH_API_SCOPE:-}
+      Auth__ClientSecret: ${MISE_AUTH_CLIENT_SECRET:-}
+      Auth__ClientCertificatePath: ${MISE_AUTH_CLIENT_CERTIFICATE:-}
+      Auth__ClientCertificatePassword: ${MISE_AUTH_CLIENT_CERTIFICATE_PASSWORD:-}
+      Auth__RoleClaimType: ${MISE_AUTH_ROLE_CLAIM:-roles}
+      Auth__RoleMap__parent__0: ${MISE_AUTH_PARENT_VALUE:-parent}
+      Auth__RoleMap__child__0: ${MISE_AUTH_CHILD_VALUE:-child}
+      # The pages call Mise's own API on loopback, forwarding the signed-in person's token.
+      Api__BaseUrl: http://127.0.0.1:8080/
+      # Who push services contact about Mise's notifications (VAPID "sub"): the site, not a person.
+      Push__Subject: ${MISE_PUBLIC_URL:?set MISE_PUBLIC_URL in .env}
+      # Trust X-Forwarded-* only from the proxy. 172.30.0.10 is the caddy service below.
+      ForwardedHeaders__KnownProxies__0: ${MISE_KNOWN_PROXY:-172.30.0.10}
+      Mise__TimeZone: ${MISE_TIME_ZONE:-Australia/Brisbane}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+    volumes:
+      # Data-protection keys: keep them, or everyone is signed out on every upgrade.
+      - mise-keys:/var/lib/mise/keys
+      # Only for a certificate credential (MISE_AUTH_CLIENT_CERTIFICATE=/etc/mise/certs/mise.pfx).
+      - ./certs:/etc/mise/certs:ro
+    healthcheck:
+      # The image has no curl: bash asks /health/ready (the database answers) itself.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health/ready HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && head -n1 <&3 | grep -q ' 200 '"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    networks:
+      mise:
+
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: mise
+      POSTGRES_USER: mise
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mise -d mise"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      mise:
+
+  # Optional: automatic HTTPS (Let's Encrypt) for MISE_HOST. Ports 80 and 443 must reach this machine.
+  caddy:
+    image: caddy:2
+    profiles: [caddy]
+    restart: unless-stopped
+    depends_on:
+      - mise
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      MISE_HOST: ${MISE_HOST:?set MISE_HOST in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      mise:
+        ipv4_address: 172.30.0.10
+
+networks:
+  mise:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
+volumes:
+  postgres-data:
+  mise-keys:
+  caddy-data:
+  caddy-config:

@@ -72,23 +72,26 @@ public sealed class NotificationScheduler(MiseDbContext db, NotificationSender s
         return sent;
     }
 
-    /// <summary>The first thing to do for a meal served at <paramref name="serve"/>, as the Cook tab works it out; null when it can't (a roast with no weight).</summary>
+    /// <summary>The first thing to do for a meal served at <paramref name="serve"/>, as the Cook tab works it out; null when it can't (a roast with no weight kept).</summary>
     private async Task<TimelineRow?> StartAsync(MealEntryEntity meal, int mealServings, DateTimeOffset serve, TimeZoneInfo zone, DateTimeOffset now, CancellationToken ct)
     {
         if (await CookPlanSource.LoadAsync(db, meal.RecipeId!.Value, ct) is not var (recipe, profile)) return null;
-        // No weight is kept for a planned meal, so a roast waits for the start sheet.
-        if (CookPlanner.NeedsWeight(recipe)) return null;
-        var doneness = profile is null ? Doneness.Unspecified : StartCookingModel.DefaultDoneness(profile);
-        var input = new CookPlanInput(recipe, profile, mealServings + meal.ExtraToFreeze, 0, doneness, serve, null, now, IngredientPicking.Load(meal.Picks));
+        // A roast is worked back from the weight kept on the meal; without one it waits for the start sheet.
+        var grams = 0;
+        var doneness = profile is null ? Doneness.Unspecified : RoastCalculator.DefaultDoneness(profile);
+        if (CookPlanner.NeedsWeight(recipe))
+        {
+            if (MealRoasts.Stored(meal.WeightGrams, meal.Doneness, profile) is not { } roast) return null;
+            (grams, doneness) = (roast.Grams, roast.Doneness);
+        }
+
+        var input = new CookPlanInput(recipe, profile, mealServings + meal.ExtraToFreeze, grams, doneness, serve, null, now, IngredientPicking.Load(meal.Picks));
         if (CookPlanner.Validate(input).Count > 0) return null;
         try
         {
             var (dishes, _) = await CookPlanSource.DishesAsync(db, meal.Id, ct);
             var each = mealServings > 0 ? mealServings : recipe.Servings;
-            var plan = CookPlanner.Together(input, [.. dishes.Select(d => input with
-            {
-                Recipe = d.Recipe, Profile = null, Servings = d.Servings ?? each, WeightGrams = 0, Doneness = Doneness.Unspecified, Picks = d.Picks,
-            })]);
+            var plan = CookPlanner.Together(input, [.. dishes.Select(d => CookPlanSource.Input(input, d, each))]);
             return CookPlanText.Rows(plan, profile, zone).FirstOrDefault();
         }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException)

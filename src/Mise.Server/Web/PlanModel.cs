@@ -1,4 +1,5 @@
 using System.Globalization;
+using Mise.Contracts.Cooking.V1;
 using Mise.Contracts.Household.V1;
 using Mise.Contracts.Plans.V1;
 using Mise.Contracts.Recipes.V1;
@@ -181,6 +182,9 @@ public static class PlanLinks
     };
 }
 
+/// <summary>A planned roast's "Meat weight" on the day sheet: its recipe's roast guide, for the donenesses (null: a per-kg step only).</summary>
+public sealed record MealRoastChoice(RoastProfile? Profile);
+
 /// <summary>The day sheet: one day's meals by slot, with what the page needs to describe them.</summary>
 /// <param name="RoastGuides">Entry id → the name of its recipe's roast guide.</param>
 public sealed record DayPanelModel(string WeekStart, DayPlan Day, bool IsParent, string? MyName, PlanModel Plan, IReadOnlyDictionary<string, string> RoastGuides)
@@ -189,6 +193,10 @@ public sealed record DayPanelModel(string WeekStart, DayPlan Day, bool IsParent,
 
     /// <summary>A refusal from the last change made in the sheet (a who's home toggle).</summary>
     public string? Error { get; init; }
+
+    /// <summary>Entry id → its recipe's roast guide (null: a per-kg step only), for each recipe meal whose recipe asks for a weight:
+    /// the sheet offers "Meat weight".</summary>
+    public IReadOnlyDictionary<string, MealRoastChoice> Roasts { get; init; } = new Dictionary<string, MealRoastChoice>();
 
     /// <summary>Entry id → its recipe's lines, for each recipe meal with pick groups ("pick from these").</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<Ingredient>> PickLines { get; init; } = new Dictionary<string, IReadOnlyList<Ingredient>>();
@@ -212,16 +220,24 @@ public sealed record DayPanelModel(string WeekStart, DayPlan Day, bool IsParent,
     {
         var guides = new Dictionary<string, string>();
         var picks = new Dictionary<string, IReadOnlyList<Ingredient>>();
+        var roasts = new Dictionary<string, MealRoastChoice>();
         foreach (var entry in plan.Days.Single(d => d.Date == date).Entries.Where(e => e.Status == MealEntryStatus.Planned && e.RecipeId.Length > 0))
         {
             var recipe = await api.GetRecipeAsync(entry.RecipeId, ct);
             if (recipe is not null && entry.Kind == MealKind.Recipe && IngredientPicking.HasGroups(recipe.Ingredients)) picks[entry.Id] = [.. recipe.Ingredients];
-            if (recipe is null || recipe.RoastProfileId.Length == 0) continue;
+            var weighed = recipe is not null && entry.Kind == MealKind.Recipe && StartCookingModel.NeedsWeight(recipe);
+            if (recipe is null || recipe.RoastProfileId.Length == 0)
+            {
+                if (weighed) roasts[entry.Id] = new MealRoastChoice(null);
+                continue;
+            }
+
             var profile = await api.GetRoastProfileAsync(recipe.RoastProfileId, ct);
             if (profile is not null) guides[entry.Id] = profile.Name;
+            if (weighed) roasts[entry.Id] = new MealRoastChoice(profile);
         }
 
-        return From(plan, date, guides) with { PickLines = picks };
+        return From(plan, date, guides) with { PickLines = picks, Roasts = roasts };
     }
 }
 

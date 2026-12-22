@@ -4,6 +4,7 @@ package mise.plans.v1;
 
 import "google/api/annotations.proto";
 import "google/protobuf/timestamp.proto";
+import "mise/cooking/v1/cooking.proto";
 import "mise/plans/v1/food_warning.proto";
 import "mise/products/v1/products.proto";
 import "mise/recipes/v1/recipes.proto";
@@ -186,6 +187,19 @@ service MealPlanService {
   rpc SetMealEntryServeTime(SetMealEntryServeTimeRequest) returns (SetMealEntryServeTimeResponse) {
     option (google.api.http) = {
       post: "/v1/meal-entries/{id}:serveTime"
+      body: "*"
+      response_body: "entry"
+    };
+  }
+
+  // Sets (or, with weight_grams 0, clears) how heavy a planned roast is and how well done it's wanted, so cooking
+  // it can work back from its serve time before anyone opens the start sheet. Anyone in the household may, like
+  // the serve time. A dish's weight is its own (a dish can be a roast too), not its meal's. INVALID_ARGUMENT when
+  // the meal isn't a recipe that asks for a weight (weight_grams) or its guide has no timing for the doneness;
+  // FAILED_PRECONDITION once the meal is cooked or skipped.
+  rpc SetMealEntryRoast(SetMealEntryRoastRequest) returns (SetMealEntryRoastResponse) {
+    option (google.api.http) = {
+      post: "/v1/meal-entries/{id}:roast"
       body: "*"
       response_body: "entry"
     };
@@ -432,6 +446,14 @@ message MealEntry {
   string finish_recipe_id = 41;
   // The finishing recipe's title. Output only.
   string finish_recipe_title = 42;
+  // For a RECIPE meal whose recipe asks for a weight (it links a roast guide or has a PER_KG step): how heavy
+  // the meat is, in grams, 100 to 15000; 0 when nobody has said. Cooking the meal starts from it (the start
+  // sheet, when to start, start-by reminders), and a dish with one is cooked with its meal. A dish's weight is
+  // its own: a dish can be a roast too. Set on create or with :roast.
+  int32 weight_grams = 43;
+  // How well done the roast is wanted, with weight_grams: one its roast guide has a timing for. Unspecified
+  // means the guide's default (medium rare, else medium, else its first). Set on create or with :roast.
+  mise.cooking.v1.Doneness doneness = 44;
 }
 
 // A planned leftovers meal made from a cooked meal.
@@ -705,6 +727,22 @@ message SetMealEntryServeTimeRequest {
 
 message SetMealEntryServeTimeResponse {
   // The meal, with its serve time: the main meal when the id was a dish's.
+  MealEntry entry = 1;
+}
+
+message SetMealEntryRoastRequest {
+  // The meal's id (a dish's id sets the dish's own).
+  string id = 1;
+  // How heavy the meat is, in grams, 100 to 15000 (weight_grams: "Weigh it between 0.1 and 15 kg."); 0 clears
+  // the weight and the doneness.
+  int32 weight_grams = 2;
+  // How well done: one the recipe's roast guide has a timing for. Unspecified means the guide's default; ignored
+  // for a recipe with no guide (a PER_KG step only) and when clearing.
+  mise.cooking.v1.Doneness doneness = 3;
+}
+
+message SetMealEntryRoastResponse {
+  // The meal, with its weight and doneness.
   MealEntry entry = 1;
 }
 

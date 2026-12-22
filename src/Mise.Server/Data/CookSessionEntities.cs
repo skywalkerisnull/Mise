@@ -50,6 +50,10 @@ public sealed class CookSessionDishEntity
     public int Servings { get; set; }
     /// <summary>The dish's picks, fixed when the session starts; null means its recipe's defaults.</summary>
     public string[]? Picks { get; set; }
+    /// <summary>A roast dish's weight (grams), fixed from its planned meal when the session starts; 0 for a dish that needs none.</summary>
+    public int WeightGrams { get; set; }
+    /// <summary>A roast dish's <c>Doneness</c>, fixed with <see cref="WeightGrams"/>; 0 for none.</summary>
+    public short Doneness { get; set; }
 }
 
 public sealed class CookSessionCookEntity

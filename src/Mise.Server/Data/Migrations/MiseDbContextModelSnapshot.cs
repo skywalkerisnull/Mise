@@ -16,7 +16,7 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222095458_FreezerFinishRecipe";
+    public override string LastMigrationId => "20261222103409_MealRoastWeight";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -98,6 +98,12 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("smallint")
                     .HasColumnName("position");
 
+                b.Property<short>("Doneness")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("smallint")
+                    .HasDefaultValue((short)0)
+                    .HasColumnName("doneness");
+
                 b.Property<string[]>("Picks")
                     .HasColumnType("text[]")
                     .HasColumnName("picks");
@@ -109,6 +115,12 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("Servings")
                     .HasColumnType("integer")
                     .HasColumnName("servings");
+
+                b.Property<int>("WeightGrams")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0)
+                    .HasColumnName("weight_grams");
 
                 b.HasKey("SessionId", "Position");
 
@@ -535,6 +547,10 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("date")
                     .HasColumnName("date");
 
+                b.Property<short?>("Doneness")
+                    .HasColumnType("smallint")
+                    .HasColumnName("doneness");
+
                 b.Property<int>("ExtraToFreeze")
                     .ValueGeneratedOnAdd()
                     .HasColumnType("integer")
@@ -629,6 +645,10 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     .HasDefaultValue("")
                     .HasColumnName("title");
 
+                b.Property<int?>("WeightGrams")
+                    .HasColumnType("integer")
+                    .HasColumnName("weight_grams");
+
                 b.Property<Guid?>("WithEntryId")
                     .HasColumnType("uuid")
                     .HasColumnName("with_entry_id");
@@ -662,6 +682,8 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("ck_meal_entries_kind_link", "(kind = 1 AND freezer_batch_id IS NULL AND leftovers_of_entry_id IS NULL AND takeaway_place_id IS NULL) OR (kind = 2 AND recipe_id IS NULL AND leftovers_of_entry_id IS NULL AND takeaway_place_id IS NULL) OR (kind = 3 AND recipe_id IS NULL AND freezer_batch_id IS NULL AND takeaway_place_id IS NULL) OR (kind = 4 AND recipe_id IS NULL AND freezer_batch_id IS NULL AND leftovers_of_entry_id IS NULL) OR (kind = 5 AND recipe_id IS NULL AND freezer_batch_id IS NULL AND leftovers_of_entry_id IS NULL AND takeaway_place_id IS NULL)");
 
                         t.HasCheckConstraint("ck_meal_entries_portions_taken", "portions_taken BETWEEN 0 AND 100");
+
+                        t.HasCheckConstraint("ck_meal_entries_roast", "(weight_grams IS NULL OR weight_grams BETWEEN 100 AND 15000) AND (doneness IS NULL OR doneness BETWEEN 0 AND 5)");
 
                         t.HasCheckConstraint("ck_meal_entries_servings_override", "servings_override BETWEEN 1 AND 100");
 

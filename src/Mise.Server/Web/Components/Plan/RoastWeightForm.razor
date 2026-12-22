@@ -1,0 +1,40 @@
+@* "Meat weight" on a planned roast (a recipe with a roast guide or a per-kg step): how heavy it is and how well done, kept on the
+   meal so the start sheet opens with them and the Cook tab and reminders can say when to start. Saving is a plan action (a
+   plain post, or htmx swapping #plan); "Clear" takes them away. Anyone in the household may set it, until the meal is cooked. *@
+@if (!Entry.Cooked)
+{
+    <PlanForm Action="@($"/plan/entries/{Entry.Id}/roast")" Date="Date" class="roast-weight" data-roast-weight="@Entry.Id">
+        <label for="@InputId" class="t-small muted">Meat weight</label>
+        <span class="input-unit roast-weight__kg">
+            <input id="@InputId" class="input input--sm t-num" name="kg" inputmode="decimal" autocomplete="off" value="@Kg" placeholder="2.5" />
+            <span>kg</span>
+        </span>
+        @if (Profile is { Timings.Count: > 1 } guide)
+        {
+            <select class="input input--sm roast-weight__doneness" name="doneness" aria-label="@($"How well done for {Entry.RecipeTitle}")">
+                @foreach (var t in guide.Timings)
+                {
+                    <option value="@t.Doneness" selected="@(t.Doneness == Chosen)">@RoastCalculator.DonenessName(t.Doneness)</option>
+                }
+            </select>
+        }
+        <Button Variant="ButtonVariant.Secondary" Size="UiSize.Sm" aria-label="@($"Save meat weight for {Entry.RecipeTitle}")">Save</Button>
+        @if (Entry.WeightGrams > 0)
+        {
+            <Button Variant="ButtonVariant.Ghost" Size="UiSize.Sm" name="clear" value="1" aria-label="@($"Clear meat weight for {Entry.RecipeTitle}")">Clear</Button>
+        }
+    </PlanForm>
+}
+
+@code {
+    [Parameter, EditorRequired] public MealEntry Entry { get; set; } = null!;
+    [Parameter, EditorRequired] public DateOnly Date { get; set; }
+    /// <summary>The recipe's roast guide; null for a recipe whose weight is only for a per-kg step (no doneness to choose).</summary>
+    [Parameter] public RoastProfile? Profile { get; set; }
+
+    private string InputId => $"kg-{Entry.Id}";
+
+    private string Kg => Entry.WeightGrams > 0 ? MealRoasts.KgText(Entry.WeightGrams) : "";
+
+    private Doneness Chosen => Profile is null ? Doneness.Unspecified : RoastCalculator.DonenessOr(Profile, Entry.Doneness);
+}

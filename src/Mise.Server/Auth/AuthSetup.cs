@@ -72,12 +72,33 @@ internal static class AuthSetup
                 oidc.Scope.Clear();
                 oidc.Scope.Add("openid");
                 oidc.Scope.Add("profile");
+                foreach (var scope in o.Scopes.Where(s => !string.IsNullOrWhiteSpace(s)))
+                {
+                    oidc.Scope.Add(scope.Trim());
+                }
                 oidc.TokenValidationParameters.NameClaimType = "name";
                 oidc.TokenValidationParameters.RoleClaimType = MiseRoles.ClaimType;
                 oidc.SignInScheme = CookieAuthenticationDefaults.AuthenticationScheme;
                 oidc.SignedOutRedirectUri = "/";
                 // Link the sign-in to its person in the household as it arrives (by first name, else a new person).
                 oidc.Events.OnTokenValidated = Household.ClaimOnSignIn.HandleAsync;
+                if (!string.IsNullOrWhiteSpace(o.ClientCertificatePath))
+                {
+                    // A certificate, not a secret, proves who Mise is at the code exchange.
+                    var certificate = ClientAssertion.Load(o.ClientCertificatePath, o.ClientCertificatePassword);
+                    oidc.ClientSecret = null;
+                    oidc.Events.OnAuthorizationCodeReceived = async context =>
+                    {
+                        if (context.TokenEndpointRequest is not { } request) return;
+                        var endpoint = request.TokenEndpoint is { Length: > 0 } e ? e
+                            : context.Options.Configuration?.TokenEndpoint
+                            ?? (await context.Options.ConfigurationManager!.GetConfigurationAsync(context.HttpContext.RequestAborted)).TokenEndpoint;
+                        var clock = context.HttpContext.RequestServices.GetRequiredService<TimeProvider>();
+                        request.ClientSecret = null;
+                        request.ClientAssertionType = ClientAssertion.Type;
+                        request.ClientAssertion = ClientAssertion.Create(certificate, context.Options.ClientId!, endpoint, clock.GetUtcNow());
+                    };
+                }
                 // The hub is no page: signed out, it answers 401 rather than sending a script to sign in.
                 oidc.Events.OnRedirectToIdentityProvider = context =>
                 {

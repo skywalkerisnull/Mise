@@ -130,7 +130,10 @@ public sealed class CookSessionStore(MiseDbContext db, PersonDirectory people, T
             IngredientPicking.Load(s.Picks));
         return CookPlanner.Together(main, [.. s.Dishes.OrderBy(d => d.Position).Select(d => main with
         {
-            Recipe = sources[d.RecipeId].Recipe, Profile = null, Servings = d.Servings, WeightGrams = 0, Doneness = Doneness.Unspecified,
+            // A roast dish cooks with the weight it started with; one with none (or whose recipe no longer asks) as before.
+            Recipe = sources[d.RecipeId].Recipe, Profile = d.WeightGrams > 0 ? sources[d.RecipeId].Profile : null, Servings = d.Servings,
+            WeightGrams = d.WeightGrams,
+            Doneness = d.WeightGrams > 0 && sources[d.RecipeId].Profile is { } guide ? RoastCalculator.DonenessOr(guide, (Doneness)d.Doneness) : Doneness.Unspecified,
             Picks = IngredientPicking.Load(d.Picks),
         })]);
     }

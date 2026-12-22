@@ -83,12 +83,15 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
         if (entry.ExtraToFreeze is < 0 or > 100) errors["extra_to_freeze"] = "Extra to freeze must be between 0 and 100.";
         var eaterIds = await EaterIdsAsync(entry.EaterIds, errors, ct);
         if (PicksProblem(entry.Picks) is { } picksProblem) errors["picks"] = picksProblem;
+        if (entry.WeightGrams != 0 && !MealRoasts.IsWeight(entry.WeightGrams)) errors["weight_grams"] = MealRoasts.WeightProblem;
+        if (!System.Enum.IsDefined(entry.Doneness)) errors["doneness"] = "Unknown doneness.";
         if (!ServeTimes.TryParse(entry.ServeTime, out var serveTime)) errors["serve_time"] = ServeTimes.Problem;
         else if (serveTime is not null && withId is not null) errors["serve_time"] = "A dish is served with its meal: set the meal's time.";
 
         var (kind, kindErrors) = MealKinds.Resolve(entry);
         foreach (var (field, message) in kindErrors) errors.TryAdd(field, message);
         if (entry.Picks is not null && kind != MealKind.Recipe) errors.TryAdd("picks", NotPickable);
+        if (entry.WeightGrams != 0 && kind != MealKind.Recipe) errors.TryAdd("weight_grams", MealRoasts.NoWeight);
         Guid recipeId = default, batchId = default, sourceId = default, placeId = default;
         switch (kind)
         {
@@ -195,6 +198,11 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
             entity.Recipe = null;
             entity.Title = recipe.Title;
             entity.Picks = IngredientPicking.Store(entry.Picks);
+            if (entry.WeightGrams != 0)
+            {
+                await CheckRoastAsync(entity, entry.WeightGrams, entry.Doneness, ct);
+                (entity.WeightGrams, entity.Doneness) = (entry.WeightGrams, (short)entry.Doneness);
+            }
             if (entity.Course == 0) entity.Course = recipe.Course;
             else if (recipe.Course == 0)
             {
@@ -882,6 +890,42 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
         return new SetMealEntryServeTimeResponse { Entry = await ContractAsync(entry, Caller(context).Subject, ct) };
     }
 
+    // Anyone in the household may, like the serve time: whoever weighs the meat says so. A dish's weight is its own.
+    public override async Task<SetMealEntryRoastResponse> SetMealEntryRoast(SetMealEntryRoastRequest request, ServerCallContext context)
+    {
+        var ct = context.CancellationToken;
+        var id = ParseId(request.Id);
+        var clearing = request.WeightGrams == 0;
+        if (!clearing && !MealRoasts.IsWeight(request.WeightGrams)) throw RpcErrors.Invalid("weight_grams", MealRoasts.WeightProblem);
+        if (!System.Enum.IsDefined(request.Doneness)) throw RpcErrors.Invalid("doneness", "Unknown doneness.");
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        _ = await LockAsync(id, ct) ?? throw RpcErrors.NotFound("Meal");
+        var entry = await LoadAsync(id, ct);
+        if (entry.Status == Skipped) throw RpcErrors.FailedPrecondition("That meal was skipped.");
+        if (entry.Cooked) throw RpcErrors.FailedPrecondition("That meal is already cooked.");
+        if (!clearing) await CheckRoastAsync(entry, request.WeightGrams, request.Doneness, ct);
+
+        entry.WeightGrams = clearing ? null : request.WeightGrams;
+        entry.Doneness = clearing ? null : (short)request.Doneness;
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return new SetMealEntryRoastResponse { Entry = await ContractAsync(entry, Caller(context).Subject, ct) };
+    }
+
+    /// <summary>Refuses a weight for a meal that isn't a recipe asking for one, and a doneness its guide has no timing for.</summary>
+    private async Task CheckRoastAsync(MealEntryEntity entry, int grams, Contracts.Cooking.V1.Doneness doneness, CancellationToken ct)
+    {
+        if (grams == 0) return;
+        if (entry.Kind != RecipeKind || entry.RecipeId is not { } recipeId || await Cooking.CookPlanSource.LoadAsync(db, recipeId, ct) is not var (recipe, profile)
+            || !Cooking.CookPlanner.NeedsWeight(recipe))
+        {
+            throw RpcErrors.Invalid("weight_grams", MealRoasts.NoWeight);
+        }
+
+        if (profile is not null && Cooking.CookPlanner.DonenessError(profile, doneness) is { } problem) throw RpcErrors.Invalid("doneness", problem);
+    }
+
     // Anyone in the household may, like the serve time: offering to cook is everyone's to do.
     public override async Task<SetMealEntryCooksResponse> SetMealEntryCooks(SetMealEntryCooksRequest request, ServerCallContext context)
     {
@@ -1119,6 +1163,9 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
             Picks = IngredientPicking.Load(e.Picks),
             // A dish is served with its meal.
             ServeTime = ServeTimes.ToText(e.WithEntryId is null ? e.ServeTime : e.With?.ServeTime),
+            // A dish's weight is its own: it may be the roast.
+            WeightGrams = e.WeightGrams ?? 0,
+            Doneness = e.WeightGrams is null ? Contracts.Cooking.V1.Doneness.Unspecified : (Contracts.Cooking.V1.Doneness)(e.Doneness ?? 0),
             VotedByMe = e.Votes.Any(v => v.VoterSubject == me),
             CreateTime = Timestamp.FromDateTimeOffset(e.CreatedAt),
             PlaceTime = Timestamp.FromDateTimeOffset(e.PlacedAt),
