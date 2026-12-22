@@ -141,6 +141,11 @@ public sealed class MiseApiClient(HttpClient http)
         return SendAsync<MealEntry>(HttpMethod.Post, $"v1/meal-entries/{Uri.EscapeDataString(id)}:picks", request, ct);
     }
 
+    /// <summary>Sets when a meal is served (HH:mm); empty clears it. A dish's id sets its meal's.</summary>
+    public Task<MealEntry> SetMealEntryServeTimeAsync(string id, string serveTime, CancellationToken ct = default) =>
+        SendAsync<MealEntry>(HttpMethod.Post, $"v1/meal-entries/{Uri.EscapeDataString(id)}:serveTime",
+            new SetMealEntryServeTimeRequest { ServeTime = serveTime }, ct);
+
     public Task<MealEntry> SetMealEntryExtraToFreezeAsync(string id, int extraToFreeze, CancellationToken ct = default) =>
         SendAsync<MealEntry>(HttpMethod.Post, $"v1/meal-entries/{Uri.EscapeDataString(id)}:extraToFreeze",
             new SetMealEntryExtraToFreezeRequest { ExtraToFreeze = extraToFreeze }, ct);

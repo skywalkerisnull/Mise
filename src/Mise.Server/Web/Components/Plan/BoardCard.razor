@@ -30,7 +30,7 @@
     {
         <span class="board__with">@served</span>
     }
-    <span class="board__sub">@MealText.Detail(Entry, Model.People.Count)</span>
+    <span class="board__sub">@MealText.Detail(Entry, Model.People.Count)@(MealText.ServeClock(Entry) is { } serveAt ? " · serve " + serveAt : "")</span>
     @if (Entry.LeftoversPastFridge)
     {
         <Chip Variant="ChipVariant.Warn" Icon="IconName.Freezer" class="leftovers-freeze">@LeftoversRules.FreezeWarning</Chip>

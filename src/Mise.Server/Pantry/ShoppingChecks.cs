@@ -4,7 +4,7 @@ namespace Mise.Server.Pantry;
 
 /// <summary>
 /// Why a shopping item is worth checking at home before it's bought ("Check you have these"): it's on the pantry list
-/// (pantry, fridge, or the garden in season), it grows in the garden but is out of season, or it's a usual pantry staple.
+/// (pantry, fridge, freezer, or the garden in season), it grows in the garden but is out of season, or it's a usual pantry staple.
 /// On hand wins, then the garden, then staples. Pure.
 /// </summary>
 public sealed class ShoppingChecks
@@ -13,7 +13,7 @@ public sealed class ShoppingChecks
     private readonly IReadOnlyList<string[]> outOfSeason;
     private readonly PantryStaples staples;
 
-    /// <param name="onHand">Pantry-list names with where they are ("Pantry", "Fridge", "Garden"), in the order to prefer.</param>
+    /// <param name="onHand">Pantry-list names with where they are ("Pantry", "Fridge", "Garden", "Freezer"), in the order to prefer.</param>
     /// <param name="outOfSeason">Garden items that are out of season.</param>
     public ShoppingChecks(IEnumerable<(string Name, string Where)> onHand, IEnumerable<string> outOfSeason, PantryStaples staples)
     {

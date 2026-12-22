@@ -99,8 +99,8 @@ public class KitchenJourneyTests(E2eFixture fixture)
         await page.FillAsync("#oven", "170");
         await page.FillAsync("#bench", "30");
         await page.FillAsync("#rest", "15");
-        await page.FillAsync("input[name='MinutesPerKg[1]']", "45");
-        await page.FillAsync("input[name='TargetCoreC[1]']", "60");
+        await page.FillAsync("#mpk-1", "45");
+        await page.FillAsync("#core-1", "60");
         await page.ClickAsync("button:has-text('Save guide')");
 
         var card = page.Locator(".match", new() { HasText = name });

@@ -446,6 +446,14 @@ internal static class WebEndpoints
                 () => api.SetMealEntryPicksAsync(id, form.Reset == "1" ? null : form.Pick ?? [], ct), ct);
         });
 
+        // "Serve at" on a planned meal (HH:mm from <input type=time>); clear takes it away. Anyone in the household may (the
+        // API checks), so it needs only the fallback policy.
+        app.MapPost("/plan/entries/{id}/serve-time", async (string id, [FromForm] ServeTimeForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
+        {
+            return await PlanActionAsync(http, api, form.Date,
+                () => api.SetMealEntryServeTimeAsync(id, form.Clear == "1" ? "" : form.Serve ?? "", ct), ct);
+        });
+
         app.MapPost("/plan/entries/{id}/vote", async (string id, [FromForm] DayForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
         {
             return await PlanActionAsync(http, api, form.Date, () => api.VoteForMealEntryAsync(id, ct), ct);
@@ -504,7 +512,7 @@ internal static class WebEndpoints
             await PantryActionAsync(http, api, () => api.CreatePantryItemAsync(new PantryItem
             {
                 Name = form.Name ?? "",
-                Location = form.Location is >= 1 and <= 3 ? (PantryLocation)form.Location : PantryLocation.Pantry,
+                Location = form.Location is >= 1 and <= 4 ? (PantryLocation)form.Location : PantryLocation.Pantry,
                 Note = form.Note ?? "",
                 InSeason = form.InSeason,
             }, ct), ct));
@@ -559,20 +567,6 @@ internal static class WebEndpoints
         {
             await api.DeleteProductLinkAsync(id, ct);
             return Results.Redirect(ProductText.Back(form.Recipe, form.Week));
-        }).RequireAuthorization(MisePolicies.Parent);
-
-        app.MapPost("/roasts/save", async ([FromForm] RoastForm form, MiseApiClient api, CancellationToken ct) =>
-        {
-            var profile = form.ToProfile();
-            string? id = form.Id;
-            var error = await TryAsync(async () =>
-            {
-                id = string.IsNullOrEmpty(form.Id)
-                    ? (await api.CreateRoastProfileAsync(profile, ct)).Id
-                    : (await api.UpdateRoastProfileAsync(profile, ct)).Id;
-            });
-            if (error is null) return Results.Redirect("/roasts");
-            return Results.Redirect((string.IsNullOrEmpty(form.Id) ? "/roasts/new" : $"/roasts/{Uri.EscapeDataString(form.Id)}/edit") + ErrorQuery(error));
         }).RequireAuthorization(MisePolicies.Parent);
 
         app.MapPost("/roasts/{id}/delete", async (string id, MiseApiClient api, CancellationToken ct) =>
@@ -1374,6 +1368,15 @@ internal static class WebEndpoints
         /// <summary>Typed servings; blank (or what who's eating works out to) follows who's eating. Text, as a blank box
         /// posts "servings=".</summary>
         public string? Servings { get; set; }
+    }
+
+    internal sealed class ServeTimeForm
+    {
+        public string? Date { get; set; }
+        /// <summary>"HH:mm", as an &lt;input type=time&gt; sends it; empty clears.</summary>
+        public string? Serve { get; set; }
+        /// <summary>"1": take the serve time away.</summary>
+        public string? Clear { get; set; }
     }
 
     internal sealed class PicksForm

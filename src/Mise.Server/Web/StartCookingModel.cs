@@ -307,8 +307,18 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
         }
 
         var local = TimeZoneInfo.ConvertTime(now, zone);
-        var when = q.When is "now" or "at" ? q.When : local.TimeOfDay < TimeOnly.ParseExact(DefaultServe, "HH:mm", CultureInfo.InvariantCulture).ToTimeSpan() ? "at" : "now";
-        var serveText = string.IsNullOrWhiteSpace(q.Serve) ? DefaultServe : q.Serve.Trim();
+        var localToday = DateOnly.FromDateTime(local.DateTime);
+        // A meal with a serve time, on a day not yet gone, is served then: that day is the sheet's, and (until it's
+        // past) "Eat at a set time" at its time is the default, even after the evening's cut-off. The address still wins.
+        var mealDay = entry is not null && ServeTimes.TryParse(entry.ServeTime, out var entryTime) && entryTime is { } mealTime
+            && Weeks.TryParse(entry.Date, out var entryDate) && entryDate >= localToday ? (Date: entryDate, Time: mealTime) : ((DateOnly Date, TimeOnly Time)?)null;
+        var mealAhead = mealDay is { } m && AtLocal(m.Date, m.Time, zone) > now;
+        var when = q.When is "now" or "at" ? q.When
+            : mealAhead ? "at"
+            : local.TimeOfDay < TimeOnly.ParseExact(DefaultServe, "HH:mm", CultureInfo.InvariantCulture).ToTimeSpan() ? "at" : "now";
+        var serveText = !string.IsNullOrWhiteSpace(q.Serve) ? q.Serve.Trim()
+            : mealDay is { } md ? ServeTimes.ToText(md.Time)
+            : DefaultServe;
         DateTimeOffset? serveTime = null, startTime = null;
         var tomorrow = false;
         string? pin = null, started = null;
@@ -317,7 +327,7 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
             if (TimeOnly.TryParseExact(serveText, ["HH:mm", "H:mm", "HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var at))
             {
                 serveText = at.ToString("HH:mm", CultureInfo.InvariantCulture);
-                var day = DateOnly.FromDateTime(local.DateTime);
+                var day = mealDay?.Date ?? localToday;
                 var serve = AtLocal(day, at, zone);
                 if (serve <= now)
                 {

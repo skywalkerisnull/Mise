@@ -22,6 +22,8 @@ public sealed class MealEntryEntity
     public int? ServingsOverride { get; set; }
     /// <summary>The picked lines of the recipe's pick groups, by name; null means the recipe's defaults.</summary>
     public string[]? Picks { get; set; }
+    /// <summary>When the meal is served, local time on <see cref="Date"/>; null when nobody has said. Dishes take their meal's.</summary>
+    public TimeOnly? ServeTime { get; set; }
     /// <summary>For a planned freezer meal, the portions taken out of its batch; 0 otherwise.</summary>
     public int PortionsTaken { get; set; }
     public int ExtraToFreeze { get; set; }

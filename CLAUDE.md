@@ -66,6 +66,7 @@ One ASP.NET Core host (`src/Mise.Server`) holds both halves; `src/Mise.AppHost` 
   main entry plus **dishes**: entries with `with_entry_id` and a `course`. A dish takes its meal's day, slot, eaters and servings, is on the
   shopping list, and is moved, skipped, cooked and removed with it; it never takes anyone from the meal. Kind NOTE is something simple with
   no recipe. Several ticks in the add sheet make one meal (main first) unless "These are separate meals" is ticked.
+  A meal's `serve_time` (HH:mm, `:serveTime`, anyone may set it; a dish reports and sets its meal's) is what the start sheet eats at by default and what the Cook tab works back from ("Start by 2:01 pm · Out of the fridge").
   **Saved meals** (`SavedMealService`, `/v1/saved-meals`, page `/meals`) keep such a combination by name; `:planSaved` plans it whole, and it's the
   `s:` pick in the add sheet.
 - **Freezer** — `FreezerGrpcService` (`freezer.proto`): batches of pre-made meals, optionally linked to a recipe.
@@ -76,8 +77,8 @@ One ASP.NET Core host (`src/Mise.Server`) holds both halves; `src/Mise.AppHost` 
   (`PlanView.Containers`). `part` says what was frozen when it isn't the whole meal ("Just the ragu, no pasta") and shows
   wherever the batch or its planned meal (`MealEntry.frozen_part`) does. The recipe picker is `Ui/SearchSelect`: a
   `<details>` of radios that `wwwroot/js/search-select.js` adds a search box to.
-- **Pantry** — `PantryGrpcService` (`mise.pantry.v1`): a have-it list (pantry/fridge/garden, no counts); garden
-  items count only while `in_season`. Any member may edit it. `IngredientMatch` (whole words, plurals folded) drives
+- **Pantry** — `PantryGrpcService` (`mise.pantry.v1`): a have-it list (pantry/fridge/freezer/garden, no counts); garden
+  items count only while `in_season`. The freezer location is single frozen ingredients (peas, puff pastry), not Freezer batches; sections show pantry, fridge, freezer, garden. Any member may edit it. `IngredientMatch` (whole words, plurals folded) drives
   `RecipeService.MatchRecipes` ("what can we make") and pre-ticks the shopping list; a stored tick or untick for
   the week overrides it (`shopping_checks.checked`).
 - **Product links** — `ProductLinkService` (`mise.products.v1`, `/v1/product-links`): the shop product an ingredient is bought

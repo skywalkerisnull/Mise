@@ -319,6 +319,25 @@ public class PlanComponentTests
     }
 
     [Fact]
+    public async Task Day_panel_offers_serve_at_on_a_recipe_meal_and_says_the_time()
+    {
+        var plan = Model(today: new DateOnly(2026, 12, 20));
+        var root = await RenderDayAsync(DayPanelModel.From(plan, new DateOnly(2026, 12, 20), new Dictionary<string, string>()), open: true);
+        var form = root.QuerySelector("form[action='/plan/entries/roast/serve-time']")!;
+        Assert.Equal("#plan", form.GetAttribute("hx-target"));
+        Assert.Equal("2026-12-20", form.QuerySelector("input[name=date]")!.GetAttribute("value"));
+        Assert.Equal("time", form.QuerySelector("input[name=serve]")!.GetAttribute("type"));
+        Assert.Null(form.QuerySelector("button[name=clear]"));
+
+        plan.Find("roast")!.ServeTime = "18:00";
+        root = await RenderDayAsync(DayPanelModel.From(plan, new DateOnly(2026, 12, 20), new Dictionary<string, string>()), open: true);
+        var entry = root.QuerySelector("form[action='/plan/entries/roast/serve-time']")!.Closest(".entry.planned")!;
+        Assert.Contains("Serve 6:00 pm", entry.QuerySelector(".meta")!.TextContent);
+        Assert.Equal("18:00", entry.QuerySelector("input[name=serve]")!.GetAttribute("value"));
+        Assert.NotNull(entry.QuerySelector("form[action='/plan/entries/roast/serve-time'] button[name=clear][value='1']"));
+    }
+
+    [Fact]
     public async Task Day_panel_lists_each_meal_with_its_actions()
     {
         var plan = Model(today: new DateOnly(2026, 12, 20));
@@ -352,7 +371,8 @@ public class PlanComponentTests
         Assert.Equal("/plan/2026-12-19/add?date=2026-12-20&slot=2", addLunch.GetAttribute("href"));
 
         var child = await RenderDayAsync(DayPanelModel.From(Model(isParent: false), new DateOnly(2026, 12, 20), new Dictionary<string, string>()));
-        Assert.Empty(child.QuerySelectorAll("form[method=post]"));
+        // A child may only say when it's served (anyone in the household may).
+        Assert.All(child.QuerySelectorAll("form[method=post]"), f => Assert.EndsWith("/serve-time", f.GetAttribute("action")));
         Assert.Empty(child.QuerySelectorAll("a[href*='/move-to'], a[href*='/didnt-happen']"));
         Assert.DoesNotContain(child.QuerySelectorAll("a"), a => a.TextContent.Trim().StartsWith("Add", StringComparison.Ordinal));
     }

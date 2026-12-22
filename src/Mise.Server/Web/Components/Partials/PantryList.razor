@@ -2,9 +2,9 @@
     @if (Error is not null) { <Alert Tone="AlertTone.Error">@Error</Alert> }
     @if (Items.Count == 0)
     {
-        <EmptyState Title="Nothing recorded yet" Icon="IconName.Pantry">Add what's in the pantry, fridge or garden.</EmptyState>
+        <EmptyState Title="Nothing recorded yet" Icon="IconName.Pantry">Add what's in the pantry, fridge, freezer or garden.</EmptyState>
     }
-    @foreach (var group in Items.GroupBy(i => i.Location))
+    @foreach (var group in Items.GroupBy(i => i.Location).OrderBy(g => Shelf(g.Key)))
     {
         <section>
             <h2 class="section-title">@Where(group.Key) <span class="t-num">(@group.Count())</span></h2>
@@ -13,7 +13,7 @@
                 {
                     var garden = item.Location == PantryLocation.Garden;
                     <li class="@(garden && !item.InSeason ? "row pantry-item growing" : "row pantry-item")">
-                        <Magnet Icon="@(garden ? IconName.Leaf : IconName.Pantry)" Size="UiSize.Sm" />
+                        <Magnet Icon="@(garden ? IconName.Leaf : item.Location == PantryLocation.Freezer ? IconName.Freezer : IconName.Pantry)" Size="UiSize.Sm" />
                         <div class="row__body">
                             <span class="row__title">@item.Name</span>
                             @if (item.Note.Length > 0) { <span class="row__sub item-sources">@item.Note</span> }
@@ -47,10 +47,20 @@
     [Parameter, EditorRequired] public IReadOnlyList<PantryItem> Items { get; set; } = [];
     [Parameter] public string? Error { get; set; }
 
+    /// <summary>The order the sections show in, the same as the "Where" choice: pantry, fridge, freezer, garden.</summary>
+    private static int Shelf(PantryLocation l) => l switch
+    {
+        PantryLocation.Fridge => 1,
+        PantryLocation.Freezer => 2,
+        PantryLocation.Garden => 3,
+        _ => 0,
+    };
+
     public static string Where(PantryLocation l) => l switch
     {
         PantryLocation.Fridge => "Fridge",
         PantryLocation.Garden => "Garden",
+        PantryLocation.Freezer => "Freezer",
         _ => "Pantry",
     };
 }

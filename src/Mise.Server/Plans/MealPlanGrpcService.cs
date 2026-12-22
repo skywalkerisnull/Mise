@@ -81,6 +81,8 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
         if (entry.ExtraToFreeze is < 0 or > 100) errors["extra_to_freeze"] = "Extra to freeze must be between 0 and 100.";
         var eaterIds = await EaterIdsAsync(entry.EaterIds, errors, ct);
         if (PicksProblem(entry.Picks) is { } picksProblem) errors["picks"] = picksProblem;
+        if (!ServeTimes.TryParse(entry.ServeTime, out var serveTime)) errors["serve_time"] = ServeTimes.Problem;
+        else if (serveTime is not null && withId is not null) errors["serve_time"] = "A dish is served with its meal: set the meal's time.";
 
         var (kind, kindErrors) = MealKinds.Resolve(entry);
         foreach (var (field, message) in kindErrors) errors.TryAdd(field, message);
@@ -129,6 +131,7 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
             ExtraToFreeze = entry.ExtraToFreeze,
             FreezerCook = entry.FreezerCook,
             ServingsOverride = entry.Servings > 0 ? entry.Servings : null,
+            ServeTime = serveTime,
             Eaters = [.. eaterIds.Select(p => new MealEntryEaterEntity { PersonId = p })],
             CreatedBy = Caller(context).Subject,
             CreatedAt = clock.GetUtcNow(),
@@ -838,6 +841,32 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
         return new SetMealEntryPicksResponse { Entry = await ContractAsync(entry, Caller(context).Subject, ct) };
     }
 
+    // Anyone in the household may, like picks: when dinner's on is the family's to say.
+    public override async Task<SetMealEntryServeTimeResponse> SetMealEntryServeTime(SetMealEntryServeTimeRequest request, ServerCallContext context)
+    {
+        var ct = context.CancellationToken;
+        var id = ParseId(request.Id);
+        if (!ServeTimes.TryParse(request.ServeTime, out var serveTime)) throw RpcErrors.Invalid("serve_time", ServeTimes.Problem);
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var locked = await LockAsync(id, ct) ?? throw RpcErrors.NotFound("Meal");
+        // A dish is served with its meal, so its time is the meal's.
+        if (locked.WithEntryId is { } mainId)
+        {
+            id = mainId;
+            _ = await LockAsync(id, ct) ?? throw RpcErrors.NotFound("Meal");
+        }
+
+        var entry = await LoadAsync(id, ct);
+        if (entry.Status == Skipped) throw RpcErrors.FailedPrecondition("That meal was skipped.");
+        if (entry.Cooked) throw RpcErrors.FailedPrecondition("That meal is already cooked.");
+
+        entry.ServeTime = serveTime;
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return new SetMealEntryServeTimeResponse { Entry = await ContractAsync(entry, Caller(context).Subject, ct) };
+    }
+
     private const string NotPickable = "Only a recipe meal has anything to pick from.";
 
     /// <summary>Why picks can't be taken as given: too many, or a name longer than any line's.</summary>
@@ -1029,6 +1058,8 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
             WithTitle = e.With?.Title ?? "",
             Course = (Contracts.Recipes.V1.Course)e.Course,
             Picks = IngredientPicking.Load(e.Picks),
+            // A dish is served with its meal.
+            ServeTime = ServeTimes.ToText(e.WithEntryId is null ? e.ServeTime : e.With?.ServeTime),
             VotedByMe = e.Votes.Any(v => v.VoterSubject == me),
             CreateTime = Timestamp.FromDateTimeOffset(e.CreatedAt),
             PlaceTime = Timestamp.FromDateTimeOffset(e.PlacedAt),

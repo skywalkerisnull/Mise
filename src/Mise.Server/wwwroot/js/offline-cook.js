@@ -133,6 +133,10 @@
       var recipe = saved[0], dishes = saved[1];
       var entry = data.entries.find(function (e) { return e.id === query('entry') && e.recipeId === id; }) || null;
       var profile = profileOf(recipe), local = calc.local(Date.now());
+      // As StartCookingModel.Resolve: a meal with a serve time, on a day not yet gone, is served then, and "Eat at a set
+      // time" is the default until it's past, even after the evening's cut-off. The address still wins.
+      var mealDay = entry && /^\d\d:\d\d$/.test(entry.serveTime || '') && entry.date >= local.date ? { date: entry.date, time: entry.serveTime } : null;
+      var mealAhead = mealDay && calc.at(mealDay.date, mealDay.time) > Date.now();
       var typed = Number(query('servings')), wanted = query('doneness');
       wanted = wanted && 'DONENESS_' + wanted.replace(/([a-z])([A-Z])/g, '$1_$2').toUpperCase();
       sheet = {
@@ -145,7 +149,8 @@
         makes: query('makes') === 'eaters' || (query('makes') !== 'recipe' && entry) ? 'eaters' : 'recipe',
         servings: typed >= 1 && typed <= 100 ? typed : null, extra: Number(query('extra') || (entry ? entry.extraToFreeze : 0)) || 0, kg: query('kg') || '',
         doneness: profile ? (profile.timings.some(function (t) { return t.doneness === wanted; }) ? wanted : calc.defaultDoneness(profile)) : 'DONENESS_UNSPECIFIED',
-        when: query('when') || (local.hour * 60 + local.minute < 1110 ? 'at' : 'now'), serve: query('serve') || '18:30',
+        when: query('when') || (mealAhead ? 'at' : local.hour * 60 + local.minute < 1110 ? 'at' : 'now'),
+        serve: query('serve') || (mealDay ? mealDay.time : '18:30'), day: mealDay ? mealDay.date : null,
       };
       prepDraw();
     }, function () { missing("This recipe hasn't been saved on this phone yet. Open Mise at home and it saves them all."); });
@@ -172,7 +177,7 @@
     }
     if (s.when === 'at') {
       if (!/^\d\d:\d\d/.test(s.serve)) return { error: 'Choose a time to eat, or start now.' };
-      var date = calc.local(now).date;
+      var date = s.day || calc.local(now).date;
       input.serve = calc.at(date, s.serve.slice(0, 5));
       if (input.serve <= now) input.serve = calc.at(calc.addDays(date, 1), s.serve.slice(0, 5));
     } else {

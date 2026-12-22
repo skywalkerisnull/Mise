@@ -1,0 +1,22 @@
+@* "Serve at" on a planned meal: when it's eaten, so cooking can work back from it (the start sheet and the Cook tab).
+   Saving is a plan action (a plain post, or htmx swapping #plan); "Clear" takes the time away. Anyone in the household
+   may set it, until the meal is cooked. *@
+@if (!Entry.Cooked && Entry.WithEntryId.Length == 0)
+{
+    <PlanForm Action="@($"/plan/entries/{Entry.Id}/serve-time")" Date="Date" class="serve-time" data-serve-time="@Entry.Id">
+        <label for="@InputId" class="t-small muted">Serve at</label>
+        <input id="@InputId" class="input t-num serve-time__input" type="time" name="serve" value="@Entry.ServeTime" />
+        <Button Variant="ButtonVariant.Secondary" Size="UiSize.Sm" aria-label="@($"Save serve time for {Entry.RecipeTitle}")">Save</Button>
+        @if (Entry.ServeTime.Length > 0)
+        {
+            <Button Variant="ButtonVariant.Ghost" Size="UiSize.Sm" name="clear" value="1" aria-label="@($"Clear serve time for {Entry.RecipeTitle}")">Clear</Button>
+        }
+    </PlanForm>
+}
+
+@code {
+    [Parameter, EditorRequired] public MealEntry Entry { get; set; } = null!;
+    [Parameter, EditorRequired] public DateOnly Date { get; set; }
+
+    private string InputId => $"serve-{Entry.Id}";
+}

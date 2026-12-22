@@ -20,6 +20,20 @@ public class CookTextTests
     }
 
     [Fact]
+    public void Start_by_names_the_first_thing_to_do_and_its_time()
+    {
+        var now = At(13, 0);
+        Assert.Equal("Start by 2:01 pm · Out of the fridge",
+            CookText.StartBy(new TimelineRow("2:01 pm", "Out of the fridge", "Bench 60 min, covered", At(14, 1), 60), now));
+        // A recipe's plain "Start" row names its first step.
+        Assert.Equal("Start by 4:30 pm · Brown the mince.",
+            CookText.StartBy(new TimelineRow("4:30 pm", "Start", "Brown the mince.", At(16, 30), 0), now));
+        Assert.Equal("Should have started at 12:30 pm",
+            CookText.StartBy(new TimelineRow("12:30 pm", "Out of the fridge", "", At(12, 30), 60), now));
+        Assert.Equal("Serve 6:00 pm · set the weight to see when to start", CookText.WeighToStart("6:00 pm"));
+    }
+
+    [Fact]
     public void Started_says_who_and_what_it_serves()
     {
         Assert.Equal("Started by Dad · serves 5 + 4 to freeze", CookText.Started("Dad", 5, 4));

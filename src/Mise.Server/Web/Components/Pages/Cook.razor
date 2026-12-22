@@ -36,6 +36,18 @@
                 {
                     <p class="t-h3">@dinner.RecipeTitle</p>
                 }
+                @if (running is null && startBy.GetValueOrDefault(dinner.Id) is { } when)
+                {
+                    @if (when.WeighFirst)
+                    {
+                        <a class="tonight__start-by" href="@StartCookingModel.PrepUrl(dinner)" data-start-by
+                           data-panel hx-get="@StartCookingModel.PrepUrl(dinner, fragment: true)" hx-target="#panel-host" hx-swap="innerHTML"><Icon Name="IconName.Timer" Size="16" />@when.Text</a>
+                    }
+                    else
+                    {
+                        <p class="@(when.Late ? "tonight__start-by tonight__start-by--late" : "tonight__start-by")" data-start-by><Icon Name="IconName.Timer" Size="16" />@when.Text</p>
+                    }
+                }
                 <div class="tonight__actions">
                     @if (running is null)
                     {
@@ -65,7 +77,7 @@
             }
             @if (next is not null && Weeks.TryParse(next.Date, out var nextDate))
             {
-                <ListRow Sub="@MealText.DayAndDate(nextDate)" Title="@next.RecipeTitle" class="tonight__next">
+                <ListRow Sub="@(MealText.DayAndDate(nextDate) + (MealText.Serve(next) is { } nextServe ? " · " + nextServe.ToLowerInvariant() : ""))" Title="@next.RecipeTitle" class="tonight__next">
                     <Lead><Magnet Icon="IconName.Recipe" Kind="KindTone.Recipe" /></Lead>
                 </ListRow>
                 @if (nextRoast)
@@ -162,6 +174,8 @@
     private MealEntry? next;
     private bool nextRoast;
     private int recipeCount;
+    /// <summary>Tonight's meals with a serve time and nothing cooking yet: when to start (or that it needs weighing first).</summary>
+    private Dictionary<string, (string Text, bool Late, bool WeighFirst)> startBy = [];
     private KitchenTimersModel? timers;
 
     protected override async Task OnInitializedAsync()
@@ -192,6 +206,12 @@
         var dinners = planned.Where(e => e.Date == Weeks.ToText(today) && e.Slot == MealSlot.Dinner).ToList();
         cookable = dinners.Where(IsCookable).ToList(); // each dish of a meal is cooked from its own recipe
         tonight = dinners.FirstOrDefault();
+        // Only tonight's own meals (not their dishes, which the meal's plan already cooks) with a time, so it's one plan each.
+        foreach (var meal in cookable.Where(e => e.WithEntryId.Length == 0 && e.ServeTime.Length > 0 && Running(e) is null))
+        {
+            if (await StartByAsync(meal) is { } line) startBy[meal.Id] = line;
+        }
+
         if (cookable.Count == 0)
         {
             next = planned.Where(e => IsCookable(e) && Weeks.TryParse(e.Date, out var d) && d > today)
@@ -200,6 +220,32 @@
         }
 
         loaded = true;
+    }
+
+    /// <summary>Works the meal back from its serve time, as the start sheet would for it (its servings, extra and picks).</summary>
+    private async Task<(string Text, bool Late, bool WeighFirst)?> StartByAsync(MealEntry meal)
+    {
+        if (!ServeTimes.TryParse(meal.ServeTime, out var time) || time is not { } at || !Weeks.TryParse(meal.Date, out var date)) return null;
+        var recipe = await Api.GetRecipeAsync(meal.RecipeId);
+        if (recipe is null) return null;
+        // No weight is kept for a planned meal, so a roast waits for the start sheet.
+        if (StartCookingModel.NeedsWeight(recipe)) return (CookText.WeighToStart(MealText.ServeClock(meal)!), false, true);
+        var zone = Weeks.Zone(Configuration);
+        var profile = recipe.RoastProfileId.Length > 0 ? await Api.GetRoastProfileAsync(recipe.RoastProfileId) : null;
+        var doneness = profile is null ? Doneness.Unspecified : StartCookingModel.DefaultDoneness(profile);
+        try
+        {
+            var plan = await Api.GetCookPlanAsync(recipe.Id, meal.Servings + meal.ExtraToFreeze, 0, doneness, ServeTimes.At(date, at, zone), null,
+                default, meal.Id, meal.Servings, meal.Picks);
+            var first = CookPlanText.Rows(plan, profile, zone).FirstOrDefault();
+            if (first is null) return null;
+            var now = Clock.GetUtcNow();
+            return (CookText.StartBy(first, now), first.Start < now.AddMinutes(-1), false);
+        }
+        catch (ApiValidationException)
+        {
+            return null;
+        }
     }
 
     private static bool IsCookable(MealEntry e) => e.Kind is MealKind.Recipe or MealKind.Unspecified && e.RecipeId.Length > 0 && !e.Cooked;

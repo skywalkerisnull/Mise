@@ -71,7 +71,7 @@ public sealed class PantryGrpcService(MiseDbContext db, TimeProvider clock) : Pa
         var key = ShoppingListBuilder.Key(name);
         if (key.Length == 0) errors["name"] = "Say what we have.";
         else if (name.Length > 200) errors["name"] = "Keep the name under 200 characters.";
-        if (item.Location is not (PantryLocation.Unspecified or PantryLocation.Pantry or PantryLocation.Fridge or PantryLocation.Garden)) errors["location"] = "Choose pantry, fridge or garden.";
+        if (item.Location is not (PantryLocation.Unspecified or PantryLocation.Pantry or PantryLocation.Fridge or PantryLocation.Garden or PantryLocation.Freezer)) errors["location"] = "Choose pantry, fridge, freezer or garden.";
         if (item.Note.Length > 500) errors["note"] = "Keep the note under 500 characters.";
         if (errors.Count > 0) throw RpcErrors.Invalid(errors);
         var location = item.Location == PantryLocation.Unspecified ? PantryLocation.Pantry : item.Location;
@@ -107,6 +107,7 @@ public sealed class PantryGrpcService(MiseDbContext db, TimeProvider clock) : Pa
     {
         PantryLocation.Fridge => "Fridge",
         PantryLocation.Garden => "Garden",
+        PantryLocation.Freezer => "Freezer",
         _ => "Pantry",
     };
 }

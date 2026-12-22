@@ -179,6 +179,17 @@ service MealPlanService {
     };
   }
 
+  // Sets (or, empty, clears) when a planned meal is served, as HH:mm. Anyone in the household
+  // may. Setting it on a dish sets it on the meal the dish goes with. Refused
+  // (FAILED_PRECONDITION) once the meal is cooked or skipped.
+  rpc SetMealEntryServeTime(SetMealEntryServeTimeRequest) returns (SetMealEntryServeTimeResponse) {
+    option (google.api.http) = {
+      post: "/v1/meal-entries/{id}:serveTime"
+      body: "*"
+      response_body: "entry"
+    };
+  }
+
   // Sets how many extra portions a planned RECIPE meal cooks for the freezer (0 to 100), on top
   // of what it serves; the shopping list buys for them and cooking it freezes them as a batch.
   // Parents only. Refused (FAILED_PRECONDITION) once the meal is cooked or skipped; INVALID_ARGUMENT
@@ -394,6 +405,10 @@ message MealEntry {
   // For a recipe with pick groups: what was picked (absent: the recipe's defaults). The
   // shopping list buys only these, and cooking the meal uses them. Set with :picks.
   mise.recipes.v1.IngredientPicks picks = 38;
+  // When the meal is to be served, as HH:mm on its date in the household's time zone; empty when
+  // nobody has said. Cooking works back from it (when to start, when the oven goes on). A dish
+  // reports its meal's time. Set on create (a meal in its own right only) or with :serveTime.
+  string serve_time = 39;
 }
 
 // A planned leftovers meal made from a cooked meal.
@@ -654,6 +669,18 @@ message SetMealEntryPicksRequest {
 
 message SetMealEntryPicksResponse {
   // The meal, with its picks.
+  MealEntry entry = 1;
+}
+
+message SetMealEntryServeTimeRequest {
+  // The meal's id (a dish's id sets its meal's time).
+  string id = 1;
+  // When it's served, as HH:mm (00:00 to 23:59); empty clears it.
+  string serve_time = 2;
+}
+
+message SetMealEntryServeTimeResponse {
+  // The meal, with its serve time: the main meal when the id was a dish's.
   MealEntry entry = 1;
 }
 

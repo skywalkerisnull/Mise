@@ -112,6 +112,7 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             e.Property(m => m.RecipeId).HasColumnName("recipe_id");
             e.Property(m => m.ServingsOverride).HasColumnName("servings_override");
             e.Property(m => m.Picks).HasColumnName("picks").HasColumnType("text[]");
+            e.Property(m => m.ServeTime).HasColumnName("serve_time").HasColumnType("time");
             e.Property(m => m.PortionsTaken).HasColumnName("portions_taken").HasDefaultValue(0);
             e.Property(m => m.FreezerBatchId).HasColumnName("freezer_batch_id");
             e.Property(m => m.Title).HasColumnName("title").HasMaxLength(200).IsRequired().HasDefaultValue("");
@@ -278,7 +279,7 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
 
         model.Entity<PantryItemEntity>(e =>
         {
-            e.ToTable("pantry_items", t => t.HasCheckConstraint("ck_pantry_items_location", "location BETWEEN 1 AND 3"));
+            e.ToTable("pantry_items", t => t.HasCheckConstraint("ck_pantry_items_location", "location BETWEEN 1 AND 4"));
             e.HasKey(p => p.Id);
             e.Property(p => p.Id).HasColumnName("id");
             e.Property(p => p.Name).HasColumnName("name").HasMaxLength(200);

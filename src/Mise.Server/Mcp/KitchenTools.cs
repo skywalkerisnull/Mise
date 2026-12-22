@@ -25,12 +25,12 @@ internal sealed class KitchenTools(MiseApiClient api, TimeProvider clock, IConfi
 {
     [Rpc("ListPantryItems")]
     [McpServerTool(Name = "list_pantry", Title = "What we have", ReadOnly = true, OpenWorld = false)]
-    [Description("What's in the pantry and fridge and growing in the garden. There are no amounts, only what's there; garden items count only while inSeason.")]
+    [Description("What's in the pantry, fridge and freezer (single frozen ingredients like peas or puff pastry, not the pre-made meals in list_freezer) and growing in the garden. There are no amounts, only what's there; garden items count only while inSeason.")]
     public async Task<string> Pantry(CancellationToken ct) => McpJson.Of(("items", await api.ListPantryItemsAsync(ct)));
 
     [Rpc("CreatePantryItem")]
     [McpServerTool(Name = "add_pantry_item", Title = "We have this", Destructive = false, OpenWorld = false)]
-    [Description("Adds something we have. The shopping list then ticks it off by itself.")]
+    [Description("Adds something we have, in the pantry, fridge, freezer (a frozen ingredient like peas; pre-made meals go in the freezer batches instead) or garden. The shopping list then ticks it off by itself.")]
     public async Task<string> AddPantry(string name, Place place = Place.Pantry, string? note = null, [Description("For the garden: whether it can be picked now.")] bool inSeason = true, CancellationToken ct = default) =>
         McpJson.Of(await api.CreatePantryItemAsync(new PantryItem
         {
@@ -53,7 +53,7 @@ internal sealed class KitchenTools(MiseApiClient api, TimeProvider clock, IConfi
         return McpJson.Of(await api.UpdatePantryItemAsync(item, ct));
     }
 
-    private static PantryLocation Location(Place place) => place switch { Place.Fridge => PantryLocation.Fridge, Place.Garden => PantryLocation.Garden, _ => PantryLocation.Pantry };
+    private static PantryLocation Location(Place place) => place switch { Place.Fridge => PantryLocation.Fridge, Place.Garden => PantryLocation.Garden, Place.Freezer => PantryLocation.Freezer, _ => PantryLocation.Pantry };
 
     [Rpc("DeletePantryItem")]
     [McpServerTool(Name = "remove_pantry_item", Title = "We've run out", Destructive = true, Idempotent = true, OpenWorld = false)]

@@ -22,6 +22,21 @@ public static class CookText
         _ => $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}",
     };
 
+    /// <summary>
+    /// The Cook tab's line for tonight's meal with a serve time, from the first row of its worked-back timeline:
+    /// "Start by 2:01 pm · Out of the fridge" (a plain "Start" row names its first step instead), or "Should have started
+    /// at 2:01 pm" once that's over a minute ago.
+    /// </summary>
+    public static string StartBy(TimelineRow first, DateTimeOffset now)
+    {
+        if (first.Start < now.AddMinutes(-1)) return $"Should have started at {first.Time}";
+        var what = first.Title == "Start" ? first.Sub : first.Title;
+        return what.Length > 0 ? $"Start by {first.Time} · {what}" : $"Start by {first.Time}";
+    }
+
+    /// <summary>"Serve 6:00 pm · set the weight to see when to start": a roast can't be worked back until it's weighed.</summary>
+    public static string WeighToStart(string serveClock) => $"Serve {serveClock} · set the weight to see when to start";
+
     /// <summary>"Live · 2 cooking".</summary>
     public static string Live(int cooks) => $"Live · {cooks} cooking";
 

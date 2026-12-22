@@ -50,7 +50,7 @@ internal sealed class RecipeTools(MiseApiClient api)
     [Rpc("MatchRecipes")]
     [McpServerTool(Name = "find_recipes_for_ingredients", Title = "What can we make?", ReadOnly = true, OpenWorld = false)]
     [Description("Recipes that use the given ingredients, best match first, with what's missing from each.")]
-    public async Task<string> Match([Description("Ingredient names. Leave out to use what's in the pantry, fridge and garden.")] string[]? ingredients = null, CancellationToken ct = default)
+    public async Task<string> Match([Description("Ingredient names. Leave out to use what's in the pantry, fridge, freezer and garden.")] string[]? ingredients = null, CancellationToken ct = default)
     {
         if (ingredients is null || ingredients.Length == 0)
         {

@@ -52,6 +52,7 @@ internal sealed class PlanTools(MiseApiClient api, TimeProvider clock, IConfigur
         [Description("Makes it a dish of this planned meal, for the same people.")] string? servedWithMealId = null,
         [Description("Which part of the meal it is. Leave out for what the recipe usually is.")] ServedAs? servedAs = null,
         [Description("For a recipe with \"pick from these\" groups (get_recipe: pickGroup), the line names picked. Leave out for the recipe's defaults.")] string[]? picks = null,
+        [Description("When it's served, as HH:mm (24-hour), e.g. 18:00; cooking works back from it. Not for a dish: it's served with its meal.")] string? serveTime = null,
         CancellationToken ct = default)
     {
         var entry = new MealEntry
@@ -69,6 +70,7 @@ internal sealed class PlanTools(MiseApiClient api, TimeProvider clock, IConfigur
             WithEntryId = servedWithMealId ?? "",
             Course = (Contracts.Recipes.V1.Course)(servedAs ?? 0),
             Status = suggest ? MealEntryStatus.Candidate : MealEntryStatus.Planned,
+            ServeTime = serveTime ?? "",
         };
         entry.EaterIds.AddRange(eaterIds ?? []);
         entry.Picks = McpPicks.Of(picks);
@@ -173,6 +175,14 @@ internal sealed class PlanTools(MiseApiClient api, TimeProvider clock, IConfigur
         [Description("The picked lines' names. Leave out to go back to the recipe's defaults (pickedByDefault); an empty list picks none.")] string[]? picks = null,
         CancellationToken ct = default) =>
         McpJson.Of(await api.SetMealEntryPicksAsync(mealId, picks, ct));
+
+    [Rpc("SetMealEntryServeTime")]
+    [McpServerTool(Name = "set_meal_serve_time", Title = "Serve at", Destructive = false, Idempotent = true, OpenWorld = false)]
+    [Description("Sets when a planned meal is served, so cooking works back from it (when to start, when the oven goes on). On a dish it sets its meal's time. Anyone in the household may, until it's cooked.")]
+    public async Task<string> ServeAt([Description(MealId)] string mealId,
+        [Description("The time as HH:mm (24-hour, household time), e.g. 18:00. Leave out or empty to clear it.")] string? serveTime = null,
+        CancellationToken ct = default) =>
+        McpJson.Of(await api.SetMealEntryServeTimeAsync(mealId, serveTime ?? "", ct));
 
     [Rpc("SetAbsence", "ClearAbsence")]
     [McpServerTool(Name = "set_home_or_out", Title = "Home or out", Destructive = false, Idempotent = true, OpenWorld = false)]

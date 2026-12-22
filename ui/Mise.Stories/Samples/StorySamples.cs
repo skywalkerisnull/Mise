@@ -140,7 +140,7 @@ internal static class StorySamples
     }
 
     /// <summary>
-    /// SCREENS-SPEC's pantry, fridge and garden (m-pantry, d-pantry), by location then name as the API lists them.
+    /// SCREENS-SPEC's pantry, fridge and garden (m-pantry, d-pantry), plus frozen peas in the freezer, by location then name as the API lists them.
     /// Zucchini, basil and lemons are in season; the tomatoes are still growing.
     /// </summary>
     public static IReadOnlyList<PantryItem> Pantry() =>
@@ -158,6 +158,7 @@ internal static class StorySamples
         Have("Lemons", PantryLocation.Garden, inSeason: true),
         Have("Tomatoes", PantryLocation.Garden, inSeason: false),
         Have("Zucchini", PantryLocation.Garden, inSeason: true),
+        Have("Frozen peas", PantryLocation.Freezer),
     ];
 
     private static PantryItem Have(string name, PantryLocation location, bool inSeason = false) => new()

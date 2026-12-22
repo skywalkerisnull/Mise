@@ -36,7 +36,7 @@ public enum Meal { Breakfast, Lunch, Snacks, Dinner, Supper }
 public enum ServedAs { Entree = 1, Main, Sauce, Side, Dessert }
 
 [JsonConverter(typeof(JsonStringEnumConverter<Place>))]
-public enum Place { Pantry, Fridge, Garden }
+public enum Place { Pantry, Fridge, Garden, Freezer }
 
 [JsonConverter(typeof(JsonStringEnumConverter<Done>))]
 public enum Done { Rare, MediumRare, Medium, MediumWell, WellDone }

@@ -31,6 +31,8 @@
     <PackageVersion Include="Aspire.Hosting.AppHost" Version="17.0.2" />
     <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="17.0.2" />
     <PackageVersion Include="Aspire.Hosting.Dotnet" Version="17.0.2" />
+    <!-- Aspire brings YamlDotNet 18.1.0, which has a high-severity advisory (NU1903): pinned to the fixed release. -->
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
     <!-- Stories (dev-only) -->
     <PackageVersion Include="BlazingStory" Version="1.0.0-preview.97" />
     <!-- Tests -->

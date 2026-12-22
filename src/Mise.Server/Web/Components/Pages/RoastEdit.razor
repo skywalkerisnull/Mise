@@ -2,55 +2,65 @@
 @page "/roasts/{Id}/edit"
 @attribute [Authorize(Policy = MisePolicies.Parent)]
 @inject MiseApiClient Api
+@inject NavigationManager Nav
 
 <PageTitle>@(Id is null ? "New roasting guide" : "Edit roasting guide") · Mise</PageTitle>
 
-@if (loaded)
+@if (Form is null)
 {
-    <PageHeader Title="@(Id is null ? "New roasting guide" : profile.Name)" BackHref="/roasts" BackLabel="Back to roasting guides" />
-    @if (!string.IsNullOrEmpty(Error)) { <Alert Tone="AlertTone.Error">@Error</Alert> }
+    @* Still loading: static SSR renders once more when OnInitializedAsync completes. *@
+}
+else if (notFound)
+{
+    <EmptyState Title="Roasting guide not found" Icon="IconName.Timer" IsPageTitle="true">
+        <Actions><Button Href="/roasts" Variant="ButtonVariant.Secondary">Back to the roasting guides</Button></Actions>
+    </EmptyState>
+}
+else
+{
+    <PageHeader Title="@(Id is null ? "New roasting guide" : storedName)" BackHref="/roasts" BackLabel="Back to roasting guides" />
 
     <Card Variant="CardVariant.Plain">
-        <form method="post" action="/roasts/save" class="recipe-form roast-form form-stack">
-            <AntiforgeryToken />
-            <input type="hidden" name="Id" value="@Id" />
-            <TextField Id="name" Name="Name" Label="Name" Value="@profile.Name" required maxlength="200" placeholder="e.g. Beef: rolled rib eye roast" />
+        @* Posts to this page, like the recipe editor: a refused save renders the form again as it was typed, each error beside its field. *@
+        <EditForm Model="Form" FormName="roast" OnSubmit="SaveAsync" class="recipe-form roast-form form-stack" Enhance="false">
+            @if (saveError is not null) { <Alert Tone="AlertTone.Error">@saveError</Alert> }
+            <ValidationSummary />
+            <TextField Id="name" Name="Form.Name" Label="Name" Value="@Form.Name" Error="@ErrorFor("name")" required maxlength="200" placeholder="e.g. Beef: rolled rib eye roast" />
             <div class="field-row">
-                <TextField Id="oven" Name="OvenC" Label="Oven" Unit="°C" Type="number" Value="@Num(profile.OvenC > 0 ? profile.OvenC : 180)" min="50" max="300" />
-                <TextField Id="bench" Name="BenchMinutes" Label="Bench time" Unit="min" Type="number" Value="@Num(profile.BenchMinutes)" min="0" max="120" />
-                <TextField Id="rest" Name="RestMinutes" Label="Rest" Unit="min" Type="number" Value="@Num(profile.RestMinutes)" min="0" max="240" />
+                <TextField Id="oven" Name="Form.OvenC" Label="Oven" Unit="°C" Type="number" Value="@Num(Form.OvenC)" Error="@ErrorFor("oven")" min="50" max="300" />
+                <TextField Id="bench" Name="Form.BenchMinutes" Label="Bench time" Unit="min" Type="number" Value="@Num(Form.BenchMinutes)" Error="@ErrorFor("bench")" min="0" max="120" />
+                <TextField Id="rest" Name="Form.RestMinutes" Label="Rest" Unit="min" Type="number" Value="@Num(Form.RestMinutes)" Error="@ErrorFor("rest")" min="0" max="240" />
             </div>
             <div class="field-row">
-                <TextField Id="initial" Name="InitialMinutes" Label="First stage" Unit="min" Type="number" Value="@Num(profile.InitialMinutes)" min="0" max="240" />
-                <TextField Id="initialNote" Name="InitialNote" Label="First stage is…" Value="@profile.InitialNote" maxlength="200" placeholder="e.g. 220°C for the crackling" />
+                <TextField Id="initial" Name="Form.InitialMinutes" Label="First stage" Unit="min" Type="number" Value="@Num(Form.InitialMinutes)" Error="@ErrorFor("initial")" min="0" max="240" />
+                <TextField Id="initialNote" Name="Form.InitialNote" Label="First stage is…" Value="@Form.InitialNote" Error="@ErrorFor("initialNote")" maxlength="200" placeholder="e.g. 220°C for the crackling" />
             </div>
 
-            <fieldset class="fieldset">
+            <fieldset class="fieldset" aria-describedby="@(ErrorFor("timings") is null ? "timings-hint" : "timings-hint timings-error")">
                 <legend class="field__label">Timing by doneness</legend>
-                <p class="field__hint">Leave a row empty to not offer it.</p>
+                <p class="field__hint" id="timings-hint">Leave a row empty to not offer it.</p>
+                @if (ErrorFor("timings") is { } timingsError) { <p class="field__error" id="timings-error" role="alert">@timingsError</p> }
                 @for (var i = 0; i < RoastForm.All.Length; i++)
                 {
-                    var d = RoastForm.All[i];
-                    var t = profile.Timings.FirstOrDefault(x => x.Doneness == d);
-                    var name = RoastCalculator.DonenessName(d);
+                    var name = RoastCalculator.DonenessName(RoastForm.All[i]);
                     <div class="doneness-row">
                         <span class="doneness-row__name">@name</span>
                         <div class="field-row">
-                            <TextField Id="@($"mpk-{i}")" Name="@($"MinutesPerKg[{i}]")" Label="@($"{name} minutes per kg")" HideLabel="true" Unit="min / kg" Type="number"
-                                       Value="@t?.MinutesPerKg.ToString(System.Globalization.CultureInfo.InvariantCulture)" step="0.5" min="1" max="600" />
-                            <TextField Id="@($"core-{i}")" Name="@($"TargetCoreC[{i}]")" Label="@($"{name} core temperature")" HideLabel="true" Unit="°C" Type="number"
-                                       Value="@t?.TargetCoreC.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="30" max="100" />
+                            <TextField Id="@($"mpk-{i}")" Name="@($"Form.MinutesPerKg[{i}]")" Label="@($"{name} minutes per kg")" HideLabel="true" Unit="min / kg" Type="number"
+                                       Value="@Num(Form.MinutesPerKg.ElementAtOrDefault(i))" step="0.5" min="1" max="600" />
+                            <TextField Id="@($"core-{i}")" Name="@($"Form.TargetCoreC[{i}]")" Label="@($"{name} core temperature")" HideLabel="true" Unit="°C" Type="number"
+                                       Value="@Num(Form.TargetCoreC.ElementAtOrDefault(i))" min="30" max="100" />
                         </div>
                     </div>
                 }
             </fieldset>
 
-            <TextField Id="notes" Name="Notes" Label="Notes and sources" Multiline="true" Rows="4" Value="@profile.Notes" maxlength="4000" />
+            <TextField Id="notes" Name="Form.Notes" Label="Notes and sources" Multiline="true" Rows="4" Value="@Form.Notes" Error="@ErrorFor("notes")" maxlength="4000" />
             <div class="form-actions">
                 <Button>Save guide</Button>
                 <Button Href="/roasts" Variant="ButtonVariant.Secondary">Cancel</Button>
             </div>
-        </form>
+        </EditForm>
     </Card>
 
     @if (Id is not null)
@@ -64,15 +74,50 @@
 
 @code {
     [Parameter] public string? Id { get; set; }
-    [SupplyParameterFromQuery] public string? Error { get; set; }
-    private RoastProfile profile = new();
-    private bool loaded;
+    [SupplyParameterFromForm(FormName = "roast")] public RoastForm? Form { get; set; }
+    private string storedName = "";
+    private bool notFound;
+    private string? saveError;
+    private IReadOnlyDictionary<string, string> fieldErrors = new Dictionary<string, string>();
 
-    private static string Num(int value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    private static string? Num(int? value) => value?.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    private static string? Num(double? value) => value?.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     protected override async Task OnInitializedAsync()
     {
-        if (Id is not null) profile = await Api.GetRoastProfileAsync(Id) ?? new RoastProfile();
-        loaded = true;
+        if (Id is null)
+        {
+            Form ??= RoastForm.New();
+            return;
+        }
+
+        var stored = await Api.GetRoastProfileAsync(Id);
+        notFound = stored is null;
+        storedName = stored?.Name ?? "";
+        Form ??= stored is null ? RoastForm.New() : RoastForm.From(stored);
     }
+
+    private async Task SaveAsync(EditContext editContext)
+    {
+        if (!await editContext.ValidateAsync()) return; // a value that couldn't be read: ValidationSummary says which
+        try
+        {
+            var profile = Form!.ToProfile(Id);
+            _ = Id is null ? await Api.CreateRoastProfileAsync(profile) : await Api.UpdateRoastProfileAsync(profile);
+            Nav.NavigateTo("/roasts");
+        }
+        catch (ApiValidationException ex)
+        {
+            // Each refusal beside its field (RoastForm.Fields); one the form has no place for goes in the summary.
+            fieldErrors = ex.Fields.Where(f => RoastForm.Fields.ContainsKey(f.Key)).ToDictionary(f => RoastForm.Fields[f.Key], f => f.Value);
+            var other = ex.Fields.Where(f => !RoastForm.Fields.ContainsKey(f.Key)).Select(f => f.Value).ToList();
+            saveError = other.Count > 0 ? string.Join(" ", other) : ex.Fields.Count > 0 ? "Some details need fixing." : ex.Message;
+        }
+        catch (MiseApiClient.ApiNotFoundException)
+        {
+            notFound = true;
+        }
+    }
+
+    private string? ErrorFor(string control) => fieldErrors.TryGetValue(control, out var message) ? message : null;
 }

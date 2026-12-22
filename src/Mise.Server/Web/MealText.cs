@@ -57,6 +57,13 @@ public static class MealText
     /// <summary>The kind's word, or "Freezer cook" for a meal cooked just for the freezer.</summary>
     public static string Word(MealEntry entry) => entry.FreezerCook ? "Freezer cook" : Word(entry.Kind);
 
+    /// <summary>"6:00 pm" for a meal's serve time ("18:00"); null when it has none.</summary>
+    public static string? ServeClock(MealEntry entry) =>
+        ServeTimes.TryParse(entry.ServeTime, out var t) && t is { } time ? time.ToString("h:mm tt", Au).ToLowerInvariant() : null;
+
+    /// <summary>"Serve 6:00 pm"; null when the meal has no serve time.</summary>
+    public static string? Serve(MealEntry entry) => ServeClock(entry) is { } clock ? $"Serve {clock}" : null;
+
     /// <summary>"Monday".</summary>
     public static string DayName(DateOnly date) => date.ToString("dddd", Au);
 

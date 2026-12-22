@@ -7,7 +7,7 @@ import "google/protobuf/timestamp.proto";
 
 option csharp_namespace = "Mise.Contracts.Pantry.V1";
 
-// What the household already has: in the pantry or fridge, or growing in the garden.
+// What the household already has: in the pantry, fridge or freezer, or growing in the garden.
 // An item on the list means we have it; removing it means we've run out. Anyone in the
 // household can update it. Items we have are pre-ticked on the shopping list, and they
 // drive "what can we make" (RecipeService.MatchRecipes).
@@ -49,6 +49,10 @@ enum PantryLocation {
   PANTRY_LOCATION_FRIDGE = 2;
   // Growing at home. Only counts as on hand while in_season is set.
   PANTRY_LOCATION_GARDEN = 3;
+  // In the freezer as a single ingredient, e.g. frozen peas or puff pastry. Counts as on hand
+  // like the pantry and fridge. Not to be confused with freezer meal batches (mise.freezer.v1),
+  // which are pre-made meals and never count here.
+  PANTRY_LOCATION_FREEZER = 4;
 }
 
 // Something we have.

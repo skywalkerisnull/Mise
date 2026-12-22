@@ -759,6 +759,10 @@ ul.list { list-style: none; margin: 0; padding: 0; }
 .freezer-item .row__body, .pantry-item .row__body { flex: 1 1 10rem; gap: 6px; }
 .freezer-item__part { font-weight: 700; color: var(--ink); }
 /* "Pick from these" on a planned meal: the picks in a line that opens to their ticks. */
+/* "Serve at" on a planned meal: the time box and its buttons on one line. */
+.serve-time { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.serve-time__input { width: auto; min-width: 7.5em; }
+.meal-serve { display: inline-flex; align-items: center; gap: 6px; }
 .meal-picks > summary { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; cursor: pointer; color: var(--muted); }
 .meal-picks__summary { text-decoration: underline; text-underline-offset: 3px; }
 .meal-picks__form { display: flex; flex-direction: column; gap: var(--s3); margin: 0 0 var(--s2); }
@@ -983,6 +987,9 @@ button.ing.cook-ing:focus-visible { outline: 3px solid var(--outline); outline-o
 .board--supper { --supper: minmax(60px, auto); }
 .board__with, .tile__with { font-size: 13px; line-height: 1.35; overflow-wrap: break-word; }
 .tonight__with { margin: 0; }
+/* "Start by 2:01 pm · Out of the fridge" under tonight's meal with a serve time. */
+.tonight__start-by { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-weight: 600; }
+.tonight__start-by--late { color: var(--danger); }
 .dishes { display: flex; flex-direction: column; gap: var(--s2); }
 .dish { display: flex; align-items: center; gap: var(--s3); min-height: 44px; }
 .dish .row__body { flex: 1; min-width: 0; }

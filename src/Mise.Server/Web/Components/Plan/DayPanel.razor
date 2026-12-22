@@ -106,11 +106,16 @@
             </div>
             <div class="meta">
                 <span>@MealText.Detail(e, Model.Plan.People.Count)</span>
+                @if (MealText.Serve(e) is { } serve) { <span class="meal-serve"><Icon Name="IconName.Timer" Size="16" />@serve</span> }
                 @if (e.LeftoversPastFridge) { <span class="leftovers-freeze"><Icon Name="IconName.Freezer" Size="14" />@LeftoversRules.FreezeWarning</span> }
                 @if (guide is not null) { <span><Icon Name="IconName.Flame" Size="16" />Roast guide: @guide</span> }
                 @if (e.Note.Length > 0 && e.Kind != MealKind.Takeaway) { <span>@e.Note</span> }
             </div>
             <FoodAlerts Warnings="e.Warnings" />
+            @if (e.Kind is MealKind.Recipe or MealKind.Unspecified && e.RecipeId.Length > 0)
+            {
+                <ServeTimeForm Entry="e" Date="Model.Day.Date" />
+            }
             <PicksForm Entry="e" Lines="@Model.PickLines.GetValueOrDefault(e.Id, [])" Date="Model.Day.Date" />
             @if (Model.Plan.People.Count > 0)
             {
