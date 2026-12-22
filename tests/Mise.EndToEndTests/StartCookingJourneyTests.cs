@@ -328,6 +328,7 @@ public class StartCookingJourneyTests(E2eFixture fixture)
         await page.GotoAsync($"{fixture.BaseUrl}/recipes/{id}/prep?when=now");
         var sheet = Sheet(page);
         await Expect(sheet.Locator("fieldset.start-sheet__picks")).ToContainTextAsync("Vegetables");
+        await Expect(sheet.Locator("[aria-labelledby=start-eating]")).ToBeHiddenAsync(); // the recipe's amount: who's eating isn't asked
         await Expect(sheet.GetByLabel("Pumpkin")).ToBeCheckedAsync();
         await Expect(sheet.GetByLabel("Carrots")).Not.ToBeCheckedAsync();
 

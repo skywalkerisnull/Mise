@@ -194,6 +194,8 @@ button.row, .check-row { border: 0; font: inherit; text-align: left; width: 100%
 
 /* Forms */
 .field { display: flex; flex-direction: column; gap: 6px; }
+/* hidden always hides, whatever display a class gives ("Who's eating" while the recipe's amount is cooked). */
+[hidden] { display: none !important; }
 .field__label { font-weight: 700; } .field__hint { font-size: 13px; color: var(--muted); }
 .field__error { font-size: 13px; font-weight: 700; color: var(--danger); }
 .input, .select, .textarea { width: 100%; min-height: 50px; border-radius: var(--r-md); border: 2px solid var(--border); background: var(--card);
