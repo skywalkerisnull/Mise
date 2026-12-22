@@ -80,7 +80,7 @@
                     {
                         <div class="tags">
                             <span class="t-small muted">Also needs</span>
-                            @foreach (var missing in m.Missing) { <Chip Variant="ChipVariant.Outline">@missing</Chip> }
+                            @foreach (var missing in m.Missing.Select(FoodText.Name).Distinct()) { <Chip Variant="ChipVariant.Outline">@missing</Chip> }
                         </div>
                     }
                 </Card>

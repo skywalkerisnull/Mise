@@ -36,12 +36,16 @@
                 {
                     <p class="t-h3">@dinner.RecipeTitle</p>
                 }
+                @if (DishText.Line(DishesOf(dinner)) is { } served)
+                {
+                    <p class="tonight__with">@served</p>
+                }
                 <StillNeeds RecipeId="@dinner.FinishRecipeId" Title="@dinner.FinishRecipeTitle" />
                 @if (running is null && startBy.GetValueOrDefault(dinner.Id) is { } when)
                 {
                     @if (when.WeighFirst)
                     {
-                        <a class="tonight__start-by" href="@StartCookingModel.PrepUrl(dinner)" data-start-by
+                        <a class="tonight__start-by text-link" href="@StartCookingModel.PrepUrl(dinner)" data-start-by
                            data-panel hx-get="@StartCookingModel.PrepUrl(dinner, fragment: true)" hx-target="#panel-host" hx-swap="innerHTML"><Icon Name="IconName.Timer" Size="16" />@when.Text</a>
                     }
                     else
@@ -205,7 +209,8 @@
 
         var planned = week.Entries.Where(e => e.Status == MealEntryStatus.Planned && Weeks.TryParse(e.Date, out _)).ToList();
         var dinners = planned.Where(e => e.Date == Weeks.ToText(today) && e.Slot == MealSlot.Dinner).ToList();
-        cookable = dinners.Where(IsCookable).ToList(); // each dish of a meal is cooked from its own recipe
+        cookable = Starts(dinners);
+        tonightDinners = dinners;
         tonight = dinners.FirstOrDefault();
         // Only tonight's own meals (not their dishes, which the meal's plan already cooks) with a time, so it's one plan each.
         foreach (var meal in cookable.Where(e => e.WithEntryId.Length == 0 && e.ServeTime.Length > 0 && Running(e) is null))
@@ -251,6 +256,22 @@
     }
 
     private static bool IsCookable(MealEntry e) => StartCookingModel.CanCook(e);
+
+    /// <summary>
+    /// Tonight's meals that start cooking on their own: a meal's dishes are cooked with it from its start sheet, so they get
+    /// no "Start cooking" of their own, unless the meal itself has nothing to cook (a dish of "Sausages in bread").
+    /// </summary>
+    public static IReadOnlyList<MealEntry> Starts(IReadOnlyList<MealEntry> dinners)
+    {
+        var mains = dinners.Where(e => e.WithEntryId.Length == 0 && IsCookable(e)).Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
+        return dinners.Where(e => IsCookable(e) && (e.WithEntryId.Length == 0 || !mains.Contains(e.WithEntryId))).ToList();
+    }
+
+    private IReadOnlyList<MealEntry> tonightDinners = [];
+
+    /// <summary>The dishes cooked with <paramref name="meal"/>, named under it.</summary>
+    private IReadOnlyList<MealEntry> DishesOf(MealEntry meal) =>
+        meal.WithEntryId.Length > 0 ? [] : [.. DishText.Order(tonightDinners.Where(d => d.WithEntryId == meal.Id))];
 
     private CookSession? Running(MealEntry entry) => sessions.FirstOrDefault(s => s.MealEntryId == entry.Id);
 

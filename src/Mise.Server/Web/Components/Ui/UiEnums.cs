@@ -1,11 +1,11 @@
 namespace Mise.Server.Web.Components.Ui;
 
-/// <summary>The SCREENS-SPEC icon set, plus Minus and Info.</summary>
+/// <summary>The SCREENS-SPEC icon set, plus Minus, Info, Bell (notifications) and Fridge.</summary>
 public enum IconName
 {
     Recipe, Freezer, Leftovers, Takeaway, Vote, Plus, Minus, Close, Check, ChevronLeft, ChevronRight, Menu,
     Calendar, Book, Search, Cart, Pantry, Flame, Timer, People, Leaf, Settings, Play, Pause, List, Edit, Trash,
-    Warning, Info, Link, Grip, Sun, Moon, ChevronUp, ChevronDown,
+    Warning, Info, Link, Grip, Sun, Moon, ChevronUp, ChevronDown, Bell, Fridge,
 }
 
 /// <summary>Meal kind colour: maps to <c>k-recipe</c>, <c>k-freezer</c>, <c>k-leftovers</c>, <c>k-takeaway</c>.</summary>

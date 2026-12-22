@@ -29,7 +29,8 @@ public class PantryAndCookingApiTests(MiseFixture fixture)
         Assert.Equal(first["id"]!.GetValue<string>(), again["id"]!.GetValue<string>());
         Assert.Equal("heaps", again["note"]!.GetValue<string>());
 
-        var milk = await ReadAsync(await child.PostAsJsonAsync("/v1/pantry-items", new { name = $"milk {tag}", note = "" }, Ct));
+        // "Ready to pick" sent for the pantry (the add form's box, ticked): only garden items are in season.
+        var milk = await ReadAsync(await child.PostAsJsonAsync("/v1/pantry-items", new { name = $"milk {tag}", note = "", inSeason = true }, Ct));
         Assert.Equal("PANTRY_LOCATION_PANTRY", milk["location"]!.GetValue<string>());
         Assert.False(milk["inSeason"]?.GetValue<bool>() ?? false); // only garden items are in season
         await ReadAsync(await child.DeleteAsync($"/v1/pantry-items/{milk["id"]}", Ct));

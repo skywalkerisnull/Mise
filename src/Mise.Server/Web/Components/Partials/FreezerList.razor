@@ -26,6 +26,25 @@
                         {
                             <Chip Variant="ChipVariant.Warn" Icon="IconName.Warning" title="@($"Frozen more than {FreezerGrpcService.StaleAfterMonths} months ago: eat soon")">@PlanView.Age(frozen, today)</Chip>
                         }
+                        @if (IsParent)
+                        {
+                            <details class="freezer-item__edit">
+                                <summary aria-label="@($"Edit {b.Name}")">Edit</summary>
+                                <form method="post" action="/freezer/@b.Id" class="form-stack" hx-post="/freezer/@b.Id" hx-target="#freezer-list" hx-swap="outerHTML">
+                                    <AntiforgeryToken />
+                                    <TextField Id="@($"fz-name-{b.Id}")" Label="Name" Name="name" Value="@b.Name" maxlength="200" required />
+                                    <TextField Id="@($"fz-part-{b.Id}")" Label="What part is frozen?" Name="part" Value="@b.Part" Hint="Leave it blank for the whole meal." maxlength="100" />
+                                    @* Its own page: a picker of every recipe in each batch's form would be heavy, and would make every row hold every title. *@
+                                    <a class="t-small freezer-item__finish text-link" href="/freezer/@b.Id/finish">@(b.FinishRecipeId.Length > 0 ? "Change what it still needs" : "Still needs a recipe to finish it?")</a>
+                                    <div class="field-row">
+                                        <TextField Id="@($"fz-left-{b.Id}")" Label="Portions left" Name="portions" Type="number" Value="@Text(b.Portions)" min="0" max="100" inputmode="numeric" required />
+                                        <TextField Id="@($"fz-each-{b.Id}")" Label="Portions in each container" Name="perContainer" Type="number" Value="@(b.PortionsPerContainer > 0 ? Text(b.PortionsPerContainer) : null)" min="1" max="100" inputmode="numeric" />
+                                    </div>
+                                    <TextField Id="@($"fz-note-{b.Id}")" Label="Note" Name="note" Value="@b.Note" maxlength="500" />
+                                    <div class="form-actions"><Button Variant="ButtonVariant.Secondary">Save</Button></div>
+                                </form>
+                            </details>
+                        }
                     </div>
                     <div class="row__trail">
                         <span class="item-amount t-num">@PlanView.Portions(b.Portions)</span>
@@ -40,25 +59,6 @@
                             </form>
                         }
                     </div>
-                    @if (IsParent)
-                    {
-                        <details class="freezer-item__edit">
-                            <summary aria-label="@($"Edit {b.Name}")">Edit</summary>
-                            <form method="post" action="/freezer/@b.Id" class="form-stack" hx-post="/freezer/@b.Id" hx-target="#freezer-list" hx-swap="outerHTML">
-                                <AntiforgeryToken />
-                                <TextField Id="@($"fz-name-{b.Id}")" Label="Name" Name="name" Value="@b.Name" maxlength="200" required />
-                                <TextField Id="@($"fz-part-{b.Id}")" Label="What part is frozen?" Name="part" Value="@b.Part" Hint="Leave it blank for the whole meal." maxlength="100" />
-                                @* Its own page: a picker of every recipe in each batch's form would be heavy, and would make every row hold every title. *@
-                                <a class="t-small freezer-item__finish" href="/freezer/@b.Id/finish">@(b.FinishRecipeId.Length > 0 ? "Change what it still needs" : "Still needs a recipe to finish it?")</a>
-                                <div class="field-row">
-                                    <TextField Id="@($"fz-left-{b.Id}")" Label="Portions left" Name="portions" Type="number" Value="@Text(b.Portions)" min="0" max="100" inputmode="numeric" required />
-                                    <TextField Id="@($"fz-each-{b.Id}")" Label="Portions in each container" Name="perContainer" Type="number" Value="@(b.PortionsPerContainer > 0 ? Text(b.PortionsPerContainer) : null)" min="1" max="100" inputmode="numeric" />
-                                </div>
-                                <TextField Id="@($"fz-note-{b.Id}")" Label="Note" Name="note" Value="@b.Note" maxlength="500" />
-                                <div class="form-actions"><Button Variant="ButtonVariant.Secondary">Save</Button></div>
-                            </form>
-                        </details>
-                    }
                 </li>
             }
         </ul>

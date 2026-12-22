@@ -319,18 +319,19 @@ public sealed class MiseApiClient(HttpClient http)
 
     public Task<CookPlan> GetCookPlanAsync(string recipeId, int servings, int weightGrams, Doneness doneness,
         DateTimeOffset? serveTime, DateTimeOffset? startTime, CancellationToken ct = default, string? mealEntryId = null, int dishServings = 0,
-        IngredientPicks? picks = null, IReadOnlyList<DishPicks>? dishPicks = null)
+        IngredientPicks? picks = null, IReadOnlyList<DishPicks>? dishPicks = null, IReadOnlyList<AdHocDish>? extraDishes = null)
     {
-        // Picks for the meal's dishes can't ride in a query string: the same call as a POST.
-        if (dishPicks is { Count: > 0 } && !string.IsNullOrEmpty(mealEntryId))
+        // Picks for the meal's dishes, and dishes cooked with it, can't ride in a query string: the same call as a POST.
+        if ((dishPicks is { Count: > 0 } && !string.IsNullOrEmpty(mealEntryId)) || extraDishes is { Count: > 0 })
         {
             var body = new GetCookPlanRequest
             {
-                RecipeId = recipeId, Servings = servings, WeightGrams = weightGrams, Doneness = doneness, MealEntryId = mealEntryId, DishServings = dishServings, Picks = picks,
+                RecipeId = recipeId, Servings = servings, WeightGrams = weightGrams, Doneness = doneness, MealEntryId = mealEntryId ?? "", DishServings = dishServings, Picks = picks,
                 ServeTime = serveTime is { } s ? Google.Protobuf.WellKnownTypes.Timestamp.FromDateTimeOffset(s) : null,
                 StartTime = startTime is { } t ? Google.Protobuf.WellKnownTypes.Timestamp.FromDateTimeOffset(t) : null,
             };
-            body.DishPicks.AddRange(dishPicks);
+            if (!string.IsNullOrEmpty(mealEntryId)) body.DishPicks.AddRange(dishPicks ?? []);
+            body.ExtraDishes.AddRange(extraDishes ?? []);
             return SendAsync<CookPlan>(HttpMethod.Post, $"v1/recipes/{Uri.EscapeDataString(recipeId)}/cook-plan", body, ct);
         }
 

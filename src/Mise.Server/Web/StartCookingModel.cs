@@ -7,6 +7,7 @@ using Mise.Contracts.Recipes.V1;
 using Mise.Server.Cooking;
 using Mise.Server.Plans;
 using Mise.Server.Recipes;
+using Mise.Server.Web.Components.Ui;
 
 namespace Mise.Server.Web;
 
@@ -61,6 +62,25 @@ public sealed class StartCookingQuery
     [FromQuery(Name = "dishes")] public string? Dishes { get; set; }
     /// <summary>Why starting failed, shown on the sheet (the no-JS start's way back).</summary>
     [FromQuery(Name = "error")] public string? Error { get; set; }
+    /// <summary>"Cook with…" (no planned meal): other recipes cooked with this one (recipe ids), in the sheet's order.</summary>
+    [FromQuery(Name = "with")] public string[]? With { get; set; }
+    /// <summary>A saved meal chosen under "Cook with…": its other recipes join <see cref="With"/>.</summary>
+    [FromQuery(Name = "saved")] public string? Saved { get; set; }
+    /// <summary>A recipe picked under "Add a side" (blank: none), joining <see cref="With"/>.</summary>
+    [FromQuery(Name = "add")] public string? Add { get; set; }
+    /// <summary>A recipe taken out of <see cref="With"/> (its "Remove").</summary>
+    [FromQuery(Name = "drop")] public string? Drop { get; set; }
+    /// <summary>The ticked lines of the "Cook with…" dishes' pick groups, each "{recipe id}:{name}", read for those in
+    /// <see cref="WithPicksPosted"/>.</summary>
+    [FromQuery(Name = "wpick")] public string[]? WithPick { get; set; }
+    /// <summary>The "Cook with…" dishes (recipe ids) whose pick groups the sheet showed.</summary>
+    [FromQuery(Name = "wpicks_posted")] public string[]? WithPicksPosted { get; set; }
+    /// <summary>The "Cook with…" roast dishes (recipe ids) whose weight box the sheet showed, each followed by its <see cref="WithKg"/>.</summary>
+    [FromQuery(Name = "wkg_for")] public string[]? WithKgFor { get; set; }
+    /// <summary>Their weights as typed, one per <see cref="WithKgFor"/> in the same order (blank boxes too).</summary>
+    [FromQuery(Name = "wkg")] public string[]? WithKg { get; set; }
+    /// <summary>The "Cook with…" roast dishes' doneness, each "{recipe id}:{Doneness name}".</summary>
+    [FromQuery(Name = "wdone")] public string[]? WithDoneness { get; set; }
 
     /// <summary>The same fields from a posted form (the start and confirm posts), named as in the address.</summary>
     public static StartCookingQuery FromForm(IFormCollection form)
@@ -74,6 +94,8 @@ public sealed class StartCookingQuery
             Doneness = One(form, "doneness"), When = One(form, "when"), Serve = One(form, "serve"), Started = One(form, "started"),
             Cook = Many(form, "cook"), CooksPosted = One(form, "cooks_posted"), Extra = One(form, "extra"), Entry = One(form, "entry"),
             Week = One(form, "week"), DishesPosted = One(form, "dishes_posted"), Dishes = One(form, "dishes"),
+            With = Many(form, "with"), Saved = One(form, "saved"), Add = One(form, "add"), Drop = One(form, "drop"), WithPick = Many(form, "wpick"),
+            WithPicksPosted = Many(form, "wpicks_posted"), WithKgFor = Many(form, "wkg_for"), WithKg = Many(form, "wkg"), WithDoneness = Many(form, "wdone"),
             // Starting is starting: "Start now" pins its moment as the confirmation would.
             Start = 1,
         };
@@ -139,6 +161,38 @@ public sealed record DishPickChoice(MealEntry Entry, Recipe Recipe, IngredientPi
 }
 
 /// <summary>
+/// One recipe cooked with this one under "Cook with…" (no planned meal): a saved meal's other recipe or a side picked on the sheet.
+/// Its pick groups are ticked from the sheet (else the recipe's defaults); a roast asks its own weight and doneness.
+/// </summary>
+public sealed record WithDish(Recipe Recipe, RoastProfile? Profile, IngredientPicks? Picks, bool PicksPosted, string KgText, int Grams, Doneness Doneness)
+{
+    /// <summary>The sheet asks its weight (<see cref="CookPlanner.NeedsWeight"/>).</summary>
+    public bool NeedsWeight => CookPlanner.NeedsWeight(Recipe);
+
+    /// <summary>Its weight is still to be typed.</summary>
+    public bool AwaitingWeight => NeedsWeight && KgText.Trim().Length == 0;
+
+    /// <summary>A weight was typed that isn't one.</summary>
+    public string? WeightError => NeedsWeight && KgText.Trim().Length > 0 && Grams == 0 ? StartCookingModel.WeightError : null;
+
+    /// <summary>Whether the sheet's checkbox for <paramref name="line"/> is ticked.</summary>
+    public bool Picked(Ingredient line) => IngredientPicking.Uses(line, Picks);
+
+    /// <summary>"{recipe id}:{name}", the sheet's <c>wpick</c> value.</summary>
+    public string Value(string name) => $"{Recipe.Id}:{name}";
+
+    /// <summary>What GetCookPlan and StartCookSession are asked to cook it with (<c>extra_dishes</c>).</summary>
+    public AdHocDish Request() => new()
+    {
+        RecipeId = Recipe.Id, Picks = PicksPosted ? Picks : null, WeightGrams = NeedsWeight ? Grams : 0,
+        Doneness = NeedsWeight && Profile is not null ? Doneness : Doneness.Unspecified,
+    };
+}
+
+/// <summary>A saved meal with this recipe in it, offered under "Cook with…": its other recipes, and whether they're all chosen.</summary>
+public sealed record SavedWithChoice(string Id, string Name, IReadOnlyList<string> RecipeIds, IReadOnlyList<string> Titles, bool Chosen);
+
+/// <summary>
 /// The start sheet (m-start-cooking, m-start-roast, d-start-cooking): who's eating → servings, the weight and doneness
 /// when the recipe needs them, and a serve time or "start now", with the cook plan they give.
 /// </summary>
@@ -159,6 +213,21 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
 
     private static List<DishPicks> PicksFor(IEnumerable<DishPickChoice> dishes) =>
         [.. dishes.Where(d => d.Posted).Select(d => new DishPicks { MealEntryId = d.Entry.Id, Picks = d.Picks })];
+
+    /// <summary>"Cook with…" (no planned meal): the other recipes chosen to cook with this one, in the sheet's order.</summary>
+    public IReadOnlyList<WithDish> With { get; init; } = [];
+
+    /// <summary>The saved meals with this recipe in them, offered under "Cook with…". Empty with a planned meal.</summary>
+    public IReadOnlyList<SavedWithChoice> SavedWith { get; init; } = [];
+
+    /// <summary>Recipes "Add a side" offers (not this one, nor one chosen): the first is "Choose a recipe" (blank). Empty with a planned meal.</summary>
+    public IReadOnlyList<SelectOption> SideOptions { get; init; } = [];
+
+    /// <summary>The sheet shows "Cook with…": opened from the recipe, not for a planned meal.</summary>
+    public bool OffersWith => Choices.EntryId is null;
+
+    /// <summary>Every "Cook with…" roast has a weight that is one, so the plan can be worked out.</summary>
+    public bool WithReady => With.All(d => !d.NeedsWeight || d.Grams > 0);
 
     /// <summary>The planned meal being cooked, when the sheet cooks one (<see cref="StartCookingChoices.EntryId"/>).</summary>
     public MealEntry? Entry { get; init; }
@@ -192,7 +261,7 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
     /// <summary>What <c>StartCookSession</c> is asked for; null while the choices are incomplete or wrong.</summary>
     public StartCookSessionRequest? StartRequest()
     {
-        if (Choices.Request is not { } r || Errors.Count > 0) return null;
+        if (Choices.Request is not { } r || Errors.Count > 0 || !WithReady) return null;
         var request = new StartCookSessionRequest
         {
             RecipeId = Recipe.Id, MealEntryId = Choices.EntryId ?? "", Servings = r.Servings, ExtraToFreeze = r.Extra, WeightGrams = r.WeightGrams,
@@ -202,6 +271,7 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
         if (r.StartTime is { } start) request.StartTime = Google.Protobuf.WellKnownTypes.Timestamp.FromDateTimeOffset(start);
         request.CookPersonIds.AddRange(Choices.Cooking);
         request.DishPicks.AddRange(DishPicksRequest());
+        request.ExtraDishes.AddRange(With.Select(d => d.Request()));
         return request;
     }
 
@@ -231,7 +301,7 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
     }
 
     /// <summary>A weight was needed and not given yet: the sheet's first view of a roast.</summary>
-    public bool AwaitingWeight => Choices.NeedsWeight && Choices.KgText.Trim().Length == 0;
+    public bool AwaitingWeight => (Choices.NeedsWeight && Choices.KgText.Trim().Length == 0) || With.Any(d => d.AwaitingWeight);
 
     /// <summary>
     /// The same choices as an address: <paramref name="path"/> is "prep", "_prep" or "_prep-sheet". <paramref name="when"/>
@@ -283,6 +353,24 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
             {
                 Add("dpicks_posted", dish.Entry.Id);
                 foreach (var name in dish.Picks?.Names ?? []) Add("dpick", dish.Value(name));
+            }
+        }
+        else
+        {
+            foreach (var dish in With)
+            {
+                Add("with", dish.Recipe.Id);
+                if (dish.PicksPosted)
+                {
+                    Add("wpicks_posted", dish.Recipe.Id);
+                    foreach (var name in dish.Picks?.Names ?? []) Add("wpick", dish.Value(name));
+                }
+                if (dish.NeedsWeight && dish.KgText.Trim().Length > 0)
+                {
+                    Add("wkg_for", dish.Recipe.Id);
+                    Add("wkg", dish.KgText.Trim());
+                }
+                if (dish.NeedsWeight && dish.Profile is not null && dish.Doneness != Doneness.Unspecified) Add("wdone", $"{dish.Recipe.Id}:{dish.Doneness}");
             }
         }
 
@@ -493,6 +581,80 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
     }
 
     /// <summary>
+    /// The recipes "Cook with…" cooks with <paramref name="mainId"/> (pure): those on the sheet, then the chosen saved meal's
+    /// other recipes, then the side just picked; less the one removed, this recipe itself and repeats; at most
+    /// <see cref="CookPlanSource.MaxExtraDishes"/>.
+    /// </summary>
+    public static IReadOnlyList<string> WithIds(StartCookingQuery q, string mainId, IReadOnlyList<SavedMeal> saved)
+    {
+        var ids = new List<string>(q.With ?? []);
+        if (q.Saved is { Length: > 0 } savedId && saved.FirstOrDefault(m => m.Id == savedId) is { } meal) ids.AddRange(meal.Dishes.Select(d => d.RecipeId));
+        if (q.Add is { Length: > 0 } add) ids.Add(add);
+        return [.. ids.Select(id => id.Trim()).Where(id => id.Length > 0 && id != mainId && id != q.Drop?.Trim()).Distinct(StringComparer.Ordinal)
+            .Take(CookPlanSource.MaxExtraDishes)];
+    }
+
+    /// <summary>The saved meals with <paramref name="mainId"/> in them and at least one other recipe, by name (pure); chosen when
+    /// all their other recipes are in <paramref name="withIds"/>.</summary>
+    public static IReadOnlyList<SavedWithChoice> SavedWithChoices(string mainId, IReadOnlyList<SavedMeal> saved, IReadOnlyList<string> withIds)
+    {
+        var chosen = withIds.ToHashSet(StringComparer.Ordinal);
+        return [.. saved.Where(m => m.Dishes.Any(d => d.RecipeId == mainId))
+            .Select(m =>
+            {
+                var others = m.Dishes.Where(d => d.RecipeId.Length > 0 && d.RecipeId != mainId).DistinctBy(d => d.RecipeId).ToList();
+                return new SavedWithChoice(m.Id, m.Name, [.. others.Select(d => d.RecipeId)], [.. others.Select(d => d.Title)], others.All(d => chosen.Contains(d.RecipeId)));
+            })
+            .Where(c => c.RecipeIds.Count > 0)];
+    }
+
+    /// <summary>
+    /// The "Cook with…" dishes as the sheet shows them (pure), in the order given: ticked from the sheet when posted (else the recipe's
+    /// defaults), a roast's weight as typed (paired by <c>wkg_for</c>) and doneness (else its guide's default).
+    /// </summary>
+    public static IReadOnlyList<WithDish> ResolveWith(StartCookingQuery q, IEnumerable<(Recipe Recipe, RoastProfile? Profile)> recipes)
+    {
+        var posted = (q.WithPicksPosted ?? []).ToHashSet(StringComparer.Ordinal);
+        var ticked = (q.WithPick ?? []).Select(v => v.Split(':', 2)).Where(p => p.Length == 2).ToLookup(p => p[0], p => p[1].Trim(), StringComparer.Ordinal);
+        var kgFor = q.WithKgFor ?? [];
+        var kgs = q.WithKg ?? [];
+        var kg = new Dictionary<string, string>(StringComparer.Ordinal);
+        for (var i = 0; i < kgFor.Length && i < kgs.Length; i++) kg[kgFor[i]] = kgs[i] ?? "";
+        var done = (q.WithDoneness ?? []).Select(v => v.Split(':', 2)).Where(p => p.Length == 2).GroupBy(p => p[0], StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.Last()[1], StringComparer.Ordinal);
+
+        var dishes = new List<WithDish>();
+        foreach (var (recipe, profile) in recipes)
+        {
+            IngredientPicks? picks = null;
+            var picksPosted = posted.Contains(recipe.Id) && IngredientPicking.HasGroups(recipe.Ingredients);
+            if (picksPosted)
+            {
+                var names = ticked[recipe.Id].ToHashSet(StringComparer.OrdinalIgnoreCase);
+                picks = new IngredientPicks();
+                picks.Names.AddRange(recipe.Ingredients.Where(l => l.PickGroup.Length > 0 && names.Contains(l.Name.Trim())).Select(l => l.Name)
+                    .Distinct(StringComparer.OrdinalIgnoreCase).Take(IngredientPicking.MaxPicks));
+            }
+
+            var kgText = "";
+            var grams = 0;
+            var doneness = Doneness.Unspecified;
+            if (NeedsWeight(recipe))
+            {
+                kgText = kg.GetValueOrDefault(recipe.Id, "");
+                grams = kgText.Trim().Length > 0 && ParseGrams(kgText) is { } g ? g : 0;
+                if (profile is not null)
+                    doneness = done.TryGetValue(recipe.Id, out var d) && Enum.TryParse<Doneness>(d, ignoreCase: true, out var parsed) && parsed != Doneness.Unspecified
+                        && profile.Timings.Any(t => t.Doneness == parsed) ? parsed : RoastCalculator.DefaultDoneness(profile);
+            }
+
+            dishes.Add(new WithDish(recipe, profile, picks, picksPosted, kgText, grams, doneness));
+        }
+
+        return dishes;
+    }
+
+    /// <summary>
     /// Loads the recipe, its guide and the household, reads the choices and asks the API for the plan. Null when the
     /// recipe is missing. The API's field errors land on the sheet's fields.
     /// </summary>
@@ -518,6 +680,33 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
         }
 
         var dishPicks = entry is null ? [] : ResolveDishPicks(q, entry, dishRecipes);
+
+        // "Cook with…": only from the recipe, never for a planned meal (its dishes are the plan's).
+        IReadOnlyList<WithDish> with = [];
+        IReadOnlyList<SavedWithChoice> savedWith = [];
+        IReadOnlyList<SelectOption> sides = [];
+        if (choices.EntryId is null)
+        {
+            var saved = await api.ListSavedMealsAsync(ct);
+            var withRecipes = new List<(Recipe, RoastProfile?)>();
+            foreach (var id in WithIds(q, recipe.Id, saved))
+            {
+                if (await api.GetRecipeAsync(id, ct) is not { } side) continue;
+                withRecipes.Add((side, side.RoastProfileId.Length > 0 ? await api.GetRoastProfileAsync(side.RoastProfileId, ct) : null));
+            }
+
+            with = ResolveWith(q, withRecipes);
+            foreach (var dish in with)
+            {
+                if (dish.WeightError is { } wrong) errors[$"with:{dish.Recipe.Id}"] = wrong;
+            }
+
+            var withIds = with.Select(d => d.Recipe.Id).ToList();
+            savedWith = SavedWithChoices(recipe.Id, saved, withIds);
+            var chosen = withIds.Append(recipe.Id).ToHashSet(StringComparer.Ordinal);
+            sides = [new SelectOption("", "Choose a recipe"), .. (await api.ListRecipesAsync(null, ct)).Recipes.Where(r => !chosen.Contains(r.Id))
+                .OrderBy(r => r.Title, StringComparer.CurrentCultureIgnoreCase).Select(r => new SelectOption(r.Id, r.Title))];
+        }
         CookSession? running = null;
         if (choices.EntryId is { } entryId)
         {
@@ -525,19 +714,20 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
         }
 
         CookPlan? plan = null;
-        if (choices.Request is { } r)
+        if (choices.Request is { } r && with.All(d => !d.NeedsWeight || d.Grams > 0))
         {
             try
             {
                 // Extra to freeze scales the whole recipe (the plan is for servings + extra).
                 plan = await api.GetCookPlanAsync(recipe.Id, r.Servings + r.Extra, r.WeightGrams, r.Doneness, r.ServeTime, r.StartTime, ct,
-                    choices.OnlyThis ? null : choices.EntryId, r.Servings, choices.Picks, choices.OnlyThis ? null : PicksFor(dishPicks));
+                    choices.OnlyThis ? null : choices.EntryId, r.Servings, choices.Picks, choices.OnlyThis ? null : PicksFor(dishPicks),
+                    [.. with.Select(d => d.Request())]);
             }
             catch (ApiValidationException e)
             {
                 foreach (var (field, message) in e.Fields)
                 {
-                    errors[field switch { "weight_grams" => "kg", "serve_time" or "start_time" => "serve", _ => field }] = message;
+                    errors[field switch { "weight_grams" => "kg", "serve_time" or "start_time" => "serve", "extra_dishes" => "", _ => field }] = message;
                 }
 
                 if (e.Fields.Count == 0) errors[""] = e.Message;
@@ -546,7 +736,7 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
 
         return new StartCookingModel(recipe, profile, people, choices, plan, errors, now, zone)
         {
-            Running = running, Dishes = dishes, DishPicks = dishPicks, Entry = choices.EntryId is null ? null : entry,
+            Running = running, Dishes = dishes, DishPicks = dishPicks, Entry = choices.EntryId is null ? null : entry, With = with, SavedWith = savedWith, SideOptions = sides,
             WithFreezer = entry is { Kind: MealKind.Freezer } && choices.EntryId is not null ? FreezerName(entry) : null,
         };
     }

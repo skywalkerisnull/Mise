@@ -84,6 +84,22 @@ public class LayoutSweepTests(E2eFixture fixture, LayoutSweepTests.SweepRecipe r
     }
 
     [Theory, MemberData(nameof(Pages))]
+    public async Task No_link_is_the_browsers_blue(string path)
+    {
+        var page = await fixture.SignInAsync("ashley", width: 390, height: 844);
+        await OpenAsync(page, path);
+
+        // Chromium's own link colours, unvisited and visited, on a link's own words (not those of an avatar inside it).
+        var blue = await page.EvaluateAsync<string[]>("""
+            () => [...document.querySelectorAll('a')]
+              .filter(a => a.getClientRects().length > 0 && [...a.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim())
+                && ['rgb(0, 0, 238)', 'rgb(85, 26, 139)'].includes(getComputedStyle(a).color))
+              .map(a => `a.${[...a.classList].join('.')} "${a.textContent.trim()}"`)
+            """);
+        Assert.True(blue.Length == 0, $"{path}: links in the browser's blue: {string.Join("; ", blue)}");
+    }
+
+    [Theory, MemberData(nameof(Pages))]
     public async Task Every_page_renders_dark(string path)
     {
         var page = await fixture.SignInAsync("ashley");

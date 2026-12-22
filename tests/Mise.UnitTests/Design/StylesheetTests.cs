@@ -109,6 +109,28 @@ public partial class StylesheetTests
         Assert.DoesNotContain(".mise a {", css, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Pills_on_the_week_board_wrap_inside_their_card()
+    {
+        // "Cooked 4+ days earlier — freeze some portions" ran past Friday's card at 1440 px.
+        var body = Block(Css, @"(?m)^\.board__card \.chip \{");
+        Assert.Contains("white-space: normal", body, StringComparison.Ordinal);
+        Assert.Contains("overflow-wrap: anywhere", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Text_links_with_a_class_are_ink_not_the_browsers_blue()
+    {
+        Assert.Contains("color: var(--ink)", Block(Css, @"(?m)^\.mise a\.text-link \{"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Ready_to_pick_shows_only_while_garden_is_chosen()
+    {
+        Assert.Contains("display: none", Block(Css, @"(?m)^\.pantry-add__season \{"), StringComparison.Ordinal);
+        Assert.Contains("display: flex", Block(Css, @"(?m)^\.pantry-add:has\(select\[name=location\] option\[value=""3""\]:checked\) \.pantry-add__season \{"), StringComparison.Ordinal);
+    }
+
     /// <summary>Purely visual classes from the old stylesheets: restyled pages use the UI components instead.</summary>
     private static readonly HashSet<string> LegacyClasses = new(StringComparer.Ordinal)
     {

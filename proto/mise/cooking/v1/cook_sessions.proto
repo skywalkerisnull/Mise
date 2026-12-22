@@ -298,6 +298,11 @@ message StartCookSessionRequest {
   // GetCookPlan; stored with the session's dishes. One naming no dish of this meal is
   // ignored. The dishes' planned picks are not changed (SetMealEntryPicks does that).
   repeated DishPicks dish_picks = 12;
+  // Other recipes cooked with it though no planned meal serves them together, as in GetCookPlan,
+  // and validated the same way. Stored with the session's dishes, after the meal's, and kept even
+  // with only_this_recipe. Nothing is planned or bought for them, and finishing the session marks
+  // none of them cooked.
+  repeated AdHocDish extra_dishes = 13;
 }
 
 message StartCookSessionResponse {

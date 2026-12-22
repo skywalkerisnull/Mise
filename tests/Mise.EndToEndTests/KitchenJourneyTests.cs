@@ -30,7 +30,13 @@ public class KitchenJourneyTests(E2eFixture fixture)
 
         await Nav.MainNav(page, "Pantry").ClickAsync();
         await page.FillAsync("#pt-name", $"{veg}s");
+        // "Ready to pick" is only for the garden.
+        var season = page.Locator("form.pantry-add .pantry-add__season");
+        await Expect(season).ToBeHiddenAsync();
+        await page.Locator("#pt-where").SelectOptionAsync("2");
+        await Expect(season).ToBeHiddenAsync();
         await page.Locator("#pt-where").SelectOptionAsync("3");
+        await Expect(season).ToBeVisibleAsync();
         await page.ClickAsync("form button:has-text('Add')");
         await Expect(page.Locator(".pantry-item", new() { HasText = $"{veg}s" })).ToContainTextAsync("Ready to pick");
 
@@ -39,7 +45,7 @@ public class KitchenJourneyTests(E2eFixture fixture)
         await Expect(page.Locator(".chip", new() { HasText = $"{veg}s" }).Locator("input")).ToBeCheckedAsync();
         await page.ClickAsync("button:has-text('Find recipes')");
         var match = page.Locator(".match", new() { HasText = $"Fritters {tag}" });
-        await Expect(match).ToContainTextAsync($"feta{tag}"); // what's missing
+        await Expect(match).ToContainTextAsync($"Feta{tag}"); // what's missing, in sentence case like the others
         await Expect(page.Locator(".match", new() { HasText = $"Stew {tag}" })).ToHaveCountAsync(0);
 
         // Plan it for tonight, and the shopping list asks us to check the garden for the zucchinis rather than buy them.

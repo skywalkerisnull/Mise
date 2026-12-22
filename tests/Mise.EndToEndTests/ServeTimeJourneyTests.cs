@@ -88,7 +88,7 @@ public class ServeTimeJourneyTests(E2eFixture fixture)
         await meal.GetByRole(AriaRole.Button, new() { Name = $"Clear serve time for {title}" }).ClickAsync();
         await page.WaitForURLAsync(u => new Uri(u).AbsolutePath == $"/plan/{week}");
         await page.GotoAsync($"{fixture.BaseUrl}/plan/{week}/day/{date}");
-        await Expect(PlanUi.DayPanel(page).Locator(".entry.planned", new() { HasText = title }).Locator(".meta")).Not.ToContainTextAsync("Serve");
+        await Expect(PlanUi.DayPanel(page).Locator(".entry.planned", new() { HasText = title }).Locator(".meta .meal-serve")).ToHaveCountAsync(0);
         await page.Context.CloseAsync();
     }
 

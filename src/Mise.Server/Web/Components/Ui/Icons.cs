@@ -1,7 +1,7 @@
 namespace Mise.Server.Web.Components.Ui;
 
 /// <summary>
-/// SVG body markup for each icon, copied from docs/design/SCREENS-SPEC.md ("Icon set"), plus Minus and Info.
+/// SVG body markup for each icon, copied from docs/design/SCREENS-SPEC.md ("Icon set"), plus Minus, Info, Bell and Fridge.
 /// Constants only: rendered as raw markup, so never build these from user input.
 /// </summary>
 internal static class Icons
@@ -43,6 +43,8 @@ internal static class Icons
         IconName.Moon => """<path d="M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z"/>""",
         IconName.ChevronUp => """<path d="M6 15l6-6 6 6"/>""",
         IconName.ChevronDown => """<path d="M6 9l6 6 6-6"/>""",
+        IconName.Bell => """<path d="M6 16V10a6 6 0 0 1 12 0v6l2 2H4zM10 21h4"/>""",
+        IconName.Fridge => """<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M5 10h14M9 5v2M9 13v3"/>""",
         _ => throw new ArgumentOutOfRangeException(nameof(name), name, null),
     };
 }

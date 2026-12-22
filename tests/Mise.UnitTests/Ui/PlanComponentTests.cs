@@ -99,6 +99,10 @@ public class PlanComponentTests
         Assert.Equal("#panel-host", start.GetAttribute("hx-target"));
         Assert.True(start.HasAttribute("data-panel"));
         Assert.Equal("Recipe", root.QuerySelector(".tonight a.btn.btn--secondary[href='/recipes/r-bolognese']")!.TextContent.Trim());
+        // "Recipe" once on the chip, not again in the line beside it.
+        Assert.Equal("Recipe", root.QuerySelector(".tonight .tonight__kind .chip")!.TextContent.Trim());
+        Assert.DoesNotContain("Recipe", root.QuerySelector(".tonight .tonight__kind .t-small")!.TextContent);
+        Assert.StartsWith("Serves ", root.QuerySelector(".tonight .tonight__kind .t-small")!.TextContent);
 
         var roast = await RenderAsync(Model(week, today: new DateOnly(2026, 12, 20)));
         Assert.Equal("Start cooking", roast.QuerySelector(".tonight a[href^='/recipes/r-roast/prep?entry=']")!.TextContent.Trim());
@@ -345,15 +349,17 @@ public class PlanComponentTests
         var root = await RenderDayAsync(model, open: true);
 
         var dialog = root.QuerySelector("dialog#day-panel.panel-dialog[open]")!;
-        Assert.Equal("Sunday 20", dialog.QuerySelector("h2#day-panel-title")!.TextContent);
-        Assert.Equal("December · 1 meal planned", dialog.QuerySelector(".overlay__title .t-small")!.TextContent);
+        // "Sunday" over "20 December · 1 meal planned": the date stays together on a phone.
+        Assert.Equal("Sunday", dialog.QuerySelector("h2#day-panel-title")!.TextContent);
+        Assert.Equal("20 December · 1 meal planned", dialog.QuerySelector(".overlay__title .t-small")!.TextContent);
         Assert.Equal(["Breakfast", "Lunch", "Dinner"], dialog.QuerySelectorAll("section.list h2.section-title").Select(h => h.TextContent));
 
         var roast = dialog.QuerySelector(".card.card--plain.entry.planned")!;
         Assert.NotNull(roast.QuerySelector(".mag.mag--lg.k-recipe"));
         Assert.Equal("/recipes/r-roast", roast.QuerySelector("h3.t-h3 a")!.GetAttribute("href"));
         Assert.Equal("Recipe", roast.QuerySelector(".chip.k-recipe")!.TextContent.Trim());
-        Assert.Contains("Recipe · serves 6 + 4 for Monday", roast.QuerySelector(".meta")!.TextContent);
+        // The chip says "Recipe": the line under it doesn't say it again.
+        Assert.Equal("Serves 6 + 4 for Monday", roast.QuerySelector(".meta > span")!.TextContent);
         Assert.Contains("Roast guide: Beef, rolled rib eye", roast.QuerySelector(".meta")!.TextContent);
         var cookIt = roast.QuerySelector("a[href^='/recipes/r-roast/prep?entry=']")!;
         Assert.Equal("Start cooking", cookIt.TextContent.Trim());
@@ -546,7 +552,7 @@ public class PlanComponentTests
         var friday = new DateOnly(2026, 12, 25);
         var root = await RenderDayAsync(DayPanelModel.From(WhosHomeModel(), friday, new Dictionary<string, string>()));
 
-        Assert.Equal("December · nothing planned yet", root.QuerySelector(".overlay__title .t-small")!.TextContent);
+        Assert.Equal("25 December · nothing planned yet", root.QuerySelector(".overlay__title .t-small")!.TextContent);
         var home = root.QuerySelector("section.whos-home[role=group]")!;
         Assert.Equal("Who's home for dinner", home.QuerySelector("h2")!.TextContent);
         Assert.Equal("3 of 4", home.QuerySelector(".whos-home__count")!.TextContent);

@@ -119,6 +119,20 @@ public static class MealText
         }
     }
 
+    /// <summary>
+    /// <see cref="Detail"/> beside the meal's kind chip, which already says the kind: "Serves 4 + 4 for Monday", not
+    /// "Recipe · serves 4 + 4 for Monday"; "" when the kind is all it would say.
+    /// </summary>
+    public static string DetailBesideKind(MealEntry entry, int people = 0)
+    {
+        var detail = Detail(entry, people);
+        var word = Word(entry);
+        if (detail == word) return "";
+        if (!detail.StartsWith(word + " · ", StringComparison.Ordinal)) return detail;
+        var rest = detail[(word.Length + 3)..];
+        return rest.Length == 0 ? rest : char.ToUpper(rest[0], Au) + rest[1..];
+    }
+
     /// <summary>The add panel's main button: "Plan Rosso's Pizza for Friday" once the choice and day are known, else "Plan it".</summary>
     public static string PlanButton(MealKind kind, string? choiceTitle, DateOnly? date) =>
         !string.IsNullOrWhiteSpace(choiceTitle) && date is { } d ? $"Plan {choiceTitle} for {DayName(d)}" : "Plan it";

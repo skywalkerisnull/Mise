@@ -189,7 +189,8 @@ public sealed record MealRoastChoice(RoastProfile? Profile);
 /// <param name="RoastGuides">Entry id → the name of its recipe's roast guide.</param>
 public sealed record DayPanelModel(string WeekStart, DayPlan Day, bool IsParent, string? MyName, PlanModel Plan, IReadOnlyDictionary<string, string> RoastGuides)
 {
-    public string Title => MealText.DayAndDate(Day.Date);
+    /// <summary>"Sunday": the date goes under it with the count, so "20 December" never breaks over two lines on a phone.</summary>
+    public string Title => MealText.DayName(Day.Date);
 
     /// <summary>A refusal from the last change made in the sheet (a who's home toggle).</summary>
     public string? Error { get; init; }
@@ -201,13 +202,13 @@ public sealed record DayPanelModel(string WeekStart, DayPlan Day, bool IsParent,
     /// <summary>Entry id → its recipe's lines, for each recipe meal with pick groups ("pick from these").</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<Ingredient>> PickLines { get; init; } = new Dictionary<string, IReadOnlyList<Ingredient>>();
 
-    /// <summary>"December · 2 meals planned", or "December · nothing planned yet".</summary>
+    /// <summary>"20 December · 2 meals planned", or "20 December · nothing planned yet".</summary>
     public string Subtitle
     {
         get
         {
             var n = PlanView.Slots.Sum(s => Day.Planned(s.Slot).Count);
-            var month = Day.Date.ToString("MMMM", CultureInfo.GetCultureInfo("en-AU"));
+            var month = Day.Date.ToString("d MMMM", CultureInfo.GetCultureInfo("en-AU"));
             return n == 0 ? $"{month} · nothing planned yet" : $"{month} · {(n == 1 ? "1 meal" : $"{n} meals")} planned";
         }
     }

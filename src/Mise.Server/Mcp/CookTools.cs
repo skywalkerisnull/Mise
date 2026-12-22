@@ -43,6 +43,8 @@ internal sealed class CookTools(MiseApiClient api)
         [Description("A meal's other recipes are cooked with it as one set of steps. True cooks just this one.")] bool onlyThisRecipe = false,
         [Description("Who else is cooking, as person ids. The person signed in is always one.")] string[]? cookPersonIds = null,
         [Description(McpPicks.Description)] string[]? picks = null,
+        [Description(McpPicks.WithDescription)] string[]? withRecipeIds = null,
+        [Description(McpPicks.WithWeightsDescription)] int[]? withWeightGrams = null,
         CancellationToken ct = default)
     {
         var request = new StartCookSessionRequest
@@ -54,6 +56,7 @@ internal sealed class CookTools(MiseApiClient api)
         };
         if (extraToFreeze is { } extra) request.ExtraToFreeze = extra;
         request.CookPersonIds.AddRange(cookPersonIds ?? []);
+        request.ExtraDishes.AddRange(McpPicks.With(withRecipeIds, withWeightGrams));
         return McpJson.Of(await api.StartCookSessionAsync(request, ct));
     }
 

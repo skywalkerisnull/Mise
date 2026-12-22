@@ -92,6 +92,11 @@ public class FreezerJourneyTests(E2eFixture fixture)
         await Expect(row.Locator(".freezer-item__containers")).ToHaveTextAsync("3 containers of 2");
         await Expect(row.Locator(".freezer-item__part")).ToHaveTextAsync("Just the ragu, no pasta");
 
+        // "Edit" sits in the batch's text column, not on a line of its own under the icon.
+        var editBox = await row.Locator("summary").BoundingBoxAsync();
+        var nameBox = await row.Locator(".row__title").BoundingBoxAsync();
+        Assert.InRange(editBox!.X - nameBox!.X, -1, 1);
+
         // Edit corrects it in place.
         await row.Locator("summary").ClickAsync();
         await row.GetByLabel("What part is frozen?").FillAsync("Ragu only");

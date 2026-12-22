@@ -15,11 +15,13 @@ namespace Mise.UnitTests.Ui;
 /// </summary>
 internal static class UiRenderer
 {
-    public static async Task<IElement> RenderAsync<TComponent>(IDictionary<string, object?>? parameters = null)
+    public static async Task<IElement> RenderAsync<TComponent>(IDictionary<string, object?>? parameters = null,
+        Action<IServiceCollection>? configure = null)
         where TComponent : IComponent
     {
         var services = new ServiceCollection();
         services.AddLogging();
+        configure?.Invoke(services);
         services.AddSingleton<AntiforgeryStateProvider, TestAntiforgeryStateProvider>();
         await using var provider = services.BuildServiceProvider();
         await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());

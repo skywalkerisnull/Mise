@@ -105,7 +105,8 @@
                 </div>
             </div>
             <div class="meta">
-                <span>@MealText.Detail(e, Model.Plan.People.Count)</span>
+                @* The chip above says the kind. *@
+                @if (MealText.DetailBesideKind(e, Model.Plan.People.Count) is { Length: > 0 } detail) { <span>@detail</span> }
                 @if (MealText.Serve(e) is { } serve) { <span class="meal-serve"><Icon Name="IconName.Timer" Size="16" />@serve</span> }
                 @if (e.LeftoversPastFridge) { <span class="leftovers-freeze"><Icon Name="IconName.Freezer" Size="14" />@LeftoversRules.FreezeWarning</span> }
                 @if (guide is not null) { <span><Icon Name="IconName.Flame" Size="16" />Roast guide: @guide</span> }

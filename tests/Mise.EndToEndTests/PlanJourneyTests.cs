@@ -199,7 +199,8 @@ public class PlanJourneyTests(E2eFixture fixture)
         await Expect(sheet).ToBeVisibleAsync();
         Assert.True(await sheet.EvaluateAsync<bool>("d => d.matches(':modal')"));
         Assert.Equal($"/plan/{week}", new Uri(page.Url).AbsolutePath);
-        await Expect(sheet.Locator("#day-panel-title")).ToHaveTextAsync("Sunday " + DateOnly.Parse(sunday).Day);
+        await Expect(sheet.Locator("#day-panel-title")).ToHaveTextAsync("Sunday");
+        await Expect(sheet.Locator(".overlay__title .t-small")).ToContainTextAsync(DateOnly.Parse(sunday).ToString("d MMMM", System.Globalization.CultureInfo.GetCultureInfo("en-AU")) + " · ");
         await Expect(sheet.Locator(".entry.planned")).ToContainTextAsync(title);
 
         await sheet.Locator(".entry.planned", new() { HasText = title }).GetByRole(AriaRole.Button, new() { Name = "Remove" }).ClickAsync();

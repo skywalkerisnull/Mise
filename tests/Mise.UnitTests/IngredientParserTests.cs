@@ -17,6 +17,16 @@ public class IngredientParserTests
     [InlineData("2 cloves garlic, crushed", 2, "clove", "garlic", "crushed")]
     [InlineData("1 tin of tomatoes", 1, "can", "tomatoes", "")]
     [InlineData("4 Tablespoons sugar", 4, "tbsp", "sugar", "")]
+    [InlineData("1/4 cup white sugar", 0.25, "cup", "white sugar", "")]
+    [InlineData("¼ cup white sugar", 0.25, "cup", "white sugar", "")]
+    [InlineData("1 1/4 cups white sugar", 1.25, "cup", "white sugar", "")]
+    [InlineData("1 ¼ cups white sugar", 1.25, "cup", "white sugar", "")]
+    // Recipe sites write fractions with the fraction slash (U+2044) or division slash (U+2215): "/4 cup white sugar" x 1 on the list.
+    [InlineData("1\u20444 cup white sugar", 0.25, "cup", "white sugar", "")]
+    [InlineData("1 1\u20444 cups white sugar", 1.25, "cup", "white sugar", "")]
+    [InlineData("3\u22154 tsp salt", 0.75, "tsp", "salt", "")]
+    // A fraction written in superscript and subscript digits: "¹⁄₄".
+    [InlineData("\u00b9\u2044\u2084 cup white sugar", 0.25, "cup", "white sugar", "")]
     public void Parses_quantity_unit_name_and_note(string line, double qty, string unit, string name, string note)
     {
         var i = IngredientParser.Parse(line);

@@ -46,6 +46,23 @@ public class RecipeImporterTests
     }
 
     [Fact]
+    public void Fractions_written_with_a_fraction_slash_or_an_entity_go_into_the_quantity()
+    {
+        const string page = """
+            <script type="application/ld+json">
+            {"@type":"Recipe","name":"Biscuits","recipeIngredient":["1\u20444 cup white sugar","1 1&frasl;4 cups plain flour","&frac12; tsp salt"]}
+            </script>
+            """;
+
+        var r = RecipeImporter.ExtractFromHtml(page);
+
+        Assert.NotNull(r);
+        Assert.Equal(["white sugar", "plain flour", "salt"], r.Ingredients.Select(i => i.Name));
+        Assert.Equal([0.25, 1.25, 0.5], r.Ingredients.Select(i => Math.Round(i.Quantity, 3)));
+        Assert.Equal(["cup", "cup", "tsp"], r.Ingredients.Select(i => i.Unit));
+    }
+
+    [Fact]
     public void Instructions_as_one_block_of_text_are_split_into_steps()
     {
         const string page = """

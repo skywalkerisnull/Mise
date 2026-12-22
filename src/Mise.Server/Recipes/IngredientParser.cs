@@ -60,7 +60,7 @@ public static partial class IngredientParser
         ArgumentNullException.ThrowIfNull(line);
         var original = Collapse(line);
         var ingredient = new Ingredient { OriginalText = original };
-        var text = original.TrimStart('-', '*', '•', ' ');
+        var text = NormaliseFractions(original).TrimStart('-', '*', '•', ' ');
 
         var notes = new List<string>();
         var amount = LeadingAmount().Match(text);
@@ -289,6 +289,30 @@ public static partial class IngredientParser
 
         return value > 0;
     }
+
+    /// <summary>
+    /// Recipe sites write "1⁄4" with the fraction slash (U+2044) or the division slash (U+2215), sometimes in superscript and
+    /// subscript digits ("¹⁄₄"): read as "1/4" so the amount isn't split into "1" and a name starting "⁄4".
+    /// </summary>
+    private static string NormaliseFractions(string text)
+    {
+        if (!text.AsSpan().ContainsAny(FractionChars)) return text;
+        var chars = text.ToCharArray();
+        for (var i = 0; i < chars.Length; i++)
+        {
+            var c = chars[i];
+            if (c is '\u2044' or '\u2215') chars[i] = '/';
+            else if (c is >= '\u2070' and <= '\u2079' && c is not ('\u2071' or '\u2072' or '\u2073')) chars[i] = (char)('0' + (c - '\u2070'));
+            else if (c is '\u00b9') chars[i] = '1';
+            else if (c is '\u00b2') chars[i] = '2';
+            else if (c is '\u00b3') chars[i] = '3';
+            else if (c is >= '\u2080' and <= '\u2089') chars[i] = (char)('0' + (c - '\u2080'));
+        }
+
+        return new string(chars);
+    }
+
+    private static readonly System.Buffers.SearchValues<char> FractionChars = System.Buffers.SearchValues.Create("\u2044\u2215");
 
     // "2 T" is tablespoons but "2 c" alone is ambiguous with names like "c. 3 eggs": only accept single
     // letters when something follows them.

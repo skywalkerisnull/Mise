@@ -38,7 +38,7 @@
     }
     @if (Model.IsParent && inSlot > 1 && Model.People.Count > 0 && Entry.EatingIds.Count == 0)
     {
-        <a class="t-small board__eaters" href="@PlanLinks.Eaters(Model.WeekStart, Entry.Id)" aria-label="@($"Who's eating {Entry.RecipeTitle}?")"
+        <a class="t-small board__eaters text-link" href="@PlanLinks.Eaters(Model.WeekStart, Entry.Id)" aria-label="@($"Who's eating {Entry.RecipeTitle}?")"
            data-panel hx-get="@PlanLinks.EatersFragment(Model.WeekStart, Entry.Id)" hx-target="#panel-host" hx-swap="innerHTML">Who's eating?</a>
     }
     @foreach (var (food, group) in WarningText.AllergyGroups([.. Entry.Warnings, .. dishes.SelectMany(d => d.Warnings)]))

@@ -103,6 +103,20 @@ public class MealTextTests
     }
 
     [Fact]
+    public void Beside_its_kind_chip_the_detail_does_not_name_the_kind_again()
+    {
+        var roast = new MealEntry { Kind = MealKind.Recipe, Servings = 4 };
+        roast.Leftovers.Add(new LeftoversUse { EntryId = "l1", Date = "2026-12-21", Servings = 4 });
+        Assert.Equal("Serves 4 + 4 for Monday", MealText.DetailBesideKind(roast));
+        Assert.Equal("No recipe", MealText.DetailBesideKind(new MealEntry { Kind = MealKind.Note }));
+        Assert.Equal("8 portions", MealText.DetailBesideKind(new MealEntry { Kind = MealKind.Recipe, FreezerCook = true, ExtraToFreeze = 8 }, people: 4));
+        Assert.Equal("Two large", MealText.DetailBesideKind(new MealEntry { Kind = MealKind.Takeaway, Note = "Two large" }));
+        // Nothing to say but the kind: the chip says it.
+        Assert.Equal("", MealText.DetailBesideKind(new MealEntry { Kind = MealKind.Takeaway }));
+        Assert.Equal("Leftovers from Monday", MealText.DetailBesideKind(new MealEntry { Kind = MealKind.Leftovers, LeftoversSourceDate = "2026-12-21" }));
+    }
+
+    [Fact]
     public void A_freezer_cook_reads_as_one_in_the_freezer_colour()
     {
         var bulk = new MealEntry { Kind = MealKind.Recipe, RecipeTitle = "Lasagne", FreezerCook = true, ExtraToFreeze = 8, Servings = 0 };

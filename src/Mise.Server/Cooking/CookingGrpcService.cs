@@ -85,13 +85,15 @@ public sealed class CookingGrpcService(MiseDbContext db, TimeProvider clock) : C
             request.ServeTime?.ToDateTimeOffset(), request.StartTime?.ToDateTimeOffset(), clock.GetUtcNow(), picks);
         var errors = CookPlanner.Validate(input);
         if (CookPlanSource.DishPicksProblem(request.DishPicks) is { } dishPicksProblem) errors["dish_picks"] = dishPicksProblem;
+        var (extra, extraProblem) = await CookPlanSource.ExtraDishesAsync(db, recipeId, request.ExtraDishes, ct);
+        if (extraProblem is not null) errors["extra_dishes"] = extraProblem;
+        if (request.DishServings is < 0 or > 100) errors["dish_servings"] = "Servings must be between 1 and 100.";
         if (errors.Count > 0) throw RpcErrors.Invalid(errors);
-        if (request.MealEntryId.Length == 0) return new GetCookPlanResponse { Plan = CookPlanner.Plan(input) };
+        if (request.MealEntryId.Length == 0 && extra.Count == 0) return new GetCookPlanResponse { Plan = CookPlanner.Plan(input) };
 
-        var (dishes, leftOut) = await CookPlanSource.DishesAsync(db, entryId, ct, request.DishPicks);
-        if (request.DishServings is < 0 or > 100) throw RpcErrors.Invalid("dish_servings", "Servings must be between 1 and 100.");
+        var (dishes, leftOut) = request.MealEntryId.Length == 0 ? ([], []) : await CookPlanSource.DishesAsync(db, entryId, ct, request.DishPicks);
         var each = request.DishServings > 0 ? request.DishServings : request.Servings > 0 ? request.Servings : recipe.Servings;
-        var plan = CookPlanner.Together(input, [.. dishes.Select(d => CookPlanSource.Input(input, d, each))]);
+        var plan = CookPlanner.Together(input, [.. dishes.Concat(extra).Select(d => CookPlanSource.Input(input, d, each))]);
         plan.LeftOut.AddRange(leftOut);
         return new GetCookPlanResponse { Plan = plan };
     }

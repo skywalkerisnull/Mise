@@ -13,22 +13,7 @@
 {
     <Card Variant="CardVariant.Plain">
         <h2 class="t-h3">We've got…</h2>
-        <form method="post" action="/pantry" class="form-stack" hx-post="/pantry" hx-target="#pantry-list" hx-swap="outerHTML">
-            <AntiforgeryToken />
-            <div class="field-row">
-                <TextField Id="pt-name" Label="Ingredient" Name="name" required maxlength="200" placeholder="Like zucchini or frozen peas" />
-                <SelectField Id="pt-where" Label="Where" Name="location" Options="Places" />
-            </div>
-            <TextField Id="pt-note" Label="Note" Name="note" maxlength="500" placeholder="Like half a bag" />
-            <label class="check-label">
-                <input type="checkbox" name="inSeason" value="true" checked class="sr-only" />
-                <span class="check" aria-hidden="true"><Icon Name="IconName.Check" Size="16" /></span>
-                Ready to pick (garden)
-            </label>
-            <div class="form-actions">
-                <Button Icon="IconName.Plus">Add</Button>
-            </div>
-        </form>
+        <PantryAddForm />
     </Card>
 
     <PantryList Items="items" Error="@Error" />
@@ -37,7 +22,6 @@
 @code {
     [SupplyParameterFromQuery] public string? Error { get; set; }
     private IReadOnlyList<PantryItem>? items;
-    private static readonly IReadOnlyList<SelectOption> Places = [new("1", "Pantry"), new("2", "Fridge"), new("4", "Freezer"), new("3", "Garden")];
 
     protected override async Task OnInitializedAsync() => items = await Api.ListPantryItemsAsync();
 }

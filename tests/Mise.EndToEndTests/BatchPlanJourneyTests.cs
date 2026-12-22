@@ -103,6 +103,17 @@ public class BatchPlanJourneyTests(E2eFixture fixture)
         await Expect(Tile(page, week.AddDays(6))).ToContainTextAsync($"Lunch: Leftovers: {title}");
         await page.GotoAsync($"{fixture.BaseUrl}/plan/{Text(week)}/day/{Text(week.AddDays(6))}");
         await Expect(PlanUi.DayPanel(page).Locator(".leftovers-freeze")).ToHaveTextAsync("Cooked 4+ days earlier — freeze some portions");
+
+        // On the desktop board the pill wraps inside Friday's card instead of running past its edge.
+        await page.SetViewportSizeAsync(1440, 900);
+        await page.GotoAsync($"{fixture.BaseUrl}/plan/{Text(week)}");
+        var card = page.Locator(".board__card", new() { HasTextString = title }).Filter(new() { Has = page.Locator(".leftovers-freeze") }).Last;
+        await Expect(card).ToBeVisibleAsync();
+        var cardBox = await card.BoundingBoxAsync();
+        var pillBox = await card.Locator(".leftovers-freeze").BoundingBoxAsync();
+        Assert.True(pillBox!.X + pillBox.Width <= cardBox!.X + cardBox.Width + 0.5,
+            $"The pill ends at {pillBox.X + pillBox.Width}px, past its card's edge at {cardBox.X + cardBox.Width}px");
+        Assert.True(await card.Locator(".leftovers-freeze").EvaluateAsync<bool>("e => e.scrollWidth <= e.clientWidth"), "The pill's text runs past it");
     }
 
     [Fact]

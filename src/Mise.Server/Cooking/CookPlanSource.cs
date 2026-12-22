@@ -68,6 +68,47 @@ public static class CookPlanSource
         Recipe = dish.Recipe, Profile = dish.Profile, Servings = dish.Servings ?? each, WeightGrams = dish.WeightGrams, Doneness = dish.Doneness, Picks = dish.Picks,
     };
 
+    /// <summary>The most <c>extra_dishes</c> one cook takes.</summary>
+    public const int MaxExtraDishes = 10;
+
+    /// <summary>
+    /// A request's <c>extra_dishes</c> (the start sheet's "Cook with…"): each recipe loaded with its guide, its weight and doneness
+    /// checked as the main's are. Errors are keyed <c>extra_dishes</c>; the dishes come back in the order given.
+    /// </summary>
+    public static async Task<(IReadOnlyList<PlanDish> Dishes, string? Problem)> ExtraDishesAsync(MiseDbContext db, Guid mainRecipeId,
+        IReadOnlyCollection<AdHocDish> extra, CancellationToken ct)
+    {
+        if (extra.Count == 0) return ([], null);
+        if (extra.Count > MaxExtraDishes) return ([], $"Cook at most {MaxExtraDishes} other dishes with it.");
+        var dishes = new List<PlanDish>();
+        var seen = new HashSet<Guid> { mainRecipeId };
+        foreach (var dish in extra)
+        {
+            if (!Guid.TryParse(dish.RecipeId, out var id) || await LoadAsync(db, id, ct) is not { } source) return ([], "We can't find one of those recipes.");
+            if (!seen.Add(id)) return ([], id == mainRecipeId ? "That's the recipe being cooked: choose another to cook with it." : $"The {source.Recipe.Title} is in twice.");
+            if (dish.Servings is < 0 or > 100) return ([], "Servings must be between 1 and 100.");
+            if (dish.Picks is { } p && p.Names.Count > IngredientPicking.MaxPicks) return ([], "Pick at most 100 things.");
+            var grams = 0;
+            var doneness = Doneness.Unspecified;
+            var profile = (RoastProfile?)null;
+            if (CookPlanner.NeedsWeight(source.Recipe))
+            {
+                if (dish.WeightGrams is < 100 or > 15000) return ([], $"Weigh the {source.Recipe.Title} between 0.1 and 15 kg.");
+                grams = dish.WeightGrams;
+                profile = source.Profile;
+                if (profile is not null)
+                {
+                    if (CookPlanner.DonenessError(profile, dish.Doneness) is { } wrong) return ([], $"{source.Recipe.Title}: {wrong}");
+                    doneness = RoastCalculator.DonenessOr(profile, dish.Doneness);
+                }
+            }
+
+            dishes.Add(new PlanDish(Guid.Empty, source.Recipe, profile, dish.Servings > 0 ? dish.Servings : null, dish.Picks, grams, doneness));
+        }
+
+        return (dishes, null);
+    }
+
     /// <summary>What's wrong with a request's <c>dish_picks</c>, if anything (keyed <c>dish_picks</c>).</summary>
     public static string? DishPicksProblem(IReadOnlyCollection<DishPicks> dishPicks) =>
         dishPicks.Count > 20 ? "Give picks for at most 20 dishes."
@@ -79,4 +120,5 @@ public static class CookPlanSource
 /// <param name="Profile">Its roast guide, when it is a roast cooked with its stored weight; null otherwise.</param>
 /// <param name="Servings">Typed for the dish; null: the meal's.</param>
 /// <param name="WeightGrams">Its stored weight when its recipe asks for one; 0 otherwise.</param>
+/// <param name="EntryId">Its planned meal; empty for one of a request's <c>extra_dishes</c>.</param>
 public sealed record PlanDish(Guid EntryId, Recipe Recipe, RoastProfile? Profile, int? Servings, IngredientPicks? Picks, int WeightGrams, Doneness Doneness);

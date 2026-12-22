@@ -57,6 +57,17 @@
     [SupplyParameterFromQuery(Name = "entry")] public string? Entry { get; set; }
     [SupplyParameterFromQuery(Name = "week")] public string? Week { get; set; }
     [SupplyParameterFromQuery(Name = "error")] public string? Error { get; set; }
+    [SupplyParameterFromQuery(Name = "dishes_posted")] public string? DishesPosted { get; set; }
+    [SupplyParameterFromQuery(Name = "dishes")] public string? Dishes { get; set; }
+    [SupplyParameterFromQuery(Name = "with")] public string[]? With { get; set; }
+    [SupplyParameterFromQuery(Name = "saved")] public string? Saved { get; set; }
+    [SupplyParameterFromQuery(Name = "add")] public string? Add { get; set; }
+    [SupplyParameterFromQuery(Name = "drop")] public string? Drop { get; set; }
+    [SupplyParameterFromQuery(Name = "wpick")] public string[]? WithPick { get; set; }
+    [SupplyParameterFromQuery(Name = "wpicks_posted")] public string[]? WithPicksPosted { get; set; }
+    [SupplyParameterFromQuery(Name = "wkg_for")] public string[]? WithKgFor { get; set; }
+    [SupplyParameterFromQuery(Name = "wkg")] public string[]? WithKg { get; set; }
+    [SupplyParameterFromQuery(Name = "wdone")] public string[]? WithDoneness { get; set; }
 
     private int? Start => StartText == "1" ? 1 : null;
     private bool loaded;
@@ -68,6 +79,8 @@
         {
             Eater = Eater, EatersPosted = EatersPosted, Servings = Servings, Makes = Makes, Pick = Pick, PicksPosted = PicksPosted, DishPick = DishPick, DishPicksPosted = DishPicksPosted, Kg = Kg, Doneness = Doneness, When = When, Serve = Serve,
             Started = Started, Start = Start, Cook = Cook, CooksPosted = CooksPosted, Extra = Extra, Entry = Entry, Week = Week, Error = Error,
+            DishesPosted = DishesPosted, Dishes = Dishes, With = With, Saved = Saved, Add = Add, Drop = Drop, WithPick = WithPick, WithPicksPosted = WithPicksPosted,
+            WithKgFor = WithKgFor, WithKg = WithKg, WithDoneness = WithDoneness,
         };
         model = await StartCookingModel.LoadAsync(Api, Id, query, Clock.GetUtcNow(), Weeks.Zone(Configuration), CancellationToken.None);
 

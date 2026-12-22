@@ -261,6 +261,29 @@ message GetCookPlanRequest {
   // no dish of this meal is ignored. Repeated messages can't ride in a query string: send
   // these with the POST form of this call.
   repeated DishPicks dish_picks = 10;
+  // Other recipes to cook with this one though no planned meal serves them together: the start
+  // sheet's "Cook with…" (a saved meal's other recipes, or a side picked there). Planned after any
+  // of meal_entry_id's dishes, all ready at the same serve time. At most 10 (extra_dishes: "Cook
+  // at most 10 other dishes with it."), each an existing recipe other than recipe_id, given once.
+  // Nothing is planned or bought for them. Send these with the POST form of this call.
+  repeated AdHocDish extra_dishes = 11;
+}
+
+// A recipe cooked alongside the main one that isn't a planned dish of its meal (GetCookPlan and
+// StartCookSession extra_dishes).
+message AdHocDish {
+  // The recipe (extra_dishes: "We can't find one of those recipes.").
+  string recipe_id = 1;
+  // The servings to cook it for, 1 to 100. 0 means the main's (dish_servings, else servings).
+  int32 servings = 2;
+  // What's picked from its pick groups. Absent means the recipe's defaults.
+  mise.recipes.v1.IngredientPicks picks = 3;
+  // Its weight in grams, 100 to 15000, when its recipe asks for one (a roast guide, a PER_KG
+  // step) (extra_dishes: "Weigh the {title} between 0.1 and 15 kg."); ignored otherwise.
+  int32 weight_grams = 4;
+  // How well done, when it links a roast guide: one the guide has a timing for; unspecified
+  // means the guide's default.
+  Doneness doneness = 5;
 }
 
 // What's picked from one of a meal's other dishes' pick groups, in place of the picks

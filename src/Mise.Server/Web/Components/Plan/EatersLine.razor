@@ -14,7 +14,7 @@
     <span class="t-small eaters-line__text">@EatersText.Line(eating, home, noneNamed: Entry.EaterIds.Count == 0)</span>
     @if (Plan.IsParent)
     {
-        <a class="t-small eaters-line__change" href="@PlanLinks.Eaters(Plan.WeekStart, Entry.Id)" aria-label="@($"Change who's eating {Entry.RecipeTitle}")"
+        <a class="t-small eaters-line__change text-link" href="@PlanLinks.Eaters(Plan.WeekStart, Entry.Id)" aria-label="@($"Change who's eating {Entry.RecipeTitle}")"
            data-panel hx-get="@PlanLinks.EatersFragment(Plan.WeekStart, Entry.Id)" hx-target="#panel-host" hx-swap="innerHTML">@(noOneYet ? "Choose who's eating" : "Change")</a>
     }
 </div>
