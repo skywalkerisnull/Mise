@@ -69,7 +69,7 @@ public sealed class OfflineJourneyTests(E2eFixture fixture) : IAsyncDisposable
     {
         for (var tries = 0; !await page.EvaluateAsync<bool>(check, arg); tries++)
         {
-            Assert.True(tries < 100, "Still not true after 20 seconds: " + check);
+            Assert.True(tries < 225, "Still not true after 45 seconds: " + check); // a full run is busy: saving the offline copy can take a while
             await Task.Delay(200, TestContext.Current.CancellationToken);
         }
     }
