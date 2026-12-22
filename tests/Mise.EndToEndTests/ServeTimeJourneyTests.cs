@@ -100,7 +100,7 @@ public class ServeTimeJourneyTests(E2eFixture fixture)
         var today = DateOnly.FromDateTime(local.DateTime);
         var serve = local.Date == local.AddHours(2).Date ? TimeOnly.FromDateTime(local.AddHours(2).DateTime) : new TimeOnly(23, 59);
         serve = new TimeOnly(serve.Hour, serve.Minute);
-        var (title, _, _) = await PlanSlowCookAsync(today.ToString("yyyy-MM-dd"), 30, serve.ToString("HH:mm", CultureInfo.InvariantCulture));
+        var (title, _, entryId) = await PlanSlowCookAsync(today.ToString("yyyy-MM-dd"), 30, serve.ToString("HH:mm", CultureInfo.InvariantCulture));
         var start = serve.AddMinutes(-30);
         static string Clock(TimeOnly t) => t.ToString("h:mm tt", CultureInfo.GetCultureInfo("en-AU")).ToLowerInvariant();
         var late = today.ToDateTime(start) < local.DateTime.AddMinutes(-1);
@@ -110,5 +110,9 @@ public class ServeTimeJourneyTests(E2eFixture fixture)
         await Expect(page.Locator(".tonight [data-start-by]", new() { HasText = late ? $"Should have started at {Clock(start)}" : $"Start by {Clock(start)} · Brown the beef." }))
             .ToHaveCountAsync(1);
         await page.Context.CloseAsync();
+
+        // Taken off again: left on tonight's dinner it would take everyone home from other tests' dinners tonight.
+        using var api = await fixture.ApiClientAsync("parent");
+        (await api.DeleteAsync($"v1/meal-entries/{entryId}", Ct)).EnsureSuccessStatusCode();
     }
 }
