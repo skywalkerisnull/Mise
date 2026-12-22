@@ -107,6 +107,18 @@
                     <Button Size="UiSize.Lg" Block="true">@JoinLabel(session)</Button>
                 </form>
             }
+            @* Finished another way, or given up: ends the cook without going through its steps. *@
+            <details class="cook-now__end">
+                <summary>Done with this?</summary>
+                <form method="post" action="@EndUrl(session)" class="cook-now__end-actions">
+                    <AntiforgeryToken />
+                    @if (Parent && session.MealEntryId.Length > 0)
+                    {
+                        <Button Name="cooked" Value="on" Variant="ButtonVariant.Secondary" Block="true">We ate it: mark it cooked</Button>
+                    }
+                    <Button Variant="ButtonVariant.Secondary" Block="true">Stop cooking it</Button>
+                </form>
+            </details>
         </Card>
     }
 
@@ -205,4 +217,10 @@
     private static string SessionUrl(CookSession s) => $"/cook/sessions/{Uri.EscapeDataString(s.Id)}";
 
     private static string JoinUrl(CookSession s) => $"/cook/sessions/{Uri.EscapeDataString(s.Id)}/join";
+
+    private static string EndUrl(CookSession s) => $"/cook/sessions/{Uri.EscapeDataString(s.Id)}/end";
+
+    [CascadingParameter] public HttpContext HttpContext { get; set; } = null!;
+
+    private bool Parent => PlanView.IsParent(HttpContext.User);
 }

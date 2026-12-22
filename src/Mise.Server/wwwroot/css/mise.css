@@ -632,6 +632,8 @@ html.mise body { background: var(--bg); color: var(--ink); }
 .cook-now__what { display: flex; align-items: center; gap: var(--s3); }
 .cook-now__title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .cook-now__progress { display: flex; flex-direction: column; gap: 6px; }
+.cook-now__end summary { min-height: 44px; display: flex; align-items: center; color: var(--muted); font-weight: 700; cursor: pointer; }
+.cook-now__end-actions { display: flex; flex-direction: column; gap: var(--s2); }
 .cook-else { display: flex; flex-direction: column; gap: var(--s2); }
 .cook-timeline { margin: 0; padding: 0; list-style: none; }
 .cook-timeline__time { width: 76px; flex: none; font-weight: 800; white-space: nowrap; }

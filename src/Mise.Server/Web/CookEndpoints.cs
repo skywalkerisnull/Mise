@@ -118,6 +118,30 @@ internal static class CookEndpoints
                 session => ($"/cook/sessions/{Uri.EscapeDataString(session.Id)}/finish", CookView.Finish, null));
         }).CookAction();
 
+        // "Done with this?" on the Cook tab: ends a cook finished another way (or given up) without its steps; with cooked,
+        // a parent also marks its meal cooked. Back to the Cook tab either way.
+        app.MapPost("/cook/sessions/{id}/end", async Task<IResult> (string id, IFormCollection form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
+        {
+            string? error = null;
+            try
+            {
+                await api.FinishCookSessionAsync(id, form["cooked"].FirstOrDefault() == "on", 0, 0, "", "", ct);
+            }
+            catch (ApiValidationException e)
+            {
+                error = e.Fields.Count > 0 ? string.Join(" ", e.Fields.Values) : e.Message;
+            }
+            catch (ApiForbiddenException)
+            {
+                error = "Ask a parent to mark it cooked.";
+            }
+            catch (MiseApiClient.ApiNotFoundException)
+            {
+            }
+
+            return Go(http, error is null ? "/cook" : $"/cook?timerError={Uri.EscapeDataString(error.Length > 300 ? error[..300] : error)}");
+        }).CookAction();
+
         // The live fragment: this view at this step, re-fetched by cook-live.js (Task 8).
         app.MapGet("/cook/sessions/{id}/_live", async Task<IResult> (string id, string? view, string? step, HttpContext http, MiseApiClient api,
             TimeProvider clock, IConfiguration configuration, CancellationToken ct) =>
