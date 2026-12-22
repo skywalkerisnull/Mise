@@ -87,4 +87,84 @@ public class PicksCookingApiTests(MiseFixture fixture)
         var plan = await api.GetFromJsonAsync<JsonElement>($"/v1/recipes/{beef}/cook-plan?servings=6&mealEntryId={meal}", Ct);
         Assert.Equal(["beef", "olive oil", "carrots"], Names(plan));
     }
+
+    private async Task<(string Beef, string Meal, string Dish)> MealWithVegetablesAsync(HttpClient api)
+    {
+        var veg = await VegetablesAsync(api);
+        var main = await api.PostAsJsonAsync("/v1/recipes", new { title = "Beef " + Tag(), servings = 6, ingredients = new[] { new { quantity = 1, unit = "kg", name = "beef" } }, steps = new[] { "Roast." } }, Ct);
+        var beef = JsonDocument.Parse(await main.Content.ReadAsStringAsync(Ct)).RootElement.GetProperty("id").GetString()!;
+        var day = new DateOnly(2072, 3, 4).AddDays(Random.Shared.Next(0, 3000)).ToString("yyyy-MM-dd");
+        async Task<string> PlanAsync(object body)
+        {
+            var r = await api.PostAsJsonAsync("/v1/meal-entries", body, Ct);
+            var text = await r.Content.ReadAsStringAsync(Ct);
+            Assert.True(r.IsSuccessStatusCode, text);
+            return JsonDocument.Parse(text).RootElement.GetProperty("id").GetString()!;
+        }
+
+        var meal = await PlanAsync(new { date = day, slot = 3, recipeId = beef });
+        var dish = await PlanAsync(new { date = day, slot = 3, recipeId = veg, withEntryId = meal, course = 4 });
+        return (beef, meal, dish);
+    }
+
+    [Fact]
+    public async Task The_whole_meals_cook_plan_takes_picks_given_for_a_dish_without_saving_them()
+    {
+        var api = await fixture.ApiClientAsync("parent");
+        var (beef, meal, dish) = await MealWithVegetablesAsync(api);
+
+        var response = await api.PostAsJsonAsync($"/v1/recipes/{beef}/cook-plan", new
+        {
+            servings = 6, mealEntryId = meal,
+            dishPicks = new object[]
+            {
+                new { mealEntryId = dish, picks = new { names = new[] { "carrots", "pumpkin" } } },
+                new { mealEntryId = Guid.NewGuid().ToString(), picks = new { names = new[] { "beef" } } }, // not a dish of this meal: ignored
+            },
+        }, Ct);
+        var text = await response.Content.ReadAsStringAsync(Ct);
+        Assert.True(response.StatusCode == HttpStatusCode.OK, text);
+        Assert.Equal(["beef", "olive oil", "pumpkin", "carrots"], Names(JsonDocument.Parse(text).RootElement));
+
+        // Nothing picked is a pick too.
+        var none = await api.PostAsJsonAsync($"/v1/recipes/{beef}/cook-plan", new { servings = 6, mealEntryId = meal, dishPicks = new[] { new { mealEntryId = dish, picks = new { names = Array.Empty<string>() } } } }, Ct);
+        Assert.Equal(["beef", "olive oil"], Names(JsonDocument.Parse(await none.Content.ReadAsStringAsync(Ct)).RootElement));
+
+        // The dish's own picks are untouched: the GET plan still uses its defaults.
+        var plan = await api.GetFromJsonAsync<JsonElement>($"/v1/recipes/{beef}/cook-plan?servings=6&mealEntryId={meal}", Ct);
+        Assert.Equal(["beef", "olive oil", "pumpkin", "parsnips"], Names(plan));
+    }
+
+    [Fact]
+    public async Task Too_many_dish_picks_are_refused()
+    {
+        var api = await fixture.ApiClientAsync("parent");
+        var (beef, meal, dish) = await MealWithVegetablesAsync(api);
+        var response = await api.PostAsJsonAsync($"/v1/recipes/{beef}/cook-plan", new
+        {
+            servings = 6, mealEntryId = meal,
+            dishPicks = new[] { new { mealEntryId = dish, picks = new { names = Enumerable.Range(0, 101).Select(i => $"thing {i}").ToArray() } } },
+        }, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("dish_picks", await response.Content.ReadAsStringAsync(Ct));
+    }
+
+    [Fact]
+    public async Task A_whole_meal_cook_stores_the_picks_given_for_a_dish()
+    {
+        var api = await fixture.ApiClientAsync("parent");
+        var (_, meal, dish) = await MealWithVegetablesAsync(api);
+        var response = await api.PostAsJsonAsync("/v1/cook-sessions", new
+        {
+            mealEntryId = meal, servings = 6, dishPicks = new[] { new { mealEntryId = dish, picks = new { names = new[] { "carrots" } } } },
+        }, Ct);
+        var text = await response.Content.ReadAsStringAsync(Ct);
+        Assert.True(response.StatusCode == HttpStatusCode.OK, text);
+        var session = JsonDocument.Parse(text).RootElement;
+        Assert.Equal(["beef", "olive oil", "carrots"], Names(session.GetProperty("plan")));
+
+        // Fixed at the start: every read re-plans with them.
+        var again = await api.GetFromJsonAsync<JsonElement>($"/v1/cook-sessions/{session.GetProperty("id").GetString()}", Ct);
+        Assert.Equal(["beef", "olive oil", "carrots"], Names(again.GetProperty("plan")));
+    }
 }

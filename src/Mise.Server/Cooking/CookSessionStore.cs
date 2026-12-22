@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Google.Protobuf.WellKnownTypes;
 using Microsoft.EntityFrameworkCore;
 using Mise.Contracts.Cooking.V1;
+using Mise.Contracts.Plans.V1;
 using Mise.Server.Recipes;
 using Mise.Server.Data;
 using Mise.Server.Household;
@@ -88,7 +89,25 @@ public sealed class CookSessionStore(MiseDbContext db, PersonDirectory people, T
     {
         var sources = await SourcesAsync(sessions, ct);
         var now = clock.GetUtcNow();
-        return sessions.Select(s => ToContract(s, sources, now)).ToList();
+        var frozen = await WithFreezerAsync(sessions, ct);
+        return sessions.Select(s =>
+        {
+            var contract = ToContract(s, sources, now);
+            if (s.MealEntryId is { } entryId && frozen.TryGetValue(entryId, out var with) && with.FinishRecipeId == s.RecipeId) contract.WithFreezer = with.Text;
+            return contract;
+        }).ToList();
+    }
+
+    /// <summary>For each session's planned meal that is a freezer meal, what comes out of the freezer and the recipe that finishes it.</summary>
+    private async Task<Dictionary<Guid, (Guid? FinishRecipeId, string Text)>> WithFreezerAsync(IReadOnlyList<CookSessionEntity> sessions, CancellationToken ct)
+    {
+        var entryIds = sessions.Where(s => s.MealEntryId is not null).Select(s => s.MealEntryId!.Value).Distinct().ToList();
+        if (entryIds.Count == 0) return [];
+        var rows = await db.MealEntries.AsNoTracking()
+            .Where(m => entryIds.Contains(m.Id) && m.Kind == (short)MealKind.Freezer && m.FreezerBatch != null)
+            .Select(m => new { m.Id, m.FreezerBatch!.FinishRecipeId, m.FreezerBatch.Name, m.FreezerBatch.Part })
+            .ToListAsync(ct);
+        return rows.ToDictionary(r => r.Id, r => (r.FinishRecipeId, r.Part.Length > 0 ? $"{r.Name} ({r.Part})" : r.Name));
     }
 
     /// <summary>Every recipe the sessions cook, with its roast guide, by id.</summary>

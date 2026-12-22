@@ -108,8 +108,9 @@ service MealPlanService {
   // The week's planned meals as one shopping list: each recipe meal whose shopping_week is
   // this week, scaled to its planned servings plus any extra to freeze, plus servings for
   // planned leftovers made from it (whatever week the leftovers fall in), like ingredients
-  // combined. Candidates, skipped meals, freezer meals, takeaway and the leftovers entries
-  // themselves buy nothing. Carries when the list was marked shopped, if it was, and the
+  // combined. A planned freezer meal buys only the recipe that finishes it (its batch's
+  // finish_recipe_id), for its servings_needed. Candidates, skipped meals, other freezer meals,
+  // takeaway and the leftovers entries themselves buy nothing. Carries when the list was marked shopped, if it was, and the
   // week's planned meals with what each buys for; a parent changes a meal's servings with
   // SetMealEntryEaters.
   rpc GetShoppingList(GetShoppingListRequest) returns (GetShoppingListResponse) {
@@ -185,6 +186,18 @@ service MealPlanService {
   rpc SetMealEntryServeTime(SetMealEntryServeTimeRequest) returns (SetMealEntryServeTimeResponse) {
     option (google.api.http) = {
       post: "/v1/meal-entries/{id}:serveTime"
+      body: "*"
+      response_body: "entry"
+    };
+  }
+
+  // Sets (or, empty, clears) who's cooking a planned meal (person ids, at most 20). Anyone in the household may
+  // (offering to cook is like a vote). Setting it on a dish sets it on the meal the dish goes with. Start-by and
+  // thaw reminders go to the meal's cooks, or to everyone who has them on when nobody is named. Refused
+  // (FAILED_PRECONDITION) once the meal is cooked or skipped; INVALID_ARGUMENT for someone not in the household.
+  rpc SetMealEntryCooks(SetMealEntryCooksRequest) returns (SetMealEntryCooksResponse) {
+    option (google.api.http) = {
+      post: "/v1/meal-entries/{id}:cooks"
       body: "*"
       response_body: "entry"
     };
@@ -373,7 +386,8 @@ message MealEntry {
   // freezer meal, the portions it should take). Output only.
   int32 servings_needed = 30;
   // Allergies and dislikes of who's eating found in the meal's recipe: the recipe itself, the
-  // recipe a freezer batch was made from, or the recipe of the meal leftovers come from. Empty
+  // recipe a freezer batch was made from (and the one that finishes it), or the recipe of the meal
+  // leftovers come from. Empty
   // for takeaway and for freezer meals with no recipe. Output only.
   repeated FoodWarning warnings = 29;
   // When it was put in its day and slot (added, chosen or moved there): the slot's order, which
@@ -409,6 +423,15 @@ message MealEntry {
   // nobody has said. Cooking works back from it (when to start, when the oven goes on). A dish
   // reports its meal's time. Set on create (a meal in its own right only) or with :serveTime.
   string serve_time = 39;
+  // Who's cooking it (person ids, in the household's order); empty when nobody has said. A dish reports its
+  // meal's cooks. Set with :cooks.
+  repeated string cook_person_ids = 40;
+  // For a FREEZER meal, the recipe that finishes it (FreezerBatch.finish_recipe_id), e.g. "Cook spaghetti": it is on
+  // the shopping list for this meal's servings, and cooking the meal cooks it. Empty when the batch needs nothing more
+  // or is gone. Output only.
+  string finish_recipe_id = 41;
+  // The finishing recipe's title. Output only.
+  string finish_recipe_title = 42;
 }
 
 // A planned leftovers meal made from a cooked meal.
@@ -521,8 +544,9 @@ message ShoppingMeal {
   // The meal, with who's eating, its servings and the planned leftovers made from it.
   MealEntry entry = 1;
   // The servings its ingredients are bought for: a recipe meal's servings plus extra to freeze
-  // plus its planned leftovers' servings. 0 for a meal that buys nothing (freezer, takeaway,
-  // leftovers, or a recipe meal nobody is eating).
+  // plus its planned leftovers' servings; for a freezer meal with a finishing recipe, the servings
+  // it should feed. 0 for a meal that buys nothing (another freezer meal, takeaway, leftovers, or a
+  // meal nobody is eating).
   int32 servings_to_buy = 2;
 }
 
@@ -684,6 +708,18 @@ message SetMealEntryServeTimeResponse {
   MealEntry entry = 1;
 }
 
+message SetMealEntryCooksRequest {
+  // The meal's id (a dish's id sets its meal's cooks).
+  string id = 1;
+  // Who's cooking (person ids); empty clears it.
+  repeated string person_ids = 2;
+}
+
+message SetMealEntryCooksResponse {
+  // The meal, with its cooks: the main meal when the id was a dish's.
+  MealEntry entry = 1;
+}
+
 message SetMealEntryEatersResponse {
   // The meal, with its eaters and servings.
   MealEntry entry = 1;
@@ -721,6 +757,10 @@ message PlanMealAcrossDaysRequest {
   repeated string eater_ids = 7;
   // A note on each meal, at most 200 characters.
   string note = 8;
+  // For a recipe with pick groups: what's picked, copied to every day it's cooked (leftovers
+  // follow their meal). Absent means the recipe's defaults (picks: as SetMealEntryPicks).
+  // A freezer batch has nothing to pick (picks: "Only a recipe meal has anything to pick from.").
+  mise.recipes.v1.IngredientPicks picks = 9;
 }
 
 message PlanMealAcrossDaysResponse {

@@ -20,7 +20,7 @@ public sealed class FreezerGrpcService(MiseDbContext db, TimeProvider clock, ICo
 
     public override async Task<ListFreezerBatchesResponse> ListFreezerBatches(ListFreezerBatchesRequest request, ServerCallContext context)
     {
-        var batches = await db.FreezerBatches.AsNoTracking()
+        var batches = await db.FreezerBatches.AsNoTracking().Include(b => b.FinishRecipe)
             .Where(b => request.IncludeEmpty || b.Portions > 0)
             .OrderBy(b => b.FrozenOn).ThenBy(b => b.CreatedAt)
             .ToListAsync(context.CancellationToken);
@@ -85,6 +85,21 @@ public sealed class FreezerGrpcService(MiseDbContext db, TimeProvider clock, ICo
             }
         }
 
+        Guid? finishId = null;
+        RecipeEntity? finish = null;
+        if (input.FinishRecipeId.Length > 0)
+        {
+            if (Guid.TryParse(input.FinishRecipeId, out var fid) && await db.Recipes.FirstOrDefaultAsync(r => r.Id == fid, ct) is { } found)
+            {
+                finishId = fid;
+                finish = found;
+            }
+            else
+            {
+                errors["finish_recipe_id"] = "That recipe doesn't exist.";
+            }
+        }
+
         if (name.Length == 0 && !errors.ContainsKey("recipe_id")) errors["name"] = "Say what's in the freezer, or choose its recipe.";
         if (name.Length > 200) errors["name"] = "Keep the name under 200 characters.";
         if (input.Portions is < 0 or > 100 || (requirePortions && input.Portions == 0)) errors["portions"] = "Portions must be between 1 and 100.";
@@ -100,6 +115,8 @@ public sealed class FreezerGrpcService(MiseDbContext db, TimeProvider clock, ICo
         entity.Portions = input.Portions;
         entity.PortionsPerContainer = input.PortionsPerContainer;
         entity.Part = input.Part.Trim();
+        entity.FinishRecipeId = finishId;
+        entity.FinishRecipe = finish;
         entity.FrozenOn = frozenOn;
         entity.Note = input.Note.Trim();
         entity.UpdatedAt = clock.GetUtcNow();
@@ -122,6 +139,8 @@ public sealed class FreezerGrpcService(MiseDbContext db, TimeProvider clock, ICo
         Portions = b.Portions,
         PortionsPerContainer = b.PortionsPerContainer,
         Part = b.Part,
+        FinishRecipeId = b.FinishRecipeId?.ToString() ?? "",
+        FinishRecipeTitle = b.FinishRecipe?.Title ?? "",
         FrozenOn = Weeks.ToText(b.FrozenOn),
         Note = b.Note,
         Stale = IsStale(b.FrozenOn, today),

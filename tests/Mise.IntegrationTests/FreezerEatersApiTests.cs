@@ -14,7 +14,8 @@ public class FreezerEatersApiTests(MiseFixture fixture)
     private static string Tag() => Guid.NewGuid().ToString("N")[..8];
 
     // Each test plans in its own far-future week (today or later, so its freezer meals follow who's eating).
-    private static DateOnly FreshWeek() => new DateOnly(2041, 1, 5).AddDays(7 * Interlocked.Increment(ref weekOffset));
+    // Weeks of its own: ShoppingServingsTests plans from 2041.
+    private static DateOnly FreshWeek() => new DateOnly(2049, 1, 2).AddDays(7 * Interlocked.Increment(ref weekOffset));
 
     private static string D(DateOnly date) => date.ToString("yyyy-MM-dd");
 

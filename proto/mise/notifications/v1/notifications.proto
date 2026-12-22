@@ -1,0 +1,209 @@
+syntax = "proto3";
+
+package mise.notifications.v1;
+
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option csharp_namespace = "Mise.Contracts.Notifications.V1";
+
+// Web Push notifications: the phone tells you when to start cooking, when a timer is done or the oven needs
+// turning, when someone suggests, votes for or picks a meal, and when to move a freezer meal to the fridge.
+//
+// Everything here is the caller's own: their devices (push subscriptions) and their preferences. Anyone in the
+// household, parent or child, manages their own and nobody else's; another person's device is NOT_FOUND.
+//
+// A device is a browser's push subscription (the Push API's PushSubscription): the endpoint the push service gave
+// it and its two keys. Mise sends to every device of a person that is turned on, signed with the key from
+// GetVapidPublicKey; a device the push service says is gone (404 or 410) is removed.
+service NotificationService {
+  // The public half of the key Mise signs its pushes with (VAPID, RFC 8292), for PushManager.subscribe's
+  // applicationServerKey.
+  rpc GetVapidPublicKey(GetVapidPublicKeyRequest) returns (GetVapidPublicKeyResponse) {
+    option (google.api.http) = {get: "/v1/push-config"};
+  }
+
+  // Adds this browser as one of the caller's devices. Subscribing again with the same endpoint updates it (its
+  // keys and label, turned on again), and moves it to the caller if another sign-in had it. The endpoint must be
+  // https on a public host (INVALID_ARGUMENT otherwise): it is where Mise sends to. At most 20 devices each.
+  rpc CreatePushDevice(CreatePushDeviceRequest) returns (CreatePushDeviceResponse) {
+    option (google.api.http) = {
+      post: "/v1/push-devices"
+      body: "device"
+      response_body: "device"
+    };
+  }
+
+  // The caller's devices, newest first.
+  rpc ListPushDevices(ListPushDevicesRequest) returns (ListPushDevicesResponse) {
+    option (google.api.http) = {get: "/v1/push-devices"};
+  }
+
+  // Turns one of the caller's devices off or on, or renames it. Only what's given changes.
+  rpc UpdatePushDevice(UpdatePushDeviceRequest) returns (UpdatePushDeviceResponse) {
+    option (google.api.http) = {
+      patch: "/v1/push-devices/{id}"
+      body: "*"
+      response_body: "device"
+    };
+  }
+
+  // Removes one of the caller's devices: nothing more is sent to it.
+  rpc DeletePushDevice(DeletePushDeviceRequest) returns (DeletePushDeviceResponse) {
+    option (google.api.http) = {delete: "/v1/push-devices/{id}"};
+  }
+
+  // The caller's preferences: every kind of notification there is, each on or off (a kind never set follows its
+  // default), and how long before a freezer meal to say to thaw it.
+  rpc GetNotificationPreferences(GetNotificationPreferencesRequest) returns (GetNotificationPreferencesResponse) {
+    option (google.api.http) = {
+      get: "/v1/notification-preferences"
+      response_body: "preferences"
+    };
+  }
+
+  // Changes the caller's preferences: the kinds given (an unknown kind is INVALID_ARGUMENT) and, when given, the
+  // thaw lead. Returns them all.
+  rpc UpdateNotificationPreferences(UpdateNotificationPreferencesRequest) returns (UpdateNotificationPreferencesResponse) {
+    option (google.api.http) = {
+      post: "/v1/notification-preferences"
+      body: "*"
+      response_body: "preferences"
+    };
+  }
+
+  // Sends a test notification to each of the caller's devices that is turned on, whatever the preferences, and
+  // says how many it reached. FAILED_PRECONDITION when the caller has no device turned on.
+  rpc SendTestNotification(SendTestNotificationRequest) returns (SendTestNotificationResponse) {
+    option (google.api.http) = {
+      post: "/v1/push-devices:test"
+      body: "*"
+    };
+  }
+}
+
+// A browser that can be sent notifications: a push subscription.
+message PushDevice {
+  // Server-assigned identifier (UUID). Output only.
+  string id = 1;
+  // Where the push service takes messages for this browser (PushSubscription.endpoint): https on a public host.
+  string endpoint = 2;
+  // The browser's P-256 public key (PushSubscription keys.p256dh), base64url. Input only: never returned.
+  string p256dh = 3;
+  // The browser's auth secret (PushSubscription keys.auth), base64url. Input only: never returned.
+  string auth = 4;
+  // What to call it, e.g. "iPhone" (at most 60 characters); empty means work it out from the browser.
+  string label = 5;
+  // Whether notifications go to it. On when added.
+  bool enabled = 6;
+  // When it was added. Output only.
+  google.protobuf.Timestamp create_time = 7;
+  // When a notification last reached it; unset if none has. Output only.
+  google.protobuf.Timestamp last_sent_time = 8;
+  // The push service's host, e.g. "web.push.apple.com". Output only.
+  string push_service = 9;
+}
+
+// One kind of notification and whether the caller gets it. The kinds are the server's: a new kind appears here with
+// its default, and clients show whatever is listed.
+message NotificationKindSetting {
+  // The kind's id, e.g. "start_by", "cook_timers", "plan_activity", "thaw".
+  string kind = 1;
+  // Its name, e.g. "Time to start cooking". Output only.
+  string title = 2;
+  // What it sends and when. Output only.
+  string description = 3;
+  // Whether the caller gets it.
+  bool enabled = 4;
+  // Whether it's on for someone who never said. Output only.
+  bool default_enabled = 5;
+}
+
+// When to say to move a planned freezer meal to the fridge: days before its day, at a time of day.
+message ThawLead {
+  // Days before the meal's day, 0 to 7 (0: the morning of; 1: the day before).
+  int32 days_before = 1;
+  // The time of day, as HH:mm in the household's time zone.
+  string time = 2;
+}
+
+// A person's notification preferences.
+message NotificationPreferences {
+  // Every kind there is, in the order to show them.
+  repeated NotificationKindSetting kinds = 1;
+  // When thaw reminders come. Defaults to 1 day before at 17:00.
+  ThawLead thaw_lead = 2;
+}
+
+message GetVapidPublicKeyRequest {}
+
+message GetVapidPublicKeyResponse {
+  // The uncompressed P-256 public key, base64url without padding.
+  string public_key = 1;
+}
+
+message CreatePushDeviceRequest {
+  // The browser's subscription: endpoint, p256dh and auth are required; label is optional.
+  PushDevice device = 1;
+}
+
+message CreatePushDeviceResponse {
+  // The device as stored.
+  PushDevice device = 1;
+}
+
+message ListPushDevicesRequest {}
+
+message ListPushDevicesResponse {
+  // The caller's devices, newest first.
+  repeated PushDevice devices = 1;
+}
+
+message UpdatePushDeviceRequest {
+  // The device's id.
+  string id = 1;
+  // Turns it on or off; absent leaves it.
+  optional bool enabled = 2;
+  // Renames it (at most 60 characters); absent leaves it.
+  optional string label = 3;
+}
+
+message UpdatePushDeviceResponse {
+  // The device as it is now.
+  PushDevice device = 1;
+}
+
+message DeletePushDeviceRequest {
+  // The device's id.
+  string id = 1;
+}
+
+message DeletePushDeviceResponse {}
+
+message GetNotificationPreferencesRequest {}
+
+message GetNotificationPreferencesResponse {
+  // The caller's preferences.
+  NotificationPreferences preferences = 1;
+}
+
+message UpdateNotificationPreferencesRequest {
+  // The kinds to change: kind and enabled are read, the rest ignored. Kinds not listed stay as they are.
+  repeated NotificationKindSetting kinds = 1;
+  // The new thaw lead; absent leaves it.
+  ThawLead thaw_lead = 2;
+}
+
+message UpdateNotificationPreferencesResponse {
+  // The caller's preferences, all of them.
+  NotificationPreferences preferences = 1;
+}
+
+message SendTestNotificationRequest {}
+
+message SendTestNotificationResponse {
+  // How many devices the push services took it for.
+  int32 delivered = 1;
+  // How many refused it or couldn't be reached (gone ones are removed).
+  int32 failed = 2;
+}

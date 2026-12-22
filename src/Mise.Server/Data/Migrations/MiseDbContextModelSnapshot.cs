@@ -16,7 +16,7 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222092828_PantryFreezer";
+    public override string LastMigrationId => "20261222095458_FreezerFinishRecipe";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -345,6 +345,10 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
 
+                b.Property<Guid?>("FinishRecipeId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("finish_recipe_id");
+
                 b.Property<DateOnly>("FrozenOn")
                     .HasColumnType("date")
                     .HasColumnName("frozen_on");
@@ -384,6 +388,8 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     .HasColumnName("updated_at");
 
                 b.HasKey("Id");
+
+                b.HasIndex("FinishRecipeId");
 
                 b.HasIndex("FrozenOn");
 
@@ -460,6 +466,23 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("ck_kitchen_timers_state", "duration_seconds BETWEEN 1 AND 86400 AND state IN (1, 2, 4) AND (state <> 1 OR ends_at IS NOT NULL)");
                     });
+            });
+
+        modelBuilder.Entity("Mise.Server.Data.MealEntryCookEntity", b =>
+            {
+                b.Property<Guid>("EntryId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("entry_id");
+
+                b.Property<Guid>("PersonId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("person_id");
+
+                b.HasKey("EntryId", "PersonId");
+
+                b.HasIndex("PersonId");
+
+                b.ToTable("meal_entry_cooks");
             });
 
         modelBuilder.Entity("Mise.Server.Data.MealEntryEaterEntity", b =>
@@ -682,6 +705,72 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("meal_votes");
             });
 
+        modelBuilder.Entity("Mise.Server.Data.NotificationPreferenceEntity", b =>
+            {
+                b.Property<Guid>("PersonId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("person_id");
+
+                b.Property<string>("Kind")
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("kind");
+
+                b.Property<bool>("Enabled")
+                    .HasColumnType("boolean")
+                    .HasColumnName("enabled");
+
+                b.Property<short?>("LeadDays")
+                    .HasColumnType("smallint")
+                    .HasColumnName("lead_days");
+
+                b.Property<TimeOnly?>("LeadTime")
+                    .HasColumnType("time")
+                    .HasColumnName("lead_time");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("PersonId", "Kind");
+
+                b.ToTable("notification_preferences", t =>
+                    {
+                        t.HasCheckConstraint("ck_notification_preferences_lead", "lead_days IS NULL OR lead_days BETWEEN 0 AND 7");
+                    });
+            });
+
+        modelBuilder.Entity("Mise.Server.Data.NotificationSentEntity", b =>
+            {
+                b.Property<Guid>("PersonId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("person_id");
+
+                b.Property<string>("Kind")
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("kind");
+
+                b.Property<string>("Subject")
+                    .HasMaxLength(120)
+                    .HasColumnType("character varying(120)")
+                    .HasColumnName("subject");
+
+                b.Property<DateTimeOffset>("DueAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("due_at");
+
+                b.Property<DateTimeOffset>("SentAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("sent_at");
+
+                b.HasKey("PersonId", "Kind", "Subject", "DueAt");
+
+                b.HasIndex("SentAt");
+
+                b.ToTable("notifications_sent");
+            });
+
         modelBuilder.Entity("Mise.Server.Data.PantryItemEntity", b =>
             {
                 b.Property<Guid>("Id")
@@ -895,6 +984,73 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("ck_product_links_store", "store BETWEEN 1 AND 5");
                     });
+            });
+
+        modelBuilder.Entity("Mise.Server.Data.PushSubscriptionEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Auth")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("auth");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<bool>("Enabled")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(true)
+                    .HasColumnName("enabled");
+
+                b.Property<string>("Endpoint")
+                    .IsRequired()
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)")
+                    .HasColumnName("endpoint");
+
+                b.Property<int>("Failures")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0)
+                    .HasColumnName("failures");
+
+                b.Property<string>("Label")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(60)
+                    .HasColumnType("character varying(60)")
+                    .HasDefaultValue("")
+                    .HasColumnName("label");
+
+                b.Property<DateTimeOffset?>("LastSentAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_sent_at");
+
+                b.Property<string>("P256dh")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("p256dh");
+
+                b.Property<Guid>("PersonId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("person_id");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Endpoint")
+                    .IsUnique();
+
+                b.HasIndex("PersonId");
+
+                b.ToTable("push_subscriptions");
             });
 
         modelBuilder.Entity("Mise.Server.Data.RecipeEntity", b =>
@@ -1381,6 +1537,36 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("takeaway_places");
             });
 
+        modelBuilder.Entity("Mise.Server.Data.VapidKeyEntity", b =>
+            {
+                b.Property<short>("Id")
+                    .HasColumnType("smallint")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("PrivateKey")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("private_key");
+
+                b.Property<string>("PublicKey")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("public_key");
+
+                b.HasKey("Id");
+
+                b.ToTable("vapid_keys", t =>
+                    {
+                        t.HasCheckConstraint("ck_vapid_keys_one", "id = 1");
+                    });
+            });
+
         modelBuilder.Entity("Mise.Server.Data.AbsenceEntity", b =>
             {
                 b.HasOne("Mise.Server.Data.PersonEntity", "Person")
@@ -1495,10 +1681,17 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Mise.Server.Data.FreezerBatchEntity", b =>
             {
+                b.HasOne("Mise.Server.Data.RecipeEntity", "FinishRecipe")
+                    .WithMany()
+                    .HasForeignKey("FinishRecipeId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
                 b.HasOne("Mise.Server.Data.RecipeEntity", null)
                     .WithMany()
                     .HasForeignKey("RecipeId")
                     .OnDelete(DeleteBehavior.SetNull);
+
+                b.Navigation("FinishRecipe");
             });
 
         modelBuilder.Entity("Mise.Server.Data.KitchenTimerEntity", b =>
@@ -1512,6 +1705,21 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     .WithMany()
                     .HasForeignKey("CreatedBy")
                     .OnDelete(DeleteBehavior.SetNull);
+            });
+
+        modelBuilder.Entity("Mise.Server.Data.MealEntryCookEntity", b =>
+            {
+                b.HasOne("Mise.Server.Data.MealEntryEntity", null)
+                    .WithMany("Cooks")
+                    .HasForeignKey("EntryId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Mise.Server.Data.PersonEntity", null)
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("Mise.Server.Data.MealEntryEaterEntity", b =>
@@ -1583,6 +1791,24 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Person");
             });
 
+        modelBuilder.Entity("Mise.Server.Data.NotificationPreferenceEntity", b =>
+            {
+                b.HasOne("Mise.Server.Data.PersonEntity", null)
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Mise.Server.Data.NotificationSentEntity", b =>
+            {
+                b.HasOne("Mise.Server.Data.PersonEntity", null)
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("Mise.Server.Data.ProductLinkEntity", b =>
             {
                 b.HasOne("Mise.Server.Data.RecipeEntity", "Recipe")
@@ -1591,6 +1817,15 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade);
 
                 b.Navigation("Recipe");
+            });
+
+        modelBuilder.Entity("Mise.Server.Data.PushSubscriptionEntity", b =>
+            {
+                b.HasOne("Mise.Server.Data.PersonEntity", null)
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("Mise.Server.Data.RecipeEntity", b =>
@@ -1659,6 +1894,8 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Mise.Server.Data.MealEntryEntity", b =>
             {
+                b.Navigation("Cooks");
+
                 b.Navigation("Eaters");
 
                 b.Navigation("Votes");

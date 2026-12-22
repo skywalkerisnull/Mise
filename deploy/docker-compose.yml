@@ -16,6 +16,8 @@ services:
       Auth__ClientId: mise-web
       Auth__Audience: mise-api
       Api__BaseUrl: http://127.0.0.1:8080/
+      # Who push services contact about Mise's notifications (VAPID "sub"): the site, never a person's email.
+      Push__Subject: https://mise.skywalker.net.au
       ForwardedHeaders__KnownProxies__0: 192.168.21.29
     extra_hosts:
       # Reach the OIDC provider through Traefik on the LAN, not via the router's public address.

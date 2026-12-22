@@ -1,0 +1,40 @@
+@* "Who's cooking" on a planned meal: its cooks in a line ("Cooking: Mum and Ella"), opening to everyone as ticks. Start-by and
+   thaw reminders go to them (everyone, when nobody's named). Saving is a plan action (a plain post, or htmx swapping #plan);
+   "Nobody yet" clears it. Anyone in the household may say, until the meal is cooked. A dish is cooked with its meal. *@
+@if (Entry.WithEntryId.Length == 0 && People.Count > 0)
+{
+    <details class="meal-cooks" data-cooks="@Entry.Id">
+        <summary><Icon Name="IconName.People" Size="16" /><span class="meal-cooks__summary">@MealCooksText.Summary(Entry, People)</span></summary>
+        @if (!Entry.Cooked)
+        {
+            <PlanForm Action="@($"/plan/entries/{Entry.Id}/cooks")" Date="Date" class="meal-cooks__form">
+                <fieldset class="fieldset">
+                    <legend class="field__label">Who's cooking</legend>
+                    <div class="tags">
+                        @foreach (var person in People)
+                        {
+                            <Chip Element="ChipElement.Label" class="check-label">
+                                <input type="checkbox" name="cook" value="@person.Id" class="sr-only" checked="@Entry.CookPersonIds.Contains(person.Id)" />
+                                <span class="check" aria-hidden="true"><Icon Name="IconName.Check" Size="16" /></span>
+                                @person.Name
+                            </Chip>
+                        }
+                    </div>
+                </fieldset>
+                <div class="form-actions">
+                    <Button Variant="ButtonVariant.Secondary" Size="UiSize.Sm" aria-label="@($"Save who's cooking {Entry.RecipeTitle}")">Save cooks</Button>
+                    @if (Entry.CookPersonIds.Count > 0)
+                    {
+                        <Button Variant="ButtonVariant.Ghost" Size="UiSize.Sm" name="clear" value="1">Nobody yet</Button>
+                    }
+                </div>
+            </PlanForm>
+        }
+    </details>
+}
+
+@code {
+    [Parameter, EditorRequired] public MealEntry Entry { get; set; } = null!;
+    [Parameter, EditorRequired] public IReadOnlyList<Person> People { get; set; } = [];
+    [Parameter, EditorRequired] public DateOnly Date { get; set; }
+}

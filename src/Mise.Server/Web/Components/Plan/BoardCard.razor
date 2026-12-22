@@ -31,6 +31,7 @@
         <span class="board__with">@served</span>
     }
     <span class="board__sub">@MealText.Detail(Entry, Model.People.Count)@(MealText.ServeClock(Entry) is { } serveAt ? " · serve " + serveAt : "")</span>
+    <StillNeeds RecipeId="@Entry.FinishRecipeId" Title="@Entry.FinishRecipeTitle" />
     @if (Entry.LeftoversPastFridge)
     {
         <Chip Variant="ChipVariant.Warn" Icon="IconName.Freezer" class="leftovers-freeze">@LeftoversRules.FreezeWarning</Chip>
@@ -52,7 +53,7 @@
     {
         <Button Href="@Entry.MenuUrl" Size="UiSize.Sm" target="_blank" rel="noopener noreferrer">Open menu</Button>
     }
-    else if (Entry.Kind is MealKind.Recipe or MealKind.Unspecified && Entry.RecipeId.Length > 0)
+    else if (StartCookingModel.CookRecipeId(Entry).Length > 0)
     {
         @if (StartCooking)
         {
@@ -61,7 +62,7 @@
         }
         else
         {
-            <Button Href="@($"/recipes/{Entry.RecipeId}")" Size="UiSize.Sm" Variant="ButtonVariant.Secondary">Recipe</Button>
+            <Button Href="@($"/recipes/{StartCookingModel.CookRecipeId(Entry)}")" Size="UiSize.Sm" Variant="ButtonVariant.Secondary">Recipe</Button>
         }
     }
 </div>

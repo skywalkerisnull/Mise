@@ -20,6 +20,8 @@
                 <SearchSelect Id="fz-recipe" Label="Recipe" Name="recipeId" Hint="Optional" Options="RecipeOptions" SearchLabel="Search recipes" />
                 <TextField Id="fz-name" Label="Name" Name="name" Hint="Leave it blank to use the recipe's name." maxlength="200" placeholder="Like Mum's lasagne" />
                 <TextField Id="fz-part" Label="What part is frozen?" Name="part" Hint="Leave it blank for the whole meal." maxlength="100" placeholder="Like just the ragu, no pasta" />
+                <SearchSelect Id="fz-finish" Label="Still needs (a recipe that finishes it)" Name="finishRecipeId" Hint="Optional, like Cook spaghetti. Bought for and cooked with the meal."
+                              Options="FinishOptions" SearchLabel="Search recipes" />
                 <div class="field-row">
                     <TextField Id="fz-containers" Label="Containers" Name="containers" Type="number" Value="1" min="1" max="100" inputmode="numeric" required />
                     <TextField Id="fz-portions" Label="Portions in each" Name="portions" Type="number" Value="4" min="1" max="100" inputmode="numeric" required />
@@ -45,6 +47,8 @@
     private bool isParent;
     private IReadOnlyList<SelectOption> RecipeOptions =>
         [new("", "Not from a recipe"), .. recipes.Select(r => new SelectOption(r.Id, r.Title))];
+    private IReadOnlyList<SelectOption> FinishOptions =>
+        [new("", "Nothing more"), .. recipes.Select(r => new SelectOption(r.Id, r.Title))];
     private DateOnly today;
 
     protected override async Task OnInitializedAsync()

@@ -46,7 +46,8 @@ internal static class OfflineEndpoints
             var saves = new JsonArray();
             void Save(string url, string stamp) => saves.Add(new JsonObject { ["url"] = url, ["stamp"] = stamp });
             var cooking = sessions.Select(s => s.RecipeId)
-                .Concat(entries.Where(e => e.Status is MealEntryStatus.Planned or MealEntryStatus.Candidate).OrderBy(e => e.Date, StringComparer.Ordinal).Select(e => e.RecipeId))
+                .Concat(entries.Where(e => e.Status is MealEntryStatus.Planned or MealEntryStatus.Candidate).OrderBy(e => e.Date, StringComparer.Ordinal)
+                    .SelectMany(e => new[] { e.RecipeId, e.FinishRecipeId }))
                 .Where(id => id.Length > 0).Distinct().ToList();
             foreach (var id in cooking.Concat(recipes.Select(r => r.Id)).Distinct())
             {

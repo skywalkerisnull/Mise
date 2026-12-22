@@ -84,10 +84,11 @@ public sealed class CookingGrpcService(MiseDbContext db, TimeProvider clock) : C
         var input = new CookPlanInput(recipe, profile, request.Servings, request.WeightGrams, request.Doneness,
             request.ServeTime?.ToDateTimeOffset(), request.StartTime?.ToDateTimeOffset(), clock.GetUtcNow(), picks);
         var errors = CookPlanner.Validate(input);
+        if (CookPlanSource.DishPicksProblem(request.DishPicks) is { } dishPicksProblem) errors["dish_picks"] = dishPicksProblem;
         if (errors.Count > 0) throw RpcErrors.Invalid(errors);
         if (request.MealEntryId.Length == 0) return new GetCookPlanResponse { Plan = CookPlanner.Plan(input) };
 
-        var (dishes, leftOut) = await CookPlanSource.DishesAsync(db, entryId, ct);
+        var (dishes, leftOut) = await CookPlanSource.DishesAsync(db, entryId, ct, request.DishPicks);
         if (request.DishServings is < 0 or > 100) throw RpcErrors.Invalid("dish_servings", "Servings must be between 1 and 100.");
         var each = request.DishServings > 0 ? request.DishServings : request.Servings > 0 ? request.Servings : recipe.Servings;
         var plan = CookPlanner.Together(input, [.. dishes.Select(d => input with { Recipe = d.Recipe, Profile = null, Servings = d.Servings ?? each, WeightGrams = 0, Doneness = Doneness.Unspecified, Picks = d.Picks })]);

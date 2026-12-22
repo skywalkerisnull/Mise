@@ -39,7 +39,7 @@ public static class AppNav
         Recipes with { Covers = ["/recipes", "/meals", "/what-can-we-make"] },
         Cook,
         Shopping,
-        new("More", "/more", IconName.Menu, ["/more", "/settings", "/pantry", "/products", "/freezer", "/takeaway", "/people", "/roasts"]),
+        new("More", "/more", IconName.Menu, ["/more", "/settings", "/notifications", "/pantry", "/products", "/freezer", "/takeaway", "/people", "/roasts"]),
     ];
 
     private static readonly NavItem[] ParentMore = [Pantry, Products, Freezer, Takeaway, People, RoastGuides];

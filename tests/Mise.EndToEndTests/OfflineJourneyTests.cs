@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 using static Microsoft.Playwright.Assertions;
@@ -318,6 +319,80 @@ public sealed class OfflineJourneyTests(E2eFixture fixture) : IAsyncDisposable
         await page.GotoAsync($"{fixture.BaseUrl}/plan/{PlanUi.WeekOf(PlanUi.Today())}/day/{PlanUi.Today()}");
         await Expect(PlanUi.DayPanel(page).Locator(".entry", new() { HasText = title })).ToContainTextAsync("Had it");
         await page.Context.CloseAsync();
+    }
+
+    [Fact]
+    public async Task A_dishs_vegetables_changed_on_the_offline_start_sheet_are_cooked_and_saved_to_the_plan_on_return()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var page = await SignInAsync();
+        var tag = Tag();
+        var (beef, veg) = ($"Offline beef {tag}", $"Offline veg {tag}");
+        // Next week (saved on the phone as this week is), away from tonight's shared slot.
+        var date = DateOnly.ParseExact(PlanUi.Today(), "yyyy-MM-dd").AddDays(7).ToString("yyyy-MM-dd");
+        using var api = await fixture.ApiClientAsync("parent");
+        async Task<string> PostAsync(string url, object body)
+        {
+            var r = await api.PostAsJsonAsync(url, body, ct);
+            var text = await r.Content.ReadAsStringAsync(ct);
+            Assert.True(r.IsSuccessStatusCode, text);
+            return System.Text.Json.Nodes.JsonNode.Parse(text)!["id"]!.GetValue<string>();
+        }
+
+        var beefId = await PostAsync("v1/recipes", new { title = beef, servings = 4, ingredients = new[] { new { name = $"beef{tag}", quantity = 1.0, unit = "kg" } }, steps = new[] { "Fry the beef." } });
+        var vegId = await PostAsync("v1/recipes", new
+        {
+            title = veg, servings = 4,
+            ingredients = new object[]
+            {
+                new { name = $"pumpkin{tag}", quantity = 500.0, unit = "g", pickGroup = "Vegetables", pickedByDefault = true },
+                new { name = $"parsnip{tag}", quantity = 300.0, unit = "g", pickGroup = "Vegetables", pickedByDefault = true },
+                new { name = $"carrot{tag}", quantity = 300.0, unit = "g", pickGroup = "Vegetables", pickedByDefault = false },
+            },
+            steps = new[] { "Roast the vegetables." },
+        });
+        var meal = await PostAsync("v1/meal-entries", new { date, slot = "MEAL_SLOT_DINNER", recipeId = beefId, servings = 4 });
+        await PostAsync("v1/meal-entries", new { date, slot = "MEAL_SLOT_DINNER", recipeId = vegId, withEntryId = meal, course = "COURSE_SIDE" });
+        try
+        {
+            await page.GotoAsync(fixture.BaseUrl + "/recipes");
+            await SavedAsync(page, "/offline/data", veg);
+            await SavedAsync(page, "/offline/recipes/" + beefId);
+            await SavedAsync(page, "/offline/recipes/" + vegId);
+            await AwayAsync(page);
+
+            await page.GotoAsync($"{fixture.BaseUrl}/recipes/{beefId}/prep?entry={meal}&week={PlanUi.WeekOf(date)}");
+            await Expect(page.Locator("#oc-dishes")).ToBeCheckedAsync();
+            var dishPicks = page.Locator(".start-sheet__dish-picks");
+            await Expect(dishPicks.Locator(".field__label")).ToHaveTextAsync($"{veg} · Vegetables");
+            var preview = page.Locator("#oc-preview");
+            await Expect(preview.Locator(".ing", new() { HasText = $"pumpkin{tag}" })).ToHaveCountAsync(1);
+            await dishPicks.Locator("label", new() { HasText = $"pumpkin{tag}" }).ClickAsync();
+            await dishPicks.Locator("label", new() { HasText = $"carrot{tag}" }).ClickAsync();
+            await Expect(preview.Locator(".ing", new() { HasText = $"carrot{tag}" })).ToHaveCountAsync(1);
+            await Expect(preview.Locator(".ing", new() { HasText = $"pumpkin{tag}" })).ToHaveCountAsync(0);
+
+            // Hidden, and left out, while the beef is cooked alone; back as they were with the whole meal.
+            await page.Locator("#oc-dishes").UncheckAsync();
+            await Expect(dishPicks).ToBeHiddenAsync();
+            await page.Locator("#oc-dishes").CheckAsync();
+            await Expect(dishPicks.Locator($"input[value$=':carrot{tag}']")).ToBeCheckedAsync();
+
+            await page.ClickAsync("#oc-start");
+            await Expect(page.Locator(".step__text")).ToHaveCountAsync(1);
+            await Expect(page.Locator("#sync-bar summary")).ToHaveTextAsync("1 change to send");
+
+            await HomeAsync(page);
+            await BackOnlineAsync(page);
+            await Expect(page.Locator("#sync-bar")).ToHaveCountAsync(0);
+            await page.GotoAsync($"{fixture.BaseUrl}/plan/{PlanUi.WeekOf(date)}/day/{date}");
+            await Expect(PlanUi.DayPanel(page).Locator("details.meal-picks summary")).ToHaveTextAsync($"Vegetables: Parsnip{tag}, carrot{tag}");
+        }
+        finally
+        {
+            await api.DeleteAsync($"v1/meal-entries/{meal}", ct);
+            await page.Context.CloseAsync();
+        }
     }
 
     [Fact]

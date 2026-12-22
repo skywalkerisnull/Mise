@@ -36,6 +36,7 @@
                 {
                     <p class="t-h3">@dinner.RecipeTitle</p>
                 }
+                <StillNeeds RecipeId="@dinner.FinishRecipeId" Title="@dinner.FinishRecipeTitle" />
                 @if (running is null && startBy.GetValueOrDefault(dinner.Id) is { } when)
                 {
                     @if (when.WeighFirst)
@@ -216,7 +217,7 @@
         {
             next = planned.Where(e => IsCookable(e) && Weeks.TryParse(e.Date, out var d) && d > today)
                 .OrderBy(e => e.Date, StringComparer.Ordinal).ThenBy(e => e.Slot).FirstOrDefault();
-            if (next is not null) nextRoast = (await Api.GetRecipeAsync(next.RecipeId))?.RoastProfileId.Length > 0;
+            if (next is not null) nextRoast = (await Api.GetRecipeAsync(StartCookingModel.CookRecipeId(next)))?.RoastProfileId.Length > 0;
         }
 
         loaded = true;
@@ -226,8 +227,10 @@
     private async Task<(string Text, bool Late, bool WeighFirst)?> StartByAsync(MealEntry meal)
     {
         if (!ServeTimes.TryParse(meal.ServeTime, out var time) || time is not { } at || !Weeks.TryParse(meal.Date, out var date)) return null;
-        var recipe = await Api.GetRecipeAsync(meal.RecipeId);
+        var recipe = await Api.GetRecipeAsync(StartCookingModel.CookRecipeId(meal));
         if (recipe is null) return null;
+        // A freezer meal's finishing recipe is for everyone it should feed.
+        var servings = meal.Kind == MealKind.Freezer ? meal.ServingsNeeded : meal.Servings;
         // No weight is kept for a planned meal, so a roast waits for the start sheet.
         if (StartCookingModel.NeedsWeight(recipe)) return (CookText.WeighToStart(MealText.ServeClock(meal)!), false, true);
         var zone = Weeks.Zone(Configuration);
@@ -235,8 +238,8 @@
         var doneness = profile is null ? Doneness.Unspecified : StartCookingModel.DefaultDoneness(profile);
         try
         {
-            var plan = await Api.GetCookPlanAsync(recipe.Id, meal.Servings + meal.ExtraToFreeze, 0, doneness, ServeTimes.At(date, at, zone), null,
-                default, meal.Id, meal.Servings, meal.Picks);
+            var plan = await Api.GetCookPlanAsync(recipe.Id, servings + meal.ExtraToFreeze, 0, doneness, ServeTimes.At(date, at, zone), null,
+                default, meal.Id, servings, meal.Picks);
             var first = CookPlanText.Rows(plan, profile, zone).FirstOrDefault();
             if (first is null) return null;
             var now = Clock.GetUtcNow();
@@ -248,7 +251,7 @@
         }
     }
 
-    private static bool IsCookable(MealEntry e) => e.Kind is MealKind.Recipe or MealKind.Unspecified && e.RecipeId.Length > 0 && !e.Cooked;
+    private static bool IsCookable(MealEntry e) => StartCookingModel.CanCook(e);
 
     private CookSession? Running(MealEntry entry) => sessions.FirstOrDefault(s => s.MealEntryId == entry.Id);
 

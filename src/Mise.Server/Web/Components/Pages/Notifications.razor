@@ -1,0 +1,107 @@
+@page "/notifications"
+@using Mise.Contracts.Notifications.V1
+@using Mise.Server.Web.Components.Notifications
+@inject MiseApiClient Api
+@inject IConfiguration Configuration
+
+<PageTitle>Notifications · Mise</PageTitle>
+
+<PageHeader Title="Notifications" BackHref="/more" BackLabel="Back to More" />
+@if (loaded)
+{
+    <div class="settings-grid notifications">
+        @* js/notifications.js: asks to show notifications, subscribes through the service worker and posts it in the form below. *@
+        <Card Variant="CardVariant.Plain" aria-labelledby="this-phone-title" id="push-this-device" data-vapid-key="@vapidKey">
+            <h2 class="t-h3" id="this-phone-title">This phone</h2>
+            @if (Done != "saved" && NotificationText.Done(Done, Sent, Failed) is { } done)
+            {
+                <Alert Tone="AlertTone.Success" Icon="IconName.Check" role="status">@done</Alert>
+            }
+            @if (Error is { Length: > 0 })
+            {
+                <Alert Tone="AlertTone.Error" Icon="IconName.Warning" role="alert">@(Error.Length > 300 ? Error[..300] : Error)</Alert>
+            }
+            <p class="t-small push-status" data-push-status aria-live="polite">Mise can tell this phone when to start cooking, when a timer's done and what's happening on the plan, even when it's locked.</p>
+            <noscript><p class="t-small muted">Turning notifications on needs JavaScript. Your settings below still work without it.</p></noscript>
+            <p class="t-small push-unsupported" data-push-unsupported hidden>
+                <b>iPhone or iPad:</b> notifications need Mise on your Home Screen first (iOS 16.4 or later). In Safari tap Share, then
+                Add to Home Screen, open Mise from there and come back here.
+            </p>
+            <p class="t-small push-denied" data-push-denied hidden>Notifications are blocked for Mise on this phone. Allow them in the phone's settings for this app or site, then try again.</p>
+            <form method="post" action="/notifications/devices" data-push-form>
+                <AntiforgeryToken />
+                <input type="hidden" name="endpoint" />
+                <input type="hidden" name="p256dh" />
+                <input type="hidden" name="auth" />
+                <Button Type="button" Block="true" Size="UiSize.Lg" data-push-subscribe hidden>Turn on notifications on this phone</Button>
+            </form>
+            @if (devices.Any(d => d.Enabled))
+            {
+                <form method="post" action="/notifications/test">
+                    <AntiforgeryToken />
+                    <Button Variant="ButtonVariant.Secondary" Block="true">Send a test</Button>
+                </form>
+            }
+        </Card>
+
+        <Card Variant="CardVariant.Plain" aria-labelledby="devices-title">
+            <h2 class="t-h3" id="devices-title">Your devices</h2>
+            @if (devices.Count == 0)
+            {
+                <p class="t-small muted">None yet. Turn notifications on from each phone or computer you want them on.</p>
+            }
+            else
+            {
+                <div class="list push-devices">
+                    @foreach (var device in devices)
+                    {
+                        <div class="row push-device" data-endpoint="@device.Endpoint">
+                            <span class="row__body">
+                                <span class="row__title">@(device.Label.Length > 0 ? device.Label : "A device") <Chip Variant="ChipVariant.Success" data-this-device hidden>This phone</Chip></span>
+                                <span class="row__sub">@NotificationText.DeviceLine(device, zone)</span>
+                            </span>
+                            <form method="post" action="/notifications/devices/@device.Id/enabled">
+                                <AntiforgeryToken />
+                                <input type="hidden" name="enabled" value="@(device.Enabled ? "false" : "true")" />
+                                <Switch On="device.Enabled" Label="@($"Notifications on {(device.Label.Length > 0 ? device.Label : "this device")}")" />
+                            </form>
+                            <form method="post" action="/notifications/devices/@device.Id/delete" data-push-remove>
+                                <AntiforgeryToken />
+                                <IconButton Icon="IconName.Trash" Label="@($"Remove {(device.Label.Length > 0 ? device.Label : "this device")}")" />
+                            </form>
+                        </div>
+                    }
+                </div>
+            }
+        </Card>
+
+        <Card Variant="CardVariant.Plain">
+            <NotificationSettings Preferences="preferences" Message="@(Done == "saved" ? NotificationText.Done(Done, null, null) : null)" />
+        </Card>
+    </div>
+}
+
+@code {
+    [SupplyParameterFromQuery] public string? Done { get; set; }
+    [SupplyParameterFromQuery] public int? Sent { get; set; }
+    [SupplyParameterFromQuery] public int? Failed { get; set; }
+    [SupplyParameterFromQuery] public string? Error { get; set; }
+
+    private bool loaded;
+    private string vapidKey = "";
+    private IReadOnlyList<PushDevice> devices = [];
+    private NotificationPreferences preferences = new();
+    private TimeZoneInfo zone = TimeZoneInfo.Utc;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var key = Api.GetVapidPublicKeyAsync();
+        var mine = Api.ListPushDevicesAsync();
+        var prefs = Api.GetNotificationPreferencesAsync();
+        vapidKey = await key;
+        devices = await mine;
+        preferences = await prefs;
+        zone = Weeks.Zone(Configuration);
+        loaded = true;
+    }
+}

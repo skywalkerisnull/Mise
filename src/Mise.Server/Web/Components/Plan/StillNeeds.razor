@@ -1,0 +1,10 @@
+@* "Still needs: Cook spaghetti": the recipe that finishes a freezer batch (or its planned meal), linked. Nothing when it has none. *@
+@if (RecipeId.Length > 0)
+{
+    <span class="still-needs t-small">Still needs: <a href="/recipes/@RecipeId">@(Title.Length > 0 ? Title : "a recipe")</a></span>
+}
+
+@code {
+    [Parameter] public string RecipeId { get; set; } = "";
+    [Parameter] public string Title { get; set; } = "";
+}

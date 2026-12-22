@@ -51,7 +51,8 @@ internal static class McpSetup
             .WithTools<ShoppingTools>()
             .WithTools<KitchenTools>()
             .WithTools<CookTools>()
-            .WithTools<PeopleTools>();
+            .WithTools<PeopleTools>()
+            .WithTools<NotificationTools>();
 
         services.AddAuthentication().AddMcp();
         services.AddOptions<McpAuthenticationOptions>(McpAuthenticationDefaults.AuthenticationScheme)

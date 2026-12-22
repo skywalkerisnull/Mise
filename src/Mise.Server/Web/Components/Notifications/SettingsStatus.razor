@@ -1,0 +1,14 @@
+@* What saving the notification settings came to: "Saved." or why not. The settings form's status line, which htmx swaps. *@
+@if (Message is not null)
+{
+    <Alert Tone="AlertTone.Success" Icon="IconName.Check" role="status">@Message</Alert>
+}
+@if (Error is not null)
+{
+    <Alert Tone="AlertTone.Error" Icon="IconName.Warning" role="alert">@Error</Alert>
+}
+
+@code {
+    [Parameter] public string? Message { get; set; }
+    [Parameter] public string? Error { get; set; }
+}

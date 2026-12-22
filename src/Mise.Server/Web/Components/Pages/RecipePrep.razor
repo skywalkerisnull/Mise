@@ -43,6 +43,8 @@
     [SupplyParameterFromQuery(Name = "makes")] public string? Makes { get; set; }
     [SupplyParameterFromQuery(Name = "pick")] public string[]? Pick { get; set; }
     [SupplyParameterFromQuery(Name = "picks_posted")] public string? PicksPosted { get; set; }
+    [SupplyParameterFromQuery(Name = "dpick")] public string[]? DishPick { get; set; }
+    [SupplyParameterFromQuery(Name = "dpicks_posted")] public string[]? DishPicksPosted { get; set; }
     [SupplyParameterFromQuery(Name = "kg")] public string? Kg { get; set; }
     [SupplyParameterFromQuery(Name = "doneness")] public string? Doneness { get; set; }
     [SupplyParameterFromQuery(Name = "when")] public string? When { get; set; }
@@ -64,7 +66,7 @@
     {
         var query = new StartCookingQuery
         {
-            Eater = Eater, EatersPosted = EatersPosted, Servings = Servings, Makes = Makes, Pick = Pick, PicksPosted = PicksPosted, Kg = Kg, Doneness = Doneness, When = When, Serve = Serve,
+            Eater = Eater, EatersPosted = EatersPosted, Servings = Servings, Makes = Makes, Pick = Pick, PicksPosted = PicksPosted, DishPick = DishPick, DishPicksPosted = DishPicksPosted, Kg = Kg, Doneness = Doneness, When = When, Serve = Serve,
             Started = Started, Start = Start, Cook = Cook, CooksPosted = CooksPosted, Extra = Extra, Entry = Entry, Week = Week, Error = Error,
         };
         model = await StartCookingModel.LoadAsync(Api, Id, query, Clock.GetUtcNow(), Weeks.Zone(Configuration), CancellationToken.None);

@@ -32,6 +32,12 @@ internal static class CookEndpoints
             {
                 try
                 {
+                    // Picks changed for the meal's dishes are saved to them first, so the plan and shopping list match the cook.
+                    if (!model.Choices.OnlyThis)
+                    {
+                        foreach (var dish in model.DishPicks.Where(d => d.Changed)) await api.SetMealEntryPicksAsync(dish.Entry.Id, dish.Picks?.Names ?? [], ct);
+                    }
+
                     var session = await api.StartCookSessionAsync(request, ct);
                     return Go(http, $"/cook/sessions/{Uri.EscapeDataString(session.Id)}");
                 }

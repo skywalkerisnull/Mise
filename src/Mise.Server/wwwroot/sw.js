@@ -24,7 +24,7 @@ const DATA = '/offline/data';
 const FILES = [
   OFFLINE, COOK, '/manifest.webmanifest', '/css/mise.css', '/fonts/rubik-latin-wght-normal.woff2', '/icons/icon-192.png', '/icons/favicon-32.png',
   '/js/htmx.min.js', '/js/pwa.js', '/js/cook-calc.js', '/js/offline-cook.js', '/js/cook-sound.js', '/js/kitchen-timers.js', '/js/roast-timer.js', '/js/panel.js',
-  '/js/search-select.js', '/js/board.js', '/js/errors.js', '/js/theme.js',
+  '/js/search-select.js', '/js/board.js', '/js/errors.js', '/js/theme.js', '/js/notifications.js',
 ];
 
 // Goes up at sign-out, so a page being saved just then isn't put back.
@@ -42,6 +42,38 @@ self.addEventListener('activate', (event) => {
     await self.clients.claim();
     // Each page reloads, and asks for the pages to be saved again once nobody is tapping (js/pwa.js).
     for (const client of await self.clients.matchAll({ type: 'window' })) client.postMessage({ version: VERSION });
+  })());
+});
+
+// A notification from Mise (Web Push, sent by the server's notifications): { title, body, url, tag }. One with the tag of
+// one still showing replaces it (the same timer, the same meal). Every push must show something (iOS stops sending
+// otherwise), so one that can't be read still says it's from Mise.
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch { /* not JSON: shown plainly */ }
+  const options = {
+    body: typeof data.body === 'string' ? data.body : '',
+    icon: '/icons/icon-192.png',
+    badge: '/icons/icon-192.png',
+    data: { url: typeof data.url === 'string' && data.url.startsWith('/') && !data.url.startsWith('//') ? data.url : '/' },
+  };
+  if (typeof data.tag === 'string' && data.tag) { options.tag = data.tag; options.renotify = true; }
+  event.waitUntil(self.registration.showNotification(typeof data.title === 'string' && data.title ? data.title : 'Mise', options));
+});
+
+// Tapped: to Mise's open window, taken to the notification's page (cook mode, the plan's day, the Cook tab), else a new one.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = new URL(event.notification.data && event.notification.data.url || '/', self.location.origin).href;
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const open = windows.find((client) => new URL(client.url).origin === self.location.origin);
+    if (open) {
+      const focused = await open.focus();
+      if (focused && focused.url !== url && 'navigate' in focused) return focused.navigate(url).catch(() => self.clients.openWindow(url));
+      return focused;
+    }
+    return self.clients.openWindow(url);
   })());
 });
 

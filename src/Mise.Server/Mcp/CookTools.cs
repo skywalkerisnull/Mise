@@ -32,7 +32,7 @@ internal sealed class CookTools(MiseApiClient api)
     [McpServerTool(Name = "start_cooking", Title = "Start cooking", Destructive = false, OpenWorld = false)]
     [Description("Starts cooking a recipe or a planned meal, with everyone following along on their own phone. Use get_cook_plan first to see the times.")]
     public async Task<string> Start(
-        [Description("A planned recipe meal, from get_week.")] string? mealId = null,
+        [Description("A planned recipe meal, from get_week; or a planned freezer meal with a finishRecipeId, which cooks that recipe.")] string? mealId = null,
         [Description("Or a recipe that isn't on the plan.")] string? recipeId = null,
         [Description("0 for the meal's or the recipe's own.")] int servings = 0,
         [Description("Extra portions to freeze. Leave out for what the meal says.")] int? extraToFreeze = null,

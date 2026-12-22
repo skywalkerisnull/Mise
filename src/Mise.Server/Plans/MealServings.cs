@@ -155,7 +155,7 @@ public sealed class MealServings(MiseDbContext db, TimeProvider clock, IConfigur
 
     /// <summary>
     /// The allergies and dislikes of who's eating each entry, found in its recipe: the recipe itself, the recipe its
-    /// freezer batch was made from, or the recipe of the meal its leftovers come from. Takeaway and freezer meals with
+    /// freezer batch was made from (and the one that finishes it), or the recipe of the meal its leftovers come from. Takeaway and freezer meals with
     /// no recipe have none.
     /// </summary>
     public async Task<IReadOnlyDictionary<Guid, IReadOnlyList<FoodWarning>>> WarningsAsync(
@@ -164,18 +164,22 @@ public sealed class MealServings(MiseDbContext db, TimeProvider clock, IConfigur
         var result = entries.ToDictionary(e => e.Id, _ => (IReadOnlyList<FoodWarning>)[]);
         var ids = entries.Where(e => e.Kind != TakeawayKind).Select(e => e.Id).ToList();
         if (ids.Count == 0) return result;
-        var recipes = await db.MealEntries.AsNoTracking()
+        // A freezer meal's finishing recipe ("Cook spaghetti") is eaten too.
+        var rows = await db.MealEntries.AsNoTracking()
             .Where(m => ids.Contains(m.Id))
-            .Select(m => new { m.Id, RecipeId = m.RecipeId ?? m.FreezerBatch!.RecipeId ?? m.LeftoversOf!.RecipeId })
-            .Where(m => m.RecipeId != null)
-            .ToDictionaryAsync(m => m.Id, m => m.RecipeId!.Value, ct);
+            .Select(m => new { m.Id, RecipeId = m.RecipeId ?? m.FreezerBatch!.RecipeId ?? m.LeftoversOf!.RecipeId, FinishId = m.FreezerBatch!.FinishRecipeId })
+            .ToListAsync(ct);
+        var recipes = rows
+            .Select(m => (m.Id, Recipes: new[] { m.RecipeId, m.FinishId }.Where(r => r != null).Select(r => r!.Value).Distinct().ToList()))
+            .Where(m => m.Recipes.Count > 0)
+            .ToList();
         if (recipes.Count == 0) return result;
 
-        var warnings = await FoodWarningsAsync(recipes.Values.Distinct().ToList(), null, ct);
-        foreach (var (entryId, recipeId) in recipes)
+        var warnings = await FoodWarningsAsync(recipes.SelectMany(r => r.Recipes).Distinct().ToList(), null, ct);
+        foreach (var (entryId, recipeIds) in recipes)
         {
             var eaters = eating.TryGetValue(entryId, out var e) ? e.PersonIds.Select(p => p.ToString()).ToHashSet() : [];
-            result[entryId] = warnings[recipeId].Where(w => eaters.Contains(w.PersonId)).ToList();
+            result[entryId] = recipeIds.SelectMany(r => warnings[r]).Where(w => eaters.Contains(w.PersonId)).Distinct().ToList();
         }
 
         return result;
@@ -208,4 +212,11 @@ public sealed class MealServings(MiseDbContext db, TimeProvider clock, IConfigur
     /// <summary>The servings an entry shows: what a planned freezer meal took out of its batch, else what who's eating works out to.</summary>
     public static int ServingsOf(MealEntryEntity entry, Eating eating) =>
         entry is { Kind: FreezerKind, Status: Planned } ? entry.PortionsTaken : eating.Servings;
+
+    /// <summary>
+    /// The servings a freezer meal's finishing recipe is bought and cooked for: everyone it should feed (typed servings, else
+    /// who's eating), even when the batch ran short; the portions taken when that works out to nobody.
+    /// </summary>
+    public static int FinishServings(MealEntryEntity entry, Eating eating) =>
+        entry.ServingsOverride ?? (eating.Needed > 0 ? eating.Needed : entry.PortionsTaken);
 }

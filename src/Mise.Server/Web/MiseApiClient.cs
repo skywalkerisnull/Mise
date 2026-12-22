@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Mise.Contracts.Cooking.V1;
 using Mise.Contracts.Household.V1;
+using Mise.Contracts.Notifications.V1;
 using Mise.Contracts.Pantry.V1;
 using Mise.Contracts.Plans.V1;
 using Mise.Contracts.Products.V1;
@@ -139,6 +140,14 @@ public sealed class MiseApiClient(HttpClient http)
         }
 
         return SendAsync<MealEntry>(HttpMethod.Post, $"v1/meal-entries/{Uri.EscapeDataString(id)}:picks", request, ct);
+    }
+
+    /// <summary>Sets who's cooking a meal (person ids); empty clears it. A dish's id sets its meal's.</summary>
+    public Task<MealEntry> SetMealEntryCooksAsync(string id, IEnumerable<string> personIds, CancellationToken ct = default)
+    {
+        var request = new SetMealEntryCooksRequest();
+        request.PersonIds.AddRange(personIds);
+        return SendAsync<MealEntry>(HttpMethod.Post, $"v1/meal-entries/{Uri.EscapeDataString(id)}:cooks", request, ct);
     }
 
     /// <summary>Sets when a meal is served (HH:mm); empty clears it. A dish's id sets its meal's.</summary>
@@ -305,8 +314,21 @@ public sealed class MiseApiClient(HttpClient http)
 
     public Task<CookPlan> GetCookPlanAsync(string recipeId, int servings, int weightGrams, Doneness doneness,
         DateTimeOffset? serveTime, DateTimeOffset? startTime, CancellationToken ct = default, string? mealEntryId = null, int dishServings = 0,
-        IngredientPicks? picks = null)
+        IngredientPicks? picks = null, IReadOnlyList<DishPicks>? dishPicks = null)
     {
+        // Picks for the meal's dishes can't ride in a query string: the same call as a POST.
+        if (dishPicks is { Count: > 0 } && !string.IsNullOrEmpty(mealEntryId))
+        {
+            var body = new GetCookPlanRequest
+            {
+                RecipeId = recipeId, Servings = servings, WeightGrams = weightGrams, Doneness = doneness, MealEntryId = mealEntryId, DishServings = dishServings, Picks = picks,
+                ServeTime = serveTime is { } s ? Google.Protobuf.WellKnownTypes.Timestamp.FromDateTimeOffset(s) : null,
+                StartTime = startTime is { } t ? Google.Protobuf.WellKnownTypes.Timestamp.FromDateTimeOffset(t) : null,
+            };
+            body.DishPicks.AddRange(dishPicks);
+            return SendAsync<CookPlan>(HttpMethod.Post, $"v1/recipes/{Uri.EscapeDataString(recipeId)}/cook-plan", body, ct);
+        }
+
         static string Rfc3339(DateTimeOffset t) =>
             Uri.EscapeDataString(t.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture));
         var url = $"v1/recipes/{Uri.EscapeDataString(recipeId)}/cook-plan?servings={servings}&weightGrams={weightGrams}&doneness={CookingReflection.Descriptor.FindTypeByName<Google.Protobuf.Reflection.EnumDescriptor>("Doneness").FindValueByNumber((int)doneness).Name}";
@@ -489,6 +511,42 @@ public sealed class MiseApiClient(HttpClient http)
 
         return warnings;
     }
+
+    // Notifications: the caller's own devices and preferences.
+
+    public async Task<string> GetVapidPublicKeyAsync(CancellationToken ct = default) =>
+        (await SendAsync<GetVapidPublicKeyResponse>(HttpMethod.Get, "v1/push-config", null, ct)).PublicKey;
+
+    public Task<PushDevice> CreatePushDeviceAsync(PushDevice device, CancellationToken ct = default) =>
+        SendAsync<PushDevice>(HttpMethod.Post, "v1/push-devices", device, ct);
+
+    public async Task<IReadOnlyList<PushDevice>> ListPushDevicesAsync(CancellationToken ct = default) =>
+        (await SendAsync<ListPushDevicesResponse>(HttpMethod.Get, "v1/push-devices", null, ct)).Devices;
+
+    public Task<PushDevice> UpdatePushDeviceAsync(string id, bool? enabled, string? label, CancellationToken ct = default)
+    {
+        var request = new UpdatePushDeviceRequest();
+        if (enabled is { } on) request.Enabled = on;
+        if (label is not null) request.Label = label;
+        return SendAsync<PushDevice>(HttpMethod.Patch, $"v1/push-devices/{Uri.EscapeDataString(id)}", request, ct);
+    }
+
+    public Task DeletePushDeviceAsync(string id, CancellationToken ct = default) =>
+        SendAsync<DeletePushDeviceResponse>(HttpMethod.Delete, $"v1/push-devices/{Uri.EscapeDataString(id)}", null, ct);
+
+    public Task<NotificationPreferences> GetNotificationPreferencesAsync(CancellationToken ct = default) =>
+        SendAsync<NotificationPreferences>(HttpMethod.Get, "v1/notification-preferences", null, ct);
+
+    /// <summary>Turns the kinds given on or off and, when given, sets the thaw lead; the rest stay.</summary>
+    public Task<NotificationPreferences> UpdateNotificationPreferencesAsync(IEnumerable<(string Kind, bool Enabled)> kinds, ThawLead? thawLead, CancellationToken ct = default)
+    {
+        var request = new UpdateNotificationPreferencesRequest { ThawLead = thawLead };
+        request.Kinds.AddRange(kinds.Select(k => new NotificationKindSetting { Kind = k.Kind, Enabled = k.Enabled }));
+        return SendAsync<NotificationPreferences>(HttpMethod.Post, "v1/notification-preferences", request, ct);
+    }
+
+    public Task<SendTestNotificationResponse> SendTestNotificationAsync(CancellationToken ct = default) =>
+        SendAsync<SendTestNotificationResponse>(HttpMethod.Post, "v1/push-devices:test", new SendTestNotificationRequest(), ct);
 
     private async Task<T> SendAsync<T>(HttpMethod method, string url, IMessage? body, CancellationToken ct, string? accessToken = null) where T : IMessage, new()
     {

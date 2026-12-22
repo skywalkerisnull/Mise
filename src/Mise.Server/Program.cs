@@ -25,6 +25,16 @@ builder.Services.AddScoped<Mise.Server.Plans.MealServings>();
 builder.Services.AddScoped<Mise.Server.Plans.MealCooking>();
 builder.Services.AddScoped<Mise.Server.Cooking.CookSessionStore>();
 builder.Services.AddSingleton<Mise.Server.Cooking.CookSessionNotifier>();
+// Web Push notifications: the timed ones every 30 s, plan activity as it happens, each sent once (notifications_sent).
+builder.Services.AddSingleton<Mise.Server.Notifications.VapidKeys>();
+builder.Services.AddSingleton<Mise.Server.Notifications.NotificationQueue>();
+builder.Services.AddScoped<Mise.Server.Notifications.NotificationSender>();
+builder.Services.AddScoped<Mise.Server.Notifications.NotificationScheduler>();
+builder.Services.AddScoped<Mise.Server.Notifications.PlanActivityNotices>();
+builder.Services.AddHostedService<Mise.Server.Notifications.NotificationWorker>();
+// The endpoint came from a browser: connect only to public addresses (SafeHttp), as for recipe imports.
+builder.Services.AddHttpClient<Mise.Server.Notifications.IPushTransport, Mise.Server.Notifications.WebPushTransport>(c => c.Timeout = TimeSpan.FromSeconds(15))
+    .ConfigurePrimaryHttpMessageHandler(SafeHttp.CreateHandler);
 // Notify-only (ADR-0004): one hub tells open cook pages a session changed; it carries no state.
 builder.Services.AddSignalR();
 
@@ -99,11 +109,13 @@ app.MapGrpcService<Mise.Server.Cooking.CookingGrpcService>();
 app.MapGrpcService<Mise.Server.Cooking.CookSessionGrpcService>();
 app.MapGrpcService<Mise.Server.Cooking.KitchenTimerGrpcService>();
 app.MapGrpcService<Mise.Server.Household.PeopleGrpcService>();
+app.MapGrpcService<Mise.Server.Notifications.NotificationGrpcService>();
 app.MapHub<Mise.Server.Cooking.CookHub>("/hubs/cook").RequireAuthorization(MisePolicies.Member);
 app.MapMcp(McpSetup.Path).RequireAuthorization(MisePolicies.Member);
 app.MapWebEndpoints();
 app.MapCookEndpoints();
 app.MapKitchenTimerEndpoints();
+app.MapNotificationEndpoints();
 app.MapOfflineEndpoints();
 app.MapPageTiming();
 app.MapRazorComponents<App>();

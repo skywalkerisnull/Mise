@@ -52,6 +52,8 @@ public sealed class MealEntryEntity
     public List<MealVoteEntity> Votes { get; set; } = [];
     /// <summary>Who a parent said is eating; none means everyone home who isn't on another planned meal in the slot.</summary>
     public List<MealEntryEaterEntity> Eaters { get; set; } = [];
+    /// <summary>Who's cooking it; dishes take their meal's.</summary>
+    public List<MealEntryCookEntity> Cooks { get; set; } = [];
 }
 
 /// <summary>A pick-and-mix meal kept to plan again.</summary>
@@ -131,6 +133,9 @@ public sealed class FreezerBatchEntity
     public int PortionsPerContainer { get; set; }
     /// <summary>Which part of the meal was frozen ("Just the ragu, no pasta"); empty for all of it.</summary>
     public string Part { get; set; } = "";
+    /// <summary>The recipe that finishes the meal ("Cook spaghetti"), when the batch isn't all of it; null for none.</summary>
+    public Guid? FinishRecipeId { get; set; }
+    public RecipeEntity? FinishRecipe { get; set; }
     public DateOnly FrozenOn { get; set; }
     public string Note { get; set; } = "";
     public DateTimeOffset CreatedAt { get; set; }

@@ -16,17 +16,18 @@
             <Chip Kind="MealText.Tone(first)" Icon="MealText.Icon(first)">@MealText.Word(first)</Chip>
             <span class="t-small muted">@(first.Note.Length > 0 ? first.Note : MealText.Detail(first, Model.People.Count))</span>
         </div>
+        <StillNeeds RecipeId="@first.FinishRecipeId" Title="@first.FinishRecipeTitle" />
         <FoodAlerts Warnings="@dinners.SelectMany(d => Day.Dishes(d).Prepend(d)).SelectMany(d => d.Warnings).ToList()" />
         <div class="tonight__actions">
             @if (first.Kind == MealKind.Takeaway && TakeawayRules.IsWebLink(first.MenuUrl))
             {
                 <Button Href="@first.MenuUrl" Icon="IconName.Link" target="_blank" rel="noopener noreferrer">Open menu</Button>
             }
-            else if (first.Kind is MealKind.Recipe or MealKind.Unspecified && first.RecipeId.Length > 0)
+            else if (StartCookingModel.CookRecipeId(first).Length > 0)
             {
                 <Button Href="@StartCookingModel.PrepUrl(first)" Icon="IconName.Flame"
                         data-panel hx-get="@StartCookingModel.PrepUrl(first, fragment: true)" hx-target="#panel-host" hx-swap="innerHTML">Start cooking</Button>
-                <Button Href="@($"/recipes/{first.RecipeId}")" Variant="ButtonVariant.Secondary" Icon="IconName.Book">Recipe</Button>
+                <Button Href="@($"/recipes/{StartCookingModel.CookRecipeId(first)}")" Variant="ButtonVariant.Secondary" Icon="IconName.Book">Recipe</Button>
             }
             @if (Model.IsParent)
             {

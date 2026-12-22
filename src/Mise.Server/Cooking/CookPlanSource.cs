@@ -33,23 +33,33 @@ public static class CookPlanSource
 
     /// <summary>
     /// The other recipes served with a planned meal, still to cook, in course order, with the servings typed for each (null: the meal's).
-    /// Those needing a weight of their own can't share its sheet: their titles come back as <c>LeftOut</c>.
+    /// Those needing a weight of their own can't share its sheet: their titles come back as <c>LeftOut</c>. Each dish's picks
+    /// are its own, unless <paramref name="overrides"/> names it (<c>dish_picks</c>: one naming no dish of the meal is ignored).
     /// </summary>
-    public static async Task<(IReadOnlyList<(Recipe Recipe, int? Servings, IngredientPicks? Picks)> Dishes, IReadOnlyList<string> LeftOut)> DishesAsync(MiseDbContext db, Guid mealEntryId, CancellationToken ct)
+    public static async Task<(IReadOnlyList<(Recipe Recipe, int? Servings, IngredientPicks? Picks)> Dishes, IReadOnlyList<string> LeftOut)> DishesAsync(MiseDbContext db, Guid mealEntryId, CancellationToken ct,
+        IEnumerable<DishPicks>? overrides = null)
     {
+        var given = new Dictionary<Guid, IngredientPicks?>();
+        foreach (var o in overrides ?? []) if (Guid.TryParse(o.MealEntryId, out var dishId)) given[dishId] = o.Picks;
         var rows = await db.MealEntries.AsNoTracking()
             .Where(m => m.WithEntryId == mealEntryId && m.RecipeId != null && !m.Cooked && m.Kind == (short)MealKind.Recipe && m.Status == (short)MealEntryStatus.Planned)
             .OrderBy(m => m.Course).ThenBy(m => m.PlacedAt).ThenBy(m => m.CreatedAt).ThenBy(m => m.Id)
-            .Select(m => new { m.RecipeId, m.ServingsOverride, m.Picks }).ToListAsync(ct);
+            .Select(m => new { m.Id, m.RecipeId, m.ServingsOverride, m.Picks }).ToListAsync(ct);
         var dishes = new List<(Recipe, int?, IngredientPicks?)>();
         var leftOut = new List<string>();
         foreach (var row in rows)
         {
             if (await LoadAsync(db, row.RecipeId!.Value, ct) is not { } source) continue;
             if (CookPlanner.NeedsWeight(source.Recipe)) leftOut.Add(source.Recipe.Title);
-            else dishes.Add((source.Recipe, row.ServingsOverride, IngredientPicking.Load(row.Picks)));
+            else dishes.Add((source.Recipe, row.ServingsOverride, given.TryGetValue(row.Id, out var picks) ? picks : IngredientPicking.Load(row.Picks)));
         }
 
         return (dishes, leftOut);
     }
+
+    /// <summary>What's wrong with a request's <c>dish_picks</c>, if anything (keyed <c>dish_picks</c>).</summary>
+    public static string? DishPicksProblem(IReadOnlyCollection<DishPicks> dishPicks) =>
+        dishPicks.Count > 20 ? "Give picks for at most 20 dishes."
+        : dishPicks.Any(d => d.Picks is { } p && p.Names.Count > IngredientPicking.MaxPicks) ? "Pick at most 100 things."
+        : null;
 }

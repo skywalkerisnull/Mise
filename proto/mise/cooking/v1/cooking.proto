@@ -66,6 +66,12 @@ service CookingService {
     option (google.api.http) = {
       get: "/v1/recipes/{recipe_id}/cook-plan"
       response_body: "plan"
+      // The same, read-only, for a request a query string can't carry (dish_picks).
+      additional_bindings {
+        post: "/v1/recipes/{recipe_id}/cook-plan"
+        body: "*"
+        response_body: "plan"
+      }
     };
   }
 }
@@ -247,8 +253,23 @@ message GetCookPlanRequest {
   // which only the main has).
   int32 dish_servings = 8;
   // What's picked from the recipe's pick groups. Absent: the meal's picks with
-  // meal_entry_id, else the recipe's defaults. A meal's other dishes always use their own.
+  // meal_entry_id, else the recipe's defaults. A meal's other dishes use their own unless
+  // dish_picks says otherwise.
   mise.recipes.v1.IngredientPicks picks = 9;
+  // With meal_entry_id: what's picked for some of the meal's other dishes instead of their
+  // own picks, one per dish, at most 20 (dish_picks: "Pick at most 100 things."). One naming
+  // no dish of this meal is ignored. Repeated messages can't ride in a query string: send
+  // these with the POST form of this call.
+  repeated DishPicks dish_picks = 10;
+}
+
+// What's picked from one of a meal's other dishes' pick groups, in place of the picks
+// stored on that dish (MealEntry.picks). Nothing is saved: SetMealEntryPicks does that.
+message DishPicks {
+  // The dish: a meal entry served with the meal (its with_entry_id is the meal).
+  string meal_entry_id = 1;
+  // What's picked from its recipe's pick groups. Absent means the recipe's defaults.
+  mise.recipes.v1.IngredientPicks picks = 2;
 }
 
 message GetCookPlanResponse {

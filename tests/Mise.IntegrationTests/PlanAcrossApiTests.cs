@@ -203,4 +203,41 @@ public class PlanAcrossApiTests(MiseFixture fixture)
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.Empty(await EntriesAsync(parent, saturday));
     }
+
+    [Fact]
+    public async Task Picks_are_copied_to_every_day_cooked_each_time_and_a_freezer_meal_has_none()
+    {
+        var parent = await fixture.ApiClientAsync("parent");
+        var saturday = FreshSaturday();
+        var tag = Tag();
+        var recipe = Text(await ReadAsync(await parent.PostAsJsonAsync("/v1/recipes", new
+        {
+            title = $"Tray bake {tag}", servings = 2,
+            ingredients = new object[]
+            {
+                new { name = $"chicken{tag}", quantity = 500.0, unit = "g" },
+                new { name = $"pumpkin{tag}", quantity = 300.0, unit = "g", pickGroup = "Vegetables", pickedByDefault = true },
+                new { name = $"carrots{tag}", quantity = 2.0, unit = "", pickGroup = "Vegetables", pickedByDefault = false },
+            },
+        }, Ct)), "id");
+
+        var planned = await ReadAsync(await AcrossAsync(parent, new
+        {
+            recipeId = recipe, cooking = "BATCH_COOKING_EACH_TIME", servings = 2,
+            days = Dinners(saturday.AddDays(1), saturday.AddDays(2)),
+            picks = new { names = new[] { $"Carrots{tag}" } },
+        }));
+        Assert.All(planned["entries"]!.AsArray(), e => Assert.Equal([$"Carrots{tag}"], e!["picks"]!["names"]!.AsArray().Select(n => n!.GetValue<string>())));
+        // Bought as picked: carrots twice, no pumpkin.
+        Assert.Null(await GramsAsync(parent, saturday, $"pumpkin{tag}"));
+
+        // Left out: the recipe's defaults (no picks stored).
+        var defaults = await ReadAsync(await AcrossAsync(parent, new { recipeId = recipe, cooking = "BATCH_COOKING_EACH_TIME", days = Dinners(saturday.AddDays(3), saturday.AddDays(4)) }));
+        Assert.All(defaults["entries"]!.AsArray(), e => Assert.Null(e!["picks"]));
+
+        // Checked before the batch is looked up, so no batch is needed (nor left in the freezer for other tests).
+        var refused = await AcrossAsync(parent, new { freezerBatchId = Guid.NewGuid().ToString(), days = Dinners(saturday.AddDays(5)), picks = new { names = new[] { "x" } } });
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Contains("picks", await refused.Content.ReadAsStringAsync(Ct));
+    }
 }

@@ -758,6 +758,10 @@ ul.list { list-style: none; margin: 0; padding: 0; }
 .freezer-item, .pantry-item { flex-wrap: wrap; }
 .freezer-item .row__body, .pantry-item .row__body { flex: 1 1 10rem; gap: 6px; }
 .freezer-item__part { font-weight: 700; color: var(--ink); }
+/* "Still needs: Cook spaghetti" (a freezer batch's finishing recipe) and "With the ragu from the freezer" while cooking it. */
+.still-needs { display: block; color: var(--muted); }
+.start-sheet__freezer, .cook-freezer { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--muted); }
+.cook-freezer { padding: 0 var(--s4); }
 /* "Pick from these" on a planned meal: the picks in a line that opens to their ticks. */
 /* "Serve at" on a planned meal: the time box and its buttons on one line. */
 .serve-time { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
@@ -766,6 +770,19 @@ ul.list { list-style: none; margin: 0; padding: 0; }
 .meal-picks > summary { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; cursor: pointer; color: var(--muted); }
 .meal-picks__summary { text-decoration: underline; text-underline-offset: 3px; }
 .meal-picks__form { display: flex; flex-direction: column; gap: var(--s3); margin: 0 0 var(--s2); }
+/* Who's cooking a meal (Plan/CooksForm): like its picks. */
+.meal-cooks > summary { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; cursor: pointer; color: var(--muted); }
+.meal-cooks__summary { text-decoration: underline; text-underline-offset: 3px; }
+.meal-cooks__form { display: flex; flex-direction: column; gap: var(--s3); margin: 0 0 var(--s2); }
+/* The notifications page (Pages/Notifications, Notifications/NotificationSettings). */
+.notifications form { margin: 0; }
+.notifications .card > * + * { margin-top: var(--s3); }
+.notification-settings { display: flex; flex-direction: column; gap: var(--s3); }
+.notification-kind { gap: var(--s3); cursor: pointer; }
+.thaw-lead__fields { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.thaw-lead__fields .input { width: auto; }
+.push-device { gap: var(--s2); }
+.push-device .row__title { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .freezer-item__edit { flex: 1 0 100%; margin: -8px 0; }
 .freezer-item__edit[open] { margin-bottom: 0; }
 .freezer-item__edit > summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; color: var(--muted); text-decoration: underline; }
@@ -1003,6 +1020,8 @@ button.ing.cook-ing:focus-visible { outline: 3px solid var(--outline); outline-o
 .start-sheet__dishes { display: flex; align-items: flex-start; gap: var(--s3); min-height: 44px; cursor: pointer; }
 .start-sheet__dishes input { width: 22px; height: 22px; margin-top: 2px; flex: none; accent-color: var(--ink); }
 .start-sheet__dishes > span { display: flex; flex-direction: column; gap: 2px; }
+.start-sheet__dish-picks { display: flex; flex-direction: column; gap: var(--s3); padding-left: calc(22px + var(--s3)); }
+.start-sheet__dish-picks[hidden] { display: none; }
 .saved-dish { display: grid; grid-template-columns: minmax(0, 1fr) 10rem auto; align-items: center; gap: var(--s2) var(--s3); padding: var(--s2) 0; border-bottom: 1px solid var(--border); }
 .saved-dish .check-line { display: flex; align-items: center; gap: var(--s2); min-height: 44px; cursor: pointer; }
 .saved-dish .check-line input { width: 22px; height: 22px; accent-color: var(--ink); }

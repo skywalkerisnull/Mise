@@ -30,6 +30,9 @@ public sealed class MiseFixture : IAsyncLifetime
 
     private readonly Dictionary<string, string> tokens = [];
     public MiseFactory Factory { get; private set; } = null!;
+
+    /// <summary>Every push the server sent, instead of a push service.</summary>
+    public RecordingPushTransport Pushes => Factory.Pushes;
     public string Issuer => $"http://{oidc.Hostname}:{oidc.GetMappedPublicPort(8080)}/mise";
 
     public async ValueTask InitializeAsync()
@@ -138,8 +141,13 @@ public sealed class MiseFactory(string connectionString, string issuer) : WebApp
             services.AddHttpClient<MiseApiClient>(c => c.BaseAddress = new Uri("http://localhost/"))
                 .ConfigurePrimaryHttpMessageHandler(() => Server.CreateHandler());
             services.AddSingleton<IStartupFilter, FailingRouteFilter>();
+            // Never a real push service from a test: pushes are recorded (NotificationApiTests reads them).
+            services.AddSingleton<Mise.Server.Notifications.IPushTransport>(Pushes);
         });
     }
+
+    /// <summary>Every push the server sent, instead of a push service.</summary>
+    public RecordingPushTransport Pushes { get; } = new();
 
     /// <summary>The message of the failure <see cref="FailingRouteFilter"/> throws: it must never reach the page.</summary>
     public const string FailureSecret = "kaboom-internal-detail";

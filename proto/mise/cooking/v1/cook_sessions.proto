@@ -25,9 +25,10 @@ option csharp_namespace = "Mise.Contracts.Cooking.V1";
 service CookSessionService {
   // Starts a session and adds the caller (and any chosen cooks) to it. One active session
   // per meal entry: a second is FAILED_PRECONDITION "{Name} is already cooking this: join in
-  // from the Cook tab.". The meal entry must be a planned recipe meal that isn't cooked or
-  // skipped, otherwise FAILED_PRECONDITION "Only a planned recipe meal that isn't cooked yet
-  // can be cooked.".
+  // from the Cook tab.". The meal entry must be a planned recipe meal, or a planned freezer
+  // meal whose batch has a finish_recipe_id (which is then the recipe cooked), that isn't
+  // cooked or skipped, otherwise FAILED_PRECONDITION "Only a planned recipe meal that isn't
+  // cooked yet can be cooked.".
   rpc StartCookSession(StartCookSessionRequest) returns (StartCookSessionResponse) {
     option (google.api.http) = {
       post: "/v1/cook-sessions"
@@ -251,13 +252,17 @@ message CookSession {
   // What was picked from the recipe's pick groups when the session started (absent: the
   // recipe's defaults, as for sessions started before picks existed).
   mise.recipes.v1.IngredientPicks picks = 19;
+  // When the planned meal is a freezer meal this recipe finishes, what comes out of the freezer: the batch's name,
+  // and its part when only part was frozen ("Bolognese ragu (Just the ragu, no pasta)"). Empty otherwise. Output only.
+  string with_freezer = 20;
 }
 
 message StartCookSessionRequest {
-  // The recipe to cook. Give recipe_id, meal_entry_id, or both naming the same recipe
-  // (otherwise meal_entry_id: "That meal isn't this recipe.").
+  // The recipe to cook. Give recipe_id, meal_entry_id, or both naming the same recipe (a freezer
+  // meal's is the recipe that finishes it; otherwise meal_entry_id: "That meal isn't this recipe.").
   string recipe_id = 1;
-  // The planned meal to cook: a PLANNED recipe meal, not cooked or skipped. At most one
+  // The planned meal to cook: a PLANNED recipe meal, or a PLANNED freezer meal whose batch has a
+  // recipe that finishes it, not cooked or skipped. At most one
   // active session per meal.
   string meal_entry_id = 2;
   // How many are eating, 1 to 100. 0 means the meal's servings, else the recipe's.
@@ -286,8 +291,13 @@ message StartCookSessionRequest {
   // that needs a weight of its own.
   bool only_this_recipe = 10;
   // What's picked from the recipe's pick groups. Absent: the meal's picks with
-  // meal_entry_id, else the recipe's defaults. A meal's other dishes use their own.
+  // meal_entry_id, else the recipe's defaults. A meal's other dishes use their own unless
+  // dish_picks says otherwise.
   mise.recipes.v1.IngredientPicks picks = 11;
+  // What's picked for some of the meal's other dishes instead of their own picks, as in
+  // GetCookPlan; stored with the session's dishes. One naming no dish of this meal is
+  // ignored. The dishes' planned picks are not changed (SetMealEntryPicks does that).
+  repeated DishPicks dish_picks = 12;
 }
 
 message StartCookSessionResponse {

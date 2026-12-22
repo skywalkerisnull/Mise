@@ -26,6 +26,11 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
     public DbSet<CookSessionTimerEntity> CookSessionTimers => Set<CookSessionTimerEntity>();
     public DbSet<KitchenTimerEntity> KitchenTimers => Set<KitchenTimerEntity>();
     public DbSet<SentChangeEntity> SentChanges => Set<SentChangeEntity>();
+    public DbSet<MealEntryCookEntity> MealEntryCooks => Set<MealEntryCookEntity>();
+    public DbSet<PushSubscriptionEntity> PushSubscriptions => Set<PushSubscriptionEntity>();
+    public DbSet<NotificationPreferenceEntity> NotificationPreferences => Set<NotificationPreferenceEntity>();
+    public DbSet<NotificationSentEntity> NotificationsSent => Set<NotificationSentEntity>();
+    public DbSet<VapidKeyEntity> VapidKeys => Set<VapidKeyEntity>();
 
     /// <summary>PostgreSQL's array_to_string, so tag search can run in the database.</summary>
     public static string ArrayToString(string[] array, string separator) => throw new NotSupportedException("Database-only function.");
@@ -158,6 +163,7 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             e.HasOne(m => m.Recipe).WithMany().HasForeignKey(m => m.RecipeId).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(m => m.Votes).WithOne().HasForeignKey(v => v.EntryId).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(m => m.Eaters).WithOne().HasForeignKey(x => x.EntryId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(m => m.Cooks).WithOne().HasForeignKey(x => x.EntryId).OnDelete(DeleteBehavior.Cascade);
             // Removing a freezer batch leaves meals already planned from it on the plan, by title.
             e.HasOne(m => m.FreezerBatch).WithMany().HasForeignKey(m => m.FreezerBatchId).OnDelete(DeleteBehavior.SetNull);
             e.HasOne(m => m.LeftoversOf).WithMany().HasForeignKey(m => m.LeftoversOfEntryId).OnDelete(DeleteBehavior.SetNull);
@@ -234,6 +240,7 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             e.Property(b => b.Portions).HasColumnName("portions");
             e.Property(b => b.PortionsPerContainer).HasColumnName("portions_per_container");
             e.Property(b => b.Part).HasColumnName("part").HasMaxLength(100).IsRequired();
+            e.Property(b => b.FinishRecipeId).HasColumnName("finish_recipe_id");
             e.Property(b => b.FrozenOn).HasColumnName("frozen_on");
             e.Property(b => b.Note).HasColumnName("note").HasMaxLength(500).IsRequired();
             e.Property(b => b.CreatedAt).HasColumnName("created_at");
@@ -241,6 +248,8 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             e.HasIndex(b => b.FrozenOn);
             // Deleting the recipe keeps the food in the freezer.
             e.HasOne<RecipeEntity>().WithMany().HasForeignKey(b => b.RecipeId).OnDelete(DeleteBehavior.SetNull);
+            // Deleting the finishing recipe leaves the batch needing nothing more.
+            e.HasOne(b => b.FinishRecipe).WithMany().HasForeignKey(b => b.FinishRecipeId).OnDelete(DeleteBehavior.SetNull);
         });
 
         model.Entity<RoastProfileEntity>(e =>
@@ -488,6 +497,73 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             // A step has at most one timer.
             e.HasIndex(t => new { t.SessionId, t.StepNumber }).IsUnique().HasFilter("step_number IS NOT NULL");
             e.HasOne<PersonEntity>().WithMany().HasForeignKey(t => t.StartedBy).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        model.Entity<MealEntryCookEntity>(e =>
+        {
+            e.ToTable("meal_entry_cooks");
+            e.HasKey(x => new { x.EntryId, x.PersonId });
+            e.Property(x => x.EntryId).HasColumnName("entry_id");
+            e.Property(x => x.PersonId).HasColumnName("person_id");
+            e.HasOne<PersonEntity>().WithMany().HasForeignKey(x => x.PersonId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => x.PersonId);
+        });
+
+        model.Entity<PushSubscriptionEntity>(e =>
+        {
+            e.ToTable("push_subscriptions");
+            e.HasKey(s => s.Id);
+            e.Property(s => s.Id).HasColumnName("id");
+            e.Property(s => s.PersonId).HasColumnName("person_id");
+            e.Property(s => s.Endpoint).HasColumnName("endpoint").HasMaxLength(2000).IsRequired();
+            e.Property(s => s.P256dh).HasColumnName("p256dh").HasMaxLength(200).IsRequired();
+            e.Property(s => s.Auth).HasColumnName("auth").HasMaxLength(100).IsRequired();
+            e.Property(s => s.Label).HasColumnName("label").HasMaxLength(60).IsRequired().HasDefaultValue("");
+            e.Property(s => s.Enabled).HasColumnName("enabled").HasDefaultValue(true);
+            e.Property(s => s.CreatedAt).HasColumnName("created_at");
+            e.Property(s => s.LastSentAt).HasColumnName("last_sent_at");
+            e.Property(s => s.Failures).HasColumnName("failures").HasDefaultValue(0);
+            e.HasIndex(s => s.Endpoint).IsUnique();
+            e.HasIndex(s => s.PersonId);
+            e.HasOne<PersonEntity>().WithMany().HasForeignKey(s => s.PersonId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        model.Entity<NotificationPreferenceEntity>(e =>
+        {
+            e.ToTable("notification_preferences", t => t.HasCheckConstraint("ck_notification_preferences_lead",
+                "lead_days IS NULL OR lead_days BETWEEN 0 AND 7"));
+            e.HasKey(p => new { p.PersonId, p.Kind });
+            e.Property(p => p.PersonId).HasColumnName("person_id");
+            e.Property(p => p.Kind).HasColumnName("kind").HasMaxLength(40);
+            e.Property(p => p.Enabled).HasColumnName("enabled");
+            e.Property(p => p.LeadDays).HasColumnName("lead_days");
+            e.Property(p => p.LeadTime).HasColumnName("lead_time").HasColumnType("time");
+            e.Property(p => p.UpdatedAt).HasColumnName("updated_at");
+            e.HasOne<PersonEntity>().WithMany().HasForeignKey(p => p.PersonId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        model.Entity<NotificationSentEntity>(e =>
+        {
+            e.ToTable("notifications_sent");
+            e.HasKey(n => new { n.PersonId, n.Kind, n.Subject, n.DueAt });
+            e.Property(n => n.PersonId).HasColumnName("person_id");
+            e.Property(n => n.Kind).HasColumnName("kind").HasMaxLength(40);
+            e.Property(n => n.Subject).HasColumnName("subject").HasMaxLength(120);
+            e.Property(n => n.DueAt).HasColumnName("due_at");
+            e.Property(n => n.SentAt).HasColumnName("sent_at");
+            // Old rows are cleared by when they were sent.
+            e.HasIndex(n => n.SentAt);
+            e.HasOne<PersonEntity>().WithMany().HasForeignKey(n => n.PersonId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        model.Entity<VapidKeyEntity>(e =>
+        {
+            e.ToTable("vapid_keys", t => t.HasCheckConstraint("ck_vapid_keys_one", "id = 1"));
+            e.HasKey(k => k.Id);
+            e.Property(k => k.Id).HasColumnName("id").ValueGeneratedNever();
+            e.Property(k => k.PublicKey).HasColumnName("public_key").HasMaxLength(200).IsRequired();
+            e.Property(k => k.PrivateKey).HasColumnName("private_key").HasMaxLength(200).IsRequired();
+            e.Property(k => k.CreatedAt).HasColumnName("created_at");
         });
 
         model.Entity<SentChangeEntity>(e =>

@@ -42,12 +42,14 @@ public sealed class CookSessionGrpcService(MiseDbContext db, CookSessionStore st
         if (request.MealEntryId.Length > 0)
         {
             var entryId = Guid.TryParse(request.MealEntryId, out var e) ? e : throw RpcErrors.NotFound("Meal");
-            entry = await db.MealEntries.AsNoTracking().Include(m => m.Eaters).FirstOrDefaultAsync(m => m.Id == entryId, ct)
+            entry = await db.MealEntries.AsNoTracking().Include(m => m.Eaters).Include(m => m.FreezerBatch).FirstOrDefaultAsync(m => m.Id == entryId, ct)
                 ?? throw RpcErrors.NotFound("Meal");
-            if (recipeId is { } given && entry.RecipeId != given) throw RpcErrors.Invalid("meal_entry_id", "That meal isn't this recipe.");
-            if (entry is not { Status: (short)MealEntryStatus.Planned, Kind: (short)MealKind.Recipe, Cooked: false, RecipeId: not null })
+            // A freezer meal is cooked by the recipe that finishes it.
+            var toCook = MealCooking.RecipeToCook(entry);
+            if (recipeId is { } given && toCook is not null && toCook != given) throw RpcErrors.Invalid("meal_entry_id", "That meal isn't this recipe.");
+            if (entry is not { Status: (short)MealEntryStatus.Planned, Cooked: false } || toCook is null)
                 throw RpcErrors.FailedPrecondition("Only a planned recipe meal that isn't cooked yet can be cooked.");
-            recipeId = entry.RecipeId;
+            recipeId = toCook;
         }
 
         var id = recipeId!.Value;
@@ -55,7 +57,11 @@ public sealed class CookSessionGrpcService(MiseDbContext db, CookSessionStore st
 
         // 0 servings: the meal's (when anyone is eating it), else the recipe's. Unset extra: the meal's, else none.
         var eating = request.Servings;
-        if (eating == 0 && entry is not null) eating = MealServings.ServingsOf(entry, (await servings.ResolveAsync([entry], ct))[entry.Id]);
+        if (eating == 0 && entry is not null)
+        {
+            var resolved = (await servings.ResolveAsync([entry], ct))[entry.Id];
+            eating = entry.Kind == (short)MealKind.Freezer ? MealServings.FinishServings(entry, resolved) : MealServings.ServingsOf(entry, resolved);
+        }
         if (eating <= 0 && request.Servings == 0) eating = recipe.Servings;
         var extra = request.HasExtraToFreeze ? request.ExtraToFreeze : entry?.ExtraToFreeze ?? 0;
 
@@ -67,6 +73,7 @@ public sealed class CookSessionGrpcService(MiseDbContext db, CookSessionStore st
         var errors = CookPlanner.Validate(input);
         if (eating is < 1 or > 100) errors["servings"] = "Servings must be between 1 and 100.";
         if (extra is < 0 or > 100) errors["extra_to_freeze"] = "Freeze between 0 and 100 extra portions.";
+        if (CookPlanSource.DishPicksProblem(request.DishPicks) is { } dishPicksProblem) errors["dish_picks"] = dishPicksProblem;
         var cooks = await CooksAsync(request.CookPersonIds, me.Id, ct);
         if (cooks is null) errors["cook_person_ids"] = "Choose cooks from the household.";
         if (errors.Count > 0) throw RpcErrors.Invalid(errors);
@@ -100,7 +107,7 @@ public sealed class CookSessionGrpcService(MiseDbContext db, CookSessionStore st
         }));
         if (entry is not null && !request.OnlyThisRecipe)
         {
-            session.Dishes.AddRange((await CookPlanSource.DishesAsync(db, entry.Id, ct)).Dishes.Select((d, i) => new CookSessionDishEntity
+            session.Dishes.AddRange((await CookPlanSource.DishesAsync(db, entry.Id, ct, request.DishPicks)).Dishes.Select((d, i) => new CookSessionDishEntity
             {
                 SessionId = session.Id, Position = (short)i, RecipeId = Guid.Parse(d.Recipe.Id), Servings = d.Servings ?? eating,
                 Picks = IngredientPicking.Store(IngredientPicking.Resolve(d.Recipe.Ingredients, d.Picks)),
@@ -316,13 +323,17 @@ public sealed class CookSessionGrpcService(MiseDbContext db, CookSessionStore st
                 var today = Weeks.Today(clock, configuration);
 
                 FreezerBatchEntity? batch = null;
-                if (request.MarkCooked && entry is { Status: (short)MealEntryStatus.Planned })
+                var marking = request.MarkCooked && entry is { Status: (short)MealEntryStatus.Planned };
+                // A freezer meal makes no batch of its own: extra of the recipe that finished it is frozen as that recipe.
+                var finishingFreezer = marking && entry is { Kind: (short)MealKind.Freezer, Cooked: false };
+                if (marking)
                 {
                     // The same code as CookMealEntry. A meal the plan already marked cooked is left alone: nothing more frozen.
-                    batch = await cooking.MarkCookedAsync(entry, request.FreezePortions, today, ct);
+                    batch = await cooking.MarkCookedAsync(entry!, request.FreezePortions, today, ct);
                     session.MarkedCooked = true;
                 }
-                else if (request.FreezePortions > 0)
+
+                if (request.FreezePortions > 0 && (!marking || finishingFreezer))
                 {
                     var title = await db.Recipes.Where(r => r.Id == session.RecipeId).Select(r => r.Title).FirstAsync(ct);
                     batch = await cooking.FreezeAsync(title, session.RecipeId, request.FreezePortions, today, ct);

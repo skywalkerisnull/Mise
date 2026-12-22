@@ -32,6 +32,17 @@ public sealed class MealCooking(MiseDbContext db, TimeProvider clock)
         return await FreezeAsync(entry.Recipe?.Title ?? entry.Title, entry.RecipeId, freezePortions, frozenOn, ct);
     }
 
+    /// <summary>
+    /// The recipe cooking a meal cooks: a recipe meal's own; for a freezer meal, the recipe its batch says finishes it
+    /// (<c>FreezerBatch</c> should be loaded); else null, nothing to cook.
+    /// </summary>
+    public static Guid? RecipeToCook(MealEntryEntity entry) => entry.Kind switch
+    {
+        (short)MealKind.Recipe => entry.RecipeId,
+        (short)MealKind.Freezer => entry.FreezerBatch?.FinishRecipeId,
+        _ => null,
+    };
+
     /// <summary>Adds a new freezer batch (tracked, not saved).</summary>
     public Task<FreezerBatchEntity> FreezeAsync(string name, Guid? recipeId, int portions, DateOnly frozenOn, CancellationToken ct)
     {

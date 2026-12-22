@@ -54,6 +54,8 @@ public static class ShoppingMealText
     /// <summary>Why a meal buys nothing ("Nothing to buy: takeaway"); empty for a recipe meal that buys.</summary>
     public static string Adds(ShoppingMeal meal) => meal.Entry.Kind switch
     {
+        // What finishes it is bought (ShoppingListBuilder via the API): say what that is.
+        MealKind.Freezer when meal.Entry.FinishRecipeId.Length > 0 => $"Still needs: {meal.Entry.FinishRecipeTitle}",
         MealKind.Freezer => "Nothing to buy: it's in the freezer",
         MealKind.Takeaway => "Nothing to buy: takeaway",
         MealKind.Note => "Nothing to buy: no recipe",
@@ -65,8 +67,9 @@ public static class ShoppingMealText
 
     private static string Portions(int n) => n == 1 ? "1 portion" : $"{n} portions";
 
-    /// <summary>Whether the meal buys anything (a recipe meal someone is eating).</summary>
-    public static bool Buys(ShoppingMeal meal) => meal.Entry.Kind == MealKind.Recipe && meal.ServingsToBuy > 0;
+    /// <summary>Whether the meal buys anything (a recipe meal someone is eating, or a freezer meal's finishing recipe).</summary>
+    public static bool Buys(ShoppingMeal meal) =>
+        (meal.Entry.Kind == MealKind.Recipe || meal.Entry is { Kind: MealKind.Freezer, FinishRecipeId.Length: > 0 }) && meal.ServingsToBuy > 0;
 
     /// <summary>"3 to buy": the unticked items the meals use, each counted once; "Nothing left to buy" once they're all ticked.</summary>
     public static string ToBuy(IReadOnlyCollection<string> entryIds, IEnumerable<ShoppingItem> items)

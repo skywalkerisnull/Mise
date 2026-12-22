@@ -15,6 +15,10 @@
             <Alert Tone="AlertTone.Error" class="cook-error">@error</Alert>
         }
         <CookHeader Model="Model" />
+        @if (Model.Session.WithFreezer.Length > 0)
+        {
+            <p class="cook-freezer t-small"><Icon Name="IconName.Freezer" Size="16" />@StartCookingModel.WithFreezerLine(Model.Session.WithFreezer)</p>
+        }
         @if (Model.Kitchen is { } kitchen && Model.View != CookView.Finish)
         {
             @* The desktop step view keeps its timers in the right-hand column (CookTimersAside). *@

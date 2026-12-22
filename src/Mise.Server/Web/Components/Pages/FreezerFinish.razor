@@ -1,0 +1,49 @@
+@page "/freezer/{Id}/finish"
+@attribute [Authorize(Policy = MisePolicies.Parent)]
+@inject MiseApiClient Api
+
+@* What a freezer batch still needs: the recipe that finishes it ("Cook spaghetti" for a frozen ragu), a plain page reached from
+   the batch's Edit on /freezer. The form posts to /freezer/{id}/finish, which goes back to the freezer. *@
+<PageTitle>What it still needs · Mise</PageTitle>
+
+@if (loaded)
+{
+    <PageHeader Title="What it still needs" Sub="@batch?.Name" BackHref="/freezer" BackLabel="Back to the freezer" />
+    @if (batch is null)
+    {
+        <EmptyState Title="That's no longer in the freezer" Icon="IconName.Freezer">Someone may have taken it out.</EmptyState>
+    }
+    else
+    {
+        @if (Error is not null) { <Alert Tone="AlertTone.Error">@Error</Alert> }
+        <form method="post" action="/freezer/@batch.Id/finish" class="form-stack">
+            <AntiforgeryToken />
+            <SearchSelect Id="fz-finish" Label="Still needs (a recipe that finishes it)" Name="finishRecipeId" Options="options" Value="@batch.FinishRecipeId"
+                          Hint="Like Cook spaghetti. It's bought for and cooked with the meal when it's planned." SearchLabel="Search recipes" />
+            <div class="form-actions"><Button>Save</Button></div>
+        </form>
+    }
+}
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+    [SupplyParameterFromQuery] public string? Error { get; set; }
+
+    private bool loaded;
+    private FreezerBatch? batch;
+    private IReadOnlyList<SelectOption> options = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        batch = (await Api.ListFreezerBatchesAsync(true)).FirstOrDefault(b => b.Id == Id);
+        var recipes = (await PlanView.ChoicesAsync(Api, isParent: true, default)).Recipes;
+        // "Nothing more" first; a linked recipe the list no longer has stays offered.
+        options =
+        [
+            new("", "Nothing more"),
+            .. batch is { FinishRecipeId.Length: > 0 } b && recipes.All(r => r.Id != b.FinishRecipeId) ? [new SelectOption(b.FinishRecipeId, b.FinishRecipeTitle)] : Array.Empty<SelectOption>(),
+            .. recipes.Select(r => new SelectOption(r.Id, r.Title)),
+        ];
+        loaded = true;
+    }
+}

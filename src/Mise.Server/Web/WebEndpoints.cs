@@ -454,6 +454,14 @@ internal static class WebEndpoints
                 () => api.SetMealEntryServeTimeAsync(id, form.Clear == "1" ? "" : form.Serve ?? "", ct), ct);
         });
 
+        // "Who's cooking" on a planned meal (cook: person ids ticked); clear says nobody yet. Anyone in the household may (the
+        // API checks), so it needs only the fallback policy.
+        app.MapPost("/plan/entries/{id}/cooks", async (string id, [FromForm] CooksForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
+        {
+            return await PlanActionAsync(http, api, form.Date,
+                () => api.SetMealEntryCooksAsync(id, form.Clear == "1" ? [] : form.Cook ?? [], ct), ct);
+        });
+
         app.MapPost("/plan/entries/{id}/vote", async (string id, [FromForm] DayForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
         {
             return await PlanActionAsync(http, api, form.Date, () => api.VoteForMealEntryAsync(id, ct), ct);
@@ -467,6 +475,7 @@ internal static class WebEndpoints
                 Portions = PlanView.TotalPortions(form.Containers ?? 1, form.Portions ?? 0),
                 PortionsPerContainer = form.Portions ?? 0,
                 Part = form.Part ?? "",
+                FinishRecipeId = form.FinishRecipeId ?? "",
                 FrozenOn = form.FrozenOn ?? "",
                 Note = form.Note ?? "",
             }, ct), ct)).RequireAuthorization(MisePolicies.Parent);
@@ -482,9 +491,24 @@ internal static class WebEndpoints
                 batch.Portions = form.Portions ?? batch.Portions;
                 batch.PortionsPerContainer = form.PerContainer ?? 0;
                 batch.Part = form.Part ?? "";
+                // Not sent (an older page) keeps it; "" clears it.
+                if (form.FinishRecipeId is { } finish) batch.FinishRecipeId = finish;
                 batch.Note = form.Note ?? "";
                 await api.UpdateFreezerBatchAsync(batch, ct);
             }, ct);
+        }).RequireAuthorization(MisePolicies.Parent);
+
+        // The finishing recipe, from /freezer/{id}/finish: "" takes it off. A refused one goes back to the page with why.
+        app.MapPost("/freezer/{id}/finish", async (string id, [FromForm] FreezerForm form, MiseApiClient api, CancellationToken ct) =>
+        {
+            var error = await TryAsync(async () =>
+            {
+                var batch = (await api.ListFreezerBatchesAsync(true, ct)).FirstOrDefault(b => b.Id == id)
+                    ?? throw new MiseApiClient.ApiNotFoundException();
+                batch.FinishRecipeId = form.FinishRecipeId ?? "";
+                await api.UpdateFreezerBatchAsync(batch, ct);
+            });
+            return Results.Redirect(error is null ? "/freezer" : $"/freezer/{Uri.EscapeDataString(id)}/finish{ErrorQuery(error)}");
         }).RequireAuthorization(MisePolicies.Parent);
 
         app.MapPost("/freezer/{id}/adjust", async (string id, [FromForm] AdjustForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
@@ -1303,6 +1327,8 @@ internal static class WebEndpoints
         public int? Containers { get; set; }
         public int? PerContainer { get; set; }
         public string? Part { get; set; }
+        /// <summary>The recipe that finishes the meal; "" for none.</summary>
+        public string? FinishRecipeId { get; set; }
         public string? FrozenOn { get; set; }
         public string? Note { get; set; }
     }
@@ -1376,6 +1402,15 @@ internal static class WebEndpoints
         /// <summary>"HH:mm", as an &lt;input type=time&gt; sends it; empty clears.</summary>
         public string? Serve { get; set; }
         /// <summary>"1": take the serve time away.</summary>
+        public string? Clear { get; set; }
+    }
+
+    internal sealed class CooksForm
+    {
+        public string? Date { get; set; }
+        /// <summary>The ids of the people ticked.</summary>
+        public string[]? Cook { get; set; }
+        /// <summary>"1": nobody's cooking it yet.</summary>
         public string? Clear { get; set; }
     }
 

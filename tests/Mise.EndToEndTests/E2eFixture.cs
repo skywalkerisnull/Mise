@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
 using Testcontainers.PostgreSql;
@@ -40,6 +41,8 @@ public sealed class E2eFixture : IAsyncLifetime
     private WebApplicationFactory<Program>? factory;
     private IPlaywright? playwright;
     public IBrowser Browser { get; private set; } = null!;
+    /// <summary>Every push the server sent, instead of a push service.</summary>
+    public RecordingPushTransport Pushes { get; } = new();
     public string BaseUrl { get; private set; } = "";
     private string issuer = "";
 
@@ -59,6 +62,8 @@ public sealed class E2eFixture : IAsyncLifetime
             b.UseSetting("Api:BaseUrl", BaseUrl + "/");
             b.UseUrls(BaseUrl);
             b.ConfigureServices(s => s.AddSingleton<IStartupFilter, AwayFromHome>());
+            // Never a real push service from a test: pushes are only counted.
+            b.ConfigureTestServices(s => s.AddSingleton<Mise.Server.Notifications.IPushTransport>(Pushes));
         });
         factory.UseKestrel();
         factory.StartServer();
@@ -191,4 +196,17 @@ internal sealed class AwayFromHome : IStartupFilter
 public sealed class E2eCollection : ICollectionFixture<E2eFixture>
 {
     public const string Name = "e2e";
+}
+
+/// <summary>Stands in for the push services: keeps what would have been sent, and says it was taken.</summary>
+public sealed class RecordingPushTransport : Mise.Server.Notifications.IPushTransport
+{
+    public System.Collections.Concurrent.ConcurrentQueue<(string Endpoint, Mise.Server.Notifications.PushPayload Payload)> Sent { get; } = new();
+
+    public Task<Mise.Server.Notifications.PushOutcome> SendAsync(Mise.Server.Data.PushSubscriptionEntity device, Mise.Server.Notifications.PushPayload payload,
+        TimeSpan timeToLive, bool urgent, CancellationToken ct)
+    {
+        Sent.Enqueue((device.Endpoint, payload));
+        return Task.FromResult(Mise.Server.Notifications.PushOutcome.Delivered);
+    }
 }

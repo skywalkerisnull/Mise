@@ -111,18 +111,20 @@
                 @if (guide is not null) { <span><Icon Name="IconName.Flame" Size="16" />Roast guide: @guide</span> }
                 @if (e.Note.Length > 0 && e.Kind != MealKind.Takeaway) { <span>@e.Note</span> }
             </div>
+            <StillNeeds RecipeId="@e.FinishRecipeId" Title="@e.FinishRecipeTitle" />
             <FoodAlerts Warnings="e.Warnings" />
-            @if (e.Kind is MealKind.Recipe or MealKind.Unspecified && e.RecipeId.Length > 0)
+            @if (StartCookingModel.CookRecipeId(e).Length > 0)
             {
                 <ServeTimeForm Entry="e" Date="Model.Day.Date" />
             }
             <PicksForm Entry="e" Lines="@Model.PickLines.GetValueOrDefault(e.Id, [])" Date="Model.Day.Date" />
+            <CooksForm Entry="e" People="Model.Plan.People" Date="Model.Day.Date" />
             @if (Model.Plan.People.Count > 0)
             {
                 <EatersLine Plan="Model.Plan" Entry="e" Date="Model.Day.Date" />
             }
             @Dishes(e)
-            @if (e.Kind is MealKind.Recipe or MealKind.Unspecified && e.RecipeId.Length > 0 && !e.Cooked)
+            @if (StartCookingModel.CanCook(e))
             {
                 <Button Href="@StartCookingModel.PrepUrl(e)" Icon="IconName.Flame" Size="UiSize.Lg" Block="true"
                         data-panel hx-get="@StartCookingModel.PrepUrl(e, fragment: true)" hx-target="#panel-host" hx-swap="innerHTML">Start cooking</Button>

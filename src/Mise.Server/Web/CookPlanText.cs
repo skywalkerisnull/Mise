@@ -145,7 +145,7 @@ public static partial class CookPlanText
     private static partial Regex AnyHeat();
 
     /// <summary>The first stage's heat, read from its note as <see cref="RoastCalculator"/> does ("220°C to brown" → "220 °C").</summary>
-    private static string InitialHeat(RoastProfile profile) =>
+    internal static string InitialHeat(RoastProfile profile) =>
         AnyHeat().Match(profile.InitialNote) is { Success: true } m ? $"{m.Groups[1].Value} °C" : $"{profile.OvenC} °C";
 
     // "20 min to brown" from "220°C to brown"; a note that isn't led by its heat follows a dot ("20 min · for the crackling").

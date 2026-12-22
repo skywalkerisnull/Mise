@@ -46,6 +46,11 @@ public sealed class StartCookingQuery
     [FromQuery(Name = "pick")] public string[]? Pick { get; set; }
     /// <summary>"1" when the sheet showed the pick groups, so no <see cref="Pick"/> means nothing picked.</summary>
     [FromQuery(Name = "picks_posted")] public string? PicksPosted { get; set; }
+    /// <summary>The ticked lines of the meal's other dishes' pick groups, each "{dish entry id}:{name}", read for the dishes in
+    /// <see cref="DishPicksPosted"/>.</summary>
+    [FromQuery(Name = "dpick")] public string[]? DishPick { get; set; }
+    /// <summary>The dishes (entry ids) whose pick groups the sheet showed, so none of their <see cref="DishPick"/> means nothing picked.</summary>
+    [FromQuery(Name = "dpicks_posted")] public string[]? DishPicksPosted { get; set; }
     /// <summary>The planned meal being cooked (its id): it pre-fills who's eating, servings and extra.</summary>
     [FromQuery(Name = "entry")] public string? Entry { get; set; }
     /// <summary>The Saturday of the meal's week (yyyy-MM-dd), where the sheet finds <see cref="Entry"/>.</summary>
@@ -65,6 +70,7 @@ public sealed class StartCookingQuery
         return new StartCookingQuery
         {
             Eater = Many(form, "eater"), EatersPosted = One(form, "eaters_posted"), Servings = One(form, "servings"), Makes = One(form, "makes"), Pick = Many(form, "pick"), PicksPosted = One(form, "picks_posted"), Kg = One(form, "kg"),
+            DishPick = Many(form, "dpick"), DishPicksPosted = Many(form, "dpicks_posted"),
             Doneness = One(form, "doneness"), When = One(form, "when"), Serve = One(form, "serve"), Started = One(form, "started"),
             Cook = Many(form, "cook"), CooksPosted = One(form, "cooks_posted"), Extra = One(form, "extra"), Entry = One(form, "entry"),
             Week = One(form, "week"), DishesPosted = One(form, "dishes_posted"), Dishes = One(form, "dishes"),
@@ -109,6 +115,29 @@ public sealed record StartCookingChoices(IReadOnlyList<string> Eating, bool Eate
     public bool Picked(Ingredient line) => IngredientPicking.Uses(line, Picks);
 }
 
+/// <summary>One of the meal's other dishes with pick groups, as the whole-meal start sheet shows it: ticked from the sheet when
+/// <paramref name="Posted"/>, else from the dish's own picks (null: its recipe's defaults).</summary>
+public sealed record DishPickChoice(MealEntry Entry, Recipe Recipe, IngredientPicks? Picks, bool Posted)
+{
+    /// <summary>Whether the sheet's checkbox for <paramref name="line"/> is ticked.</summary>
+    public bool Picked(Ingredient line) => IngredientPicking.Uses(line, Picks);
+
+    /// <summary>Ticked differently from the planned dish: starting saves it back (SetMealEntryPicks).</summary>
+    public bool Changed
+    {
+        get
+        {
+            if (!Posted) return false;
+            var now = IngredientPicking.Resolve(Recipe.Ingredients, Picks)?.Names ?? [];
+            var planned = IngredientPicking.Resolve(Recipe.Ingredients, Entry.Picks)?.Names ?? [];
+            return !now.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(planned);
+        }
+    }
+
+    /// <summary>"{entry id}:{name}", the sheet's <c>dpick</c> value.</summary>
+    public string Value(string name) => $"{Entry.Id}:{name}";
+}
+
 /// <summary>
 /// The start sheet (m-start-cooking, m-start-roast, d-start-cooking): who's eating → servings, the weight and doneness
 /// when the recipe needs them, and a serve time or "start now", with the cook plan they give.
@@ -120,6 +149,16 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
 
     /// <summary>The meal's other recipes still to cook, by name: the sheet offers to cook them together.</summary>
     public IReadOnlyList<string> Dishes { get; init; } = [];
+
+    /// <summary>The meal's other dishes that have pick groups, in course order: shown under "Cook the whole meal".</summary>
+    public IReadOnlyList<DishPickChoice> DishPicks { get; init; } = [];
+
+    /// <summary>The ticked dish picks GetCookPlan and StartCookSession are asked to use instead of the dishes' own; none when
+    /// cooking this recipe alone.</summary>
+    public IReadOnlyList<DishPicks> DishPicksRequest() => Choices.OnlyThis ? [] : PicksFor(DishPicks);
+
+    private static List<DishPicks> PicksFor(IEnumerable<DishPickChoice> dishes) =>
+        [.. dishes.Where(d => d.Posted).Select(d => new DishPicks { MealEntryId = d.Entry.Id, Picks = d.Picks })];
 
     /// <summary>The active cook session for this meal, when someone has already started it: the sheet offers to join.</summary>
     public CookSession? Running { get; init; }
@@ -148,6 +187,7 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
         if (r.ServeTime is { } serve) request.ServeTime = Google.Protobuf.WellKnownTypes.Timestamp.FromDateTimeOffset(serve);
         if (r.StartTime is { } start) request.StartTime = Google.Protobuf.WellKnownTypes.Timestamp.FromDateTimeOffset(start);
         request.CookPersonIds.AddRange(Choices.Cooking);
+        request.DishPicks.AddRange(DishPicksRequest());
         return request;
     }
 
@@ -225,6 +265,11 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
             Add("entry", entry);
             if (c.Week is { Length: > 0 } week) Add("week", week);
             if (c.OnlyThis) Add("dishes_posted", "1");
+            foreach (var dish in DishPicks.Where(d => d.Posted))
+            {
+                Add("dpicks_posted", dish.Entry.Id);
+                foreach (var name in dish.Picks?.Names ?? []) Add("dpick", dish.Value(name));
+            }
         }
 
         var w = when ?? c.When;
@@ -239,8 +284,32 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
     public static string PrepUrl(MealEntry entry, bool fragment = false)
     {
         var week = Weeks.TryParse(entry.Date, out var date) ? $"&week={Weeks.ToText(Weeks.StartOf(date))}" : "";
-        return $"/recipes/{Uri.EscapeDataString(entry.RecipeId)}/{(fragment ? "_prep" : "prep")}?entry={Uri.EscapeDataString(entry.Id)}{week}";
+        return $"/recipes/{Uri.EscapeDataString(CookRecipeId(entry))}/{(fragment ? "_prep" : "prep")}?entry={Uri.EscapeDataString(entry.Id)}{week}";
     }
+
+    /// <summary>
+    /// The recipe cooking a meal cooks (the client side of <c>MealCooking.RecipeToCook</c>): a recipe meal's own, a freezer
+    /// meal's finishing recipe; empty when there's nothing to cook.
+    /// </summary>
+    public static string CookRecipeId(MealEntry entry) => entry.Kind switch
+    {
+        MealKind.Recipe or MealKind.Unspecified => entry.RecipeId,
+        MealKind.Freezer => entry.FinishRecipeId,
+        _ => "",
+    };
+
+    /// <summary>Whether a meal can be started from the plan or the Cook tab: planned, not yet had, with a recipe to cook.</summary>
+    public static bool CanCook(MealEntry entry) =>
+        entry.Status is MealEntryStatus.Planned or MealEntryStatus.Unspecified && !entry.Cooked && CookRecipeId(entry).Length > 0;
+
+    /// <summary>"Bolognese ragu" (and its part in brackets) when the meal being cooked is finishing a freezer batch; null otherwise.</summary>
+    public string? WithFreezer { get; init; }
+
+    /// <summary>The start sheet's and cook mode's line for a freezer meal: "With the Bolognese ragu from the freezer".</summary>
+    public static string WithFreezerLine(string what) => $"With the {what} from the freezer";
+
+    /// <summary>A freezer meal's batch as cook mode names it: "Bolognese ragu (Just the ragu, no pasta)".</summary>
+    public static string FreezerName(MealEntry entry) => entry.FrozenPart.Length > 0 ? $"{entry.RecipeTitle} ({entry.FrozenPart})" : entry.RecipeTitle;
 
     /// <summary>Medium rare, else medium, else the guide's first timing.</summary>
     public static Doneness DefaultDoneness(RoastProfile profile) =>
@@ -257,7 +326,7 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
     {
         var errors = new Dictionary<string, string>();
         // Only a planned recipe meal can be cooked; anything else is cooked from the recipe alone.
-        if (entry is not null && (entry.Id != q.Entry || entry.RecipeId != recipe.Id)) entry = null;
+        if (entry is not null && (entry.Id != q.Entry || CookRecipeId(entry) != recipe.Id)) entry = null;
 
         var posted = q.EatersPosted is "1" or "true";
         var ticked = (q.Eater ?? []).ToHashSet(StringComparer.Ordinal);
@@ -266,7 +335,9 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
             : entryEating ?? people.Select(p => p.Id).ToList();
         var auto = people.Count > 0 ? RecipeEatersQuery.Serves(people, eating, recipe.Servings) : Math.Max(recipe.Servings, 1);
         // The meal's own servings (typed by a parent, or worked out on the plan) hold while its eaters are the ones ticked.
-        if (entry is { Servings: >= 1 and <= 100 } && entryEating is not null && eating.ToHashSet().SetEquals(entryEating)) auto = entry.Servings;
+        // A freezer meal's finishing recipe is for everyone it should feed, even when the batch ran short.
+        var mealServings = entry is null ? 0 : entry.Kind == MealKind.Freezer ? entry.ServingsNeeded : entry.Servings;
+        if (mealServings is >= 1 and <= 100 && entryEating is not null && eating.ToHashSet().SetEquals(entryEating)) auto = mealServings;
         // From the recipe it's what the recipe makes; from the plan, what the meal is for.
         var eatersAuto = auto;
         var asWritten = q.Makes is "recipe" || (q.Makes is not "eaters" && entry is null);
@@ -379,6 +450,35 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
     }
 
     /// <summary>
+    /// The pick groups of <paramref name="meal"/>'s other dishes (pure): those posted are ticked as the sheet sent them, the rest
+    /// from each dish's own picks. Only dishes of this meal with pick groups count, and only names in that dish's groups.
+    /// </summary>
+    public static IReadOnlyList<DishPickChoice> ResolveDishPicks(StartCookingQuery q, MealEntry meal, IEnumerable<(MealEntry Entry, Recipe Recipe)> dishes)
+    {
+        var posted = (q.DishPicksPosted ?? []).ToHashSet(StringComparer.Ordinal);
+        var ticked = (q.DishPick ?? []).Select(v => v.Split(':', 2)).Where(p => p.Length == 2).ToLookup(p => p[0], p => p[1].Trim(), StringComparer.Ordinal);
+        var choices = new List<DishPickChoice>();
+        foreach (var (entry, recipe) in dishes)
+        {
+            if (entry.WithEntryId != meal.Id || entry.RecipeId != recipe.Id || !IngredientPicking.HasGroups(recipe.Ingredients)) continue;
+            if (!posted.Contains(entry.Id))
+            {
+                choices.Add(new DishPickChoice(entry, recipe, entry.Picks, false));
+                continue;
+            }
+
+            var picks = new IngredientPicks();
+            // In the recipe's order, as the recipe spells them.
+            var names = ticked[entry.Id].ToHashSet(StringComparer.OrdinalIgnoreCase);
+            picks.Names.AddRange(recipe.Ingredients.Where(l => l.PickGroup.Length > 0 && names.Contains(l.Name.Trim())).Select(l => l.Name)
+                .Distinct(StringComparer.OrdinalIgnoreCase).Take(IngredientPicking.MaxPicks));
+            choices.Add(new DishPickChoice(entry, recipe, picks, true));
+        }
+
+        return choices;
+    }
+
+    /// <summary>
     /// Loads the recipe, its guide and the household, reads the choices and asks the API for the plan. Null when the
     /// recipe is missing. The API's field errors land on the sheet's fields.
     /// </summary>
@@ -393,8 +493,17 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
         var choices = Resolve(q, recipe, profile, people, now, zone, entry);
         var errors = new Dictionary<string, string>(choices.Errors);
         if (q.Error is { Length: > 0 } error) errors[""] = error.Length > 300 ? error[..300] : error;
-        IReadOnlyList<string> dishes = entry is null || choices.EntryId is null ? []
-            : [.. DishText.Order((await api.GetWeekAsync(entry.Date, ct)).Entries.Where(e => e.WithEntryId == entry.Id && e.Kind == MealKind.Recipe && e.RecipeId.Length > 0 && !e.Cooked)).Select(e => e.RecipeTitle)];
+        IReadOnlyList<MealEntry> dishEntries = entry is null || choices.EntryId is null ? []
+            : [.. DishText.Order((await api.GetWeekAsync(entry.Date, ct)).Entries.Where(e => e.WithEntryId == entry.Id && e.Kind == MealKind.Recipe && e.RecipeId.Length > 0 && !e.Cooked))];
+        IReadOnlyList<string> dishes = [.. dishEntries.Select(e => e.RecipeTitle)];
+        var dishRecipes = new List<(MealEntry, Recipe)>();
+        foreach (var dish in dishEntries.Where(e => e.Status == MealEntryStatus.Planned))
+        {
+            // Those needing a weight of their own are cooked separately: nothing to pick here.
+            if (await api.GetRecipeAsync(dish.RecipeId, ct) is { } dishRecipe && !NeedsWeight(dishRecipe)) dishRecipes.Add((dish, dishRecipe));
+        }
+
+        var dishPicks = entry is null ? [] : ResolveDishPicks(q, entry, dishRecipes);
         CookSession? running = null;
         if (choices.EntryId is { } entryId)
         {
@@ -408,7 +517,7 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
             {
                 // Extra to freeze scales the whole recipe (the plan is for servings + extra).
                 plan = await api.GetCookPlanAsync(recipe.Id, r.Servings + r.Extra, r.WeightGrams, r.Doneness, r.ServeTime, r.StartTime, ct,
-                    choices.OnlyThis ? null : choices.EntryId, r.Servings, choices.Picks);
+                    choices.OnlyThis ? null : choices.EntryId, r.Servings, choices.Picks, choices.OnlyThis ? null : PicksFor(dishPicks));
             }
             catch (ApiValidationException e)
             {
@@ -421,7 +530,11 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
             }
         }
 
-        return new StartCookingModel(recipe, profile, people, choices, plan, errors, now, zone) { Running = running, Dishes = dishes };
+        return new StartCookingModel(recipe, profile, people, choices, plan, errors, now, zone)
+        {
+            Running = running, Dishes = dishes, DishPicks = dishPicks,
+            WithFreezer = entry is { Kind: MealKind.Freezer } && choices.EntryId is not null ? FreezerName(entry) : null,
+        };
     }
 
     /// <summary>The planned recipe meal <see cref="StartCookingQuery.Entry"/> names, if it is still there to cook: searched in
@@ -433,7 +546,7 @@ public sealed record StartCookingModel(Recipe Recipe, RoastProfile? Profile, IRe
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
         var week = Weeks.StartOf(Weeks.TryParse(q.Week, out var w) ? w : today);
         var entry = await new WeekCache(api, today, ct).FindAsync(q.Entry, week);
-        return entry is { Status: MealEntryStatus.Planned, Kind: MealKind.Recipe or MealKind.Unspecified, Cooked: false } && entry.RecipeId == recipeId
+        return entry is { Status: MealEntryStatus.Planned, Cooked: false } && CookRecipeId(entry) == recipeId
             ? entry
             : null;
     }

@@ -62,6 +62,90 @@ public class StartCookingQueryTests
         Assert.Null(StartCookingModel.Resolve(new StartCookingQuery { PicksPosted = "1", Pick = ["x"] }, Bolognese(), null, People(), At(14, 0), Zone).Picks);
     }
 
+    private static (Mise.Contracts.Plans.V1.MealEntry Meal, Mise.Contracts.Plans.V1.MealEntry Dish, Mise.Contracts.Recipes.V1.Recipe Veg) MealWithVegetables()
+    {
+        var veg = new Mise.Contracts.Recipes.V1.Recipe { Id = "veg", Title = "Roast vegetables", Servings = 4 };
+        veg.Ingredients.Add(new Mise.Contracts.Recipes.V1.Ingredient { Name = "olive oil" });
+        foreach (var (name, picked) in new[] { ("pumpkin", true), ("parsnip", true), ("carrots", false) })
+        {
+            veg.Ingredients.Add(new Mise.Contracts.Recipes.V1.Ingredient { Name = name, PickGroup = "Vegetables", PickedByDefault = picked });
+        }
+
+        var meal = new Mise.Contracts.Plans.V1.MealEntry { Id = "meal", RecipeId = "bolognese" };
+        var dish = new Mise.Contracts.Plans.V1.MealEntry { Id = "dish", RecipeId = "veg", WithEntryId = "meal" };
+        return (meal, dish, veg);
+    }
+
+    [Fact]
+    public void A_dishs_picks_come_from_the_dish_until_the_sheet_posts_them()
+    {
+        var (meal, dish, veg) = MealWithVegetables();
+
+        var planned = Assert.Single(StartCookingModel.ResolveDishPicks(new StartCookingQuery(), meal, [(dish, veg)]));
+        Assert.Null(planned.Picks); // the recipe's defaults
+        Assert.False(planned.Posted);
+        Assert.False(planned.Changed);
+        Assert.True(planned.Picked(veg.Ingredients[1]));
+
+        dish.Picks = new Mise.Contracts.Recipes.V1.IngredientPicks { Names = { "carrots" } };
+        Assert.Equal(["carrots"], Assert.Single(StartCookingModel.ResolveDishPicks(new StartCookingQuery(), meal, [(dish, veg)])).Picks!.Names);
+
+        // Posted: only this dish's values, only names in its groups, as the recipe spells them.
+        var q = new StartCookingQuery { DishPicksPosted = ["dish"], DishPick = ["dish:Pumpkin", "dish:olive oil", "dish:beetroot", "other:carrots", "nonsense"] };
+        var ticked = Assert.Single(StartCookingModel.ResolveDishPicks(q, meal, [(dish, veg)]));
+        Assert.True(ticked.Posted);
+        Assert.Equal(["pumpkin"], ticked.Picks!.Names);
+        Assert.True(ticked.Changed);
+
+        // Ticked just as planned is no change.
+        Assert.False(Assert.Single(StartCookingModel.ResolveDishPicks(new StartCookingQuery { DishPicksPosted = ["dish"], DishPick = ["dish:CARROTS"] }, meal, [(dish, veg)])).Changed);
+        // Nothing ticked is a pick of nothing.
+        Assert.Empty(Assert.Single(StartCookingModel.ResolveDishPicks(new StartCookingQuery { DishPicksPosted = ["dish"] }, meal, [(dish, veg)])).Picks!.Names);
+    }
+
+    [Fact]
+    public void Only_the_meals_own_dishes_with_pick_groups_are_offered()
+    {
+        var (meal, dish, veg) = MealWithVegetables();
+        var elsewhere = new Mise.Contracts.Plans.V1.MealEntry { Id = "elsewhere", RecipeId = "veg", WithEntryId = "another meal" };
+        var plain = new Mise.Contracts.Recipes.V1.Recipe { Id = "salad", Title = "Salad", Ingredients = { new Mise.Contracts.Recipes.V1.Ingredient { Name = "lettuce" } } };
+        var salad = new Mise.Contracts.Plans.V1.MealEntry { Id = "salad-dish", RecipeId = "salad", WithEntryId = "meal" };
+
+        var offered = StartCookingModel.ResolveDishPicks(new StartCookingQuery(), meal, [(elsewhere, veg), (salad, plain), (dish, veg)]);
+        Assert.Equal(["dish"], offered.Select(d => d.Entry.Id));
+    }
+
+    [Fact]
+    public void Posted_dish_picks_ride_in_the_address_and_the_start_unless_cooking_this_alone()
+    {
+        var (meal, dish, veg) = MealWithVegetables();
+        var recipe = Bolognese();
+        meal.RecipeId = recipe.Id;
+        meal.Status = Mise.Contracts.Plans.V1.MealEntryStatus.Planned;
+        StartCookingModel Model(StartCookingQuery q)
+        {
+            var choices = StartCookingModel.Resolve(q, recipe, null, People(), At(14, 0), Zone, meal);
+            return new StartCookingModel(recipe, null, People(), choices, null, choices.Errors, At(14, 0), Zone)
+            {
+                DishPicks = StartCookingModel.ResolveDishPicks(q, meal, [(dish, veg)]),
+            };
+        }
+
+        var whole = Model(new StartCookingQuery { Entry = "meal", DishPicksPosted = ["dish"], DishPick = ["dish:carrots", "dish:pumpkin"] });
+        Assert.Contains(new KeyValuePair<string, string>("dpicks_posted", "dish"), whole.Fields());
+        Assert.Equal(["dish:pumpkin", "dish:carrots"], whole.Fields().Where(f => f.Key == "dpick").Select(f => f.Value));
+        var request = Assert.Single(whole.StartRequest()!.DishPicks);
+        Assert.Equal("dish", request.MealEntryId);
+        Assert.Equal(["pumpkin", "carrots"], request.Picks.Names);
+
+        // Not posted: the dish keeps its own (nothing sent).
+        Assert.Empty(Model(new StartCookingQuery { Entry = "meal" }).StartRequest()!.DishPicks);
+        // This recipe alone: the dishes aren't cooked, so nothing of theirs is sent.
+        var alone = Model(new StartCookingQuery { Entry = "meal", DishesPosted = "1", DishPicksPosted = ["dish"], DishPick = ["dish:carrots"] });
+        Assert.Empty(alone.StartRequest()!.DishPicks);
+        Assert.Empty(alone.DishPicksRequest());
+    }
+
     [Fact]
     public void A_typed_serving_wins()
     {

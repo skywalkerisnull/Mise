@@ -71,7 +71,10 @@ One ASP.NET Core host (`src/Mise.Server`) holds both halves; `src/Mise.AppHost` 
   `s:` pick in the add sheet.
 - **Freezer** — `FreezerGrpcService` (`freezer.proto`): batches of pre-made meals, optionally linked to a recipe.
   An entry is a recipe *or* a freezer batch. Planning a freezer meal **deducts** portions at once (a candidate only
-  when chosen) and removing it puts them back; freezer meals never reach the shopping list. A recipe meal's
+  when chosen) and removing it puts them back; a freezer meal reaches the shopping list only through its batch's
+  `finish_recipe_id` (the recipe that finishes it, "Cook spaghetti"; cleared if that recipe is deleted), bought for its
+  `servings_needed`; cooking the meal cooks that recipe (`MealCooking.RecipeToCook`, `StartCookingModel.CookRecipeId`, mirrored in
+  `offline-cook.js`), and "Still needs: …" (`Plan/StillNeeds`) shows wherever the batch or meal does. A recipe meal's
   `extra_to_freeze` is bought for, and `:cook` turns it into a new batch. Over 3 months old is flagged stale.
   `portions` is always the total left; `portions_per_container` (0 = not recorded) only says how they're packed
   (`PlanView.Containers`). `part` says what was frozen when it isn't the whole meal ("Just the ragu, no pasta") and shows
@@ -125,7 +128,9 @@ One ASP.NET Core host (`src/Mise.Server`) holds both halves; `src/Mise.AppHost` 
 - **Pick from these** — an ingredient line may sit in a `pick_group` (`picked_by_default` or offered); in the ingredients box a
   `Pick from Vegetables:` line starts a group and `?` marks one offered. `IngredientPicking` is the one rule (mirrored in `cook-calc.js`):
   `MealEntry.picks` (`:picks`, the day sheet) drive the shopping list; the start sheet ticks them (`pick`/`picks_posted`); a cook session
-  stores what was picked for it and each dish at the start (`picks text[]`, null = the recipe's defaults).
+  stores what was picked for it and each dish at the start (`picks text[]`, null = the recipe's defaults). Cooking the whole meal, the start sheet
+  shows each dish's groups too (`dpick` = `{dish entry id}:{name}`, `dpicks_posted`), sent as `dish_picks` (GetCookPlan's POST form, StartCookSession);
+  starting saves a changed dish's picks back to it (`SetMealEntryPicks`; offline, queued). `:planAcross` copies its `picks` to each recipe day.
 - **Stories** — `ui/Mise.Stories` is the dev-only BlazingStory catalogue (ADR-0005): never in the `Dockerfile`, Aspire or the runtime image. One file per Ui component at `Stories/Ui/<Component>.stories.razor`, key screens under `Stories/Screens` (names start "Phone" or "Desktop"), each file holding exactly one `<Stories>` block. The `ThemePair` layout renders every story twice, light and dark side by side; screens use `ThemeStack` (stacked). The real `mise.css` and Rubik font are embedded from `src/Mise.Server/wwwroot` and served at `/mise-assets/…`. Data comes from the unit tests' `PlanSamples`/`CookSamples` (linked files) plus `StorySamples` (SCREENS-SPEC values), and `FixedClock` stops time at 5:30 pm Saturday 19 December 2026 Brisbane. A new `Web/Components/Ui` component fails `StoriesCatalogueTests` until it has a stories file.
 - **Offline & install** — ADR-0006, ADR-0007. `wwwroot/sw.js` (network first, always) keeps this and next week's `/plan` and `/shopping`
   pages and every address `/offline/data` lists (`OfflineEndpoints`; stamped, so only what changed is fetched). Offline, `/cook`, the
@@ -137,6 +142,16 @@ One ASP.NET Core host (`src/Mise.Server`) holds both halves; `src/Mise.AppHost` 
   a deploy (updates are forced: never make them wait for a tap). Every response carries `X-Mise: {AppVersion.Id}`: one without it (the proxy's 403 away from home) counts as offline.
   `/sw.js` is an endpoint that writes the build's id into the file; link scripts and styles through `Versions.Url("js/…")` (`AssetVersions`: kept by content hash, so a page
   draws without asking about them; pages themselves stay network first). The worker uses navigation preload, so waking it costs nothing. A new script in `App.razor` must be added to `FILES` in `sw.js` (a test checks).
+- **Notifications** — Web Push (`NotificationGrpcService`, `notifications.proto`, page `/notifications` from More). Each person manages only their own
+  devices (`push_subscriptions`; an endpoint must be https on a public host, sends go through `SafeHttp`, 404/410 removes it) and preferences
+  (`notification_preferences`: per kind, plus the thaw lead, 0–7 days at a time of day). **Kinds are `NotificationKinds.All`**: add one there, with
+  its default, and it is its own toggle everywhere. `NotificationWorker` runs `NotificationScheduler` every 30 s (start-by 15 min ahead and at the
+  time, worked back like the Cook tab; thaw for planned freezer meals; cook-session and kitchen timers done; `NotificationRules.CookAlerts` heat
+  changes) and sends plan activity (suggest, vote, choose) posted to `NotificationQueue` after commit, never to whoever did it. Every send is claimed
+  first in `notifications_sent` (person, kind, subject, due), so it goes once across restarts and instances. Start-by and thaw go to a meal's
+  cooks (`cook_person_ids`, `:cooks`, the day sheet's `CooksForm`), else everyone with it on. VAPID keys are made on first use and kept in
+  `vapid_keys` unless `Push:VapidPublicKey`/`Push:VapidPrivateKey` are set; `Push:Subject` names the sender. Tests swap `IPushTransport` for a recorder:
+  never send to a real push service from a test.
 - **MCP** — ADR-0008. `/mcp` (`Mcp/*Tools.cs`, streamable HTTP, stateless) is Mise for AI assistants: each tool calls `MiseApiClient` with the caller's
   own bearer token (`AccessTokenHandler`), so roles and validation stay the API's; never give a tool the database. Its 401 carries RFC 9728 metadata
   (`/.well-known/oauth-protected-resource/mcp`, deliberately public). Every RPC has a tool: name it in the tool's `[Rpc(...)]` and give its read-only or destructive hint (`McpTests` fails otherwise).

@@ -90,10 +90,12 @@ internal sealed class PlanTools(MiseApiClient api, TimeProvider clock, IConfigur
         [Description("Extra portions of a recipe to cook on the first day and freeze.")] int extraToFreeze = 0,
         [Description("Who's eating, as person ids. Leave out for everyone home.")] string[]? eaterIds = null,
         string? note = null,
+        [Description(McpPicks.Description + " Copied to every day it's cooked.")] string[]? picks = null,
         CancellationToken ct = default)
     {
         var request = new PlanMealAcrossDaysRequest
         {
+            Picks = McpPicks.Of(picks),
             RecipeId = recipeId ?? "",
             FreezerBatchId = freezerBatchId ?? "",
             Servings = servings,
@@ -183,6 +185,14 @@ internal sealed class PlanTools(MiseApiClient api, TimeProvider clock, IConfigur
         [Description("The time as HH:mm (24-hour, household time), e.g. 18:00. Leave out or empty to clear it.")] string? serveTime = null,
         CancellationToken ct = default) =>
         McpJson.Of(await api.SetMealEntryServeTimeAsync(mealId, serveTime ?? "", ct));
+
+    [Rpc("SetMealEntryCooks")]
+    [McpServerTool(Name = "set_meal_cooks", Title = "Who's cooking", Destructive = false, Idempotent = true, OpenWorld = false)]
+    [Description("Sets who's cooking a planned meal (person ids from get_household); an empty list clears it. Start-by and thaw reminders go to the cooks, or to everyone when nobody's named. On a dish it sets its meal's cooks. Anyone in the household may, until it's cooked.")]
+    public async Task<string> Cooks([Description(MealId)] string mealId,
+        [Description("Who's cooking: person ids from get_household. Empty for nobody yet.")] string[]? personIds = null,
+        CancellationToken ct = default) =>
+        McpJson.Of(await api.SetMealEntryCooksAsync(mealId, personIds ?? [], ct));
 
     [Rpc("SetAbsence", "ClearAbsence")]
     [McpServerTool(Name = "set_home_or_out", Title = "Home or out", Destructive = false, Idempotent = true, OpenWorld = false)]

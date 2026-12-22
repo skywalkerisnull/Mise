@@ -25,7 +25,7 @@ service FreezerService {
     };
   }
 
-  // Replaces a batch's name, recipe link, portions, containers, part, frozen date and note: use it to
+  // Replaces a batch's name, recipe link, portions, containers, part, finishing recipe, frozen date and note: use it to
   // correct the count after taking portions out by hand.
   rpc UpdateFreezerBatch(UpdateFreezerBatchRequest) returns (UpdateFreezerBatchResponse) {
     option (google.api.http) = {
@@ -65,6 +65,13 @@ message FreezerBatch {
   // Which part of the meal was frozen, when it wasn't all of it, e.g. "Just the ragu, no pasta".
   // At most 100 characters; empty means the whole meal.
   string part = 10;
+  // A recipe that finishes the meal, when the batch isn't all of it: "Cook spaghetti" for a ragu, "Top with cheese
+  // and bake". Optional; it must be a Mise recipe (else a field violation on finish_recipe_id). Planning the batch
+  // puts this recipe's ingredients on the shopping list for the meal's servings, and cooking the planned meal cooks
+  // this recipe, timed to its serve time. Cleared if the recipe is deleted. Empty: nothing more to make.
+  string finish_recipe_id = 11;
+  // The finishing recipe's current title. Output only.
+  string finish_recipe_title = 12;
 }
 
 message ListFreezerBatchesRequest {
@@ -78,7 +85,7 @@ message ListFreezerBatchesResponse {
 }
 
 message CreateFreezerBatchRequest {
-  // The batch: a name or recipe_id, and portions.
+  // The batch: a name or recipe_id, and portions; optionally the finish_recipe_id that finishes it.
   FreezerBatch batch = 1;
 }
 

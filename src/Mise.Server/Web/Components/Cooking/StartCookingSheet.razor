@@ -17,6 +17,10 @@
         @if (Model.Choices.Week is { Length: > 0 } week) { <input type="hidden" name="week" value="@week" /> }
     }
     <div class="start-sheet__fields">
+        @if (Model.WithFreezer is { } frozen)
+        {
+            <p class="start-sheet__freezer"><Icon Name="IconName.Freezer" Size="16" />@StartCookingModel.WithFreezerLine(frozen)</p>
+        }
         @if (Model.Choices.NeedsWeight)
         {
             <TextField Id="kg" Name="kg" Label="How heavy is the meat?" Value="@Model.Choices.KgText" Unit="kg" Hint="From the label on the meat"
@@ -30,6 +34,32 @@
                 <input type="checkbox" id="start-dishes" name="dishes" value="1" checked="@(!Model.Choices.OnlyThis)" />
                 <span><b>Cook the whole meal</b><span class="field__hint">With @HomeText.JoinAnd(Model.Dishes), all ready together.</span></span>
             </label>
+            @* The dishes' own pick groups, ticked from each dish's picks; starting saves any changed back to the planned dish.
+               Kept (hidden) while this recipe is cooked alone, so switching back finds the same ticks. *@
+            @for (var d = 0; d < Model.DishPicks.Count; d++)
+            {
+                var dish = Model.DishPicks[d];
+                var dishGroups = IngredientPicking.Groups(dish.Recipe.Ingredients);
+                <div class="start-sheet__dish-picks" hidden="@Model.Choices.OnlyThis" data-dish="@dish.Entry.Id">
+                    <input type="hidden" name="dpicks_posted" value="@dish.Entry.Id" />
+                    @for (var g = 0; g < dishGroups.Count; g++)
+                    {
+                        var (group, lines) = dishGroups[g];
+                        var groupId = $"start-dpick-{d}-{g}";
+                        <fieldset class="field start-sheet__picks" aria-labelledby="@groupId">
+                            <span class="field__label" id="@groupId">@dish.Entry.RecipeTitle · @group</span>
+                            <div class="start-sheet__pick-list">
+                                @for (var n = 0; n < lines.Count; n++)
+                                {
+                                    var line = lines[n];
+                                    var id = $"{groupId}-{n}";
+                                    <label class="check-line" for="@id"><input type="checkbox" id="@id" name="dpick" value="@dish.Value(line.Name)" checked="@dish.Picked(line)" /><span>@Capitalised(line.Name)</span></label>
+                                }
+                            </div>
+                        </fieldset>
+                    }
+                </div>
+            }
         }
         @if (Model.People.Count > 0)
         {

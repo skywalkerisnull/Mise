@@ -1,0 +1,48 @@
+@using Mise.Contracts.Notifications.V1
+@* "What to tell you": each kind of notification the API lists, on or off, and when thaw reminders come. A plain form
+   (Save) that htmx posts on each change, the last change queued behind one being saved, swapping in only the status line,
+   so nothing typed or flipped meanwhile is lost. Without JavaScript, Save posts it and the page comes back. Kinds come from
+   the server's list, so a new kind shows up here by itself. *@
+<form id="notification-settings" class="notification-settings" method="post" action="/notifications/preferences"
+      hx-post="/notifications/preferences" hx-trigger="change, submit" hx-target="find [data-settings-status]" hx-swap="innerHTML"
+      hx-sync="this:queue last">
+    <AntiforgeryToken />
+    <h2 class="t-h3" id="kinds-title">What to tell you</h2>
+    <div data-settings-status aria-live="polite"><SettingsStatus Message="@Message" Error="@Error" /></div>
+    <div class="list notification-kinds" role="group" aria-labelledby="kinds-title">
+        @foreach (var kind in Preferences.Kinds)
+        {
+            <input type="hidden" name="kind" value="@kind.Kind" />
+            <label class="row notification-kind" for="@($"kind-{kind.Kind}")">
+                <span class="row__body">
+                    <span class="row__title">@kind.Title</span>
+                    <span class="row__sub">@kind.Description</span>
+                </span>
+                <span class="switch-tap"><input id="@($"kind-{kind.Kind}")" type="checkbox" role="switch" class="switch" name="on" value="@kind.Kind" checked="@kind.Enabled" /></span>
+            </label>
+        }
+    </div>
+    <fieldset class="fieldset thaw-lead">
+        <legend class="field__label">When to say to thaw a freezer meal</legend>
+        <div class="thaw-lead__fields">
+            <select class="input" name="thawDays" aria-label="How many days before">
+                @foreach (var (days, text) in NotificationText.LeadChoices)
+                {
+                    <option value="@days" selected="@(days == Lead.DaysBefore)">@text</option>
+                }
+            </select>
+            <label class="t-small muted" for="thaw-time">at</label>
+            <input id="thaw-time" class="input t-num" type="time" name="thawTime" value="@Lead.Time" required />
+        </div>
+        <p class="t-small muted">Big things like a lasagne can take two days in the fridge.</p>
+    </fieldset>
+    <Button Variant="ButtonVariant.Secondary" Block="true">Save</Button>
+</form>
+
+@code {
+    [Parameter, EditorRequired] public NotificationPreferences Preferences { get; set; } = null!;
+    [Parameter] public string? Message { get; set; }
+    [Parameter] public string? Error { get; set; }
+
+    private ThawLead Lead => Preferences.ThawLead ?? new ThawLead { DaysBefore = 1, Time = "17:00" };
+}

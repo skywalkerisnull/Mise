@@ -64,9 +64,11 @@ internal sealed class KitchenTools(MiseApiClient api, TimeProvider clock, IConfi
         return "Removed.";
     }
 
+    private const string FinishDescription = "A recipe id (from search_recipes) that finishes the meal when the batch isn't all of it, e.g. \"Cook spaghetti\" for a frozen ragu. Planning the batch then puts that recipe's ingredients on the shopping list, and start_cooking the planned meal cooks it, timed to the serve time.";
+
     [Rpc("ListFreezerBatches")]
     [McpServerTool(Name = "list_freezer", Title = "The freezer", ReadOnly = true, OpenWorld = false)]
-    [Description("Pre-made meals in the freezer: portions left, when frozen, which part of the meal it is. stale means over three months old: use it soon.")]
+    [Description("Pre-made meals in the freezer: portions left, when frozen, which part of the meal it is, and finishRecipeId/finishRecipeTitle: the recipe that still has to be made to finish it (\"Cook spaghetti\"). stale means over three months old: use it soon.")]
     public async Task<string> Freezer(CancellationToken ct) => McpJson.Of(("batches", await api.ListFreezerBatchesAsync(ct: ct)));
 
     [Rpc("CreateFreezerBatch")]
@@ -80,10 +82,12 @@ internal sealed class KitchenTools(MiseApiClient api, TimeProvider clock, IConfi
         [Description("The recipe it was made from.")] string? recipeId = null,
         [Description("YYYY-MM-DD. Leave out for today.")] string? frozenOn = null,
         string? note = null,
+        [Description(FinishDescription)] string? finishRecipeId = null,
         CancellationToken ct = default) =>
         McpJson.Of(await api.CreateFreezerBatchAsync(new FreezerBatch
         {
             Name = name, Portions = portions, PortionsPerContainer = portionsPerContainer, Part = part ?? "", RecipeId = recipeId ?? "", Note = note ?? "",
+            FinishRecipeId = finishRecipeId ?? "",
             FrozenOn = frozenOn ?? Weeks.ToText(Weeks.Today(clock, configuration)),
         }, ct));
 
@@ -92,7 +96,8 @@ internal sealed class KitchenTools(MiseApiClient api, TimeProvider clock, IConfi
     [Description("Changes a batch, such as how many portions are left. Only what's given changes. Planning a freezer meal already takes its portions.")]
     public async Task<string> UpdateBatch([Description("From list_freezer.")] string batchId, [Description("How many are left; 0 when it's gone.")] int? portions = null,
         string? name = null, int? portionsPerContainer = null, string? part = null, [Description("Empty takes the recipe off.")] string? recipeId = null,
-        [Description("YYYY-MM-DD.")] string? frozenOn = null, string? note = null, CancellationToken ct = default)
+        [Description("YYYY-MM-DD.")] string? frozenOn = null, string? note = null,
+        [Description(FinishDescription + " Empty takes it off.")] string? finishRecipeId = null, CancellationToken ct = default)
     {
         var batch = (await api.ListFreezerBatchesAsync(includeEmpty: true, ct)).FirstOrDefault(b => b.Id == batchId) ?? throw new McpException("Not found: check the id with list_freezer.");
         if (portions is { } left) batch.Portions = left;
@@ -100,6 +105,7 @@ internal sealed class KitchenTools(MiseApiClient api, TimeProvider clock, IConfi
         if (portionsPerContainer is { } each) batch.PortionsPerContainer = each;
         if (part is not null) batch.Part = part;
         if (recipeId is not null) batch.RecipeId = recipeId;
+        if (finishRecipeId is not null) batch.FinishRecipeId = finishRecipeId;
         if (frozenOn is not null) batch.FrozenOn = frozenOn;
         if (note is not null) batch.Note = note;
         return McpJson.Of(await api.UpdateFreezerBatchAsync(batch, ct));

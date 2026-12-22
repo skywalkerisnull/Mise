@@ -15,6 +15,7 @@
                 @if (DishText.Line(Day.Dishes(dinner)) is { } served) { <span class="tile__with">@served</span> }
             }
             <span class="tile__sub">@MealText.Detail(first, Model.People.Count)@(MealText.ServeClock(first) is { } serveAt ? " · serve " + serveAt : "")@(homeLine is null ? "" : " · " + homeCount)</span>
+            @if (first.FinishRecipeTitle.Length > 0) { <span class="tile__sub still-needs">Still needs: @first.FinishRecipeTitle</span> }
             @if (dinners.Any(d => d.LeftoversPastFridge))
             {
                 <span class="t-small leftovers-freeze"><Icon Name="IconName.Freezer" Size="14" />@LeftoversRules.FreezeWarning</span>

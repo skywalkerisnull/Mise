@@ -158,8 +158,9 @@ public partial class ShellJourneyTests(E2eFixture fixture)
         await page.GotoAsync(fixture.BaseUrl + "/more");
 
         var colours = await page.EvaluateAsync<string[]>("[...document.querySelectorAll('main .mag')].map(m => getComputedStyle(m).backgroundColor)");
-        Assert.Equal(6, colours.Length);
-        Assert.Equal(6, colours.Distinct().Count());
+        // The six places, and Notifications.
+        Assert.Equal(7, colours.Length);
+        Assert.Equal(7, colours.Distinct().Count());
         if (width < 1024)
         {
             var tabs = await page.EvaluateAsync<string[]>("[...document.querySelectorAll('.tabbar a svg')].map(m => getComputedStyle(m).backgroundColor)");

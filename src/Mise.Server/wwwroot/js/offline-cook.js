@@ -77,8 +77,16 @@
 
   // ---- /cook ----
 
-  function toCook(entry) { return entry.status === 'MEAL_ENTRY_STATUS_PLANNED' && entry.recipeId && !entry.cooked && (entry.kind === 'MEAL_KIND_RECIPE' || entry.kind === 'MEAL_KIND_UNSPECIFIED'); }
-  function prepUrl(entry) { return '/recipes/' + entry.recipeId + '/prep?entry=' + entry.id; }
+  // As StartCookingModel.CookRecipeId: a recipe meal's own recipe, a freezer meal's finishing recipe, else none.
+  function cookRecipeId(entry) {
+    if (entry.kind === 'MEAL_KIND_RECIPE' || entry.kind === 'MEAL_KIND_UNSPECIFIED' || !entry.kind) return entry.recipeId || '';
+    return entry.kind === 'MEAL_KIND_FREEZER' ? entry.finishRecipeId || '' : '';
+  }
+  function toCook(entry) { return entry.status === 'MEAL_ENTRY_STATUS_PLANNED' && !entry.cooked && !!cookRecipeId(entry); }
+  function prepUrl(entry) { return '/recipes/' + cookRecipeId(entry) + '/prep?entry=' + entry.id; }
+  function withFreezer(entry) {
+    return entry && entry.kind === 'MEAL_KIND_FREEZER' ? 'With the ' + entry.recipeTitle + (entry.frozenPart ? ' (' + entry.frozenPart + ')' : '') + ' from the freezer' : '';
+  }
 
   function home() {
     var now = today();
@@ -97,6 +105,7 @@
     if (tonight.length === 0) html += '<h2 class="t-h2" id="tonight-h">Nothing to cook tonight</h2>';
     tonight.forEach(function (e, i) {
       html += (i === 0 ? '<h2 class="t-h2" id="tonight-h">' : '<p class="t-h3">') + esc(e.recipeTitle) + (i === 0 ? '</h2>' : '</p>')
+        + (e.finishRecipeTitle ? '<span class="still-needs t-small">Still needs: ' + esc(e.finishRecipeTitle) + '</span>' : '')
         + '<div class="tonight__actions">' + link(prepUrl(e), 'Start cooking', 'btn--primary btn--lg btn--block', 'Flame') + '</div>';
     });
     html += '</section>';
@@ -124,14 +133,14 @@
   function dishesOf(entryId) {
     var dishes = entryId ? data.entries.filter(function (e) { return e.withEntryId === entryId && toCook(e); }) : [];
     dishes.sort(function (a, b) { return COURSES.indexOf(a.course) - COURSES.indexOf(b.course); });
-    return Promise.all(dishes.map(function (e) { return json('/offline/recipes/' + e.recipeId).then(function (r) { return { entry: e, recipe: r }; }, function () { return null; }); }))
+    return Promise.all(dishes.map(function (e) { return json('/offline/recipes/' + cookRecipeId(e)).then(function (r) { return { entry: e, recipe: r }; }, function () { return null; }); }))
       .then(function (all) { return all.filter(Boolean); });
   }
 
   function prep(id) {
     return Promise.all([json('/offline/recipes/' + id), dishesOf(query('entry'))]).then(function (saved) {
       var recipe = saved[0], dishes = saved[1];
-      var entry = data.entries.find(function (e) { return e.id === query('entry') && e.recipeId === id; }) || null;
+      var entry = data.entries.find(function (e) { return e.id === query('entry') && toCook(e) && cookRecipeId(e) === id; }) || null;
       var profile = profileOf(recipe), local = calc.local(Date.now());
       // As StartCookingModel.Resolve: a meal with a serve time, on a day not yet gone, is served then, and "Eat at a set
       // time" is the default until it's past, even after the evening's cut-off. The address still wins.
@@ -152,6 +161,14 @@
         when: query('when') || (mealAhead ? 'at' : local.hour * 60 + local.minute < 1110 ? 'at' : 'now'),
         serve: query('serve') || (mealDay ? mealDay.time : '18:30'), day: mealDay ? mealDay.date : null,
       };
+      // Each dish's pick groups: ticked on the sheet (dpick "{entry id}:{name}" for those in dpicks_posted); else its own picks.
+      var params = new URLSearchParams(location.search), posted = params.getAll('dpicks_posted'), dpick = params.getAll('dpick');
+      sheet.dishes.forEach(function (d) {
+        d.groups = pickGroups(d.recipe);
+        d.picks = posted.indexOf(d.entry.id) >= 0
+          ? { names: dpick.filter(function (v) { return v.indexOf(d.entry.id + ':') === 0; }).map(function (v) { return v.slice(d.entry.id.length + 1); }) }
+          : d.entry.picks || null;
+      });
       prepDraw();
     }, function () { missing("This recipe hasn't been saved on this phone yet. Open Mise at home and it saves them all."); });
   }
@@ -162,7 +179,9 @@
   }
   function eatersServings() {
     var s = sheet, same = s.entry && s.entry.eatingIds.length === s.eating.length && s.eating.every(function (id) { return s.entry.eatingIds.indexOf(id) >= 0; });
-    if (same && s.entry.servings >= 1) return s.entry.servings;
+    // A freezer meal's finishing recipe is for everyone it should feed, even when the batch ran short.
+    var mealServings = s.entry && s.entry.kind === 'MEAL_KIND_FREEZER' ? s.entry.servingsNeeded : s.entry && s.entry.servings;
+    if (same && mealServings >= 1) return mealServings;
     if (data.people.length === 0) return Math.max(s.recipe.servings, 1);
     return calc.servingsFor(data.people.filter(function (p) { return s.eating.indexOf(p.id) >= 0; }), s.recipe.servings);
   }
@@ -187,7 +206,7 @@
     return {
       plan: calc.together(input, s.whole ? s.dishes.map(function (d) {
         // A dish with servings of its own keeps them; the rest feed whoever the meal does.
-        return { recipe: d.recipe, profile: null, servings: d.entry.servingsFixed && d.entry.servings !== meal.servings ? d.entry.servings : each, serve: input.serve, start: input.start, picks: d.entry.picks || null };
+        return { recipe: d.recipe, profile: null, servings: d.entry.servingsFixed && d.entry.servings !== meal.servings ? d.entry.servings : each, serve: input.serve, start: input.start, picks: d.picks || null };
       }) : []),
     };
   }
@@ -197,12 +216,19 @@
     document.title = 'Start cooking ' + s.recipe.title + ' · Mise';
     var html = heading(s.recipe.title, 'Base recipe serves ' + s.recipe.servings, '/recipes/' + s.recipe.id, 'Back to the recipe')
       + '<form class="start-sheet" id="oc-sheet"><div class="start-sheet__fields">';
+    if (withFreezer(s.entry)) html += '<p class="start-sheet__freezer">' + icon('Freezer', 16) + esc(withFreezer(s.entry)) + '</p>';
     if (calc.needsWeight(s.recipe)) {
       html += '<div class="field"><label class="field__label" for="oc-kg">How heavy is the meat?</label><div class="input-unit"><input class="input t-num start-sheet__kg" id="oc-kg" name="kg" inputmode="decimal" autocomplete="off" value="' + esc(s.kg) + '" /><span>kg</span></div><span class="field__hint">From the label on the meat</span></div>';
     }
     if (s.dishes.length > 0) {
       html += '<label class="check-line start-sheet__dishes" for="oc-dishes"><input type="checkbox" id="oc-dishes" name="dishes" value="1"' + (s.whole ? ' checked' : '') + ' /><span><b>Cook the whole meal</b><span class="field__hint">With '
         + esc(s.dishes.map(function (d) { return d.recipe.title; }).join(', ')) + ', all ready together.</span></span></label>';
+      // As StartCookingSheet: each dish's pick groups under it, kept (hidden) while this recipe is cooked alone.
+      s.dishes.forEach(function (d, di) {
+        if (!d.groups.length) return;
+        html += '<div class="start-sheet__dish-picks" id="oc-dish-' + di + '"' + (s.whole ? '' : ' hidden') + '>'
+          + d.groups.map(function (g, gi) { return pickFieldset('oc-dpick-' + di + '-' + gi, d.recipe.title + ' · ' + g.name, g.lines, 'dpick', d.entry.id + ':', d.picks); }).join('') + '</div>';
+      });
     }
     if (data.people.length > 0) {
       html += '<div class="field eaters" id="oc-eaters" role="group" aria-labelledby="oc-eating"' + (s.makes === 'recipe' ? ' hidden' : '') + '><span id="oc-eating" class="field__label">Who\'s eating</span><div class="eaters__people">'
@@ -211,20 +237,8 @@
             + '<span class="avatar p' + 'abcde'.charAt((p.avatarColour || 1) - 1) + ' avatar--lg" aria-hidden="true">' + esc(p.name.charAt(0).toUpperCase()) + '</span><span>' + esc(p.name) + '</span></label>';
         }).join('') + '</div></div>';
     }
-    var groups = [];
-    s.recipe.ingredients.forEach(function (l) {
-      if (!l.pickGroup) return;
-      var g = groups.find(function (x) { return x.name.toLowerCase() === l.pickGroup.toLowerCase(); });
-      if (!g) groups.push(g = { name: l.pickGroup, lines: [] });
-      g.lines.push(l);
-    });
-    groups.forEach(function (g, gi) {
-      html += '<fieldset class="field start-sheet__picks" aria-labelledby="oc-pick-' + gi + '"><span class="field__label" id="oc-pick-' + gi + '">' + esc(g.name) + '</span><div class="start-sheet__pick-list">'
-        + g.lines.map(function (l, n) {
-          var id = 'oc-pick-' + gi + '-' + n;
-          return '<label class="check-line" for="' + id + '"><input type="checkbox" id="' + id + '" name="pick" value="' + esc(l.name) + '"' + (calc.usesLine(l, s.picks) ? ' checked' : '') + ' /><span>' + esc(l.name.charAt(0).toUpperCase() + l.name.slice(1)) + '</span></label>';
-        }).join('') + '</div></fieldset>';
-    });
+    var groups = pickGroups(s.recipe);
+    groups.forEach(function (g, gi) { html += pickFieldset('oc-pick-' + gi, g.name, g.lines, 'pick', '', s.picks); });
     s.hasPicks = groups.length > 0;
     html += '<div class="field"><span class="field__label" id="oc-makes">How much</span><div class="segmented segmented--radios" role="radiogroup" aria-labelledby="oc-makes">'
       + radio('makes', 'recipe', 'What the recipe makes · ' + s.recipe.servings, s.makes === 'recipe')
@@ -241,6 +255,29 @@
       + '<div class="start-sheet__actions"><button type="submit" class="btn btn--primary btn--lg" id="oc-start">' + icon('Flame') + 'Start cooking</button></div></form>';
     draw(html);
     preview();
+  }
+  // A recipe's pick groups in its order (IngredientPicking.Groups).
+  function pickGroups(recipe) {
+    var groups = [];
+    recipe.ingredients.forEach(function (l) {
+      if (!l.pickGroup) return;
+      var g = groups.find(function (x) { return x.name.toLowerCase() === l.pickGroup.toLowerCase(); });
+      if (!g) groups.push(g = { name: l.pickGroup, lines: [] });
+      g.lines.push(l);
+    });
+    return groups;
+  }
+  function pickFieldset(groupId, label, lines, name, prefix, picks) {
+    return '<fieldset class="field start-sheet__picks" aria-labelledby="' + groupId + '"><span class="field__label" id="' + groupId + '">' + esc(label) + '</span><div class="start-sheet__pick-list">'
+      + lines.map(function (l, n) {
+        var id = groupId + '-' + n;
+        return '<label class="check-line" for="' + id + '"><input type="checkbox" id="' + id + '" name="' + name + '" value="' + esc(prefix + l.name) + '"' + (calc.usesLine(l, picks) ? ' checked' : '') + ' /><span>' + esc(l.name.charAt(0).toUpperCase() + l.name.slice(1)) + '</span></label>';
+      }).join('') + '</div></fieldset>';
+  }
+  // The names a dish's ticks come to (IngredientPicking.Resolve), lower case and sorted, to tell a change from the planned picks.
+  function resolved(recipe, picks) {
+    return recipe.ingredients.filter(function (l) { return l.pickGroup && calc.usesLine(l, picks); })
+      .map(function (l) { return l.name.trim().toLowerCase(); }).filter(function (n, i, all) { return all.indexOf(n) === i; }).sort().join('\n');
   }
   function number(name, label, value, min, placeholder) {
     return '<div class="field field--stepper"><div class="field__text"><label class="field__label" for="oc-' + name + '">' + label + '</label><span class="field__hint" id="oc-' + name + '-hint"></span></div><div class="stepper">'
@@ -297,6 +334,13 @@
     s.kg = f.get('kg') || '';
     if (s.profile) s.doneness = f.get('doneness');
     if (s.dishes.length) s.whole = f.get('dishes') === '1';
+    var dpick = f.getAll('dpick');
+    s.dishes.forEach(function (d, di) {
+      if (!d.groups.length) return;
+      d.picks = { names: dpick.filter(function (v) { return v.indexOf(d.entry.id + ':') === 0; }).map(function (v) { return v.slice(d.entry.id.length + 1); }) };
+      var box = document.getElementById('oc-dish-' + di);
+      if (box) box.hidden = !s.whole;
+    });
     s.when = f.get('when');
     s.serve = f.get('serve');
   }
@@ -310,7 +354,13 @@
     if (s.kg) q.append('kg', s.kg);
     if (s.profile) q.append('doneness', calc.donenessName(s.doneness).replace(/ (\w)/g, function (m, c) { return c.toUpperCase(); }));
     q.append('extra', s.extra);
-    if (s.entry) { q.append('entry', s.entry.id); q.append('week', s.entry.date); if (s.dishes.length && !s.whole) q.append('dishes_posted', '1'); }
+    if (s.entry) { q.append('entry', s.entry.id); q.append('week', s.entry.date); if (s.dishes.length && !s.whole) q.append('dishes_posted', '1');
+      s.dishes.forEach(function (d) {
+        if (!d.groups.length || !d.picks) return;
+        q.append('dpicks_posted', d.entry.id);
+        d.picks.names.forEach(function (n) { q.append('dpick', d.entry.id + ':' + n); });
+      });
+    }
     q.append('when', s.when);
     if (s.when === 'at') q.append('serve', s.serve);
     return '/recipes/' + s.recipe.id + '/prep?' + q;
@@ -319,6 +369,14 @@
   function begin() {
     var plan = work(Date.now()).plan, s = sheet;
     if (!plan) return;
+    // As the online start: a dish ticked differently from its plan has its picks saved back, sent once Mise answers.
+    if (s.whole && s.entry) {
+      s.dishes.forEach(function (d) {
+        if (!d.groups.length || !d.picks || resolved(d.recipe, d.picks) === resolved(d.recipe, d.entry.picks || null)) return;
+        pwa.queue('/plan/entries/' + d.entry.id + '/picks', [['date', d.entry.date]].concat(d.picks.names.map(function (n) { return ['pick', n]; })), d.recipe.title + ': picks', { user: data.user });
+        d.entry.picks = d.picks;
+      });
+    }
     cook = {
       id: 'phone-' + Date.now().toString(36), sessionId: null, title: s.recipe.title, recipeId: s.recipe.id, entryId: s.entry ? s.entry.id : null, date: s.entry ? s.entry.date : null,
       slot: s.entry ? s.entry.slot : null, profile: s.profile, plan: plan, servings: plan.servings - s.extra, extra: s.extra, done: {}, taken: {}, ticks: {}, timers: [],
