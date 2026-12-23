@@ -38,8 +38,8 @@
             }
             @if (Id is null && Coles.Value.Enabled && link is { Ingredient.Length: > 0, Url.Length: 0 })
             {
-                <Button Href="@ProductText.Find(link.Ingredient, Recipe, Week)" Icon="IconName.Search" target="_blank" rel="noopener">Find on Coles</Button>
-                <p class="t-small muted">Open the product you want, then send it to Mise, or copy its address and paste it here. <a href="/products#send">How to send it</a></p>
+                <Button Href="@ProductText.Search(link.Ingredient, Recipe, Week)" Icon="IconName.Search">Find on Coles</Button>
+                <p class="t-small muted">Pick it from a list, or paste its address below.</p>
             }
             <TextField Id="p-url" Name="url" Label="Product's web address" Type="url" Value="@link.Url" Hint="@ProductText.Shops" required maxlength="2000" inputmode="url" autocomplete="off" />
             @if (Id is null) { <Button Type="button" Variant="ButtonVariant.Secondary" data-paste="#p-url" hidden>Paste the address</Button> }

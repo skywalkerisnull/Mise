@@ -1136,3 +1136,10 @@ html.mise body { padding-left: env(safe-area-inset-left, 0px); padding-right: en
 .oc-back { flex: none; }
 .timer.cook-timer[data-timer] { flex-wrap: wrap; row-gap: var(--s3); }
 .timer.cook-timer[data-timer] .timer__body { flex: 1 0 11rem; }
+
+/* "Find on Coles" (ProductSearch.razor): the products found, and "Looking…" while they're asked for. */
+.product-search__box { display: flex; gap: var(--s2); align-items: flex-end; }
+.product-search__box .field { flex: 1; min-width: 0; }
+.found__wait { display: none; }
+#found.htmx-request > * { display: none; }
+#found.htmx-request > .found__wait { display: block; }

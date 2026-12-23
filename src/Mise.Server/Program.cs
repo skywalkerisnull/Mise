@@ -35,6 +35,9 @@ builder.Services.AddHostedService<Mise.Server.Notifications.NotificationWorker>(
 // The endpoint came from a browser: connect only to public addresses (SafeHttp), as for recipe imports.
 builder.Services.AddHttpClient<Mise.Server.Notifications.IPushTransport, Mise.Server.Notifications.WebPushTransport>(c => c.Timeout = TimeSpan.FromSeconds(15))
     .ConfigurePrimaryHttpMessageHandler(SafeHttp.CreateHandler);
+builder.Services.AddSingleton<Mise.Server.Coles.SearchToken>();
+builder.Services.AddHttpClient<Mise.Server.Coles.IProductSearch, Mise.Server.Coles.ProductSearch>(c => c.Timeout = TimeSpan.FromSeconds(10))
+    .ConfigurePrimaryHttpMessageHandler(SafeHttp.CreateHandler);
 // Notify-only (ADR-0004): one hub tells open cook pages a session changed; it carries no state.
 builder.Services.AddSignalR();
 

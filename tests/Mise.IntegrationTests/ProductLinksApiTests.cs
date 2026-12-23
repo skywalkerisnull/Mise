@@ -151,4 +151,22 @@ public class ProductLinksApiTests(MiseFixture fixture)
         Assert.Equal(HttpStatusCode.Forbidden, (await LinkAsync(child, "oil", Woolworths("oil-1l"))).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await child.GetAsync("/v1/product-links", Ct)).StatusCode);
     }
+
+    [Fact]
+    public async Task Products_are_searched_for_by_parents_when_a_search_is_set_up()
+    {
+        using var parent = await fixture.ColesEnabledApiClientAsync("parent");
+        var found = await ReadAsync(await parent.GetAsync("/v1/products:search?query=dutch%20cocoa%20powder", Ct));
+        Assert.Equal("cocoa powder", Text(found, "query")); // nothing for all three words
+        var first = found["products"]![0]!;
+        Assert.Equal(("Coles Cocoa Powder 250g", "1838060", 500), (Text(first, "name"), Text(first, "stockcode"), (int)first["priceCents"]!));
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await parent.GetAsync("/v1/products:search?query=down", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await parent.GetAsync("/v1/products:search", Ct)).StatusCode);
+
+        using var child = await fixture.ColesEnabledApiClientAsync("child");
+        Assert.Equal(HttpStatusCode.Forbidden, (await child.GetAsync("/v1/products:search?query=cocoa", Ct)).StatusCode);
+        var off = await fixture.ApiClientAsync("parent");
+        Assert.Equal(HttpStatusCode.BadRequest, (await off.GetAsync("/v1/products:search?query=cocoa", Ct)).StatusCode);
+    }
 }

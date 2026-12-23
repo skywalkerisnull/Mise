@@ -32,6 +32,9 @@ attributes, and a `substitute_identifier` (likely the Swap group). It is a curat
 the full Coles catalogue (5 results for chicken breast fillets, 9 for balsamic vinegar). `POST /recipes/resolve`
 exists (body not observed).
 
+Tried with 24 of the family's ingredients on 2026-12-23: 20 found the right kind of product, with Coles' own prices for the three checked. `limit` is at most 100 and
+`offset` counts pages. Results come by name, not by fit. `GET /stores?zip=…&providers=coles` answers with no stores.
+
 ## The Coles deep link (confirmed 2026-12-23)
 
 A throwaway cart holding two products and no recipes (`POST /carts` with `recipes: []` and

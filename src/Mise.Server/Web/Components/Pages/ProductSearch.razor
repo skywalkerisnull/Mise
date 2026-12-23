@@ -1,0 +1,98 @@
+@page "/products/search"
+@attribute [Authorize(Policy = MisePolicies.Parent)]
+@inject MiseApiClient Api
+@inject IOptions<ColesOptions> Coles
+
+@* "Find on Coles": an ingredient's products, one tap to link one. The page opens at once and htmx asks for the products as it
+   loads, so a finger landing on a link (which fetches the page ahead) doesn't search; without JavaScript, Search does it. *@
+<PageTitle>Find on Coles · Mise</PageTitle>
+
+<PageHeader Title="@($"Find {Ingredient}")" BackHref="@ProductText.Back(Recipe, Week)" BackLabel="Back" />
+@if (Coles.Value.CanSearch)
+{
+    <form method="get" action="/products/search" class="form-stack product-search" role="search"
+          hx-get="/products/search" hx-trigger="@(Q is null && Ingredient.Length > 0 ? "load, submit" : "submit")" hx-target="#found" hx-select="#found" hx-swap="outerHTML" hx-indicator="#found">
+        <input type="hidden" name="ingredient" value="@Ingredient" />
+        <input type="hidden" name="recipe" value="@Recipe" />
+        <input type="hidden" name="week" value="@Week" />
+        <div class="product-search__box">
+            <TextField Id="q" Name="q" Label="Search Coles products" Type="search" Value="@(Q ?? Ingredient)" required maxlength="200" autocomplete="off" enterkeyhint="search" />
+            <Button Variant="ButtonVariant.Secondary" Icon="IconName.Search">Search</Button>
+        </div>
+    </form>
+    <div id="found" aria-live="polite">
+        <p class="muted found__wait">Looking…</p>
+        @if (error is not null) { <Alert Tone="AlertTone.Error">@error</Alert> }
+        else if (found is { Products.Count: 0 }) { <p>Nothing for "@Q". Try fewer or plainer words, or search Coles' website.</p> }
+        else if (found is not null)
+        {
+            @if (!string.Equals(found.Query, Q?.Trim(), StringComparison.OrdinalIgnoreCase)) { <p class="muted">Nothing for "@Q", so this is "@found.Query".</p> }
+            <form method="post" action="/products/save" class="form-stack">
+                <AntiforgeryToken />
+                <input type="hidden" name="ingredient" value="@Ingredient" />
+                <input type="hidden" name="recipe" value="@Recipe" />
+                <input type="hidden" name="week" value="@Week" />
+                @if (recipeTitle is not null)
+                {
+                    <label class="check-label">
+                        <input type="checkbox" name="onlyRecipe" value="true" checked class="sr-only" />
+                        <span class="check" aria-hidden="true"><Icon Name="IconName.Check" Size="16" /></span>
+                        Only in @recipeTitle
+                    </label>
+                }
+                <ul class="list list--divided">
+                    @foreach (var p in found.Products)
+                    {
+                        <li class="row product-row">
+                            <div class="row__body">
+                                <span class="row__title">@p.Name</span>
+                                @if (p.PriceCents > 0) { <span class="row__sub t-num">@ProductText.Price(p.PriceCents)</span> }
+                            </div>
+                            <div class="row__trail"><Button name="url" value="@p.Url" Variant="ButtonVariant.Secondary" Size="UiSize.Sm" aria-label="@($"Use {p.Name}")">Use this</Button></div>
+                        </li>
+                    }
+                </ul>
+            </form>
+            <p class="t-small muted">Prices are a guide and can differ at your store. This doesn't say what's in stock.</p>
+        }
+    </div>
+}
+<p>Can't see it?</p>
+<div class="form-stack">
+    <Button Href="@ProductText.Find(Ingredient, Recipe, Week)" Variant="ButtonVariant.Secondary" Icon="IconName.Search" target="_blank" rel="noopener"
+            data-then="@ProductText.New(Ingredient, Recipe, Week)">Search Coles' website</Button>
+    <Button Href="@ProductText.New(Ingredient, Recipe, Week)" Variant="ButtonVariant.Ghost">Paste an address</Button>
+</div>
+
+@code {
+    /// <summary>What the product is for.</summary>
+    [SupplyParameterFromQuery] public string Ingredient { get; set; } = "";
+    [SupplyParameterFromQuery] public string? Recipe { get; set; }
+    [SupplyParameterFromQuery] public string? Week { get; set; }
+    /// <summary>The words to search for; none yet when the page has just been opened.</summary>
+    [SupplyParameterFromQuery] public string? Q { get; set; }
+
+    private SearchProductsResponse? found;
+    private string? recipeTitle;
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Ingredient ??= "";
+        if (string.IsNullOrWhiteSpace(Q) || !Coles.Value.CanSearch) return;
+        try
+        {
+            found = await Api.SearchProductsAsync(Q);
+        }
+        catch (ApiValidationException e)
+        {
+            error = e.Fields.Count > 0 ? string.Join(" ", e.Fields.Values) : e.Message;
+        }
+        catch (HttpRequestException)
+        {
+            error = "The product search isn't answering. Try again soon, or search Coles' website.";
+        }
+
+        if (found is not null && Guid.TryParse(Recipe, out _)) recipeTitle = (await Api.GetRecipeAsync(Recipe!))?.Title;
+    }
+}

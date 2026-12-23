@@ -57,6 +57,15 @@ internal sealed class ShoppingTools(MiseApiClient api, TimeProvider clock, IConf
     [Description("The shop product each ingredient is bought as, with pack sizes.")]
     public async Task<string> Products(CancellationToken ct) => McpJson.Of(("products", await api.ListProductLinksAsync(ct)));
 
+    [Rpc("SearchProducts")]
+    [McpServerTool(Name = "search_coles_products", Title = "Search Coles products", ReadOnly = true, OpenWorld = true)]
+    [Description("Looks for an ingredient among Coles products, the likeliest first, with sizes and guide prices in cents. Link one with link_product, using its url, packQuantity and packUnit.")]
+    public async Task<string> SearchProducts([Description("Like \"cocoa powder\".")] string query, CancellationToken ct = default)
+    {
+        var found = await api.SearchProductsAsync(query, ct);
+        return McpJson.Of(("searchedFor", found.Query), ("products", found.Products));
+    }
+
     [Rpc("CreateProductLink")]
     [McpServerTool(Name = "link_product", Title = "Link a shop product", Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Says which shop product an ingredient is bought as, from its page's address. The shop, name and pack size are read from the address when they can be. Linking again at the same shop replaces the link.")]

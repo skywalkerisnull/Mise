@@ -41,6 +41,13 @@ service ProductLinkService {
   rpc DeleteProductLink(DeleteProductLinkRequest) returns (DeleteProductLinkResponse) {
     option (google.api.http) = {delete: "/v1/product-links/{id}"};
   }
+
+  // Looks for an ingredient among Coles products, the likeliest first, to link one. The words go to the
+  // product search the household has set up (Coles:SearchPartner), nothing else does; FAILED_PRECONDITION
+  // when there's none, UNAVAILABLE when it doesn't answer. Nothing is saved. Parents only.
+  rpc SearchProducts(SearchProductsRequest) returns (SearchProductsResponse) {
+    option (google.api.http) = {get: "/v1/products:search"};
+  }
 }
 
 // The shop a product is sold at.
@@ -118,3 +125,33 @@ message DeleteProductLinkRequest {
 }
 
 message DeleteProductLinkResponse {}
+
+message SearchProductsRequest {
+  // What to look for, e.g. "cocoa powder". Required, 200 characters or fewer.
+  string query = 1;
+}
+
+message SearchProductsResponse {
+  // The products found, the likeliest first; at most 30.
+  repeated ShopProduct products = 1;
+  // The words that found them: fewer than asked for when all of them found nothing.
+  string query = 2;
+}
+
+// A product at a shop, not yet linked to anything.
+message ShopProduct {
+  // The store.
+  Store store = 1;
+  // The store's product code.
+  string stockcode = 2;
+  // The product's name with its brand and size, e.g. "Coles Cocoa Powder 250g".
+  string name = 3;
+  // An address for the product, to link it with (CreateProductLink).
+  string url = 4;
+  // How much one pack holds, in pack_unit; 0 when not known.
+  double pack_quantity = 5;
+  // g, kg, ml or l; empty when the pack is counted.
+  string pack_unit = 6;
+  // The price in cents, as a guide: it differs between stores. 0 when not known.
+  int32 price_cents = 7;
+}

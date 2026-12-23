@@ -92,8 +92,10 @@ One ASP.NET Core host (`src/Mise.Server`) holds both halves; `src/Mise.AppHost` 
 - **Coles flag** — `Coles:Enabled` (`ColesOptions`, off by default, ADR-0001 D6) gates the Coles integration:
   `SHOPPED_VIA_COLES` and the shopping list's `coles_trolley` (parents only): `ColesTrolleyLink` (pure) writes the `coles.com.au/ext-cart` address that fills the
   trolley in the family's own browser ("Send to Coles", `SendToColes.razor`), one line per product still to buy, never an unanswered "Check you have these" item. Coles **adds** to the trolley, so `:sendToColes` remembers packs sent per week (`coles_sends`) and gives only the difference; never show the address without recording it. Plain product links to Coles are not behind it. New Coles code must check it.
-  "Find on Coles" (D8, behind the flag; Mise never asks Coles itself): `/products/find` remembers the ingredient in an hour's cookie (`FindingProduct`) and opens Coles'
-  search; `/products/shared` (the manifest's `share_target`, and the "Save to Mise" bookmark) fills in the link form from the address sent back. It's a GET: it must never save.
+  "Find on Coles" (`/products/search`, D9): `SearchProducts` asks the partner search named by `Coles:SearchPartner` (empty = none; `Coles/ProductSearch`, token in memory only) and
+  `ProductRanking` orders it; one tap links one. The page searches by htmx on load, never when only fetched ahead. Tests swap `IProductSearch`: never call the real one. For the rest (D8), `/products/find`
+  remembers the ingredient in an hour's cookie (`FindingProduct`) and opens Coles' own search (Mise never asks Coles itself); `/products/shared` (the manifest's `share_target`, and the "Save to Mise"
+  bookmark) fills in the link form from the address sent back. It's a GET: it must never save.
   `Coles:PartnerHost` (default `mise`) is the name that link gives as where the visit came from; any works. On in `deploy/docker-compose.yml`.
 - **People** — `PeopleService` (`mise.household.v1`, `people.proto`): who eats here, with portion, age (stored as `birth_year`, so it keeps up; never ask for a birthday), allergies, dislikes and a
   descriptive role (permissions still come from the sign-in's claims). A sign-in is claimed onto the oldest unlinked person

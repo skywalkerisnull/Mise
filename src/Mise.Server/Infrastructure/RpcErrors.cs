@@ -26,6 +26,9 @@ internal static class RpcErrors
 
     public static RpcException FailedPrecondition(string message) => new(new Status(StatusCode.FailedPrecondition, message));
 
+    /// <summary>UNAVAILABLE: something Mise depends on isn't answering (transcoding renders 503).</summary>
+    public static RpcException Unavailable(string message) => new(new Status(StatusCode.Unavailable, message));
+
     /// <summary>PERMISSION_DENIED: the caller may not do this (transcoding renders 403).</summary>
     public static RpcException PermissionDenied(string message) => new(new Status(StatusCode.PermissionDenied, message));
 }

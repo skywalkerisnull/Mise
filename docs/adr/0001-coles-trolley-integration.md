@@ -53,7 +53,13 @@ This replaces the extension of D1 and D3 as the first way to fill the trolley. T
 
 ### D8 — Products are found in the family's own browser and sent back (2026-12-23)
 
-Mise has no product search. Coles answers a plain request from a server with a bot check, and its search only answers its own pages, so Mise doesn't call it, disguise itself or borrow anyone's session (D2). Instead "Find on Coles" opens Coles' search for the ingredient in the shopper's browser, and they send the product they pick back: Android's share sheet (`share_target` in the manifest), a paste, or a bookmark that passes on the page's address. Everything Mise needs (stockcode, name, pack size) is in that address. `/products/shared` is a GET any site could open, so it only fills in the form; nothing is saved until they tap Save.
+(Since D9 this is the way for what the search in Mise doesn't have.) Coles answers a plain request from a server with a bot check, and its search only answers its own pages, so Mise doesn't call it, disguise itself or borrow anyone's session (D2). Instead "Find on Coles" opens Coles' search for the ingredient in the shopper's browser, and they send the product they pick back: Android's share sheet (`share_target` in the manifest), a paste, or a bookmark that passes on the page's address. Everything Mise needs (stockcode, name, pack size) is in that address. `/products/shared` is a GET any site could open, so it only fills in the form; nothing is saved until they tap Save.
+
+### D9 — "Find on Coles" shows products inside Mise (2026-12-23)
+
+Sending a product back is slow on a phone, so "Find on Coles" lists products in Mise, and one tap links one. They come from the product search behind recipe sites' "Shop at Coles" button ([research](../research/taste-coles-recipe-to-cart.md)), asked by Mise's server under the name in `Coles:SearchPartner` (empty, the default, is no search; ours sets it in `deploy/docker-compose.yml`). It gets the words searched for and a store number, only when someone searches; its token is kept in memory only. `ProductRanking` puts the products in order, since the search doesn't.
+
+It isn't all of Coles' range, its prices are for a general store, and it doesn't say what's in stock, so D8 stays for the rest. Not chosen: Coles' own search from the server (it would mean passing for a browser to get by its bot check), an iframe (Coles forbids it) and a browser extension (no use on phones). Revisit if the search stops answering: Mise says so and D8 still works.
 
 ## Why the deviation from ARCH-070
 

@@ -149,6 +149,56 @@ public class ProductLinkJourneyTests(E2eFixture fixture)
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
+    public async Task A_product_is_picked_from_the_list_in_mise(bool javaScript)
+    {
+        var setup = await fixture.SignInAsync("ashley", width: 390, height: 844);
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var (title, cocoa) = ($"Mud cake {tag}", $"cocoa {tag}");
+        await setup.GotoAsync(fixture.BaseUrl + "/recipes/new");
+        await setup.FillAsync("#title", title);
+        await setup.FillAsync("#servings", "4");
+        await setup.FillAsync("#ingredients", $"100 g {cocoa}");
+        await setup.ClickAsync("button:has-text('Save recipe')");
+        await Expect(setup.Locator("h1")).ToHaveTextAsync(title);
+        var recipe = setup.Url;
+        var week = new DateOnly(2053, 1, 4).AddDays(7 * Interlocked.Increment(ref weekOffset)).ToString("yyyy-MM-dd");
+        await PlanUi.PlanAsync(setup, fixture.BaseUrl, week, "recipe", title);
+
+        var page = await fixture.SignInAsync(javaScript ? "ashley" : "ashley-nojs", javaScript: javaScript, width: 390, height: 844);
+        await page.GotoAsync($"{fixture.BaseUrl}/shopping/{week}?view=all");
+        await page.GetByRole(AriaRole.Link, new() { Name = $"Find {cocoa} on Coles" }).ClickAsync();
+        await Expect(page.Locator("#q")).ToHaveValueAsync(cocoa);
+        var search = page.GetByRole(AriaRole.Button, new() { Name = "Search", Exact = true });
+        if (!javaScript) await search.ClickAsync(); // with it, the search runs by itself
+        await Expect(page.Locator("#found li")).ToHaveCountAsync(2);
+        await Expect(page.Locator("#found li").First).ToContainTextAsync("$");
+        if (javaScript && Environment.GetEnvironmentVariable("MISE_SHOTS") is { Length: > 0 } shots)
+            await page.ScreenshotAsync(new() { Path = Path.Combine(shots, "find-in-mise.png") });
+        Assert.True(await page.EvaluateAsync<bool>("document.documentElement.scrollWidth <= 390"));
+
+        // Other words, then back to these.
+        await page.FillAsync("#q", "zzz");
+        await search.ClickAsync();
+        await Expect(page.GetByText("Nothing for \"zzz\"")).ToBeVisibleAsync();
+        await page.FillAsync("#q", "cocoa");
+        await search.ClickAsync();
+
+        // One tap links it and goes back to the list.
+        await page.GetByRole(AriaRole.Button, new() { Name = "Use Coles Cocoa Powder 250g" }).ClickAsync();
+        await page.WaitForURLAsync(u => new Uri(u).AbsolutePath == $"/shopping/{PlanUi.WeekOf(week)}");
+        await Expect(page.Locator(".shopping-item", new() { HasText = cocoa }).Locator(".shopping-item__product"))
+            .ToHaveTextAsync(new System.Text.RegularExpressions.Regex("^Coles · Coles cocoa powder 250g × [0-9]+$"));
+
+        // From a recipe, it's only for that recipe unless they say otherwise.
+        await page.GotoAsync($"{fixture.BaseUrl}/products/search?ingredient={Uri.EscapeDataString(cocoa)}&recipe={new Uri(recipe).Segments[^1]}&q=cocoa");
+        await Expect(page.GetByLabel($"Only in {title}")).ToBeCheckedAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Use Nestle Bakers' Choice Baking Cocoa Powder 190g" }).ClickAsync();
+        await Expect(page.GetByText("Only in this recipe")).ToBeVisibleAsync();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
     public async Task An_item_is_found_on_coles_and_sent_back(bool javaScript)
     {
         var setup = await fixture.SignInAsync("ashley", width: 390, height: 844);
@@ -174,8 +224,10 @@ public class ProductLinkJourneyTests(E2eFixture fixture)
         });
         await page.GotoAsync($"{fixture.BaseUrl}/shopping/{week}?view=all");
         var find = page.GetByRole(AriaRole.Link, new() { Name = $"Find {cocoa} on Coles" });
-        await Shot("find-on-coles-list.png", find);
-        var tab = await page.RunAndWaitForPopupAsync(() => find.ClickAsync());
+        await find.ClickAsync();
+        // For what isn't in Mise's list: Coles' website, in a tab of its own.
+        var website = page.GetByRole(AriaRole.Link, new() { Name = "Search Coles' website" });
+        var tab = await page.RunAndWaitForPopupAsync(() => website.ClickAsync());
         await Expect(tab.Locator("h1")).ToHaveTextAsync("Coles");
         Assert.Equal("https://www.coles.com.au/search/products?q=" + Uri.EscapeDataString(cocoa), sentTo);
 
@@ -192,7 +244,7 @@ public class ProductLinkJourneyTests(E2eFixture fixture)
         }
         else
         {
-            await Expect(find).ToBeVisibleAsync();
+            await Expect(website).ToBeVisibleAsync();
         }
 
         // Sent from the shop's page: a search page is refused, a product fills in the form, and nothing is saved until Save.

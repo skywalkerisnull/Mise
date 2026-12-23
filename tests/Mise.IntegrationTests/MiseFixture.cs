@@ -102,7 +102,9 @@ public sealed class MiseFixture : IAsyncLifetime
     /// <summary>An API client against a host with the Coles integration switched on (the "Coles" feature flag).</summary>
     public async Task<HttpClient> ColesEnabledApiClientAsync(string role)
     {
-        var client = Factory.WithWebHostBuilder(b => b.UseSetting("Coles:Enabled", "true").UseSetting("Coles:PartnerHost", "partner"))
+        var client = Factory.WithWebHostBuilder(b => b.UseSetting("Coles:Enabled", "true").UseSetting("Coles:PartnerHost", "partner").UseSetting("Coles:SearchPartner", "partner")
+            // Never the real search from a test.
+            .ConfigureTestServices(s => s.AddSingleton<Mise.Server.Coles.IProductSearch, CannedProductSearch>()))
             .CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await TokenAsync(role));
         return client;
@@ -171,4 +173,17 @@ public sealed class MiseFactory(string connectionString, string issuer) : WebApp
 public sealed class MiseCollection : ICollectionFixture<MiseFixture>
 {
     public const string Name = "mise";
+}
+
+/// <summary>Knows cocoa powder; "down" isn't answering.</summary>
+public sealed class CannedProductSearch : Mise.Server.Coles.IProductSearch
+{
+    public Task<IReadOnlyList<Mise.Server.Coles.FoundProduct>> SearchAsync(string words, CancellationToken ct) => words switch
+    {
+        "down" => throw new HttpRequestException("down"),
+        "cocoa powder" => Task.FromResult<IReadOnlyList<Mise.Server.Coles.FoundProduct>>([
+            new("99", "Coles", "Cocoa Powder Cake Mix", "Cake mix", 400, "g", 300),
+            new("1838060", "Coles", "Cocoa Powder", "Cocoa powder", 0.25m, "kg", 500)]),
+        _ => Task.FromResult<IReadOnlyList<Mise.Server.Coles.FoundProduct>>([]),
+    };
 }

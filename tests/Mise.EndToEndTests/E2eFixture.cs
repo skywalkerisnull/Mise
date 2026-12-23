@@ -62,12 +62,14 @@ public class E2eFixture : IAsyncLifetime
             b.UseSetting("Api:BaseUrl", BaseUrl + "/");
             b.UseSetting("Coles:Enabled", "true");
             b.UseSetting("Coles:PartnerHost", "partner");
+            b.UseSetting("Coles:SearchPartner", "partner");
             b.UseUrls(BaseUrl);
             b.ConfigureServices(s => s.AddSingleton<IStartupFilter, AwayFromHome>());
             // Never a real push service from a test: pushes are only counted.
             b.ConfigureTestServices(s =>
             {
                 s.AddSingleton<Mise.Server.Notifications.IPushTransport>(Pushes);
+                s.AddSingleton<Mise.Server.Coles.IProductSearch, CannedProductSearch>();
                 ConfigureTestServices(s);
             });
         });
@@ -223,4 +225,15 @@ public sealed class RecordingPushTransport : Mise.Server.Notifications.IPushTran
         Sent.Enqueue((device.Endpoint, payload));
         return Task.FromResult(Mise.Server.Notifications.PushOutcome.Delivered);
     }
+}
+
+/// <summary>Stands in for the real product search: two products for whatever starts "cocoa", nothing for the rest.</summary>
+public sealed class CannedProductSearch : Mise.Server.Coles.IProductSearch
+{
+    public Task<IReadOnlyList<Mise.Server.Coles.FoundProduct>> SearchAsync(string words, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<Mise.Server.Coles.FoundProduct>>(!words.StartsWith("cocoa", StringComparison.OrdinalIgnoreCase) ? [] :
+        [
+            new("8966229", "Nestle", "Bakers' Choice Baking Cocoa Powder", "Cocoa powder", 190, "g", 800),
+            new("1838060", "Coles", "Cocoa Powder", "Cocoa powder", 0.25m, "kg", 500),
+        ]);
 }

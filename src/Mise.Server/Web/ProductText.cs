@@ -31,7 +31,14 @@ public static class ProductText
     /// <summary>Coles' own search for <paramref name="ingredient"/>. It opens in the family's browser: Mise never asks Coles itself.</summary>
     public static string ColesSearch(string ingredient) => "https://www.coles.com.au/search/products?q=" + Uri.EscapeDataString(ingredient);
 
-    /// <summary>Goes to that search, remembering what it's for (<see cref="FindingProduct"/>).</summary>
+    /// <summary>"Find on Coles": the products for <paramref name="ingredient"/>, in Mise, to pick one from.</summary>
+    public static string Search(string ingredient, string? recipe = null, string? week = null) =>
+        "/products/search?ingredient=" + Uri.EscapeDataString(ingredient) + Extra(recipe, week);
+
+    /// <summary>"$5.00", or nothing when the price isn't known.</summary>
+    public static string Price(int cents) => cents <= 0 ? "" : "$" + (cents / 100m).ToString("0.00", CultureInfo.InvariantCulture);
+
+    /// <summary>Goes to Coles' own search, remembering what it's for (<see cref="FindingProduct"/>).</summary>
     public static string Find(string ingredient, string? recipe = null, string? week = null) =>
         "/products/find?ingredient=" + Uri.EscapeDataString(ingredient) + Extra(recipe, week);
 

@@ -1,8 +1,10 @@
 using Grpc.Core;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Mise.Contracts.Products.V1;
 using Mise.Server.Auth;
+using Mise.Server.Coles;
 using Mise.Server.Data;
 using Mise.Server.Infrastructure;
 using Mise.Server.Plans;
@@ -12,7 +14,7 @@ namespace Mise.Server.Products;
 
 /// <summary>Hand-written handlers behind the generated <c>ProductLinkService</c> base.</summary>
 [Authorize(Policy = MisePolicies.Member)]
-public sealed class ProductLinkGrpcService(MiseDbContext db, TimeProvider clock) : ProductLinkService.ProductLinkServiceBase
+public sealed class ProductLinkGrpcService(MiseDbContext db, TimeProvider clock, IProductSearch search, IOptions<ColesOptions> coles) : ProductLinkService.ProductLinkServiceBase
 {
     public override async Task<ListProductLinksResponse> ListProductLinks(ListProductLinksRequest request, ServerCallContext context)
     {
@@ -98,6 +100,35 @@ public sealed class ProductLinkGrpcService(MiseDbContext db, TimeProvider clock)
         db.ProductLinks.Remove(await FindAsync(request.Id, context.CancellationToken));
         await db.SaveChangesAsync(context.CancellationToken);
         return new DeleteProductLinkResponse();
+    }
+
+    [Authorize(Policy = MisePolicies.Parent)]
+    public override async Task<SearchProductsResponse> SearchProducts(SearchProductsRequest request, ServerCallContext context)
+    {
+        var query = request.Query.Trim();
+        if (query.Length is 0 or > 200) throw RpcErrors.Invalid("query", "Say what to look for, in 200 characters or fewer.");
+        if (!coles.Value.CanSearch) throw RpcErrors.FailedPrecondition("No product search is set up.");
+
+        var response = new SearchProductsResponse { Query = query };
+        foreach (var words in ProductRanking.Tries(query))
+        {
+            IReadOnlyList<FoundProduct> found;
+            try
+            {
+                found = await search.SearchAsync(words, context.CancellationToken);
+            }
+            catch (Exception e) when (e is HttpRequestException or System.Text.Json.JsonException or TaskCanceledException && !context.CancellationToken.IsCancellationRequested)
+            {
+                throw RpcErrors.Unavailable("The product search isn't answering.");
+            }
+
+            if (found.Count == 0) continue;
+            response.Query = words;
+            response.Products.AddRange(ProductRanking.Best(words, found).Take(30).Select(p => p.ToContract()));
+            break;
+        }
+
+        return response;
     }
 
     private async Task<ProductLinkEntity> FindAsync(string text, CancellationToken ct)

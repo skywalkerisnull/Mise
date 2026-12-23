@@ -380,8 +380,7 @@
             }
             else if (IsParent && Coles is not null && !item.Checked)
             {
-                <a class="product-link shopping-item__product" href="@ProductText.Find(item.Name, week: WeekStart)" target="_blank" rel="noopener"
-                   data-then="@ProductText.New(item.Name, week: WeekStart)" aria-label="@($"Find {item.Name} on Coles")">Find on Coles</a>
+                <a class="product-link shopping-item__product" href="@ProductText.Search(item.Name, week: WeekStart)" aria-label="@($"Find {item.Name} on Coles")">Find on Coles</a>
             }
         </li>
     };
