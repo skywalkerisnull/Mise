@@ -99,9 +99,8 @@ public class ProductLinkJourneyTests(E2eFixture fixture)
         var page = await fixture.SignInAsync(javaScript ? "ashley" : "ashley-nojs", javaScript: javaScript, width: 390, height: 844);
         await page.GotoAsync($"{fixture.BaseUrl}/shopping/{week}?view=all");
         var coles = page.Locator(".send-to-coles");
-        var send = coles.GetByRole(AriaRole.Link, new() { Name = "Send 1 product to Coles" });
-        await Expect(send).ToHaveAttributeAsync("href", new System.Text.RegularExpressions.Regex($"cid=partner:referral:recipes&product_ids={code}_[1-9]"));
-        await Expect(send).ToHaveAttributeAsync("target", "_blank");
+        var send = coles.GetByRole(AriaRole.Button, new() { Name = "Send 1 product to Coles" });
+        await Expect(send).ToBeVisibleAsync();
         await Expect(coles).ToContainTextAsync($"No Coles product yet for {leek}.");
 
         await coles.Locator("summary").ClickAsync();
@@ -112,11 +111,33 @@ public class ProductLinkJourneyTests(E2eFixture fixture)
             await page.ScreenshotAsync(new() { Path = Path.Combine(shots, "send-to-coles.png") });
         }
 
-        // Already have it: there's nothing left to send.
-        var row = page.Locator(".shopping-items li", new() { HasTextString = mince });
-        await row.Locator("button[type=submit], button[role=checkbox]").First.ClickAsync();
+        // It opens in a tab of its own. Coles is never contacted from a test: the redirect there is caught.
+        var sentTo = "";
+        await page.Context.RouteAsync("**/shopping/*/coles", async route =>
+        {
+            var answer = await route.FetchAsync(new() { MaxRedirects = 0 });
+            sentTo = answer.Headers["location"];
+            await route.FulfillAsync(new() { Status = 200, ContentType = "text/html", Body = "<h1>Coles</h1>" });
+        });
+        var tab = await page.RunAndWaitForPopupAsync(() => send.ClickAsync());
+        await Expect(tab.Locator("h1")).ToHaveTextAsync("Coles");
+        Assert.Matches($"^https://coles\\.com\\.au/ext-cart\\?cid=partner:referral:recipes&product_ids={code}_[0-9]+$", sentTo);
+        await tab.CloseAsync();
+
+        // The list catches up by itself (without JavaScript, when it's next loaded) and won't send it twice.
+        if (!javaScript) await page.ReloadAsync();
+        await Expect(coles).ToContainTextAsync("Sent 1 product to Coles.");
         await Expect(send).ToHaveCountAsync(0);
-        await Expect(coles).ToContainTextAsync(leek);
+        await coles.GetByText("Didn't arrive?").ClickAsync();
+        if (javaScript && Environment.GetEnvironmentVariable("MISE_SHOTS") is { Length: > 0 } after)
+        {
+            await coles.ScrollIntoViewIfNeededAsync();
+            await page.ScreenshotAsync(new() { Path = Path.Combine(after, "sent-to-coles.png") });
+        }
+
+        var again = await page.RunAndWaitForPopupAsync(() => coles.GetByRole(AriaRole.Button, new() { Name = "Send it all again" }).ClickAsync());
+        await Expect(again.Locator("h1")).ToHaveTextAsync("Coles");
+        Assert.Contains($"{code}_", sentTo);
 
         // A child only looks.
         var child = await fixture.SignInAsync("child-coles", javaScript: javaScript, width: 390, height: 844);

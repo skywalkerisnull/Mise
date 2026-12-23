@@ -16,7 +16,7 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222103409_MealRoastWeight";
+    public override string LastMigrationId => "20261223100602_ColesSends";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -64,6 +64,45 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("absences", t =>
                     {
                         t.HasCheckConstraint("ck_absences_slot", "slot BETWEEN 1 AND 5");
+                    });
+            });
+
+        modelBuilder.Entity("Mise.Server.Data.ColesSendEntity", b =>
+            {
+                b.Property<DateOnly>("WeekStart")
+                    .HasColumnType("date")
+                    .HasColumnName("week_start");
+
+                b.Property<string>("Stockcode")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("stockcode");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("name");
+
+                b.Property<int>("Quantity")
+                    .HasColumnType("integer")
+                    .HasColumnName("quantity");
+
+                b.Property<DateTimeOffset>("SentAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("sent_at");
+
+                b.Property<string>("SentBy")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("sent_by");
+
+                b.HasKey("WeekStart", "Stockcode");
+
+                b.ToTable("coles_sends", t =>
+                    {
+                        t.HasCheckConstraint("ck_coles_sends_quantity", "quantity > 0");
                     });
             });
 

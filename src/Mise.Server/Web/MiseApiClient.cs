@@ -442,6 +442,11 @@ public sealed class MiseApiClient(HttpClient http)
         SendAsync<SetShoppingListShoppedResponse>(HttpMethod.Post, $"v1/weeks/{Uri.EscapeDataString(weekStart)}/shopping-list:shopped",
             new SetShoppingListShoppedRequest { WeekStart = weekStart, Shopped = shopped }, ct);
 
+    /// <summary>The address that adds what's still to send to the Coles trolley, remembered as sent.</summary>
+    public Task<SendToColesResponse> SendToColesAsync(string weekStart, bool again, CancellationToken ct = default) =>
+        SendAsync<SendToColesResponse>(HttpMethod.Post, $"v1/weeks/{Uri.EscapeDataString(weekStart)}/shopping-list:sendToColes",
+            new SendToColesRequest { WeekStart = weekStart, Again = again }, ct);
+
     public async Task<IReadOnlyList<Person>> ListPeopleAsync(CancellationToken ct = default) =>
         (await SendAsync<ListPeopleResponse>(HttpMethod.Get, "v1/people", null, ct)).People;
 

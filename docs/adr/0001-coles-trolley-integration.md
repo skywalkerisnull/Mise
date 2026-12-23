@@ -49,7 +49,7 @@ Everything Coles-specific sits behind one flag, the `Coles` configuration sectio
 
 Coles accepts a list in an address: `https://coles.com.au/ext-cart?cid=mise:referral:recipes&product_ids={stockcode}_{quantity},…` ([research](../research/taste-coles-recipe-to-cart.md)). Opened in the family's own browser it adds those products to their trolley; tried on a real trolley on 2026-12-23, under Mise's own name. Mise writes that address (`ColesTrolleyLink`) from what's still to buy and its product links, and the shopping page shows it as "Send to Coles" to parents. Mise itself still never calls Coles and holds nothing of theirs (D2).
 
-This replaces the extension of D1 and D3 as the first way to fill the trolley. The extension stays the plan only if the link stops working or falls short. What Mise can't do this way is read the trolley back, so the shopper checks it there.
+This replaces the extension of D1 and D3 as the first way to fill the trolley. The extension stays the plan only if the link stops working or falls short. Coles **adds** what the link names to what's in the trolley, so `SendToColes` remembers the packs sent for a week (`coles_sends`) and gives only what's new since; "Send it all again" is there for when it never arrived. What Mise can't do this way is read the trolley back, so the shopper checks it there.
 
 ## Why the deviation from ARCH-070
 

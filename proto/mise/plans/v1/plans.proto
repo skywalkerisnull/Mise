@@ -239,6 +239,17 @@ service MealPlanService {
       body: "*"
     };
   }
+
+  // Gives the address that adds what's still to buy to the Coles trolley of whoever opens it, and
+  // remembers those packs as sent. Coles adds to what's already in the trolley, so calling it again
+  // gives only what's new since. Parents only. FAILED_PRECONDITION when there's nothing (more) to
+  // send, or while the Coles integration is off (the "Coles" feature flag, ADR-0001).
+  rpc SendToColes(SendToColesRequest) returns (SendToColesResponse) {
+    option (google.api.http) = {
+      post: "/v1/weeks/{week_start}/shopping-list:sendToColes"
+      body: "*"
+    };
+  }
 }
 
 // Which meal of the day an entry is for.
@@ -566,10 +577,11 @@ message ShoppingList {
 
 // What a week's list would put in the Coles trolley.
 message ColesTrolley {
-  // The coles.com.au address that adds lines to the trolley of whoever opens it, in their own
-  // browser. Empty when no line can be sent.
-  string url = 1;
-  // The products it adds, one per product code, in the list's order.
+  // Was the address itself: SendToColes gives it, so what's sent is remembered.
+  reserved 1;
+  reserved "url";
+  // The products still to send, one per product code, in the list's order: what's needed less
+  // what was already sent.
   repeated ColesTrolleyLine lines = 2;
   // Names of the items still to buy that it can't add: they have no Coles product (see
   // ProductLinkService).
@@ -577,6 +589,8 @@ message ColesTrolley {
   // Items that may already be at home and nobody has answered for yet (ShoppingItem.check). They
   // aren't sent until someone says they need buying.
   int32 to_check = 4;
+  // What was already sent for this week (SendToColes), by name.
+  repeated ColesTrolleyLine sent = 5;
 }
 
 // One product for the Coles trolley.
@@ -585,7 +599,7 @@ message ColesTrolleyLine {
   string stockcode = 1;
   // The product's name.
   string name = 2;
-  // How many packs, 1 to 99.
+  // How many packs, at least 1.
   int32 quantity = 3;
   // True when the packs couldn't be worked out (no pack size, or amounts it can't be compared
   // with), so quantity is a guess at one.
@@ -707,6 +721,20 @@ message SetShoppingListShoppedRequest {
 }
 
 message SetShoppingListShoppedResponse {}
+
+message SendToColesRequest {
+  // Any date in the week, as YYYY-MM-DD.
+  string week_start = 1;
+  // Forget what was sent before and send everything still to buy: for when it never arrived.
+  bool again = 2;
+}
+
+message SendToColesResponse {
+  // The coles.com.au address to open, in the browser that's signed in to Coles.
+  string url = 1;
+  // What it adds.
+  repeated ColesTrolleyLine lines = 2;
+}
 
 message MoveMealEntryRequest {
   // The meal's id: a planned meal or an option up for a vote.

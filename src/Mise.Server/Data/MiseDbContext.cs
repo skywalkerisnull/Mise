@@ -9,6 +9,7 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
     public DbSet<MealVoteEntity> MealVotes => Set<MealVoteEntity>();
     public DbSet<ShoppingCheckEntity> ShoppingChecks => Set<ShoppingCheckEntity>();
     public DbSet<ShoppedWeekEntity> ShoppedWeeks => Set<ShoppedWeekEntity>();
+    public DbSet<ColesSendEntity> ColesSends => Set<ColesSendEntity>();
     public DbSet<FreezerBatchEntity> FreezerBatches => Set<FreezerBatchEntity>();
     public DbSet<TakeawayPlaceEntity> TakeawayPlaces => Set<TakeawayPlaceEntity>();
     public DbSet<SavedMealEntity> SavedMeals => Set<SavedMealEntity>();
@@ -395,6 +396,18 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             e.Property(w => w.Via).HasColumnName("via");
             e.Property(w => w.ShoppedBy).HasColumnName("shopped_by").HasMaxLength(200).IsRequired();
             e.Property(w => w.ShoppedAt).HasColumnName("shopped_at");
+        });
+
+        model.Entity<ColesSendEntity>(e =>
+        {
+            e.ToTable("coles_sends", t => t.HasCheckConstraint("ck_coles_sends_quantity", "quantity > 0"));
+            e.HasKey(s => new { s.WeekStart, s.Stockcode });
+            e.Property(s => s.WeekStart).HasColumnName("week_start");
+            e.Property(s => s.Stockcode).HasColumnName("stockcode").HasMaxLength(20);
+            e.Property(s => s.Name).HasColumnName("name").HasMaxLength(200).IsRequired();
+            e.Property(s => s.Quantity).HasColumnName("quantity");
+            e.Property(s => s.SentBy).HasColumnName("sent_by").HasMaxLength(200).IsRequired();
+            e.Property(s => s.SentAt).HasColumnName("sent_at");
         });
 
         model.Entity<CookSessionEntity>(e =>

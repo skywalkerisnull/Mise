@@ -47,8 +47,9 @@ cart id, no token, no store. So Mise can write this link from its own product li
 `cid` is only a label for where the visit came from: the same link with `cid=mise:referral:recipes` fills the trolley just
 as well (tried 2026-12-23).
 
-Not yet known: whether it adds to or replaces what's in the trolley, whether it needs a sign-in first, what it does with
-a product that's out of stock, and how long a list it takes.
+It **adds** to the trolley: opened twice, 2 of each became 4 (tried 2026-12-23).
+
+Not yet known: whether it needs a sign-in first, what it does with a product that's out of stock, and how long a list it takes.
 
 ## What this means for Mise
 

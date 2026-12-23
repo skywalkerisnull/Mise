@@ -70,7 +70,7 @@ public class PicksCookingApiTests(MiseFixture fixture)
         var veg = await VegetablesAsync(api);
         var main = await api.PostAsJsonAsync("/v1/recipes", new { title = "Beef " + Tag(), servings = 6, ingredients = new[] { new { quantity = 1, unit = "kg", name = "beef" } }, steps = new[] { "Roast." } }, Ct);
         var beef = JsonDocument.Parse(await main.Content.ReadAsStringAsync(Ct)).RootElement.GetProperty("id").GetString();
-        var day = new DateOnly(2072, 3, 4).AddDays(Random.Shared.Next(0, 3000)).ToString("yyyy-MM-dd");
+        var day = new DateOnly(2110, 3, 1).AddDays(Random.Shared.Next(0, 3000)).ToString("yyyy-MM-dd");
         async Task<string> PlanAsync(object body)
         {
             var r = await api.PostAsJsonAsync("/v1/meal-entries", body, Ct);
@@ -93,7 +93,7 @@ public class PicksCookingApiTests(MiseFixture fixture)
         var veg = await VegetablesAsync(api);
         var main = await api.PostAsJsonAsync("/v1/recipes", new { title = "Beef " + Tag(), servings = 6, ingredients = new[] { new { quantity = 1, unit = "kg", name = "beef" } }, steps = new[] { "Roast." } }, Ct);
         var beef = JsonDocument.Parse(await main.Content.ReadAsStringAsync(Ct)).RootElement.GetProperty("id").GetString()!;
-        var day = new DateOnly(2072, 3, 4).AddDays(Random.Shared.Next(0, 3000)).ToString("yyyy-MM-dd");
+        var day = new DateOnly(2110, 3, 1).AddDays(Random.Shared.Next(0, 3000)).ToString("yyyy-MM-dd");
         async Task<string> PlanAsync(object body)
         {
             var r = await api.PostAsJsonAsync("/v1/meal-entries", body, Ct);

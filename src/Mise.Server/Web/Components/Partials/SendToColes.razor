@@ -1,11 +1,20 @@
-@* What the week's list would put in the Coles trolley. The button is a plain link to coles.com.au, which fills the trolley of
-   whoever is signed in to it there: Mise sends nothing itself. *@
-<section class="form-stack send-to-coles" aria-labelledby="send-to-coles-title">
+@* What the week's list would put in the Coles trolley. The button opens coles.com.au in a tab of its own (a plain form post
+   that redirects there), which fills the trolley of whoever is signed in to it: Mise sends nothing itself, but remembers what went,
+   because Coles adds to what's there. This page then catches up, a moment after the form is posted. *@
+<section class="form-stack send-to-coles" aria-labelledby="send-to-coles-title"
+         hx-get="/shopping/@WeekStart" hx-trigger="submit delay:1500ms" hx-select="#shopping-list" hx-target="#shopping-list" hx-swap="outerHTML">
     <h2 class="section-title" id="send-to-coles-title">Coles trolley</h2>
-    @if (Trolley.Url.Length > 0)
+    @if (Trolley.Sent.Count > 0)
     {
-        <Button Href="@Trolley.Url" Block="true" Icon="IconName.Cart" target="_blank" rel="noopener noreferrer">Send @Count(Trolley.Lines.Count, "product") to Coles</Button>
-        <details class="send-to-coles__lines">
+        <Alert Tone="AlertTone.Success">Sent @Count(Trolley.Sent.Count, "product") to Coles.</Alert>
+    }
+    @if (Trolley.Lines.Count > 0)
+    {
+        <form method="post" action="/shopping/@WeekStart/coles" target="_blank" rel="noopener">
+            <AntiforgeryToken />
+            <Button Block="true" Icon="IconName.Cart">Send @Count(Trolley.Lines.Count, Trolley.Sent.Count > 0 ? "more product" : "product") to Coles</Button>
+        </form>
+        <details>
             <summary>What gets sent</summary>
             <ul class="list list--divided">
                 @foreach (var line in Trolley.Lines)
@@ -13,6 +22,18 @@
                     <li class="row"><span class="row__body"><span class="row__title">@line.Name</span>@if (line.QuantityUnknown) {<span class="row__sub">Not sure how many: check it in the trolley</span>}</span><span class="t-num">× @line.Quantity</span></li>
                 }
             </ul>
+        </details>
+    }
+    @if (Trolley.Sent.Count > 0)
+    {
+        <details class="send-to-coles__again">
+            <summary>Didn't arrive?</summary>
+            <form method="post" action="/shopping/@WeekStart/coles" target="_blank" rel="noopener" class="form-stack">
+                <AntiforgeryToken />
+                <input type="hidden" name="again" value="true" />
+                <p class="t-small muted">Coles adds to what's in the trolley, so anything that did arrive will be doubled.</p>
+                <Button Variant="ButtonVariant.Secondary" Size="UiSize.Sm">Send it all again</Button>
+            </form>
         </details>
     }
     @if (Trolley.LeftOut.Count > 0)
@@ -29,6 +50,7 @@
     private const int MostNames = 6;
 
     [Parameter, EditorRequired] public ColesTrolley Trolley { get; set; } = null!;
+    [Parameter, EditorRequired] public string WeekStart { get; set; } = "";
 
     private static string Count(int n, string what) => $"{n} {what}{(n == 1 ? "" : "s")}";
 

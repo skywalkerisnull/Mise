@@ -42,7 +42,7 @@ public class PantryFreezerApiTests(MiseFixture fixture)
         Assert.Empty(match["missing"]?.AsArray() ?? []);
 
         // The shopping list ticks them off, saying they're in the freezer.
-        var saturday = new DateOnly(2032, 1, 3).AddDays(7 * Random.Shared.Next(1, 500)).ToString("yyyy-MM-dd");
+        var saturday = new DateOnly(2150, 1, 3).AddDays(7 * Random.Shared.Next(1, 500)).ToString("yyyy-MM-dd");
         await ReadAsync(await parent.PostAsJsonAsync("/v1/meal-entries", new { date = saturday, slot = "MEAL_SLOT_DINNER", recipeId = recipe }, Ct));
         var item = (await ReadAsync(await parent.GetAsync($"/v1/weeks/{saturday}/shopping-list", Ct)))["items"]!.AsArray()
             .Single(i => i!["key"]!.GetValue<string>() == $"{tag} pea")!;

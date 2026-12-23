@@ -45,6 +45,13 @@ internal sealed class ShoppingTools(MiseApiClient api, TimeProvider clock, IConf
         return shopped ? "Marked as shopped." : "Marked as not shopped yet.";
     }
 
+    [Rpc("SendToColes")]
+    [McpServerTool(Name = "send_to_coles", Title = "Send to Coles", Destructive = false, OpenWorld = false)]
+    [Description("Gives a link that adds what's still to buy to the Coles trolley of whoever opens it, and counts it as sent: give the person the link to open. Coles adds to what's in the trolley, so later calls give only what's new. get_shopping_list's colesTrolley says what would go. Parents only.")]
+    public async Task<string> SendToColes([Description(AnyDate)] string? date = null,
+        [Description("True sends everything again, for when it never arrived. It doubles what did.")] bool again = false, CancellationToken ct = default) =>
+        McpJson.Of(await api.SendToColesAsync(Start(date), again, ct));
+
     [Rpc("ListProductLinks")]
     [McpServerTool(Name = "list_products", Title = "Shop products", ReadOnly = true, OpenWorld = false)]
     [Description("The shop product each ingredient is bought as, with pack sizes.")]

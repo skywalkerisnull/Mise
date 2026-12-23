@@ -71,7 +71,7 @@ public class PantryAndCookingApiTests(MiseFixture fixture)
     {
         var parent = await fixture.ApiClientAsync("parent");
         var tag = Tag();
-        var saturday = new DateOnly(2032, 1, 3).AddDays(7 * Random.Shared.Next(1, 500)).ToString("yyyy-MM-dd");
+        var saturday = new DateOnly(2130, 1, 7).AddDays(7 * Random.Shared.Next(1, 500)).ToString("yyyy-MM-dd");
         var recipe = (await ReadAsync(await parent.PostAsJsonAsync("/v1/recipes", new
         {
             title = $"Stir fry {tag}", servings = 4,

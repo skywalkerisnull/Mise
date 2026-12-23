@@ -127,6 +127,17 @@ public sealed class ShoppedWeekEntity
     public DateTimeOffset ShoppedAt { get; set; }
 }
 
+/// <summary>Packs of a product sent to the Coles trolley for a week's list, so they aren't sent twice.</summary>
+public sealed class ColesSendEntity
+{
+    public DateOnly WeekStart { get; set; }
+    public string Stockcode { get; set; } = "";
+    public string Name { get; set; } = "";
+    public int Quantity { get; set; }
+    public string SentBy { get; set; } = "";
+    public DateTimeOffset SentAt { get; set; }
+}
+
 public sealed class FreezerBatchEntity
 {
     public Guid Id { get; set; }

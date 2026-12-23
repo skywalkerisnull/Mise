@@ -26,6 +26,7 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
     private const short LeftoversKind = (short)MealKind.Leftovers;
     private const short FreezerKind = (short)MealKind.Freezer;
     private const int MaxEaters = 20;
+    private const long ColesSendLock = 0x4D697365_436F6C65; // "MiseCole"
 
     public override async Task<GetWeekResponse> GetWeek(GetWeekRequest request, ServerCallContext context)
     {
@@ -535,9 +536,39 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
         return new CookMealEntryResponse { Entry = await ContractAsync(entry, Caller(context).Subject, ct) };
     }
 
-    public override async Task<GetShoppingListResponse> GetShoppingList(GetShoppingListRequest request, ServerCallContext context)
+    public override async Task<GetShoppingListResponse> GetShoppingList(GetShoppingListRequest request, ServerCallContext context) =>
+        new() { ShoppingList = await ShoppingListAsync(ParseWeek(request.WeekStart, "week_start"), context) };
+
+    [Authorize(Policy = MisePolicies.Parent)]
+    public override async Task<SendToColesResponse> SendToColes(SendToColesRequest request, ServerCallContext context)
     {
         var start = ParseWeek(request.WeekStart, "week_start");
+        if (!coles.Value.Enabled) throw RpcErrors.FailedPrecondition("The Coles integration is turned off.");
+        var ct = context.CancellationToken;
+        // One send at a time, so two parents pressing at once don't both send the same packs.
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({ColesSendLock})", ct);
+        if (request.Again) await db.ColesSends.Where(s => s.WeekStart == start).ExecuteDeleteAsync(ct);
+
+        var trolley = (await ShoppingListAsync(start, context)).ColesTrolley;
+        if (trolley.Lines.Count == 0)
+            throw RpcErrors.FailedPrecondition(trolley.Sent.Count > 0 ? "It's all been sent to Coles already." : "There's nothing to send to Coles yet.");
+
+        var now = clock.GetUtcNow();
+        var by = Caller(context).Subject;
+        foreach (var line in trolley.Lines)
+        {
+            await db.Database.ExecuteSqlAsync(
+                $"INSERT INTO coles_sends (week_start, stockcode, name, quantity, sent_by, sent_at) VALUES ({start}, {line.Stockcode}, {line.Name}, {line.Quantity}, {by}, {now}) ON CONFLICT (week_start, stockcode) DO UPDATE SET quantity = coles_sends.quantity + excluded.quantity, name = excluded.name, sent_by = excluded.sent_by, sent_at = excluded.sent_at",
+                ct);
+        }
+
+        await tx.CommitAsync(ct);
+        return new SendToColesResponse { Url = ColesTrolleyLink.Url(trolley.Lines, coles.Value.PartnerHost), Lines = { trolley.Lines } };
+    }
+
+    private async Task<ShoppingList> ShoppingListAsync(DateOnly start, ServerCallContext context)
+    {
         var ct = context.CancellationToken;
         // By the week each meal is bought for, not its date: a meal moved out of a shopped week stays here.
         var meals = await db.MealEntries.AsNoTracking()
@@ -615,10 +646,12 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
         // Parents push the list to Coles; children only look.
         if (coles.Value.Enabled && context.GetHttpContext().User.HasClaim(MiseRoles.ClaimType, MiseRoles.Parent))
         {
-            list.ColesTrolley = ColesTrolleyLink.Build(list.Items, coles.Value.PartnerHost);
+            var sent = await db.ColesSends.AsNoTracking().Where(s => s.WeekStart == start).OrderBy(s => s.Name).ThenBy(s => s.Stockcode)
+                .Select(s => new ColesTrolleyLine { Stockcode = s.Stockcode, Name = s.Name, Quantity = s.Quantity }).ToListAsync(ct);
+            list.ColesTrolley = ColesTrolleyLink.Build(list.Items, sent);
         }
 
-        return new GetShoppingListResponse { ShoppingList = list };
+        return list;
     }
 
     public override async Task<SetShoppingItemCheckedResponse> SetShoppingItemChecked(SetShoppingItemCheckedRequest request, ServerCallContext context)

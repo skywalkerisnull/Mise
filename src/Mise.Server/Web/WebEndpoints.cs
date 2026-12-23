@@ -656,6 +656,17 @@ internal static class WebEndpoints
             return await ShoppingListAsync(http, api, weekStart, ct);
         }).RequireAuthorization(MisePolicies.Parent);
 
+        // "Send to Coles" opens in a tab of its own: on to coles.com.au, which adds the products to the trolley there. Nothing
+        // (more) to send comes back to the list, saying so.
+        app.MapPost("/shopping/{week}/coles", async Task<IResult> (string week, [FromForm] bool? again, MiseApiClient api, CancellationToken ct) =>
+        {
+            if (!Weeks.TryParse(week, out var date)) return Results.NotFound();
+            var weekStart = Weeks.ToText(Weeks.StartOf(date));
+            var url = "";
+            var error = await TryAsync(async () => url = (await api.SendToColesAsync(weekStart, again ?? false, ct)).Url);
+            return Results.Redirect(error is null ? url : $"/shopping/{weekStart}" + ErrorQuery(error));
+        }).RequireAuthorization(MisePolicies.Parent);
+
         // A meal's servings from the shopping page ("Adjust serves…"): typed, so they no longer follow who's eating, unless
         // they're what who's eating works out to anyway (then it keeps following). Reset goes back to following.
         app.MapPost("/shopping/{week}/meals/{id}/servings", (string week, string id, [FromForm] ServingsForm form, HttpContext http, MiseApiClient api,

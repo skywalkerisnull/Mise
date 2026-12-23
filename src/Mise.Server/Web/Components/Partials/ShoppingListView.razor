@@ -69,9 +69,9 @@
     {
         <p class="t-small"><a class="product-link" href="/products?week=@WeekStart">Link items to shop products</a></p>
     }
-    @if (IsParent && Coles is { } coles && (coles.Lines.Count > 0 || coles.LeftOut.Count > 0))
+    @if (IsParent && Coles is { } coles && (coles.Lines.Count > 0 || coles.LeftOut.Count > 0 || coles.Sent.Count > 0))
     {
-        <SendToColes Trolley="coles" />
+        <SendToColes Trolley="coles" WeekStart="@WeekStart" />
     }
     @if (IsParent)
     {

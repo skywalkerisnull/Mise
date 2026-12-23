@@ -12,10 +12,13 @@ public static class ColesTrolleyLink
 {
     private const int MostPacks = 99;
 
-    /// <summary>The items not ticked off that are bought as a Coles product, one line per product code, as <paramref name="partner"/>.</summary>
-    public static ColesTrolley Build(IEnumerable<ShoppingItem> items, string partner)
+    /// <summary>
+    /// The items not ticked off that are bought as a Coles product, one line per product code, less what was already
+    /// <paramref name="sent"/>: Coles adds to what's in the trolley, so sending a line twice would double it.
+    /// </summary>
+    public static ColesTrolley Build(IEnumerable<ShoppingItem> items, IReadOnlyCollection<ColesTrolleyLine> sent)
     {
-        var trolley = new ColesTrolley();
+        var trolley = new ColesTrolley { Sent = { sent } };
         var lines = new Dictionary<string, ColesTrolleyLine>(StringComparer.Ordinal);
         foreach (var item in items.Where(i => !i.Checked))
         {
@@ -34,19 +37,23 @@ public static class ColesTrolleyLink
             if (!lines.TryGetValue(code, out var line))
             {
                 line = lines[code] = new ColesTrolleyLine { Stockcode = code, Name = product.Name };
-                trolley.Lines.Add(line);
             }
 
             line.Quantity = Math.Min(line.Quantity + Math.Max(product.Packs, 1), MostPacks);
             line.QuantityUnknown |= product.Packs <= 0;
         }
 
-        if (trolley.Lines.Count > 0 && partner.Trim() is { Length: > 0 } id)
+        foreach (var before in sent)
         {
-            trolley.Url = $"https://coles.com.au/ext-cart?cid={Uri.EscapeDataString(id)}:referral:recipes&product_ids="
-                + string.Join(',', trolley.Lines.Select(l => $"{l.Stockcode}_{l.Quantity}"));
+            if (lines.TryGetValue(before.Stockcode, out var line)) line.Quantity -= before.Quantity;
         }
 
+        trolley.Lines.AddRange(lines.Values.Where(l => l.Quantity > 0));
         return trolley;
     }
+
+    /// <summary>The address that adds <paramref name="lines"/> to the trolley, saying the visit came from <paramref name="partner"/>.</summary>
+    public static string Url(IEnumerable<ColesTrolleyLine> lines, string partner) =>
+        $"https://coles.com.au/ext-cart?cid={Uri.EscapeDataString(partner.Trim())}:referral:recipes&product_ids="
+        + string.Join(',', lines.Select(l => $"{l.Stockcode}_{l.Quantity}"));
 }

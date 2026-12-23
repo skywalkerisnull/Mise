@@ -98,9 +98,10 @@ internal static class StorySamples
     /// <summary>Some of the list ready for the Coles trolley, one with an unknown number of packs.</summary>
     public static ColesTrolley Trolley()
     {
-        var trolley = new ColesTrolley { Url = "https://coles.com.au/", ToCheck = 2 };
+        var trolley = new ColesTrolley { ToCheck = 2 };
         trolley.Lines.Add(new ColesTrolleyLine { Stockcode = "1", Name = "Coles beef mince 500g", Quantity = 2 });
         trolley.Lines.Add(new ColesTrolleyLine { Stockcode = "2", Name = "Coles brown onions", Quantity = 1, QuantityUnknown = true });
+        trolley.Sent.Add(new ColesTrolleyLine { Stockcode = "3", Name = "Coles full cream milk 2L", Quantity = 1 });
         trolley.LeftOut.Add(["carrots", "tortillas"]);
         return trolley;
     }

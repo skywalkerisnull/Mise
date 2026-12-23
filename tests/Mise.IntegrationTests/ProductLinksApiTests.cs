@@ -74,12 +74,31 @@ public class ProductLinksApiTests(MiseFixture fixture)
         await ReadAsync(await parent.PostAsJsonAsync("/v1/meal-entries", new { date = saturday, slot = "MEAL_SLOT_DINNER", recipeId = recipe, servings = 4 }, Ct));
         await ReadAsync(await LinkAsync(parent, $"mince {tag}", Coles("beef-mince-500g")));
 
+        static (string, int) Line(JsonNode line) => (Text(line, "stockcode"), line["quantity"]!.GetValue<int>());
         async Task<JsonNode?> TrolleyAsync(HttpClient client) => (await ReadAsync(await client.GetAsync($"/v1/weeks/{saturday}/shopping-list", Ct)))["colesTrolley"];
         var trolley = (await TrolleyAsync(parent))!;
-        Assert.Equal("https://coles.com.au/ext-cart?cid=partner:referral:recipes&product_ids=7654321_2", Text(trolley, "url"));
+        Assert.Equal(("7654321", 2), Line(Assert.Single(trolley["lines"]!.AsArray())!));
         Assert.Equal($"leek {tag}", Assert.Single(trolley["leftOut"]!.AsArray())!.GetValue<string>());
 
+        // Two parents pressing at once: one sends it, the other is told it's gone.
+        Task<HttpResponseMessage> SendAsync(HttpClient client, bool again = false) =>
+            client.PostAsJsonAsync($"/v1/weeks/{saturday}/shopping-list:sendToColes", new { again }, Ct);
+        const string all = "https://coles.com.au/ext-cart?cid=partner:referral:recipes&product_ids=7654321_2";
+        var both = await Task.WhenAll(SendAsync(parent), SendAsync(parent));
+        Assert.Equal(all, Text(await ReadAsync(Assert.Single(both, r => r.IsSuccessStatusCode)), "url"));
+        Assert.Contains("all been sent", await Assert.Single(both, r => !r.IsSuccessStatusCode).Content.ReadAsStringAsync(Ct));
+        trolley = (await TrolleyAsync(parent))!;
+        Assert.Empty(trolley["lines"]!.AsArray());
+        Assert.Equal(("7654321", 2), Line(Assert.Single(trolley["sent"]!.AsArray())!));
+
+        // Needing more sends only the difference; asked to, it sends the lot.
+        await ReadAsync(await parent.PostAsJsonAsync("/v1/meal-entries", new { date = saturday, slot = "MEAL_SLOT_LUNCH", recipeId = recipe, servings = 4 }, Ct));
+        Assert.EndsWith("=7654321_2", Text(await ReadAsync(await SendAsync(parent)), "url"));
+        Assert.EndsWith("=7654321_4", Text(await ReadAsync(await SendAsync(parent, again: true)), "url"));
+
         // Children only look, and the flag off means nothing about it.
+        Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(await fixture.ColesEnabledApiClientAsync("child"))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(await fixture.ApiClientAsync("parent"))).StatusCode);
         Assert.Null(await TrolleyAsync(await fixture.ColesEnabledApiClientAsync("child")));
         Assert.Null(await TrolleyAsync(await fixture.ApiClientAsync("parent")));
     }
