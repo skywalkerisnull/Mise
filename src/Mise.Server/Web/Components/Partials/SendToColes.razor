@@ -1,0 +1,41 @@
+@* What the week's list would put in the Coles trolley. The button is a plain link to coles.com.au, which fills the trolley of
+   whoever is signed in to it there: Mise sends nothing itself. *@
+<section class="form-stack send-to-coles" aria-labelledby="send-to-coles-title">
+    <h2 class="section-title" id="send-to-coles-title">Coles trolley</h2>
+    @if (Trolley.Url.Length > 0)
+    {
+        <Button Href="@Trolley.Url" Block="true" Icon="IconName.Cart" target="_blank" rel="noopener noreferrer">Send @Count(Trolley.Lines.Count, "product") to Coles</Button>
+        <details class="send-to-coles__lines">
+            <summary>What gets sent</summary>
+            <ul class="list list--divided">
+                @foreach (var line in Trolley.Lines)
+                {
+                    <li class="row"><span class="row__body"><span class="row__title">@line.Name</span>@if (line.QuantityUnknown) {<span class="row__sub">Not sure how many: check it in the trolley</span>}</span><span class="t-num">× @line.Quantity</span></li>
+                }
+            </ul>
+        </details>
+    }
+    @if (Trolley.LeftOut.Count > 0)
+    {
+        <p class="t-small muted">No Coles product yet for @Names(Trolley.LeftOut).</p>
+    }
+    @if (Trolley.ToCheck > 0)
+    {
+        <p class="t-small muted">@Count(Trolley.ToCheck, "item") under "Check you have these" won't be sent until you answer.</p>
+    }
+</section>
+
+@code {
+    private const int MostNames = 6;
+
+    [Parameter, EditorRequired] public ColesTrolley Trolley { get; set; } = null!;
+
+    private static string Count(int n, string what) => $"{n} {what}{(n == 1 ? "" : "s")}";
+
+    /// <summary>"beef, onions and rice", or the first few "and 9 more".</summary>
+    private static string Names(IReadOnlyList<string> names)
+    {
+        string[] shown = names.Count <= MostNames ? [.. names] : [.. names.Take(MostNames - 1), $"{names.Count - MostNames + 1} more"];
+        return shown.Length == 1 ? shown[0] : $"{string.Join(", ", shown[..^1])} and {shown[^1]}";
+    }
+}

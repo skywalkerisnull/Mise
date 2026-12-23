@@ -30,21 +30,31 @@ returns up to 25 items: `external_id` (Coles stockcode), `ean`, title/brand, `gr
 ingredient, e.g. "Chicken breast skinless fillet"), images, price in cents with unit price, pack `size`, dietary
 attributes, and a `substitute_identifier` (likely the Swap group). It is a curated, ingredient-tagged subset, not
 the full Coles catalogue (5 results for chicken breast fillets, 9 for balsamic vinegar). `POST /recipes/resolve`
-exists (body not observed). Same caveat: this is Taste's partner access, not something Mise should depend on.
+exists (body not observed).
 
-## Not yet determined
+## The Coles deep link (confirmed 2026-12-23)
 
-The final Coles deep-link URL and parameter format (following the redirect may change a real trolley, so it waits
-for a deliberate test), whether Coles needs sign-in first, and the swap/pantry request bodies.
+A throwaway cart holding two products and no recipes (`POST /carts` with `recipes: []` and
+`extraProducts: [{id: <stockcode>, quantity}]`), its `href/impact` read without following it, redirects to:
+
+```
+https://coles.com.au/ext-cart?cid=taste:referral:recipes&product_ids=5988586_2,8465788_2
+```
+
+`product_ids` is a comma-separated list of `{stockcode}_{quantity}`; `cid` names the partner. Nothing else is in it: no
+cart id, no token, no store. So Mise can write this link from its own product links, without Northfork.
+
+`cid` is only a label for where the visit came from: the same link with `cid=mise:referral:recipes` fills the trolley just
+as well (tried 2026-12-23).
+
+Not yet known: whether it adds to or replaces what's in the trolley, whether it needs a sign-in first, what it does with
+a product that's out of stock, and how long a list it takes.
 
 ## What this means for Mise
 
-- Don't build on Northfork or Taste's partner identity: it is their commercial arrangement, even though the token
-  is anonymous.
-- The reusable idea is the **Coles deep link** (stockcodes + quantities, filled by coles.com.au in the family's own
-  session). If Coles exposes it publicly, Mise could generate that link from its product links instead of (or
-  before) ADR-0001's extension calling `PATCH /api/bff/trolley/store/{storeId}`. Revisit ADR-0001 once the link
-  format is confirmed and the Coles terms are checked.
+- Mise writes the deep link itself, under its own name (`Coles:PartnerHost`, default `mise`). It uses nothing of Taste's.
+- Nothing needs Northfork's API, its token or its cart to fill a trolley. Its product search is the only part that would.
+- ADR-0001's extension (`PATCH /api/bff/trolley/store/{storeId}`) is only needed if the link falls short.
 - Northfork's model matches Mise's: ingredient → store product with pack size, pantry staples flagged, per-line
   quantity and swap.
 

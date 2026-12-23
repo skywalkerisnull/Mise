@@ -43,7 +43,13 @@ The mapping from an ingredient to a preferred Coles product is stored and edited
 
 ### D6 — The whole integration is behind a feature flag
 
-Everything Coles-specific sits behind one flag, the `Coles` configuration section (`ColesOptions`): `Enabled` gates the integration, and `PartnerHost` (default `mise`) is the partner identity it would present as (reserved: nothing reads it yet). The flag is **off by default**: Mise is internet-facing, the extension isn't built, and the Coles terms of service haven't been checked (see "Revisit when"), so a stock install exposes nothing Coles-specific. It is turned on, per environment, once the integration is ready. Behind it so far: the extension marking a week `SHOPPED_VIA_COLES` (`SetShoppingListShopped` refuses it with `FAILED_PRECONDITION` while the flag is off). Product links to coles.com.au are **not** behind it (changed 2026-12-20: they were at first): a link is an address the household pastes, and Mise never contacts the shop. Any later Coles surface (the trolley push) reads the same flag.
+Everything Coles-specific sits behind one flag, the `Coles` configuration section (`ColesOptions`): `Enabled` gates the integration, and `PartnerHost` (default `mise`) is the name the trolley link gives as where the visit came from (D7). The flag is **off by default**, so a stock install exposes nothing Coles-specific; ours turns it on in `deploy/docker-compose.yml`. Behind it: the shopping list's `coles_trolley` and marking a week `SHOPPED_VIA_COLES` (`SetShoppingListShopped` refuses it with `FAILED_PRECONDITION` while the flag is off). Product links to coles.com.au are **not** behind it (changed 2026-12-20: they were at first): a link is an address the household pastes, and Mise never contacts the shop.
+
+### D7 — A link fills the trolley; no extension for now (2026-12-23)
+
+Coles accepts a list in an address: `https://coles.com.au/ext-cart?cid=mise:referral:recipes&product_ids={stockcode}_{quantity},…` ([research](../research/taste-coles-recipe-to-cart.md)). Opened in the family's own browser it adds those products to their trolley; tried on a real trolley on 2026-12-23, under Mise's own name. Mise writes that address (`ColesTrolleyLink`) from what's still to buy and its product links, and the shopping page shows it as "Send to Coles" to parents. Mise itself still never calls Coles and holds nothing of theirs (D2).
+
+This replaces the extension of D1 and D3 as the first way to fill the trolley. The extension stays the plan only if the link stops working or falls short. What Mise can't do this way is read the trolley back, so the shopper checks it there.
 
 ## Why the deviation from ARCH-070
 
@@ -53,7 +59,7 @@ The trolley can only be filled from inside an authenticated Coles page. Mise's o
 
 - Coles publishes a supported API for third-party trolley access.
 - The endpoints change so often that the extension costs more to keep alive than the links fallback saves.
-- Coles's terms of service turn out to prohibit this use. This has not been checked yet; check it before shipping the extension.
+- Coles changes or withdraws the link. Before building the extension instead, check Coles's terms of service for it.
 
 ## Consequences
 

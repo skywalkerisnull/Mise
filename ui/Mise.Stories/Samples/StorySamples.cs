@@ -95,6 +95,16 @@ internal static class StorySamples
     public static CookSessionModel CookMode(CookSession session, CookView view, int? step = null) =>
         CookSessionModel.Create(session, CookSamples.FlowPeople(), view, step, CookSamples.FlowNow, CookSamples.Zone)
             with { IsParent = true, Slot = MealSlot.Dinner };
+    /// <summary>Some of the list ready for the Coles trolley, one with an unknown number of packs.</summary>
+    public static ColesTrolley Trolley()
+    {
+        var trolley = new ColesTrolley { Url = "https://coles.com.au/", ToCheck = 2 };
+        trolley.Lines.Add(new ColesTrolleyLine { Stockcode = "1", Name = "Coles beef mince 500g", Quantity = 2 });
+        trolley.Lines.Add(new ColesTrolleyLine { Stockcode = "2", Name = "Coles brown onions", Quantity = 1, QuantityUnknown = true });
+        trolley.LeftOut.Add(["carrots", "tortillas"]);
+        return trolley;
+    }
+
     /// <summary>
     /// The week's shopping list (m-shopping, d-shopping), ordered by name as the API orders it: SCREENS-SPEC's 15 sample
     /// lines to buy, and the 6 haves the pantry ticks for us (olive oil, parmesan, eggs, basil, zucchini, plain flour).

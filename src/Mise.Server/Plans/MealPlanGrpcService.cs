@@ -612,6 +612,12 @@ public sealed class MealPlanGrpcService(MiseDbContext db, TimeProvider clock, IC
             list.Items.Add(item);
         }
 
+        // Parents push the list to Coles; children only look.
+        if (coles.Value.Enabled && context.GetHttpContext().User.HasClaim(MiseRoles.ClaimType, MiseRoles.Parent))
+        {
+            list.ColesTrolley = ColesTrolleyLink.Build(list.Items, coles.Value.PartnerHost);
+        }
+
         return new GetShoppingListResponse { ShoppingList = list };
     }
 

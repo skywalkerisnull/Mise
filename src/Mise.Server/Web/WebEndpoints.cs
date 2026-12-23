@@ -1124,6 +1124,7 @@ internal static class WebEndpoints
             Meals = list.Meals,
             People = people,
             Error = error,
+            Coles = list.ColesTrolley,
             IsParent = PlanView.IsParent(http.User),
             ShoppedOn = list.ShoppedTime is { } t ? Weeks.LocalDate(t.ToDateTimeOffset(), configuration) : (DateOnly?)null,
             View = view ?? ShoppingByMeal.ViewFrom(null, http.Request.Cookies[ShoppingByMeal.CookieName]),

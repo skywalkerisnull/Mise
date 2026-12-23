@@ -16,7 +16,7 @@
         </Actions>
     </PageHeader>
     <Alert>Tick what we already have at home.</Alert>
-    <ShoppingListView WeekStart="@list.WeekStart" Items="list.Items" Meals="list.Meals" People="people" Error="@Error" IsParent="PlanView.IsParent(HttpContext.User)"
+    <ShoppingListView WeekStart="@list.WeekStart" Items="list.Items" Meals="list.Meals" People="people" Error="@Error" Coles="list.ColesTrolley" IsParent="PlanView.IsParent(HttpContext.User)"
                       ShoppedOn="@(list.ShoppedTime is { } t ? Weeks.LocalDate(t.ToDateTimeOffset(), Configuration) : null)" View="view" />
     @* "Feeds 4 · Everyone" opens who's eating here as a sheet. *@
     <div id="panel-host"></div>

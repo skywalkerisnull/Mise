@@ -72,4 +72,56 @@ public class ProductLinkJourneyTests(E2eFixture fixture)
         await Expect(page.GetByText("Only in this recipe")).ToBeVisibleAsync();
         Assert.True(await page.EvaluateAsync<bool>("document.documentElement.scrollWidth <= 390"));
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_list_goes_to_the_coles_trolley_less_whats_ticked_off(bool javaScript)
+    {
+        var setup = await fixture.SignInAsync("ashley", width: 390, height: 844);
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var code = Random.Shared.Next(1_000_000, 9_999_999);
+        var (title, mince, leek) = ($"Coles pie {tag}", $"mince {tag}", $"leek {tag}");
+        await setup.GotoAsync(fixture.BaseUrl + "/recipes/new");
+        await setup.FillAsync("#title", title);
+        await setup.FillAsync("#servings", "4");
+        await setup.FillAsync("#ingredients", $"900 g {mince}\n2 {leek}");
+        await setup.ClickAsync("button:has-text('Save recipe')");
+        await Expect(setup.Locator("h1")).ToHaveTextAsync(title);
+        var week = new DateOnly(2053, 1, 4).AddDays(7 * Interlocked.Increment(ref weekOffset)).ToString("yyyy-MM-dd");
+        await PlanUi.PlanAsync(setup, fixture.BaseUrl, week, "recipe", title);
+        using (var api = await fixture.ApiClientAsync("parent"))
+        {
+            (await System.Net.Http.Json.HttpClientJsonExtensions.PostAsJsonAsync(api, "v1/product-links",
+                new { ingredient = mince, url = $"https://www.coles.com.au/product/beef-mince-500g-{code}" }, TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
+        }
+
+        var page = await fixture.SignInAsync(javaScript ? "ashley" : "ashley-nojs", javaScript: javaScript, width: 390, height: 844);
+        await page.GotoAsync($"{fixture.BaseUrl}/shopping/{week}?view=all");
+        var coles = page.Locator(".send-to-coles");
+        var send = coles.GetByRole(AriaRole.Link, new() { Name = "Send 1 product to Coles" });
+        await Expect(send).ToHaveAttributeAsync("href", new System.Text.RegularExpressions.Regex($"cid=partner:referral:recipes&product_ids={code}_[1-9]"));
+        await Expect(send).ToHaveAttributeAsync("target", "_blank");
+        await Expect(coles).ToContainTextAsync($"No Coles product yet for {leek}.");
+
+        await coles.Locator("summary").ClickAsync();
+        await Expect(coles.Locator("li")).ToContainTextAsync("Beef mince 500g");
+        if (javaScript && Environment.GetEnvironmentVariable("MISE_SHOTS") is { Length: > 0 } shots)
+        {
+            await coles.ScrollIntoViewIfNeededAsync();
+            await page.ScreenshotAsync(new() { Path = Path.Combine(shots, "send-to-coles.png") });
+        }
+
+        // Already have it: there's nothing left to send.
+        var row = page.Locator(".shopping-items li", new() { HasTextString = mince });
+        await row.Locator("button[type=submit], button[role=checkbox]").First.ClickAsync();
+        await Expect(send).ToHaveCountAsync(0);
+        await Expect(coles).ToContainTextAsync(leek);
+
+        // A child only looks.
+        var child = await fixture.SignInAsync("child-coles", javaScript: javaScript, width: 390, height: 844);
+        await child.GotoAsync($"{fixture.BaseUrl}/shopping/{week}?view=all");
+        await Expect(child.Locator("#shopping-list")).ToBeVisibleAsync();
+        await Expect(child.Locator(".send-to-coles")).ToHaveCountAsync(0);
+    }
 }

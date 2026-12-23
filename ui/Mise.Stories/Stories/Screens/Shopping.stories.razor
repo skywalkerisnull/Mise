@@ -3,12 +3,18 @@
 @using Mise.Stories.Samples
 
 @* The week's shopping list (m-shopping, m-shopping-dark, d-shopping): 15 lines to buy and the 6 the pantry ticks for
-   us. Parents can mark it done; children see the list only. Mise has no "Send to Coles" button yet. *@
+   us. Parents can mark it done; children see the list only. "Send to Coles" shows with the Coles integration on. *@
 <Stories TComponent="ShoppingListView" Layout="typeof(ThemeStack)">
 
     <Story Name="Phone parent">
         <Template>
             <ShoppingListView WeekStart="2026-12-19" Items="@StorySamples.Shopping()" IsParent="true" @attributes="context.Args" />
+        </Template>
+    </Story>
+
+    <Story Name="Phone parent with Coles">
+        <Template>
+            <ShoppingListView WeekStart="2026-12-19" Items="@StorySamples.Shopping()" Coles="@StorySamples.Trolley()" IsParent="true" @attributes="context.Args" />
         </Template>
     </Story>
 

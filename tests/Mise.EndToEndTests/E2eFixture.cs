@@ -60,6 +60,8 @@ public class E2eFixture : IAsyncLifetime
             b.UseSetting("Auth:Authority", issuer);
             b.UseSetting("Auth:RequireHttpsMetadata", "false");
             b.UseSetting("Api:BaseUrl", BaseUrl + "/");
+            b.UseSetting("Coles:Enabled", "true");
+            b.UseSetting("Coles:PartnerHost", "partner");
             b.UseUrls(BaseUrl);
             b.ConfigureServices(s => s.AddSingleton<IStartupFilter, AwayFromHome>());
             // Never a real push service from a test: pushes are only counted.

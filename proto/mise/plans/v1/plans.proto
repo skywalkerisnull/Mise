@@ -559,6 +559,37 @@ message ShoppingList {
   // The planned meals whose shopping_week is this week, by day and slot: the recipe meals it
   // buys for, and the freezer, leftovers and takeaway meals, which buy nothing themselves.
   repeated ShoppingMeal meals = 5;
+  // What's still to buy, ready for the Coles trolley. Set only for a parent, and only while the
+  // Coles integration is enabled (the "Coles" feature flag, ADR-0001). Output only.
+  ColesTrolley coles_trolley = 6;
+}
+
+// What a week's list would put in the Coles trolley.
+message ColesTrolley {
+  // The coles.com.au address that adds lines to the trolley of whoever opens it, in their own
+  // browser. Empty when no line can be sent.
+  string url = 1;
+  // The products it adds, one per product code, in the list's order.
+  repeated ColesTrolleyLine lines = 2;
+  // Names of the items still to buy that it can't add: they have no Coles product (see
+  // ProductLinkService).
+  repeated string left_out = 3;
+  // Items that may already be at home and nobody has answered for yet (ShoppingItem.check). They
+  // aren't sent until someone says they need buying.
+  int32 to_check = 4;
+}
+
+// One product for the Coles trolley.
+message ColesTrolleyLine {
+  // The product's code at Coles.
+  string stockcode = 1;
+  // The product's name.
+  string name = 2;
+  // How many packs, 1 to 99.
+  int32 quantity = 3;
+  // True when the packs couldn't be worked out (no pack size, or amounts it can't be compared
+  // with), so quantity is a guess at one.
+  bool quantity_unknown = 4;
 }
 
 // A planned meal as the shopping list sees it.

@@ -61,6 +61,30 @@ public class ProductLinksApiTests(MiseFixture fixture)
     }
 
     [Fact]
+    public async Task The_list_is_ready_for_the_coles_trolley_for_a_parent_with_the_integration_on()
+    {
+        var parent = await fixture.ColesEnabledApiClientAsync("parent");
+        var tag = Tag();
+        var recipe = Text(await ReadAsync(await parent.PostAsJsonAsync("/v1/recipes", new
+        {
+            title = $"Pie {tag}", servings = 4,
+            ingredients = new[] { new { name = $"mince {tag}", quantity = 900, unit = "g" }, new { name = $"leek {tag}", quantity = 2, unit = "" } },
+        }, Ct)), "id");
+        var saturday = FreshSaturday().ToString("yyyy-MM-dd");
+        await ReadAsync(await parent.PostAsJsonAsync("/v1/meal-entries", new { date = saturday, slot = "MEAL_SLOT_DINNER", recipeId = recipe, servings = 4 }, Ct));
+        await ReadAsync(await LinkAsync(parent, $"mince {tag}", Coles("beef-mince-500g")));
+
+        async Task<JsonNode?> TrolleyAsync(HttpClient client) => (await ReadAsync(await client.GetAsync($"/v1/weeks/{saturday}/shopping-list", Ct)))["colesTrolley"];
+        var trolley = (await TrolleyAsync(parent))!;
+        Assert.Equal("https://coles.com.au/ext-cart?cid=partner:referral:recipes&product_ids=7654321_2", Text(trolley, "url"));
+        Assert.Equal($"leek {tag}", Assert.Single(trolley["leftOut"]!.AsArray())!.GetValue<string>());
+
+        // Children only look, and the flag off means nothing about it.
+        Assert.Null(await TrolleyAsync(await fixture.ColesEnabledApiClientAsync("child")));
+        Assert.Null(await TrolleyAsync(await fixture.ApiClientAsync("parent")));
+    }
+
+    [Fact]
     public async Task Linking_again_at_a_store_replaces_and_another_store_is_kept_beside_it()
     {
         var parent = await fixture.ApiClientAsync("parent");

@@ -2,9 +2,7 @@ namespace Mise.Server.Coles;
 
 /// <summary>
 /// The Coles trolley integration (ADR-0001), as a feature flag (section "Coles"). The whole integration is
-/// behind <see cref="Enabled"/>: off by default, because it isn't shippable yet (the browser extension isn't
-/// built and the Coles terms of service haven't been checked), and Mise is internet-facing. Turn it on, per
-/// environment, only once it's ready.
+/// behind <see cref="Enabled"/>, off by default, so a stock install shows nothing Coles-specific.
 /// </summary>
 public sealed class ColesOptions
 {
@@ -14,7 +12,7 @@ public sealed class ColesOptions
     public bool Enabled { get; set; }
 
     /// <summary>
-    /// The partner identity the integration would present itself as: Mise's own. Reserved: nothing reads it yet.
+    /// The name the link that fills the trolley gives as where the visit came from (<see cref="ColesTrolleyLink"/>). Any name works.
     /// </summary>
     public string PartnerHost { get; set; } = "mise";
 }

@@ -69,6 +69,10 @@
     {
         <p class="t-small"><a class="product-link" href="/products?week=@WeekStart">Link items to shop products</a></p>
     }
+    @if (IsParent && Coles is { } coles && (coles.Lines.Count > 0 || coles.LeftOut.Count > 0))
+    {
+        <SendToColes Trolley="coles" />
+    }
     @if (IsParent)
     {
         <section class="shopped" aria-label="Done shopping">
@@ -109,6 +113,8 @@
     [Parameter] public IReadOnlyList<ShoppingMeal> Meals { get; set; } = [];
     /// <summary>The household, for who's eating each meal.</summary>
     [Parameter] public IReadOnlyList<Person> People { get; set; } = [];
+    /// <summary>What's ready for the Coles trolley; null while the integration is off.</summary>
+    [Parameter] public ColesTrolley? Coles { get; set; }
     /// <summary>Why the last change was refused, if it was.</summary>
     [Parameter] public string? Error { get; set; }
     /// <summary>All items (one combined list, summed) or By meal.</summary>

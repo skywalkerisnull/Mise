@@ -102,7 +102,7 @@ public sealed class MiseFixture : IAsyncLifetime
     /// <summary>An API client against a host with the Coles integration switched on (the "Coles" feature flag).</summary>
     public async Task<HttpClient> ColesEnabledApiClientAsync(string role)
     {
-        var client = Factory.WithWebHostBuilder(b => b.UseSetting("Coles:Enabled", "true"))
+        var client = Factory.WithWebHostBuilder(b => b.UseSetting("Coles:Enabled", "true").UseSetting("Coles:PartnerHost", "partner"))
             .CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await TokenAsync(role));
         return client;

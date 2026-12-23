@@ -90,8 +90,9 @@ One ASP.NET Core host (`src/Mise.Server`) holds both halves; `src/Mise.AppHost` 
   own product is a separate line (key `ingredient#product`), and `ProductPacks` rounds up to packs. Pages: `/products`,
   `/recipes/{id}/products`.
 - **Coles flag** — `Coles:Enabled` (`ColesOptions`, off by default, ADR-0001 D6) gates the Coles integration:
-  `SHOPPED_VIA_COLES` today, the trolley push later. Plain product links to Coles are not behind it. New Coles code must check it. `Coles:PartnerHost` (default
-  `mise`) is reserved: nothing reads it yet.
+  `SHOPPED_VIA_COLES` and the shopping list's `coles_trolley` (parents only): `ColesTrolleyLink` (pure) writes the `coles.com.au/ext-cart` address that fills the
+  trolley in the family's own browser ("Send to Coles", `SendToColes.razor`), one line per product still to buy, never an unanswered "Check you have these" item. Plain product links to Coles are not behind it. New Coles code must check it.
+  `Coles:PartnerHost` (default `mise`) is the name that link gives as where the visit came from; any works. On in `deploy/docker-compose.yml`.
 - **People** — `PeopleService` (`mise.household.v1`, `people.proto`): who eats here, with portion, age (stored as `birth_year`, so it keeps up; never ask for a birthday), allergies, dislikes and a
   descriptive role (permissions still come from the sign-in's claims). A sign-in is claimed onto the oldest unlinked person
   with its first name at sign-in (else a person is created); parents unlink, link and merge. Absences mark someone out for a
@@ -198,7 +199,7 @@ Decided in `docs/adr/0002-static-ssr-with-htmx.md`. Razor components render with
 
 ## Coles trolley integration
 
-Decided in `docs/adr/0001-coles-trolley-integration.md`. Mise produces the shopping list as stockcodes and quantities. A browser extension in the family's logged-in coles.com.au tab applies it through the undocumented `PATCH /api/bff/trolley/store/{storeId}` endpoint. The quantity **sets** the line total, so read the trolley first and re-read it to confirm. Mise never stores Coles credentials. Product links are the fallback.
+Decided in `docs/adr/0001-coles-trolley-integration.md`. Mise produces the shopping list as stockcodes and quantities, and a link (D7) that fills the trolley when a parent opens it. A browser extension is the fallback, not built: in the family's logged-in coles.com.au tab it would apply the list through the undocumented `PATCH /api/bff/trolley/store/{storeId}` endpoint. The quantity **sets** the line total, so read the trolley first and re-read it to confirm. Mise never stores Coles credentials. Product links are the fallback.
 
 ## Household, identity and hosting
 
