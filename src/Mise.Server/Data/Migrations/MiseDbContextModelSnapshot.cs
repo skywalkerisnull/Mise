@@ -16,7 +16,7 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223100602_ColesSends";
+    public override string LastMigrationId => "20261223233427_ProductCache";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1047,6 +1047,50 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("Mise.Server.Data.ProductSearchEntity", b =>
+            {
+                b.Property<string>("Words")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("words");
+
+                b.Property<DateTimeOffset>("SearchedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("searched_at");
+
+                b.HasKey("Words");
+
+                b.ToTable("product_searches");
+            });
+
+        modelBuilder.Entity("Mise.Server.Data.ProductSearchResultEntity", b =>
+            {
+                b.Property<string>("Words")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("words");
+
+                b.Property<int>("Position")
+                    .HasColumnType("integer")
+                    .HasColumnName("position");
+
+                b.Property<string>("Stockcode")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("stockcode");
+
+                b.Property<short>("Store")
+                    .HasColumnType("smallint")
+                    .HasColumnName("store");
+
+                b.HasKey("Words", "Position");
+
+                b.HasIndex("Store", "Stockcode");
+
+                b.ToTable("product_search_results");
+            });
+
         modelBuilder.Entity("Mise.Server.Data.PushSubscriptionEntity", b =>
             {
                 b.Property<Guid>("Id")
@@ -1497,6 +1541,71 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("sent_changes");
             });
 
+        modelBuilder.Entity("Mise.Server.Data.ShopProductEntity", b =>
+            {
+                b.Property<short>("Store")
+                    .HasColumnType("smallint")
+                    .HasColumnName("store");
+
+                b.Property<string>("Stockcode")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("stockcode");
+
+                b.Property<bool>("Alcohol")
+                    .HasColumnType("boolean")
+                    .HasColumnName("alcohol");
+
+                b.Property<string>("Barcode")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("barcode");
+
+                b.Property<string>("Brand")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("brand");
+
+                b.Property<string>("Grocery")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("grocery");
+
+                b.Property<int>("PriceCents")
+                    .HasColumnType("integer")
+                    .HasColumnName("price_cents");
+
+                b.Property<decimal>("Size")
+                    .HasColumnType("numeric")
+                    .HasColumnName("size");
+
+                b.Property<string>("SubstituteGroup")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("substitute_group");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("title");
+
+                b.Property<string>("Unit")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("unit");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("Store", "Stockcode");
+
+                b.ToTable("shop_products", t =>
+                    {
+                        t.HasCheckConstraint("ck_shop_products_store", "store BETWEEN 1 AND 5");
+                    });
+            });
+
         modelBuilder.Entity("Mise.Server.Data.ShoppedWeekEntity", b =>
             {
                 b.Property<DateOnly>("WeekStart")
@@ -1880,6 +1989,23 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Recipe");
             });
 
+        modelBuilder.Entity("Mise.Server.Data.ProductSearchResultEntity", b =>
+            {
+                b.HasOne("Mise.Server.Data.ProductSearchEntity", null)
+                    .WithMany("Results")
+                    .HasForeignKey("Words")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Mise.Server.Data.ShopProductEntity", "Product")
+                    .WithMany()
+                    .HasForeignKey("Store", "Stockcode")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Product");
+            });
+
         modelBuilder.Entity("Mise.Server.Data.PushSubscriptionEntity", b =>
             {
                 b.HasOne("Mise.Server.Data.PersonEntity", null)
@@ -1960,6 +2086,11 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Eaters");
 
                 b.Navigation("Votes");
+            });
+
+        modelBuilder.Entity("Mise.Server.Data.ProductSearchEntity", b =>
+            {
+                b.Navigation("Results");
             });
 
         modelBuilder.Entity("Mise.Server.Data.RecipeEntity", b =>

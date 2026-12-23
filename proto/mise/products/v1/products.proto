@@ -44,7 +44,8 @@ service ProductLinkService {
 
   // Looks for an ingredient among Coles products, the likeliest first, to link one. The words go to the
   // product search the household has set up (Coles:SearchPartner), nothing else does; FAILED_PRECONDITION
-  // when there's none, UNAVAILABLE when it doesn't answer. Nothing is saved. Parents only.
+  // when there's none, UNAVAILABLE when it doesn't answer. What's found is kept: the same words
+  // are answered from it for 30 days (a day when nothing was found), so prices can be that old. Parents only.
   rpc SearchProducts(SearchProductsRequest) returns (SearchProductsResponse) {
     option (google.api.http) = {get: "/v1/products:search"};
   }

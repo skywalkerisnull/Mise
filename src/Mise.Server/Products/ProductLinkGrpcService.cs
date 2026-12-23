@@ -14,7 +14,7 @@ namespace Mise.Server.Products;
 
 /// <summary>Hand-written handlers behind the generated <c>ProductLinkService</c> base.</summary>
 [Authorize(Policy = MisePolicies.Member)]
-public sealed class ProductLinkGrpcService(MiseDbContext db, TimeProvider clock, IProductSearch search, IOptions<ColesOptions> coles) : ProductLinkService.ProductLinkServiceBase
+public sealed class ProductLinkGrpcService(MiseDbContext db, TimeProvider clock, ProductCache search, IOptions<ColesOptions> coles) : ProductLinkService.ProductLinkServiceBase
 {
     public override async Task<ListProductLinksResponse> ListProductLinks(ListProductLinksRequest request, ServerCallContext context)
     {

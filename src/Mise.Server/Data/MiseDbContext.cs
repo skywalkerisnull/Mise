@@ -9,6 +9,8 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
     public DbSet<MealVoteEntity> MealVotes => Set<MealVoteEntity>();
     public DbSet<ShoppingCheckEntity> ShoppingChecks => Set<ShoppingCheckEntity>();
     public DbSet<ShoppedWeekEntity> ShoppedWeeks => Set<ShoppedWeekEntity>();
+    public DbSet<ShopProductEntity> ShopProducts => Set<ShopProductEntity>();
+    public DbSet<ProductSearchEntity> ProductSearches => Set<ProductSearchEntity>();
     public DbSet<ColesSendEntity> ColesSends => Set<ColesSendEntity>();
     public DbSet<FreezerBatchEntity> FreezerBatches => Set<FreezerBatchEntity>();
     public DbSet<TakeawayPlaceEntity> TakeawayPlaces => Set<TakeawayPlaceEntity>();
@@ -396,6 +398,45 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             e.Property(w => w.Via).HasColumnName("via");
             e.Property(w => w.ShoppedBy).HasColumnName("shopped_by").HasMaxLength(200).IsRequired();
             e.Property(w => w.ShoppedAt).HasColumnName("shopped_at");
+        });
+
+        model.Entity<ShopProductEntity>(e =>
+        {
+            e.ToTable("shop_products", t => t.HasCheckConstraint("ck_shop_products_store", "store BETWEEN 1 AND 5"));
+            e.HasKey(p => new { p.Store, p.Stockcode });
+            e.Property(p => p.Store).HasColumnName("store");
+            e.Property(p => p.Stockcode).HasColumnName("stockcode").HasMaxLength(20);
+            // Someone else's words: no lengths to trip over.
+            e.Property(p => p.Brand).HasColumnName("brand").IsRequired();
+            e.Property(p => p.Title).HasColumnName("title").IsRequired();
+            e.Property(p => p.Grocery).HasColumnName("grocery").IsRequired();
+            e.Property(p => p.Size).HasColumnName("size");
+            e.Property(p => p.Unit).HasColumnName("unit").IsRequired();
+            e.Property(p => p.PriceCents).HasColumnName("price_cents");
+            e.Property(p => p.Barcode).HasColumnName("barcode").IsRequired();
+            e.Property(p => p.SubstituteGroup).HasColumnName("substitute_group").IsRequired();
+            e.Property(p => p.Alcohol).HasColumnName("alcohol");
+            e.Property(p => p.UpdatedAt).HasColumnName("updated_at");
+        });
+
+        model.Entity<ProductSearchEntity>(e =>
+        {
+            e.ToTable("product_searches");
+            e.HasKey(s => s.Words);
+            e.Property(s => s.Words).HasColumnName("words").HasMaxLength(200);
+            e.Property(s => s.SearchedAt).HasColumnName("searched_at");
+            e.HasMany(s => s.Results).WithOne().HasForeignKey(r => r.Words).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        model.Entity<ProductSearchResultEntity>(e =>
+        {
+            e.ToTable("product_search_results");
+            e.HasKey(r => new { r.Words, r.Position });
+            e.Property(r => r.Words).HasColumnName("words").HasMaxLength(200);
+            e.Property(r => r.Position).HasColumnName("position");
+            e.Property(r => r.Store).HasColumnName("store");
+            e.Property(r => r.Stockcode).HasColumnName("stockcode").HasMaxLength(20);
+            e.HasOne(r => r.Product).WithMany().HasForeignKey(r => new { r.Store, r.Stockcode }).OnDelete(DeleteBehavior.Cascade);
         });
 
         model.Entity<ColesSendEntity>(e =>

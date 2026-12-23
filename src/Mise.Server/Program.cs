@@ -36,6 +36,7 @@ builder.Services.AddHostedService<Mise.Server.Notifications.NotificationWorker>(
 builder.Services.AddHttpClient<Mise.Server.Notifications.IPushTransport, Mise.Server.Notifications.WebPushTransport>(c => c.Timeout = TimeSpan.FromSeconds(15))
     .ConfigurePrimaryHttpMessageHandler(SafeHttp.CreateHandler);
 builder.Services.AddSingleton<Mise.Server.Coles.SearchToken>();
+builder.Services.AddScoped<Mise.Server.Coles.ProductCache>();
 builder.Services.AddHttpClient<Mise.Server.Coles.IProductSearch, Mise.Server.Coles.ProductSearch>(c => c.Timeout = TimeSpan.FromSeconds(10))
     .ConfigurePrimaryHttpMessageHandler(SafeHttp.CreateHandler);
 // Notify-only (ADR-0004): one hub tells open cook pages a session changed; it carries no state.

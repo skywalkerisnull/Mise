@@ -12,6 +12,11 @@ namespace Mise.Server.Coles;
 /// <summary>A product as the search gives it: <paramref name="Grocery"/> is what it is in plain words ("Butter unsalted").</summary>
 public sealed record FoundProduct(string Stockcode, string Brand, string Title, string Grocery, decimal Size, string Unit, int PriceCents)
 {
+    public string Barcode { get; init; } = "";
+    /// <summary>The search's id for products that can stand in for each other.</summary>
+    public string SubstituteGroup { get; init; } = "";
+    public bool Alcohol { get; init; }
+
     /// <summary>With its brand and size, and an address in Coles' own pattern, so linking it reads the same as a pasted one.</summary>
     public ShopProduct ToContract()
     {
@@ -81,7 +86,10 @@ public sealed class ProductSearch(HttpClient http, SearchToken token, IOptions<C
         {
             var answer = await GetAsync($"{SearchUrl}?storeId={StoreId}&storeProvider=coles&limit={PageSize}&offset={page}&query={Uri.EscapeDataString(words)}", ct);
             found.AddRange((answer.Data ?? []).Where(p => p.ExternalId is { Length: > 0 and <= 20 } id && id.All(char.IsAsciiDigit) && p.Meta?.Title is { Length: > 0 })
-                .Select(p => new FoundProduct(p.ExternalId!, p.Meta!.BrandName ?? "", p.Meta.Title!, p.GroceryName ?? "", p.Size?.Size ?? 0, p.Size?.UnitName ?? "", (int)(p.Price?.Price ?? 0))));
+                .Select(p => new FoundProduct(p.ExternalId!, p.Meta!.BrandName ?? "", p.Meta.Title!, p.GroceryName ?? "", p.Size?.Size ?? 0, p.Size?.UnitName ?? "", (int)(p.Price?.Price ?? 0))
+                {
+                    Barcode = p.Ean ?? "", SubstituteGroup = p.SubstituteGroup ?? "", Alcohol = p.HasAlcohol ?? false,
+                }));
             if ((page + 1) * PageSize >= (answer.Pagination?.Results ?? 0)) break;
         }
 
@@ -113,7 +121,8 @@ public sealed class ProductSearch(HttpClient http, SearchToken token, IOptions<C
     private sealed record TokenData(string? AccessToken);
     private sealed record Answer(IReadOnlyList<Item>? Data, Pages? Pagination);
     private sealed record Pages(int Results);
-    private sealed record Item([property: JsonPropertyName("external_id")] string? ExternalId, [property: JsonPropertyName("grocery_name")] string? GroceryName, ItemMeta? Meta, ItemPrice? Price, ItemSize? Size);
+    private sealed record Item([property: JsonPropertyName("external_id")] string? ExternalId, [property: JsonPropertyName("grocery_name")] string? GroceryName, ItemMeta? Meta, ItemPrice? Price, ItemSize? Size,
+        string? Ean, [property: JsonPropertyName("substitute_identifier")] string? SubstituteGroup, [property: JsonPropertyName("has_alcohol")] bool? HasAlcohol);
     private sealed record ItemMeta(string? Title, [property: JsonPropertyName("brand_name")] string? BrandName);
     private sealed record ItemPrice(decimal? Price);
     private sealed record ItemSize(decimal? Size, [property: JsonPropertyName("unit_name")] string? UnitName);

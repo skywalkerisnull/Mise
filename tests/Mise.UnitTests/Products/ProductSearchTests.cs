@@ -57,7 +57,7 @@ public class ProductSearchTests
 
         var found = await search.SearchAsync("salt & pepper", TestContext.Current.CancellationToken);
         Assert.Equal(["10", "11"], found.Select(p => p.Stockcode));
-        Assert.Equal(new FoundProduct("10", "Coles", "Salt", "Table salt", 0.5m, "kg", 180), found[0]);
+        Assert.Equal(new FoundProduct("10", "Coles", "Salt", "Table salt", 0.5m, "kg", 180) { Barcode = "931", SubstituteGroup = "salts", Alcohol = true }, found[0]);
         Assert.Equal((1, 2), (shop.Tokens, shop.Searches.Count));
         Assert.Contains("query=salt%20%26%20pepper", shop.Searches[0], StringComparison.Ordinal);
 
@@ -83,7 +83,7 @@ public class ProductSearchTests
             var page = Searches.Count;
             Searches.Add(request.RequestUri!.AbsoluteUri);
             return Json($$"""
-                {"data":[{"external_id":"1{{page}}","grocery_name":"Table salt","meta":{"title":"Salt","brand_name":"Coles"},"price":{"price":180},"size":{"size":0.5,"unit_name":"kg"} },
+                {"data":[{"external_id":"1{{page}}","ean":"931","substitute_identifier":"salts","has_alcohol":true,"grocery_name":"Table salt","meta":{"title":"Salt","brand_name":"Coles"},"price":{"price":180},"size":{"size":0.5,"unit_name":"kg"} },
                 {"external_id":"x/../y","meta":{"title":"Not a code"} }],"pagination":{ "results":{{Results}} } }
                 """);
         }

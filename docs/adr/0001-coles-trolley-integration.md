@@ -59,6 +59,8 @@ This replaces the extension of D1 and D3 as the first way to fill the trolley. T
 
 Sending a product back is slow on a phone, so "Find on Coles" lists products in Mise, and one tap links one. They come from the product search behind recipe sites' "Shop at Coles" button ([research](../research/taste-coles-recipe-to-cart.md)), asked by Mise's server under the name in `Coles:SearchPartner` (empty, the default, is no search; ours sets it in `deploy/docker-compose.yml`). It gets the words searched for and a store number, only when someone searches; its token is kept in memory only. `ProductRanking` puts the products in order, since the search doesn't. Each has its photo, which the shopper's browser loads straight from Coles' public picture server (`productimages.coles.com.au`, by stockcode); the addresses the search gives are behind a bot check, so they aren't used.
 
+Everything a search finds is kept in Postgres (`ProductCache`: `shop_products`, `product_searches`, `product_search_results`), and the same words are answered from it for 30 days, a day when nothing was found. Old prices are fine here. If the search stops answering, what was kept still does, whatever its age. The token isn't kept.
+
 It isn't all of Coles' range, its prices are for a general store, and it doesn't say what's in stock, so D8 stays for the rest. Not chosen: Coles' own search from the server (it would mean passing for a browser to get by its bot check), an iframe (Coles forbids it) and a browser extension (no use on phones). Revisit if the search stops answering: Mise says so and D8 still works.
 
 ## Why the deviation from ARCH-070
