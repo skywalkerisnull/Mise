@@ -81,7 +81,19 @@ internal static class AuthSetup
                 oidc.SignInScheme = CookieAuthenticationDefaults.AuthenticationScheme;
                 oidc.SignedOutRedirectUri = "/";
                 // Link the sign-in to its person in the household as it arrives (by first name, else a new person).
-                oidc.Events.OnTokenValidated = Household.ClaimOnSignIn.HandleAsync;
+                oidc.Events.OnTokenValidated = context =>
+                {
+                    // No role means every page is refused: say which values came, never the token or who it was (IDN-051).
+                    var values = context.Principal!.FindAll(o.RoleClaimType).Select(c => c.Value).ToHashSet(StringComparer.Ordinal);
+                    if (!o.RoleMap.Values.Any(granting => granting.Any(values.Contains)))
+                    {
+                        context.HttpContext.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(AuthSetup))
+                            .LogWarning("A sign-in has no household role: its {RoleClaimType} claim held [{Values}], and Auth:RoleMap grants a role for none of them.",
+                                o.RoleClaimType, string.Join(", ", values));
+                    }
+
+                    return Household.ClaimOnSignIn.HandleAsync(context);
+                };
                 if (!string.IsNullOrWhiteSpace(o.ClientCertificatePath))
                 {
                     // A certificate, not a secret, proves who Mise is at the code exchange.

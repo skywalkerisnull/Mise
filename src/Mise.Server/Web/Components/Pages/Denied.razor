@@ -1,7 +1,33 @@
 @page "/denied"
 @attribute [AllowAnonymous]
 <PageTitle>No access · Mise</PageTitle>
-<EmptyState IsPageTitle="true" Icon="IconName.Warning" Title="You can't do that">
-    <ChildContent>Your account doesn't have access to this. If you think it should, ask a parent.</ChildContent>
-    <Actions><Button Href="/plan" Variant="ButtonVariant.Secondary">Back to the plan</Button></Actions>
-</EmptyState>
+@if (noRole)
+{
+    @* Signed in, but the provider gave no parent or child role: every page would send them back here, so the way on is to
+       sign in again once they have one. *@
+    <EmptyState IsPageTitle="true" Icon="IconName.Warning" Title="You're not set up yet">
+        <ChildContent>You're signed in, but your account isn't a parent or a child in Mise yet. Ask whoever runs Mise to add you, then sign in again.</ChildContent>
+        <Actions>
+            <form method="post" action="/signout">
+                <AntiforgeryToken />
+                <Button Variant="ButtonVariant.Secondary">Sign out</Button>
+            </form>
+        </Actions>
+    </EmptyState>
+}
+else
+{
+    <EmptyState IsPageTitle="true" Icon="IconName.Warning" Title="You can't do that">
+        <ChildContent>Your account doesn't have access to this. If you think it should, ask a parent.</ChildContent>
+        <Actions><Button Href="/plan" Variant="ButtonVariant.Secondary">Back to the plan</Button></Actions>
+    </EmptyState>
+}
+
+@code {
+    [CascadingParameter] public HttpContext? HttpContext { get; set; }
+
+    private bool noRole;
+
+    protected override void OnInitialized() =>
+        noRole = HttpContext?.User is { Identity.IsAuthenticated: true } user && !SignedIn.IsMember(user);
+}

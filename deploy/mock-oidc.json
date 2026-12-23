@@ -13,6 +13,11 @@
         },
         {
           "requestParam": "subject",
+          "match": "(?i)^norole[-_:. ].+",
+          "claims": { "aud": ["mise-web", "mise-api"], "name": "${subject}", "preferred_username": "${subject}" }
+        },
+        {
+          "requestParam": "subject",
           "match": ".+",
           "claims": { "aud": ["mise-web", "mise-api"], "roles": ["parent"], "name": "${subject}", "preferred_username": "${subject}" }
         },
