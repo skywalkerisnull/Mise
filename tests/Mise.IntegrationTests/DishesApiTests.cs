@@ -175,7 +175,8 @@ public class DishesApiTests(MiseFixture fixture)
         Assert.Equal((2, 1), (now.GetProperty("plan").GetProperty("dishes").GetArrayLength(), now.GetProperty("tickedIngredients")[0].GetInt32()));
         await PostAsync(api, $"/v1/cook-sessions/{cook}:finish", new { markCooked = true });
 
-        var alone = Str(await PostAsync(api, "/v1/meal-entries", new { date = Text(day.AddDays(1)), slot = 3, recipeId = beef }), "id");
+        // Servings typed: everyone home in the suite's shared household can pass the 100 a cook allows.
+        var alone = Str(await PostAsync(api, "/v1/meal-entries", new { date = Text(day.AddDays(1)), slot = 3, recipeId = beef, servings = 4 }), "id");
         await PostAsync(api, "/v1/meal-entries", new { withEntryId = alone, recipeId = mash });
         var just = await PostAsync(api, "/v1/cook-sessions", new { mealEntryId = alone, onlyThisRecipe = true });
         Assert.Equal(0, just.GetProperty("plan").GetProperty("dishes").GetArrayLength());

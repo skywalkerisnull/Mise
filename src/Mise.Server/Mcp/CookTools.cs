@@ -36,7 +36,7 @@ internal sealed class CookTools(MiseApiClient api)
         [Description("Or a recipe that isn't on the plan.")] string? recipeId = null,
         [Description("0 for the meal's or the recipe's own.")] int servings = 0,
         [Description("Extra portions to freeze. Leave out for what the meal says.")] int? extraToFreeze = null,
-        [Description("The meat's weight; needed for a roast or a per-kilo recipe.")] int weightGrams = 0,
+        [Description("The meat's weight; needed for a roast or a per-kilo recipe unless the planned meal keeps its weight.")] int weightGrams = 0,
         Done? doneness = null,
         [Description("When to eat, with its offset. Leave both times out to start now.")] DateTimeOffset? serveAt = null,
         [Description("Or when to start.")] DateTimeOffset? startAt = null,

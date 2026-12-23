@@ -32,6 +32,17 @@ public static class CookPlanSource
         IngredientPicking.Load(await db.MealEntries.AsNoTracking().Where(m => m.Id == mealEntryId).Select(m => m.Picks).FirstOrDefaultAsync(ct));
 
     /// <summary>
+    /// The weight and doneness to cook a meal's own recipe at: what's given, else what the planned meal keeps
+    /// (<c>MealEntry.weight_grams</c>). A doneness given alone still wins over the kept one.
+    /// </summary>
+    public static (int Grams, Doneness Doneness) RoastOr(int grams, Doneness doneness, MealEntryEntity? entry, Recipe recipe, RoastProfile? profile)
+    {
+        if (grams != 0 || entry is null || !CookPlanner.NeedsWeight(recipe)
+            || Plans.MealRoasts.Stored(entry.WeightGrams, entry.Doneness, profile) is not { } kept) return (grams, doneness);
+        return (kept.Grams, doneness == Doneness.Unspecified ? kept.Doneness : doneness);
+    }
+
+    /// <summary>
     /// The other recipes served with a planned meal, still to cook, in course order, with the servings typed for each (null: the meal's).
     /// One needing a weight of its own shares the meal's sheet only when its planned meal keeps one (<c>MealEntry.weight_grams</c>),
     /// cooked with that weight, its doneness and its guide; the rest come back as <c>LeftOut</c> (their titles). Each dish's picks

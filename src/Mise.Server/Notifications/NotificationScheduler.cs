@@ -40,9 +40,11 @@ public sealed class NotificationScheduler(MiseDbContext db, NotificationSender s
     {
         var haveOn = await sender.HaveOnAsync(NotificationKinds.StartBy, ct);
         if (haveOn.Count == 0) return 0;
-        var meals = await db.MealEntries.AsNoTracking().Include(m => m.Eaters).Include(m => m.Cooks)
+        var meals = await db.MealEntries.AsNoTracking().Include(m => m.Eaters).Include(m => m.Cooks).Include(m => m.FreezerBatch)
             .Where(m => m.Date >= today && m.Date <= today.AddDays(1) && m.Status == Planned && !m.Cooked && m.WithEntryId == null
-                && m.Kind == (short)MealKind.Recipe && m.RecipeId != null && m.ServeTime != null
+                // A freezer meal is started by the recipe that finishes it; with none there's nothing to start.
+                && ((m.Kind == (short)MealKind.Recipe && m.RecipeId != null) || (m.Kind == (short)MealKind.Freezer && m.FreezerBatch!.FinishRecipeId != null))
+                && m.ServeTime != null
                 // Being cooked already: cook mode says what's next.
                 && !db.CookSessions.Any(s => s.MealEntryId == m.Id && s.State == CookSessionEntity.Active))
             .AsSplitQuery()
@@ -53,7 +55,8 @@ public sealed class NotificationScheduler(MiseDbContext db, NotificationSender s
         foreach (var meal in meals)
         {
             var serve = ServeTimes.At(meal.Date, meal.ServeTime!.Value, zone);
-            if (await StartAsync(meal, MealServings.ServingsOf(meal, eating[meal.Id]), serve, zone, now, ct) is not { } first) continue;
+            var mealServings = meal.Kind == (short)MealKind.Freezer ? MealServings.FinishServings(meal, eating[meal.Id]) : MealServings.ServingsOf(meal, eating[meal.Id]);
+            if (await StartAsync(meal, mealServings, serve, zone, now, ct) is not { } first) continue;
             foreach (var (due, headsUp) in NotificationRules.StartByTimes(first.Start))
             {
                 if (!NotificationRules.IsDue(due, now, NotificationRules.Grace(NotificationKinds.StartBy))) continue;
@@ -75,7 +78,7 @@ public sealed class NotificationScheduler(MiseDbContext db, NotificationSender s
     /// <summary>The first thing to do for a meal served at <paramref name="serve"/>, as the Cook tab works it out; null when it can't (a roast with no weight kept).</summary>
     private async Task<TimelineRow?> StartAsync(MealEntryEntity meal, int mealServings, DateTimeOffset serve, TimeZoneInfo zone, DateTimeOffset now, CancellationToken ct)
     {
-        if (await CookPlanSource.LoadAsync(db, meal.RecipeId!.Value, ct) is not var (recipe, profile)) return null;
+        if (await CookPlanSource.LoadAsync(db, MealCooking.RecipeToCook(meal)!.Value, ct) is not var (recipe, profile)) return null;
         // A roast is worked back from the weight kept on the meal; without one it waits for the start sheet.
         var grams = 0;
         var doneness = profile is null ? Doneness.Unspecified : RoastCalculator.DefaultDoneness(profile);

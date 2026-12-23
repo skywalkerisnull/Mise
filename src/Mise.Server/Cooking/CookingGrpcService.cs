@@ -81,7 +81,9 @@ public sealed class CookingGrpcService(MiseDbContext db, TimeProvider clock) : C
         if (request.MealEntryId.Length > 0 && !Guid.TryParse(request.MealEntryId, out entryId)) throw RpcErrors.NotFound("Meal");
         // Picks given win; else the meal's; else the recipe's defaults.
         var picks = request.Picks ?? (request.MealEntryId.Length > 0 ? await CookPlanSource.EntryPicksAsync(db, entryId, ct) : null);
-        var input = new CookPlanInput(recipe, profile, request.Servings, request.WeightGrams, request.Doneness,
+        var entry = entryId == Guid.Empty ? null : await db.MealEntries.AsNoTracking().FirstOrDefaultAsync(m => m.Id == entryId && m.RecipeId == recipeId, ct);
+        var (grams, doneness) = CookPlanSource.RoastOr(request.WeightGrams, request.Doneness, entry, recipe, profile);
+        var input = new CookPlanInput(recipe, profile, request.Servings, grams, doneness,
             request.ServeTime?.ToDateTimeOffset(), request.StartTime?.ToDateTimeOffset(), clock.GetUtcNow(), picks);
         var errors = CookPlanner.Validate(input);
         if (CookPlanSource.DishPicksProblem(request.DishPicks) is { } dishPicksProblem) errors["dish_picks"] = dishPicksProblem;

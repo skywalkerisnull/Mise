@@ -148,7 +148,7 @@ One ASP.NET Core host (`src/Mise.Server`) holds both halves; `src/Mise.AppHost` 
   devices (`push_subscriptions`; an endpoint must be https on a public host, sends go through `SafeHttp`, 404/410 removes it) and preferences
   (`notification_preferences`: per kind, plus the thaw lead, 0–7 days at a time of day). **Kinds are `NotificationKinds.All`**: add one there, with
   its default, and it is its own toggle everywhere. `NotificationWorker` runs `NotificationScheduler` every 30 s (start-by 15 min ahead and at the
-  time, worked back like the Cook tab; thaw for planned freezer meals; cook-session and kitchen timers done; `NotificationRules.CookAlerts` heat
+  time, worked back like the Cook tab, a freezer meal from its finishing recipe; thaw for planned freezer meals; cook-session and kitchen timers done; `NotificationRules.CookAlerts` heat
   changes) and sends plan activity (suggest, vote, choose) posted to `NotificationQueue` after commit, never to whoever did it. Every send is claimed
   first in `notifications_sent` (person, kind, subject, due), so it goes once across restarts and instances. Start-by and thaw go to a meal's
   cooks (`cook_person_ids`, `:cooks`, the day sheet's `CooksForm`), else everyone with it on. VAPID keys are made on first use and kept in

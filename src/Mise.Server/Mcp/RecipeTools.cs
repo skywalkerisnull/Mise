@@ -204,7 +204,7 @@ internal sealed class RecipeTools(MiseApiClient api)
     public async Task<string> CookPlan(
         string recipeId,
         [Description("0 for the recipe's own.")] int servings = 0,
-        [Description("The meat's weight, for a roast or a per-kilo recipe.")] int weightGrams = 0,
+        [Description("The meat's weight, for a roast or a per-kilo recipe. Leave out to use the one kept on the planned meal (mealId).")] int weightGrams = 0,
         Done? doneness = null,
         [Description("When to eat, with its offset, e.g. 2026-12-20T18:30:00+10:00. Leave out to start now.")] DateTimeOffset? serveAt = null,
         [Description("The planned meal it's for, from get_week: the dishes served with it are timed too, all ready together.")] string? mealId = null,

@@ -214,4 +214,32 @@ public class MealRoastApiTests(MiseFixture fixture)
         Assert.Equal(Text(alone, "startTime"), Text(again["plan"]!, "startTime"));
         await ReadAsync(await parent.PostAsJsonAsync($"/v1/cook-sessions/{Text(session, "id")}:finish", new { }, Ct));
     }
+
+    [Fact]
+    public async Task Planning_and_starting_the_meal_without_a_weight_use_the_one_kept_on_it()
+    {
+        var parent = await fixture.ApiClientAsync("parent");
+        var saturday = FreshSaturday();
+        var recipe = await RoastRecipeAsync(parent);
+        var meal = Text(await PlanAsync(parent, saturday, recipe), "id");
+        var serve = $"{saturday}T08:30:00Z";
+
+        // Nothing kept: it still asks.
+        var unweighed = await parent.PostAsJsonAsync("/v1/cook-sessions", new { mealEntryId = meal, serveTime = serve }, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, unweighed.StatusCode);
+        Assert.Contains("weight_grams", await unweighed.Content.ReadAsStringAsync(Ct));
+
+        await ReadAsync(await SetAsync(parent, meal, 2900, "DONENESS_MEDIUM"));
+        var url = $"/v1/recipes/{recipe}/cook-plan?mealEntryId={meal}&serveTime={serve}";
+        var kept = await ReadAsync(await parent.GetAsync(url, Ct));
+        Assert.Equal((2900, "DONENESS_MEDIUM"), (Grams(kept), Doneness(kept)));
+        // One given wins, and so does a doneness given alone.
+        Assert.Equal(2000, Grams(await ReadAsync(await parent.GetAsync($"{url}&weightGrams=2000", Ct))));
+        var rare = await ReadAsync(await parent.GetAsync($"{url}&doneness=DONENESS_RARE", Ct));
+        Assert.Equal((2900, "DONENESS_RARE"), (Grams(rare), Doneness(rare)));
+
+        var session = await ReadAsync(await parent.PostAsJsonAsync("/v1/cook-sessions", new { mealEntryId = meal, serveTime = serve }, Ct));
+        Assert.Equal((2900, "DONENESS_MEDIUM"), (Grams(session["plan"]!), Doneness(session["plan"]!)));
+        await ReadAsync(await parent.PostAsJsonAsync($"/v1/cook-sessions/{Text(session, "id")}:finish", new { }, Ct));
+    }
 }

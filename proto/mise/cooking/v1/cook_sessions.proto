@@ -272,11 +272,11 @@ message StartCookSessionRequest {
   // be between 1 and 100.").
   optional int32 extra_to_freeze = 4;
   // The weight being cooked in grams, 100 to 15000. Required when the recipe links a roast
-  // guide or has a PER_KG step (weight_grams: "Weigh it between 0.1 and 15 kg."); ignored
-  // otherwise.
+  // guide or has a PER_KG step (weight_grams: "Weigh it between 0.1 and 15 kg."), unless the
+  // meal keeps its weight: 0 then means that one. Ignored otherwise.
   int32 weight_grams = 5;
   // How well done, for a recipe with a roast guide. Must be one the guide has a timing for;
-  // unspecified means the guide's first.
+  // unspecified means the meal's when its weight is used, else the guide's first.
   Doneness doneness = 6;
   // When we want to eat; the plan is worked back from it. At most one of serve_time and
   // start_time (serve_time: "Give a serve time or a start time, not both."). With neither,

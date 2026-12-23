@@ -307,6 +307,20 @@ public class NotificationApiTests(MiseFixture fixture)
         await RunAsync(Local(roastDate, 17, 1));
         var started = Assert.Single(To(cookPhone), p => p.Title == $"Time to start {roast}");
         Assert.Contains("6:00 pm", started.Body);
+
+        // A freezer meal is worked back from the recipe that finishes it: 12 minutes of spaghetti for 18:00 starts at 17:48.
+        // One with nothing to finish it has nothing to start.
+        var spaghetti = await RecipeAsync(parent, Unique("Cook spaghetti "), 12);
+        foreach (var (name, finishRecipeId, expected) in new[] { (Unique("Frozen ragu "), spaghetti, 1), (Unique("Frozen soup "), "", 0) })
+        {
+            var freezerDate = FreshDay();
+            var batch = await ReadAsync(await parent.PostAsJsonAsync("/v1/freezer-batches", new { name, portions = 6, finishRecipeId }, Ct));
+            var freezerMeal = await ReadAsync(await parent.PostAsJsonAsync("/v1/meal-entries",
+                new { date = $"{freezerDate:yyyy-MM-dd}", slot = "MEAL_SLOT_DINNER", freezerBatchId = batch["id"]!.GetValue<string>(), servings = 4, serveTime = "18:00" }, Ct));
+            await ReadAsync(await parent.PostAsJsonAsync($"/v1/meal-entries/{freezerMeal["id"]}:cooks", new { personIds = new[] { cook } }, Ct));
+            await RunAsync(Local(freezerDate, 17, 48));
+            Assert.Equal(expected, To(cookPhone).Count(p => p.Title.StartsWith("Time to start", StringComparison.Ordinal) && p.Title.Contains(name, StringComparison.Ordinal)));
+        }
     }
 
     [Fact]

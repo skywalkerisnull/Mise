@@ -69,7 +69,8 @@ public sealed class CookSessionGrpcService(MiseDbContext db, CookSessionStore st
         DateTimeOffset? serve = request.ServeTime?.ToDateTimeOffset();
         DateTimeOffset? start = request.StartTime?.ToDateTimeOffset();
         var picks = request.Picks ?? IngredientPicking.Load(entry?.Picks);
-        var input = new CookPlanInput(recipe, profile, eating + extra, request.WeightGrams, request.Doneness, serve, start, now, picks);
+        var (grams, doneness) = CookPlanSource.RoastOr(request.WeightGrams, request.Doneness, entry, recipe, profile);
+        var input = new CookPlanInput(recipe, profile, eating + extra, grams, doneness, serve, start, now, picks);
         var errors = CookPlanner.Validate(input);
         if (eating is < 1 or > 100) errors["servings"] = "Servings must be between 1 and 100.";
         if (extra is < 0 or > 100) errors["extra_to_freeze"] = "Freeze between 0 and 100 extra portions.";
@@ -90,8 +91,8 @@ public sealed class CookSessionGrpcService(MiseDbContext db, CookSessionStore st
             MealEntryId = entry?.Id,
             Servings = eating,
             ExtraToFreeze = extra,
-            WeightGrams = CookPlanner.NeedsWeight(recipe) ? request.WeightGrams : 0,
-            Doneness = (short)request.Doneness,
+            WeightGrams = CookPlanner.NeedsWeight(recipe) ? grams : 0,
+            Doneness = (short)doneness,
             ServeTime = serve,
             // "Start now" stores the moment, so every read lays the plan on the same clock.
             StartTime = serve is null && start is null ? now : start,
