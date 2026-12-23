@@ -64,6 +64,21 @@ public class IngredientParserTests
         Assert.Equal("1–2", i.Note);
     }
 
+    [Theory]
+    [InlineData("1/2 - 2/3 cup milk (yoghurt or sour cream)", 0.5, "cup", "milk", "1/2–2/3; yoghurt or sour cream")]
+    [InlineData("1 - 1 1/2 cups flour", 1, "cup", "flour", "1–1 1/2")]
+    [InlineData("½-¾ cup sugar", 0.5, "cup", "sugar", "½–¾")]
+    [InlineData("1/4 to 1/2 tsp chilli", 0.25, "tsp", "chilli", "1/4–1/2")]
+    public void A_range_of_fractions_reads_both_ends(string line, double qty, string unit, string name, string note)
+    {
+        var i = IngredientParser.Parse(line);
+
+        Assert.Equal(qty, i.Quantity, 3);
+        Assert.Equal(unit, i.Unit);
+        Assert.Equal(name, i.Name);
+        Assert.Equal(note, i.Note);
+    }
+
     [Fact]
     public void Words_starting_with_to_are_not_mistaken_for_a_range()
     {

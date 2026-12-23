@@ -43,9 +43,9 @@ public static partial class IngredientParser
         ['⅛'] = 0.125m, ['⅜'] = 0.375m, ['⅝'] = 0.625m, ['⅞'] = 0.875m,
     };
 
-    // A leading amount: "2", "1.5", "1/2", "2 1/2", "½", "1½", optionally a range "1-2" / "1 to 2".
+    // A leading amount: "2", "1.5", "1/2", "2 1/2", "½", "1½", optionally a range "1-2" / "1 to 2" / "1/2 - 2/3", whose top end takes the same forms.
     // Alternatives are ordered so "2 1/2" and "1/2" win over a bare leading "2" or "1".
-    [GeneratedRegex(@"^\s*(?<qty>\d+\s+\d+/\d+|\d+/\d+|\d+(?:[.,]\d+)?(?:\s*[½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞])?|[½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞])(?:\s*(?:-|–|to)\s*(?<max>\d+(?:[.,]\d+)?(?:\s*\d+/\d+)?|[½⅓⅔¼¾⅛]))?\s*(?<rest>.*)$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^\s*(?<qty>\d+\s+\d+/\d+|\d+/\d+|\d+(?:[.,]\d+)?(?:\s*[½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞])?|[½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞])(?:\s*(?:-|–|to)\s*(?<max>\d+\s+\d+/\d+|\d+/\d+|\d+(?:[.,]\d+)?(?:\s*[½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞])?|[½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]))?\s*(?<rest>.*)$", RegexOptions.CultureInvariant)]
     private static partial Regex LeadingAmount();
 
     // "200g", "500ml": a number fused to its unit.
