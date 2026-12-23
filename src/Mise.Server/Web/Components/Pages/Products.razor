@@ -1,6 +1,8 @@
 @page "/products"
 @attribute [Authorize(Policy = MisePolicies.Parent)]
 @inject MiseApiClient Api
+@inject NavigationManager Navigation
+@inject IOptions<ColesOptions> Coles
 
 <PageTitle>Products · Mise</PageTitle>
 
@@ -23,7 +25,10 @@
                     {
                         <li class="row product-row">
                             <div class="row__body"><span class="row__title">@name</span></div>
-                            <div class="row__trail"><Button Href="@ProductText.New(name, week: Week)" Variant="ButtonVariant.Secondary" Size="UiSize.Sm" aria-label="@($"Link {name}")">Link</Button></div>
+                            <div class="row__trail">
+                                @if (Coles.Value.Enabled) { <FindOnColes Ingredient="@name" Week="@Week" /> }
+                                <Button Href="@ProductText.New(name, week: Week)" Variant="ButtonVariant.Secondary" Size="UiSize.Sm" aria-label="@($"Link {name}")">Link</Button>
+                            </div>
                         </li>
                     }
                 </ul>
@@ -55,6 +60,7 @@
             </ul>
         </section>
     }
+    <SendProducts Origin="@Navigation.BaseUri" />
 }
 
 @code {

@@ -1,0 +1,16 @@
+@* How to get a product from the shop's website back to Mise: the share sheet, a paste, or a bookmark. *@
+<section class="form-stack" id="send" aria-labelledby="send-title">
+    <h2 class="section-title" id="send-title">Sending a product to Mise</h2>
+    <p>Tap <strong>Find on Coles</strong> beside an ingredient and open the product you want. Then:</p>
+    <ul>
+        <li><strong>Android:</strong> tap Share, then Mise. Mise has to be installed on the phone.</li>
+        <li><strong>iPhone:</strong> tap Share, then Copy. Come back to Mise and tap Paste the address.</li>
+        <li><strong>Computer:</strong> drag this button to your bookmarks bar once, then click it on any product's page.</li>
+    </ul>
+    <p><a class="btn btn--secondary" href="@FindingProduct.Bookmark(Origin)">Save to Mise</a></p>
+</section>
+
+@code {
+    /// <summary>Mise's own address, for the bookmark to send to.</summary>
+    [Parameter, EditorRequired] public string Origin { get; set; } = "";
+}

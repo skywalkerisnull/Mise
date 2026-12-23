@@ -4,12 +4,14 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 using Mise.Contracts.Cooking.V1;
 using Mise.Contracts.Household.V1;
 using Mise.Contracts.Pantry.V1;
 using Mise.Contracts.Plans.V1;
 using Mise.Contracts.Products.V1;
 using Mise.Server.Auth;
+using Mise.Server.Coles;
 using Mise.Server.Household;
 using Mise.Server.Plans;
 using Mise.Server.Web.Components.Cooking;
@@ -567,9 +569,21 @@ internal static class WebEndpoints
         app.MapPost("/pantry/{id}/delete", async (string id, HttpContext http, MiseApiClient api, CancellationToken ct) =>
             await PantryActionAsync(http, api, () => api.DeletePantryItemAsync(id, ct), ct));
 
+        // "Find on Coles": off to their search, remembering what it's for; then what they picked comes back to the form, shared
+        // from a phone or sent by the bookmark. Both are GETs another site could open, so neither saves anything.
+        app.MapGet("/products/find", (string? ingredient, string? recipe, string? week, HttpContext http, TimeProvider clock, IOptions<ColesOptions> coles) =>
+        {
+            if (!coles.Value.Enabled || string.IsNullOrWhiteSpace(ingredient) || ingredient.Length > 200) return Results.Redirect("/products");
+            new FindingProduct(ingredient.Trim(), recipe, week).Remember(http.Response, clock.GetUtcNow());
+            return Results.Redirect(ProductText.ColesSearch(ingredient.Trim()));
+        }).RequireAuthorization(MisePolicies.Parent);
+
+        app.MapGet(FindingProduct.SharedPath, (string? url, string? text, string? title, HttpContext http) =>
+            Results.Redirect(FindingProduct.FromRequest(http.Request).Shared(url, text, title))).RequireAuthorization(MisePolicies.Parent);
+
         // Product links: a save goes back to where it was opened from, or stays on the form to ask for a pack size the
         // address doesn't give; a refused one keeps what was typed.
-        app.MapPost("/products/save", async ([FromForm] ProductForm form, MiseApiClient api, CancellationToken ct) =>
+        app.MapPost("/products/save", async ([FromForm] ProductForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
         {
             var creating = string.IsNullOrEmpty(form.Id);
             var link = new ProductLink
@@ -586,6 +600,7 @@ internal static class WebEndpoints
             var error = await TryAsync(async () => link = creating ? await api.CreateProductLinkAsync(link, ct) : await api.UpdateProductLinkAsync(link, ct));
             if (error is null)
             {
+                http.Response.Cookies.Delete(FindingProduct.CookieName); // found it
                 return Results.Redirect(creating && link.PackQuantity <= 0
                     ? With(ProductText.Edit(link.Id, form.Recipe, form.Week), "ask=true")
                     : ProductText.Back(form.Recipe, form.Week));

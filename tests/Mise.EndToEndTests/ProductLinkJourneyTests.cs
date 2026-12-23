@@ -145,4 +145,88 @@ public class ProductLinkJourneyTests(E2eFixture fixture)
         await Expect(child.Locator("#shopping-list")).ToBeVisibleAsync();
         await Expect(child.Locator(".send-to-coles")).ToHaveCountAsync(0);
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task An_item_is_found_on_coles_and_sent_back(bool javaScript)
+    {
+        var setup = await fixture.SignInAsync("ashley", width: 390, height: 844);
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var (title, cocoa) = ($"Brownies {tag}", $"cocoa {tag}");
+        await setup.GotoAsync(fixture.BaseUrl + "/recipes/new");
+        await setup.FillAsync("#title", title);
+        await setup.FillAsync("#servings", "4");
+        await setup.FillAsync("#ingredients", $"100 g {cocoa}");
+        await setup.ClickAsync("button:has-text('Save recipe')");
+        await Expect(setup.Locator("h1")).ToHaveTextAsync(title);
+        var week = new DateOnly(2053, 1, 4).AddDays(7 * Interlocked.Increment(ref weekOffset)).ToString("yyyy-MM-dd");
+        await PlanUi.PlanAsync(setup, fixture.BaseUrl, week, "recipe", title);
+
+        var page = await fixture.SignInAsync(javaScript ? "ashley" : "ashley-nojs", javaScript: javaScript, width: 390, height: 844);
+        // Coles is never contacted from a test: the redirect there is caught, keeping the cookie that came with it.
+        var sentTo = "";
+        await page.Context.RouteAsync("**/products/find?*", async route =>
+        {
+            var answer = await route.FetchAsync(new() { MaxRedirects = 0 });
+            sentTo = answer.Headers["location"];
+            await route.FulfillAsync(new() { Status = 200, ContentType = "text/html", Headers = new Dictionary<string, string> { ["set-cookie"] = answer.Headers["set-cookie"], ["content-type"] = "text/html" }, Body = "<h1>Coles</h1>" });
+        });
+        await page.GotoAsync($"{fixture.BaseUrl}/shopping/{week}?view=all");
+        var find = page.GetByRole(AriaRole.Link, new() { Name = $"Find {cocoa} on Coles" });
+        await Shot("find-on-coles-list.png", find);
+        var tab = await page.RunAndWaitForPopupAsync(() => find.ClickAsync());
+        await Expect(tab.Locator("h1")).ToHaveTextAsync("Coles");
+        Assert.Equal("https://www.coles.com.au/search/products?q=" + Uri.EscapeDataString(cocoa), sentTo);
+
+        if (javaScript)
+        {
+            // The tab they came from is ready for a paste (an iPhone).
+            await Expect(page.Locator("#p-ingredient")).ToHaveValueAsync(cocoa);
+            await page.Context.GrantPermissionsAsync(["clipboard-read", "clipboard-write"]);
+            await page.BringToFrontAsync();
+            await page.EvaluateAsync("navigator.clipboard.writeText('Cocoa https://www.coles.com.au/product/cocoa-250g-1838060')");
+            await page.ClickAsync("text=Paste the address");
+            await Expect(page.Locator("#p-url")).ToHaveValueAsync("https://www.coles.com.au/product/cocoa-250g-1838060");
+            await Shot("find-on-coles-form.png", page.Locator("#p-url"));
+        }
+        else
+        {
+            await Expect(find).ToBeVisibleAsync();
+        }
+
+        // Sent from the shop's page: a search page is refused, a product fills in the form, and nothing is saved until Save.
+        await tab.GotoAsync($"{fixture.BaseUrl}/products/shared?url={Uri.EscapeDataString(sentTo)}");
+        await Expect(tab.GetByText("That isn't a Coles product page.")).ToBeVisibleAsync();
+        await tab.GotoAsync($"{fixture.BaseUrl}/products/shared?url={Uri.EscapeDataString($"https://www.coles.com.au/product/cocoa-{tag}x-250g-1838060")}");
+        await Expect(tab.Locator("#p-ingredient")).ToHaveValueAsync(cocoa);
+        await Expect(tab.Locator("#p-name")).ToHaveValueAsync($"Cocoa {tag}x 250g");
+        await Expect(tab.Locator("#p-pack")).ToHaveValueAsync("250");
+        await Expect(tab.Locator("#p-unit")).ToHaveValueAsync("g");
+        await tab.ClickAsync("button:has-text('Save')");
+        await tab.WaitForURLAsync(u => new Uri(u).AbsolutePath == $"/shopping/{PlanUi.WeekOf(week)}");
+        var item = tab.Locator(".shopping-item", new() { HasText = cocoa });
+        await Expect(item.Locator(".shopping-item__product")).ToHaveTextAsync(
+            new System.Text.RegularExpressions.Regex($"^Coles · Cocoa {tag}x 250g × [0-9]+$")); // how many depends on who else the other tests have living here
+        Assert.DoesNotContain(await tab.Context.CookiesAsync(), c => c.Name == "mise-finding");
+
+        // How to send one, and the bookmark for a computer.
+        await tab.GotoAsync(fixture.BaseUrl + "/products");
+        await Expect(tab.GetByRole(AriaRole.Link, new() { Name = "Save to Mise" })).ToHaveAttributeAsync("href",
+            $"javascript:location.href='{fixture.BaseUrl}/products/shared?url='+encodeURIComponent(location.href)");
+        Assert.True(await tab.EvaluateAsync<bool>("document.documentElement.scrollWidth <= 390"));
+        await Shot("find-on-coles-help.png", tab.Locator("#send"));
+
+        var child = await fixture.SignInAsync("child-finder", javaScript: javaScript, width: 390, height: 844);
+        await child.GotoAsync($"{fixture.BaseUrl}/shopping/{week}?view=all");
+        await Expect(child.Locator("#shopping-list")).ToBeVisibleAsync();
+        await Expect(child.GetByText("Find on Coles")).ToHaveCountAsync(0);
+
+        async Task Shot(string name, ILocator at)
+        {
+            if (!javaScript || Environment.GetEnvironmentVariable("MISE_SHOTS") is not { Length: > 0 } shots) return;
+            await at.ScrollIntoViewIfNeededAsync();
+            await at.Page.ScreenshotAsync(new() { Path = Path.Combine(shots, name) });
+        }
+    }
 }

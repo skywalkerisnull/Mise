@@ -378,6 +378,11 @@
                 @* A meal's share is only part of the item, so the packs are for all the meals together. *@
                 <a class="product-link shopping-item__product" href="@product.Url" rel="noopener noreferrer nofollow" target="_blank">@(amount is null ? ProductText.ToBuy(product) : ProductText.Named(product.Store, product.Name))</a>
             }
+            else if (IsParent && Coles is not null && !item.Checked)
+            {
+                <a class="product-link shopping-item__product" href="@ProductText.Find(item.Name, week: WeekStart)" target="_blank" rel="noopener"
+                   data-then="@ProductText.New(item.Name, week: WeekStart)" aria-label="@($"Find {item.Name} on Coles")">Find on Coles</a>
+            }
         </li>
     };
 }

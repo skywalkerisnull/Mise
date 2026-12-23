@@ -1,0 +1,9 @@
+@* Opens Coles' search for an ingredient in a tab of its own, with this one left on the form to link what's found (find-product.js). *@
+<Button Href="@ProductText.Find(Ingredient, Recipe, Week)" Variant="ButtonVariant.Secondary" Size="UiSize.Sm" target="_blank" rel="noopener"
+        data-then="@ProductText.New(Ingredient, Recipe, Week)" aria-label="@($"Find {Ingredient} on Coles")">Find on Coles</Button>
+
+@code {
+    [Parameter, EditorRequired] public string Ingredient { get; set; } = "";
+    [Parameter] public string? Recipe { get; set; }
+    [Parameter] public string? Week { get; set; }
+}

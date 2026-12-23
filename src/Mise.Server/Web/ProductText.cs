@@ -28,6 +28,13 @@ public static class ProductText
     public static string New(string ingredient, string? recipe = null, string? week = null) =>
         "/products/new?ingredient=" + Uri.EscapeDataString(ingredient) + Extra(recipe, week);
 
+    /// <summary>Coles' own search for <paramref name="ingredient"/>. It opens in the family's browser: Mise never asks Coles itself.</summary>
+    public static string ColesSearch(string ingredient) => "https://www.coles.com.au/search/products?q=" + Uri.EscapeDataString(ingredient);
+
+    /// <summary>Goes to that search, remembering what it's for (<see cref="FindingProduct"/>).</summary>
+    public static string Find(string ingredient, string? recipe = null, string? week = null) =>
+        "/products/find?ingredient=" + Uri.EscapeDataString(ingredient) + Extra(recipe, week);
+
     public static string Edit(string id, string? recipe = null, string? week = null)
     {
         var extra = Extra(recipe, week);

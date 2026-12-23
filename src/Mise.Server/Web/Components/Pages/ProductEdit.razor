@@ -3,6 +3,7 @@
 @attribute [Authorize(Policy = MisePolicies.Parent)]
 @inject MiseApiClient Api
 @inject NavigationManager Navigation
+@inject IOptions<ColesOptions> Coles
 
 @* Link an ingredient to a product, or edit a link. Pasting the address is enough: the store, name and pack size are read
    from it. When the size isn't in it, saving comes back here to ask (see WebEndpoints' /products/save). *@
@@ -35,7 +36,13 @@
             {
                 <p>For <strong>@link.Ingredient</strong>@(link.RecipeTitle.Length > 0 ? $", only in {link.RecipeTitle}" : "")</p>
             }
+            @if (Id is null && Coles.Value.Enabled && link is { Ingredient.Length: > 0, Url.Length: 0 })
+            {
+                <Button Href="@ProductText.Find(link.Ingredient, Recipe, Week)" Icon="IconName.Search" target="_blank" rel="noopener">Find on Coles</Button>
+                <p class="t-small muted">Open the product you want, then send it to Mise, or copy its address and paste it here. <a href="/products#send">How to send it</a></p>
+            }
             <TextField Id="p-url" Name="url" Label="Product's web address" Type="url" Value="@link.Url" Hint="@ProductText.Shops" required maxlength="2000" inputmode="url" autocomplete="off" />
+            @if (Id is null) { <Button Type="button" Variant="ButtonVariant.Secondary" data-paste="#p-url" hidden>Paste the address</Button> }
             <TextField Id="p-name" Name="name" Label="Product name" Value="@link.Name" Hint="@(Id is null ? "Leave blank to read it from the address." : null)" maxlength="200" autocomplete="off" />
             <div class="field-row">
                 <TextField Id="p-pack" Name="packQuantity" Label="One pack holds" Value="@(link.PackQuantity > 0 ? link.PackQuantity.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) : "")"
@@ -88,6 +95,8 @@
     private string? recipeTitle;
     private string Heading => Id is null ? "Link a product" : "Edit product";
 
+    private static string UnitOf(string unit) => Units.FirstOrDefault(u => string.Equals(u.Value, unit, StringComparison.OrdinalIgnoreCase))?.Value ?? "";
+
     protected override async Task OnInitializedAsync()
     {
         var found = Id is null ? new ProductLink { PackUnit = "g" } : (await Api.ListProductLinksAsync()).FirstOrDefault(l => l.Id == Id);
@@ -101,6 +110,13 @@
         if (Id is null && Ingredient is not null) found.Ingredient = Ingredient;
         if (Url is not null) found.Url = Url;
         if (Name is not null) found.Name = Name;
+        // Sent from the shop's page: show what its address says, to check before saving.
+        if (Id is null && Error is null && Name is null && ProductAddress.Read(Url) is { } read)
+        {
+            found.Name = read.Name;
+            if (read.PackQuantity is { } size) (found.PackQuantity, found.PackUnit) = ((double)size, UnitOf(read.PackUnit));
+        }
+
         if (found.PackQuantity <= 0 && found.PackUnit.Length == 0) found.PackUnit = "g";
         if (Pack is not null)
         {

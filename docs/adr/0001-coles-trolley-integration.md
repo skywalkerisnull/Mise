@@ -51,6 +51,10 @@ Coles accepts a list in an address: `https://coles.com.au/ext-cart?cid=mise:refe
 
 This replaces the extension of D1 and D3 as the first way to fill the trolley. The extension stays the plan only if the link stops working or falls short. Coles **adds** what the link names to what's in the trolley, so `SendToColes` remembers the packs sent for a week (`coles_sends`) and gives only what's new since; "Send it all again" is there for when it never arrived. What Mise can't do this way is read the trolley back, so the shopper checks it there.
 
+### D8 — Products are found in the family's own browser and sent back (2026-12-23)
+
+Mise has no product search. Coles answers a plain request from a server with a bot check, and its search only answers its own pages, so Mise doesn't call it, disguise itself or borrow anyone's session (D2). Instead "Find on Coles" opens Coles' search for the ingredient in the shopper's browser, and they send the product they pick back: Android's share sheet (`share_target` in the manifest), a paste, or a bookmark that passes on the page's address. Everything Mise needs (stockcode, name, pack size) is in that address. `/products/shared` is a GET any site could open, so it only fills in the form; nothing is saved until they tap Save.
+
 ## Why the deviation from ARCH-070
 
 The trolley can only be filled from inside an authenticated Coles page. Mise's own web UI (ADR-0002) cannot run there. Everything else in Mise stays on the platform defaults.

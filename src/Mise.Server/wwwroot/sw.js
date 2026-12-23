@@ -24,7 +24,7 @@ const DATA = '/offline/data';
 const FILES = [
   OFFLINE, COOK, '/manifest.webmanifest', '/css/mise.css', '/fonts/rubik-latin-wght-normal.woff2', '/icons/icon-192.png', '/icons/favicon-32.png',
   '/js/htmx.min.js', '/js/pwa.js', '/js/cook-calc.js', '/js/offline-cook.js', '/js/cook-sound.js', '/js/kitchen-timers.js', '/js/roast-timer.js', '/js/panel.js',
-  '/js/search-select.js', '/js/board.js', '/js/errors.js', '/js/theme.js', '/js/notifications.js',
+  '/js/search-select.js', '/js/board.js', '/js/errors.js', '/js/theme.js', '/js/notifications.js', '/js/find-product.js',
 ];
 
 // Goes up at sign-out, so a page being saved just then isn't put back.

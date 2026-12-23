@@ -1,6 +1,7 @@
 @page "/recipes/{Id}/products"
 @attribute [Authorize(Policy = MisePolicies.Parent)]
 @inject MiseApiClient Api
+@inject IOptions<ColesOptions> Coles
 
 <PageTitle>Products · Mise</PageTitle>
 
@@ -28,6 +29,7 @@
                     }
                     else
                     {
+                        @if (link is null && Coles.Value.Enabled) { <FindOnColes Ingredient="@name" Recipe="@recipe.Id" /> }
                         <Button Href="@ProductText.New(name, recipe.Id)" Variant="ButtonVariant.Secondary" Size="UiSize.Sm"
                                 aria-label="@(link is null ? $"Link {name}" : $"Use another product for {name} here")">@(link is null ? "Link" : "Change here")</Button>
                     }
