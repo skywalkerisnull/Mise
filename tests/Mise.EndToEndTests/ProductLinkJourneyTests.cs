@@ -165,6 +165,10 @@ public class ProductLinkJourneyTests(E2eFixture fixture)
         await PlanUi.PlanAsync(setup, fixture.BaseUrl, week, "recipe", title);
 
         var page = await fixture.SignInAsync(javaScript ? "ashley" : "ashley-nojs", javaScript: javaScript, width: 390, height: 844);
+        // Coles' picture server: one photo there, one missing.
+        await page.Context.RouteAsync("https://productimages.coles.com.au/**", route => route.Request.Url.EndsWith("/1/1838060.jpg", StringComparison.Ordinal)
+            ? route.FulfillAsync(new() { ContentType = "image/svg+xml", Body = "<svg xmlns='http://www.w3.org/2000/svg' width='600' height='600'><rect x='150' y='60' width='300' height='480' fill='#7a3b1d'/></svg>" })
+            : route.FulfillAsync(new() { Status = 404 }));
         await page.GotoAsync($"{fixture.BaseUrl}/shopping/{week}?view=all");
         await page.GetByRole(AriaRole.Link, new() { Name = $"Find {cocoa} on Coles" }).ClickAsync();
         await Expect(page.Locator("#q")).ToHaveValueAsync(cocoa);
@@ -172,6 +176,10 @@ public class ProductLinkJourneyTests(E2eFixture fixture)
         if (!javaScript) await search.ClickAsync(); // with it, the search runs by itself
         await Expect(page.Locator("#found li")).ToHaveCountAsync(2);
         await Expect(page.Locator("#found li").First).ToContainTextAsync("$");
+        var photo = page.Locator("#found li", new() { HasTextString = "Coles Cocoa Powder" }).Locator("img");
+        await Expect(photo).ToHaveJSPropertyAsync("naturalWidth", 600);
+        Assert.Equal(72, (await photo.BoundingBoxAsync())!.Width);
+        if (javaScript) await Expect(page.Locator("#found li", new() { HasTextString = "Nestle" }).Locator("img")).ToHaveCSSAsync("visibility", "hidden");
         if (javaScript && Environment.GetEnvironmentVariable("MISE_SHOTS") is { Length: > 0 } shots)
             await page.ScreenshotAsync(new() { Path = Path.Combine(shots, "find-in-mise.png") });
         Assert.True(await page.EvaluateAsync<bool>("document.documentElement.scrollWidth <= 390"));

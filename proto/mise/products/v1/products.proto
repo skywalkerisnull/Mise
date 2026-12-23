@@ -154,4 +154,6 @@ message ShopProduct {
   string pack_unit = 6;
   // The price in cents, as a guide: it differs between stores. 0 when not known.
   int32 price_cents = 7;
+  // The address of a photo of it, on the store's own site; there may be nothing there. Empty when not known.
+  string image_url = 8;
 }

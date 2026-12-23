@@ -27,6 +27,8 @@
             <Alert Tone="AlertTone.Warn">@CookPlanText.ClashText(clash, Model.Zone)</Alert>
         }
 
+        <CookNeeds Plan="plan" />
+
         var profile = plan.Roast is not null ? Model.Profile : null;
         @if (profile is not null || plan.Dishes.Count > 0 || plan.Heat.Count > 0)
         {
@@ -46,7 +48,7 @@
     }
     else if (Model.AwaitingWeight && Model.Errors.Count == 0)
     {
-        <p class="muted">Enter the weight to see the timeline.</p>
+        <p class="muted">Enter the weight to see the timeline and what you'll need.</p>
     }
 </section>
 

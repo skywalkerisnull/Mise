@@ -37,7 +37,7 @@ public class CookingComponentTests
         Assert.Contains("Medium rare", doneness.Select(d => d.ParentElement!.TextContent.Trim()));
         Assert.NotNull(roast.QuerySelector("input[name=doneness][value=MediumRare][checked]"));
         Assert.Contains("Probe 54 °C in the centre for medium rare", roast.TextContent);
-        Assert.Contains("Enter the weight to see the timeline.", roast.QuerySelector("#prep-preview")!.TextContent);
+        Assert.Contains("Enter the weight to see the timeline and what you'll need.", roast.QuerySelector("#prep-preview")!.TextContent);
     }
 
     [Fact]
@@ -63,6 +63,25 @@ public class CookingComponentTests
         Assert.NotNull(form.QuerySelector(".eaters[hidden]"));
         Assert.NotNull(form.QuerySelector("input[name=when][value=at][checked]"));
         Assert.Equal("18:30", form.QuerySelector("input#serve[type=time]")!.GetAttribute("value"));
+    }
+
+    [Fact]
+    public async Task The_sheet_lists_everything_needed_at_the_amounts_being_cooked()
+    {
+        var model = await Model(roast: false, new StartCookingQuery { Servings = "9" });
+        var needs = (await Panel(model)).QuerySelector("#prep-preview .start-needs")!;
+        Assert.Equal("What you'll need", needs.QuerySelector("h3")!.TextContent);
+        Assert.Equal(model.Plan!.Ingredients.Count, needs.QuerySelectorAll(".ing").Length);
+        Assert.Contains(needs.QuerySelectorAll(".ing"), i => i.TextContent.Contains("1.1 kg", StringComparison.Ordinal) && i.TextContent.Contains("mince", StringComparison.Ordinal));
+        Assert.Empty(needs.QuerySelectorAll("h4"));
+
+        // A whole meal: each dish's under its own name.
+        var meal = model.Plan.Clone();
+        meal.Dishes.Add(new Mise.Contracts.Cooking.V1.CookPlanDish { Title = "Bolognese", IngredientCount = meal.Ingredients.Count - 1 });
+        meal.Dishes.Add(new Mise.Contracts.Cooking.V1.CookPlanDish { Title = "Salad", IngredientCount = 1 });
+        needs = (await Panel(model with { Plan = meal })).QuerySelector(".start-needs")!;
+        Assert.Equal(["Bolognese", "Salad"], needs.QuerySelectorAll("h4").Select(h => h.TextContent));
+        Assert.Single(needs.QuerySelectorAll(".ing-group").Last().QuerySelectorAll(".ing"));
     }
 
     [Fact]

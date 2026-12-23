@@ -19,6 +19,10 @@
       field.dispatchEvent(new Event('input', { bubbles: true }));
     }).catch(function () { /* not allowed: they can still paste it themselves */ }).then(function () { field.focus(); });
   });
+  // A product with no photo leaves a gap, not a broken picture. (Error events don't bubble, so catch them on the way down.)
+  document.addEventListener('error', function (event) {
+    if (event.target instanceof Element && event.target.matches('.product-row__photo')) event.target.style.visibility = 'hidden';
+  }, true);
   function setUp() {
     if (!navigator.clipboard || !navigator.clipboard.readText) return;
     document.querySelectorAll('[data-paste][hidden]').forEach(function (button) { button.hidden = false; });

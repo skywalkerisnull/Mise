@@ -108,7 +108,7 @@ public class StartCookingJourneyTests(E2eFixture fixture)
         await Expect(Sheet(page)).ToBeVisibleAsync();
         await HtmxIdleAsync(page);
         Assert.Equal($"/recipes/{id}", new Uri(page.Url).AbsolutePath);
-        await Expect(Sheet(page).Locator("#prep-preview")).ToContainTextAsync("Enter the weight to see the timeline.");
+        await Expect(Sheet(page).Locator("#prep-preview")).ToContainTextAsync("Enter the weight to see the timeline and what you'll need.");
 
         await Sheet(page).Locator(".segmented--radios label", new() { HasTextRegex = new Regex("^Rare$") }).ClickAsync();
         await Sheet(page).Locator("#kg").FillAsync("3");
@@ -166,6 +166,7 @@ public class StartCookingJourneyTests(E2eFixture fixture)
         await Sheet(page).Locator("#servings").FillAsync("5");
         await Sheet(page).GetByRole(AriaRole.Button, new() { Name = "Update the times" }).ClickAsync();
         await Expect(Sheet(page).Locator("#prep-preview .alert b")).ToHaveTextAsync("Ingredients scaled ×1.25");
+        await Expect(Sheet(page).Locator(".start-needs .ing").First).ToHaveTextAsync("625 gbeef mince"); // before starting, at the amount being cooked
         await Expect(Sheet(page)).ToContainTextAsync("You changed it to 5.");
     }
 

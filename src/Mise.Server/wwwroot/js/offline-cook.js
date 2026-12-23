@@ -312,21 +312,30 @@
     if (s.profile) document.getElementById('oc-probe').textContent = calc.donenessHint(s.profile, s.doneness);
     var plan = result.plan;
     if (result.error) html = '<div class="alert alert--error" role="alert">' + icon('Warning') + '<span>' + esc(result.error) + '</span></div>';
-    else if (!plan) html = '<p class="muted">Enter the weight to see the timeline.</p>';
+    else if (!plan) html = '<p class="muted">Enter the weight to see the timeline and what you\'ll need.</p>';
     else {
       var late = s.when === 'at' && calc.lateWarning(plan, now);
       html = late ? '<div class="alert alert--warn" role="status">' + icon('Warning') + '<span>' + esc(late) + '</span></div>'
         : note('<b>' + esc(calc.scaleText(plan)) + '</b><br />' + esc(calc.summary(plan, now)));
       (plan.clashes || []).forEach(function (c) { html += '<div class="alert alert--warn" role="status">' + icon('Warning') + '<span>' + esc(calc.clashText(c)) + '</span></div>'; });
       if (s.whole && s.leftOut.length) html += '<div class="alert alert--warn" role="status">' + icon('Warning') + '<span>' + esc(s.leftOut.map(function (d) { return d.recipe.title; }).join(', ')) + ': start separately, with its own weight.</span></div>';
+      html += needs(plan);
       if (plan.roast || plan.dishes || (plan.heat && plan.heat.length)) html += '<div class="card card--plain start-sheet__timeline"><div class="section-head"><h3 class="t-h3">Your timeline</h3>' + (plan.roast ? '<span class="rule">' + icon('Timer', 14) + esc(s.profile.name) + '</span>' : '') + '</div>' + timeline(calc.rows(plan, s.profile)) + '</div>';
-      html += ingredients(plan);
     }
     document.getElementById('oc-preview').innerHTML = html;
     document.getElementById('oc-start').disabled = !plan;
   }
-  function ingredients(plan) {
-    return '<ul class="ingredient-list" aria-label="Ingredients">' + plan.ingredients.map(function (i) {
+  // As CookNeeds: everything the plan uses, by dish for a whole meal.
+  function needs(plan) {
+    if (!plan.ingredients.length) return '';
+    var first = 0;
+    return '<div class="card card--plain start-needs"><h3 class="t-h3">What you\'ll need</h3>' + (plan.dishes || [{ ingredientCount: plan.ingredients.length }]).map(function (d) {
+      var lines = plan.ingredients.slice(first, first += d.ingredientCount);
+      return lines.length ? '<div class="ing-group">' + (d.title ? '<h4 class="ing-group__title">' + esc(d.title) + '</h4>' : '') + needsList(lines) + '</div>' : '';
+    }).join('') + '</div>';
+  }
+  function needsList(lines) {
+    return '<ul class="ingredient-list">' + lines.map(function (i) {
       return '<li class="ing"><span class="ing__qty">' + esc(calc.amount(i)) + '</span><span class="ing__name">' + esc(i.name) + (i.note ? '<span class="muted">, ' + esc(i.note) + '</span>' : '') + '</span></li>';
     }).join('') + '</ul>';
   }

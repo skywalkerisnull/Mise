@@ -288,6 +288,7 @@ public sealed class OfflineJourneyTests(E2eFixture fixture) : IAsyncDisposable
         await page.FillAsync("#oc-servings", "6");
         await page.FillAsync("#oc-extra", "2");
         await Expect(page.Locator("#oc-preview")).ToContainTextAsync("Ingredients scaled ×2"); // serves 4, 6 + 2 to freeze
+        await Expect(page.Locator("#oc-preview .start-needs h3")).ToHaveTextAsync("What you'll need");
         await Expect(page.Locator("#oc-preview .ing", new() { HasText = mince })).ToContainTextAsync("800 g");
         await ShotAsync(page, "prep");
         await page.ClickAsync("#oc-start");

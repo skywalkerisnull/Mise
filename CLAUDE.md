@@ -93,7 +93,7 @@ One ASP.NET Core host (`src/Mise.Server`) holds both halves; `src/Mise.AppHost` 
   `SHOPPED_VIA_COLES` and the shopping list's `coles_trolley` (parents only): `ColesTrolleyLink` (pure) writes the `coles.com.au/ext-cart` address that fills the
   trolley in the family's own browser ("Send to Coles", `SendToColes.razor`), one line per product still to buy, never an unanswered "Check you have these" item. Coles **adds** to the trolley, so `:sendToColes` remembers packs sent per week (`coles_sends`) and gives only the difference; never show the address without recording it. Plain product links to Coles are not behind it. New Coles code must check it.
   "Find on Coles" (`/products/search`, D9): `SearchProducts` asks the partner search named by `Coles:SearchPartner` (empty = none; `Coles/ProductSearch`, token in memory only) and
-  `ProductRanking` orders it; one tap links one. The page searches by htmx on load, never when only fetched ahead. Tests swap `IProductSearch`: never call the real one. For the rest (D8), `/products/find`
+  `ProductRanking` orders it; one tap links one. Photos load in the browser from `productimages.coles.com.au` (tests route it). The page searches by htmx on load, never when only fetched ahead. Tests swap `IProductSearch`: never call the real one. For the rest (D8), `/products/find`
   remembers the ingredient in an hour's cookie (`FindingProduct`) and opens Coles' own search (Mise never asks Coles itself); `/products/shared` (the manifest's `share_target`, and the "Save to Mise"
   bookmark) fills in the link form from the address sent back. It's a GET: it must never save.
   `Coles:PartnerHost` (default `mise`) is the name that link gives as where the visit came from; any works. On in `deploy/docker-compose.yml`.
@@ -107,7 +107,7 @@ One ASP.NET Core host (`src/Mise.Server`) holds both halves; `src/Mise.AppHost` 
 - **Roasting** — `CookingGrpcService` (`mise.cooking.v1`): editable roast profiles (bench, optional first stage,
   minutes/kg and probe °C per doneness, rest) seeded from sourced MLA / Australian Pork / FSIC figures in the
   `PantryAndRoasting` migration. A recipe links one via `roast_profile_id`. `/recipes/{id}/prep` is the start sheet
-  (who's eating, servings, weight, doneness, serve time), opened by "Start cooking" on the recipe and the plan;
+  (who's eating, servings, weight, doneness, serve time), opened by "Start cooking" on the recipe and the plan, lists everything needed at the amounts being cooked, by dish (`CookNeeds`, mirrored in `offline-cook.js`);
   `GetCookPlan` (`CookPlanner`) times each step from its rule and `RoastCalculator`, worked back from the serve time
   (or forward from now); `start=1` is "Ready to start", a POST that starts a cook session. A planned roast keeps its weight and doneness
   (`MealEntry.weight_grams`/`doneness`, `:roast`, the day sheet's "Meat weight"; a dish's is its own): the start sheet defaults to them and

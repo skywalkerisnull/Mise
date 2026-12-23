@@ -44,6 +44,8 @@
                     @foreach (var p in found.Products)
                     {
                         <li class="row product-row">
+                            @* From Coles' own picture server, by the shopper's browser. One that's missing leaves a gap (find-product.js). *@
+                            @if (p.ImageUrl.Length > 0) { <img class="product-row__photo" src="@p.ImageUrl" alt="" width="72" height="72" loading="lazy" decoding="async" referrerpolicy="no-referrer" /> }
                             <div class="row__body">
                                 <span class="row__title">@p.Name</span>
                                 @if (p.PriceCents > 0) { <span class="row__sub t-num">@ProductText.Price(p.PriceCents)</span> }

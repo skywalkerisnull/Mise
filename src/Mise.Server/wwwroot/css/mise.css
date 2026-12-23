@@ -629,6 +629,7 @@ html.mise body { background: var(--bg); color: var(--ink); }
 .start-sheet__actions > .btn--lg { flex: 1 1 100%; }
 .start-sheet__actions > .alert { flex: 1 1 100%; }
 /* "Ready to start" (the sheet's Start cooking without JavaScript). */
+.start-needs { padding: var(--s4); } .start-needs .ing-group:first-of-type { margin-top: var(--s2); } .start-needs .ing:last-child { border-bottom: 0; }
 .start-confirm { max-width: 44rem; }
 .start-confirm__lines { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--s1); }
 .start-confirm__actions { display: flex; flex-wrap: wrap; gap: var(--s3); }
@@ -1110,6 +1111,7 @@ a.board__day:hover { background: var(--surface); } a.board__day--today:hover { b
 /* The shop product an item is bought as: a link under the item's tick row, lined up with its name. */
 .product-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); overflow-wrap: anywhere; text-underline-offset: 3px; }
 .shopping-item__product { margin-left: 44px; font-size: .875rem; }
+.product-row__photo { flex: none; width: 72px; height: 72px; border-radius: var(--r-md); --photo: #fff; background: var(--photo); object-fit: contain; } /* white in dark mode too: the photos are */
 .product-row a.row__sub { overflow-wrap: anywhere; text-decoration: underline; }
 
 /* Offline (js/pwa.js, offline.html). A saved page can't switch its view: only the one last shown is kept. */

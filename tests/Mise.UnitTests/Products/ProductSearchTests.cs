@@ -43,6 +43,8 @@ public class ProductSearchTests
         var product = Found(title, "", brand, (decimal)size, unit).ToContract();
         Assert.Equal((name, url, pack, packUnit), (product.Name, product.Url, product.PackQuantity, product.PackUnit));
 
+        Assert.Equal("https://productimages.coles.com.au/productimages/1/123.jpg", product.ImageUrl);
+
         var read = ProductAddress.Read(product.Url)!;
         Assert.Equal(("123", (decimal?)(decimal)pack, packUnit), (read.Stockcode, read.PackQuantity, read.PackUnit));
     }

@@ -1,0 +1,24 @@
+@* "What you'll need": everything the plan uses at the amounts being cooked, by dish for a whole meal, so it can all be got
+   out before starting (cook mode only shows a step's own). Mirrored in offline-cook.js. *@
+@if (Plan.Ingredients.Count > 0)
+{
+    <Card Variant="CardVariant.Plain" class="start-needs" aria-labelledby="start-needs-title">
+        <h3 class="t-h3" id="start-needs-title">What you'll need</h3>
+        @foreach (var dish in Enumerable.Range(0, Plan.Ingredients.Count).GroupBy(i => CookText.DishOf(Plan, i)))
+        {
+            <div class="ing-group">
+                @if (dish.Key is { } d) { <h4 class="ing-group__title">@d.Title</h4> }
+                <ul class="ingredient-list">
+                    @foreach (var i in dish.Select(i => Plan.Ingredients[i]))
+                    {
+                        <li class="ing"><span class="ing__qty">@CookText.Amount(i)</span><span class="ing__name">@i.Name@if (i.Note.Length > 0){<span class="muted">, @i.Note</span>}</span></li>
+                    }
+                </ul>
+            </div>
+        }
+    </Card>
+}
+
+@code {
+    [Parameter, EditorRequired] public CookPlan Plan { get; set; } = null!;
+}

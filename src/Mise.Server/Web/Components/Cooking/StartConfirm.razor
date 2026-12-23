@@ -25,6 +25,7 @@
     {
         <CookTimeline Rows="CookPlanText.Rows(plan, Model.Profile, Model.Zone)" />
     }
+    <CookNeeds Plan="plan" />
     <form method="post" action="/cook/sessions" class="start-confirm__actions">
         <AntiforgeryToken />
         <input type="hidden" name="recipe" value="@Model.Recipe.Id" />

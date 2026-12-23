@@ -126,6 +126,9 @@ public class CookWithJourneyTests(E2eFixture fixture)
 
         var preview = sheet.Locator("#prep-preview");
         await Expect(preview).ToContainTextAsync("4 dishes, ready together");
+        await Expect(preview.Locator(".start-needs h4")).ToHaveCountAsync(4);
+        if (javaScript && Environment.GetEnvironmentVariable("MISE_SHOTS") is { Length: > 0 } shots)
+            await preview.Locator(".start-needs").ScreenshotAsync(new() { Path = Path.Combine(shots, "start-needs.png") });
         await Expect(preview.Locator(".cook-timeline")).ToContainTextAsync($"Bake the puddings {tag}");
         await Expect(preview.Locator(".cook-timeline")).ToContainTextAsync($"Roast the vegetables {tag}");
         await Expect(sheet.Locator("[role=alert]")).ToHaveCountAsync(0);
