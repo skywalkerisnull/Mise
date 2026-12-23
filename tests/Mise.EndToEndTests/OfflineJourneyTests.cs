@@ -67,10 +67,16 @@ public sealed class OfflineJourneyTests(E2eFixture fixture) : IAsyncDisposable
     /// <summary>Polls an async check (WaitForFunction takes the promise itself as true).</summary>
     private static async Task UntilAsync(IPage page, string check, object? arg = null)
     {
-        for (var tries = 0; !await page.EvaluateAsync<bool>(check, arg); tries++)
+        for (var tries = 0; !await HoldsAsync(); tries++)
         {
             Assert.True(tries < 225, "Still not true after 45 seconds: " + check); // a full run is busy: saving the offline copy can take a while
             await Task.Delay(200, TestContext.Current.CancellationToken);
+        }
+
+        async Task<bool> HoldsAsync()
+        {
+            try { return await page.EvaluateAsync<bool>(check, arg); }
+            catch (PlaywrightException e) when (e.Message.Contains("Execution context was destroyed", StringComparison.Ordinal)) { return false; } // the page is reloading: ask the next one
         }
     }
 
@@ -250,7 +256,9 @@ public sealed class OfflineJourneyTests(E2eFixture fixture) : IAsyncDisposable
 
     private static Task BackOnlineAsync(IPage page) => page.EvaluateAsync("window.dispatchEvent(new Event('online'))");
 
-    private static Task<int> WaitingAsync(IPage page) => page.EvaluateAsync<int>("JSON.parse(localStorage.getItem('mise-outbox') || '[]').length");
+    /// <summary>Everything has been sent, and the saved page has made way for the real one.</summary>
+    private static Task SentAsync(IPage page) => UntilAsync(page,
+        "() => document.readyState === 'complete' && !document.documentElement.hasAttribute('data-saved') && JSON.parse(localStorage.getItem('mise-outbox') || '[]').length === 0");
 
     /// <summary>Waits for an address to be saved on the phone (as its content is now, when <paramref name="containing"/> is given).</summary>
     private static Task SavedAsync(IPage page, string path, string containing = "") => UntilAsync(page,
@@ -479,7 +487,7 @@ public sealed class OfflineJourneyTests(E2eFixture fixture) : IAsyncDisposable
         await HomeAsync(page);
         await BackOnlineAsync(page);
         await Expect(page.Locator("#sync-bar")).ToHaveCountAsync(0);
-        Assert.Equal(0, await WaitingAsync(page));
+        await SentAsync(page);
         await page.GotoAsync(fixture.BaseUrl + "/freezer");
         await Expect(stew.Locator(".item-amount")).ToHaveTextAsync("2 portions");
         await page.GotoAsync(fixture.BaseUrl + "/pantry");
