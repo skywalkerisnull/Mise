@@ -12,9 +12,12 @@ services:
       - "0.0.0.0:5600:8080"
     environment:
       ConnectionStrings__mise: "Host=postgres;Port=5432;Database=mise;Username=mise;Password=${MISE_DB_PASSWORD:?set MISE_DB_PASSWORD};Maximum Pool Size=10;Command Timeout=15"
-      Auth__Authority: https://mise-auth.skywalker.net.au/mise
-      Auth__ClientId: mise-web
-      Auth__Audience: mise-api
+      # Entra ID when .env sets these (docs/entra-id.md); the mock provider otherwise.
+      Auth__Authority: ${MISE_AUTH_AUTHORITY:-https://mise-auth.skywalker.net.au/mise}
+      Auth__ClientId: ${MISE_AUTH_CLIENT_ID:-mise-web}
+      Auth__Audience: ${MISE_AUTH_AUDIENCE:-mise-api}
+      Auth__Scopes__0: ${MISE_AUTH_SCOPE:-}
+      Auth__ClientCertificatePath: ${MISE_AUTH_CLIENT_CERTIFICATE:-}
       Api__BaseUrl: http://127.0.0.1:8080/
       # Who push services contact about Mise's notifications (VAPID "sub"): the site, never a person's email.
       Push__Subject: https://mise.skywalker.net.au
@@ -24,6 +27,8 @@ services:
       - "mise-auth.skywalker.net.au:192.168.21.29"
     volumes:
       - mise-keys:/var/lib/mise/keys
+      # Mise's credential for Entra ID: only the .pfx, readable by the container's user (uid 1654). Made on .217, never copied off it.
+      - ./certs/mise.pfx:/etc/mise/certs/mise.pfx:ro
     networks:
       - default
       - shared
