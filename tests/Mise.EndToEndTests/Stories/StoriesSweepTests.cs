@@ -20,7 +20,32 @@ public sealed class StoriesSweepTests(StoriesFixture stories)
     [MemberData(nameof(Stories))]
     public async Task Every_story_renders_in_both_themes(string title, string name, bool phone)
     {
-        var errors = new List<string>();
+        for (var attempt = 1; ; attempt++)
+        {
+            var errors = new List<string>();
+            try
+            {
+                await RendersAsync(title, name, phone, errors);
+                return;
+            }
+            catch (Exception) when (attempt < 3 && OnlyNetworkChanged(errors))
+            {
+                // Open it again: the machine's network changed under the browser, which says nothing about the story.
+            }
+        }
+    }
+
+    /// <summary>
+    /// The browser is on the host's network, and Chromium drops requests in flight whenever an interface comes or goes: any
+    /// container starting or stopping on this machine. Only that exact error, and nothing else, is worth another try.
+    /// </summary>
+    private static bool OnlyNetworkChanged(List<string> errors)
+    {
+        lock (errors) return errors.Count > 0 && errors.TrueForAll(e => e.Contains("net::ERR_NETWORK_CHANGED", StringComparison.Ordinal));
+    }
+
+    private async Task RendersAsync(string title, string name, bool phone, List<string> errors)
+    {
         var frame = await stories.OpenStoryAsync(title, name, phone, errors);
 
         var panes = frame.Locator(".story-theme");
@@ -44,6 +69,6 @@ public sealed class StoriesSweepTests(StoriesFixture stories)
 
         // Let a late render error surface before reading the log.
         await frame.Page.WaitForTimeoutAsync(250);
-        lock (errors) Assert.Empty(errors);
+        lock (errors) Assert.True(errors.Count == 0, string.Join("\n", errors));
     }
 }
