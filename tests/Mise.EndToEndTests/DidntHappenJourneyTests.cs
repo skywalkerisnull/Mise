@@ -145,6 +145,26 @@ public class DidntHappenJourneyTests(E2eFixture fixture)
     }
 
     [Fact]
+    public async Task A_choice_made_while_the_last_one_loads_is_kept()
+    {
+        var page = await fixture.SignInAsync("ashley", width: 390, height: 844);
+        var id = Unique();
+        var stew = await CreateRecipeAsync(page, $"Slow {id} stew", $"1 kg chuck-{id}");
+        var week = FreshWeek();
+        var sunday = week.AddDays(1);
+        var monday = week.AddDays(2);
+        await PlanUi.PlanAsync(page, fixture.BaseUrl, Text(sunday), "recipe", stew);
+        await OpenFromDayAsync(page, sunday, stew, "Didn't happen");
+        var panel = Panel(page);
+
+        await PlanUi.SlowFirstAsync(page, "**/plan/entries/_didnt-happen?**");
+        await panel.Locator("label.row", new() { HasTextString = "Turn into leftovers" }).ClickAsync();
+        await Night(panel, monday).ClickAsync();
+
+        await Expect(panel.GetByRole(AriaRole.Button, new() { Name = $"Plan leftovers for {DayAndDate(monday)}" })).ToBeVisibleAsync();
+    }
+
+    [Fact]
     public async Task Turning_a_meal_into_leftovers()
     {
         var page = await fixture.SignInAsync("ashley", width: 390, height: 844);

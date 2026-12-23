@@ -6,6 +6,24 @@ namespace Mise.EndToEndTests;
 /// <summary>Shared steps for the plan screens.</summary>
 public static class PlanUi
 {
+    /// <summary>Holds the next request matching <paramref name="glob"/> for a second and a half, as a slow phone would; later ones go straight through.</summary>
+    public static async Task SlowFirstAsync(IPage page, string glob)
+    {
+        var seen = 0;
+        await page.RouteAsync(glob, async route =>
+        {
+            if (Interlocked.Increment(ref seen) == 1) await Task.Delay(1500);
+            try
+            {
+                await route.ContinueAsync();
+            }
+            catch (PlaywrightException)
+            {
+                // The page gave up on it for a newer one.
+            }
+        });
+    }
+
     /// <summary>Today in Brisbane, as yyyy-MM-dd (the app's configured zone).</summary>
     public static string Today()
     {

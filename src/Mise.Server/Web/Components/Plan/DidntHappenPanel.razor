@@ -5,7 +5,7 @@
 <Overlay Kind="OverlayKind.Panel" Id="didnt-happen-panel" Title="@Model.Title" Subtitle="@Model.Subtitle" Open="Open">
     <div class="panel-body didnt-happen">
         <form method="get" action="@Model.PageUrl" class="form-stack didnt-happen__choose"
-              hx-get="@DidntHappenModel.FragmentUrl" hx-trigger="change, submit" hx-target="closest .panel-body" hx-select=".panel-body" hx-swap="outerHTML">
+              hx-get="@DidntHappenModel.FragmentUrl" hx-trigger="change, submit" hx-sync="this:replace" hx-target="closest .panel-body" hx-select=".panel-body" hx-swap="outerHTML">
             <input type="hidden" name="id" value="@Model.Entry.Id" />
             <input type="hidden" name="week" value="@Model.WeekStart" />
             <div class="list" role="radiogroup" aria-label="What happened instead">

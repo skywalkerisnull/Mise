@@ -19,7 +19,7 @@
                 <input type="hidden" name="date" value="@Weeks.ToText(Model.Date)" />
                 <input type="hidden" name="slot" value="@((int)Model.Slot)" />
                 <input type="hidden" name="posted" value="true" />
-                <div class="form-stack" hx-get="@Model.FragmentUrl" hx-trigger="change[target.type==='checkbox']"
+                <div class="form-stack" hx-get="@Model.FragmentUrl" hx-trigger="change[target.type==='checkbox']" hx-sync="this:replace"
                      hx-include="#mark-out-form [name=posted], #mark-out-form [name=date], #mark-out-form [name=slot], #mark-out-form [name=out], #mark-out-form [name=slots], #mark-out-form [name=note]"
                      hx-target="#mark-out-body" hx-select="#mark-out-body" hx-swap="outerHTML">
                     <section class="list" aria-labelledby="mark-out-who">

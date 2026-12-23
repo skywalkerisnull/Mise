@@ -50,6 +50,27 @@ public class WhosHomeJourneyTests(E2eFixture fixture)
     }
 
     [Fact]
+    public async Task Ticking_a_meal_while_the_sheet_catches_up_with_the_last_tick_is_kept()
+    {
+        var name = "Una" + Tag();
+        await AddPersonAsync(name);
+        var friday = FreshWeek().AddDays(6);
+        var page = await fixture.SignInAsync("ashley", width: 390, height: 844);
+        await page.GotoAsync($"{fixture.BaseUrl}/plan/{PlanUi.WeekOf(Text(friday))}/day/{Text(friday)}");
+        await PlanUi.DayPanel(page).GetByRole(AriaRole.Link, new() { Name = "Mark someone out" }).ClickAsync();
+        var panel = Panel(page);
+        await Expect(panel.Locator("h2").First).ToHaveTextAsync("Who's out?");
+
+        await PlanUi.SlowFirstAsync(page, "**/_out?**");
+        await Switch(page, name).CheckAsync();
+        await panel.Locator("label.slot-check", new() { HasTextString = "Lunch" }).ClickAsync();
+
+        var button = panel.Locator("button[type=submit].btn--primary");
+        await Expect(button).ToContainTextAsync(name);
+        await Expect(button).ToContainTextAsync("lunch");
+    }
+
+    [Fact]
     public async Task A_parent_marks_someone_out_for_dinner_in_the_sheet()
     {
         var name = "Ivo" + Tag();
