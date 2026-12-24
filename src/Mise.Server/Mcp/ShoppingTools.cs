@@ -57,6 +57,11 @@ internal sealed class ShoppingTools(MiseApiClient api, TimeProvider clock, IConf
     [Description("The shop product each ingredient is bought as, with pack sizes.")]
     public async Task<string> Products(CancellationToken ct) => McpJson.Of(("products", await api.ListProductLinksAsync(ct)));
 
+    [Rpc("GetProductCoverage")]
+    [McpServerTool(Name = "list_unlinked_ingredients", Title = "Ingredients without a product", ReadOnly = true, OpenWorld = false)]
+    [Description("The recipes' ingredients with no shop product yet, the most used first, with products already linked to something similar (similarLinkIds, from list_products); and which ingredients each link covers. Ask before treating a similar one as the same, then link it with link_product.")]
+    public async Task<string> Coverage(CancellationToken ct) => McpJson.Of(await api.GetProductCoverageAsync(ct));
+
     [Rpc("SearchProducts")]
     [McpServerTool(Name = "search_coles_products", Title = "Search Coles products", ReadOnly = true, OpenWorld = true)]
     [Description("Looks for an ingredient among Coles products, the likeliest first, with sizes and guide prices in cents. Link one with link_product, using its url, packQuantity and packUnit.")]

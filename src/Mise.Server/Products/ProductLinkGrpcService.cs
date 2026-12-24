@@ -35,6 +35,14 @@ public sealed class ProductLinkGrpcService(MiseDbContext db, TimeProvider clock,
         return response;
     }
 
+    public override async Task<GetProductCoverageResponse> GetProductCoverage(GetProductCoverageRequest request, ServerCallContext context)
+    {
+        var ct = context.CancellationToken;
+        var links = await db.ProductLinks.AsNoTracking().ToListAsync(ct);
+        var names = await db.Recipes.AsNoTracking().SelectMany(r => r.Ingredients.Select(i => new { r.Id, i.Name })).ToListAsync(ct);
+        return ProductCoverage.Of(names.Select(n => (n.Id, n.Name)), links);
+    }
+
     [Authorize(Policy = MisePolicies.Parent)]
     public override async Task<CreateProductLinkResponse> CreateProductLink(CreateProductLinkRequest request, ServerCallContext context)
     {

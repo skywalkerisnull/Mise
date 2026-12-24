@@ -2,7 +2,6 @@
 @attribute [Authorize(Policy = MisePolicies.Parent)]
 @inject MiseApiClient Api
 @inject NavigationManager Navigation
-@inject IOptions<ColesOptions> Coles
 
 <PageTitle>Products · Mise</PageTitle>
 
@@ -23,17 +22,24 @@
                 <ul class="list list--divided">
                     @foreach (var name in unlinked)
                     {
-                        <li class="row product-row">
-                            <div class="row__body"><span class="row__title">@name</span></div>
-                            <div class="row__trail">
-                                @if (Coles.Value.Enabled) { <FindOnColes Ingredient="@name" Week="@Week" /> }
-                                <Button Href="@ProductText.New(name, week: Week)" Variant="ButtonVariant.Secondary" Size="UiSize.Sm" aria-label="@($"Link {name}")">Link</Button>
-                            </div>
-                        </li>
+                        var item = coverage.Unlinked.FirstOrDefault(u => u.Names.Contains(name, StringComparer.OrdinalIgnoreCase));
+                        <UnlinkedRow Name="@name" Item="@item" Similar="@Similar(item)" Week="@Week" />
                     }
                 </ul>
             }
             <p><a href="@ProductText.Back(null, Week)">Back to the shopping list</a></p>
+        </section>
+    }
+    else if (coverage.Unlinked.Count > 0)
+    {
+        var shown = All ? coverage.Unlinked.Count : Math.Min(First, coverage.Unlinked.Count);
+        <section aria-labelledby="unlinked">
+            <h2 class="section-title" id="unlinked">Without a product <span class="t-num">(@coverage.Unlinked.Count)</span></h2>
+            <p class="muted">From all our recipes, the most used first. Link one and every recipe uses it, however it's written.</p>
+            <ul class="list list--divided">
+                @foreach (var item in coverage.Unlinked.Take(shown)) { <UnlinkedRow Name="@item.Ingredient" Item="@item" Similar="@Similar(item)" /> }
+            </ul>
+            @if (shown < coverage.Unlinked.Count) { <p><a class="product-link" href="/products?all=true">Show all @coverage.Unlinked.Count</a></p> }
         </section>
     }
     @if (links.Count == 0)
@@ -47,12 +53,18 @@
             <ul class="list list--divided">
                 @foreach (var link in links)
                 {
+                    var covers = coverage.Linked.FirstOrDefault(c => c.LinkId == link.Id);
                     <li class="row product-row" data-link-id="@link.Id">
                         <div class="row__body">
                             <span class="row__title">@link.Ingredient</span>
                             @if (link.RecipeTitle.Length > 0) { <span class="row__sub">Only in @link.RecipeTitle</span> }
                             <a class="row__sub" href="@link.Url" rel="noopener noreferrer nofollow" target="_blank">@ProductText.Named(link.Store, link.Name)</a>
                             <span class="row__sub">@ProductText.Pack(link)@(link.Usual ? "" : " · not the usual")</span>
+                            @if (covers is not null)
+                            {
+                                var also = ProductText.AlsoWritten(covers.Names, link.Ingredient);
+                                <span class="row__sub product-row__covers">In @ProductText.Recipes(covers.RecipeCount)@(also.Length > 0 ? $", also as {also}" : "")</span>
+                            }
                         </div>
                         <div class="row__trail"><Button Href="@ProductText.Edit(link.Id)" Variant="ButtonVariant.Secondary" Size="UiSize.Sm" aria-label="@($"Edit {link.Name} for {link.Ingredient}")">Edit</Button></div>
                     </li>
@@ -67,7 +79,11 @@
     [SupplyParameterFromQuery] public string? Error { get; set; }
     /// <summary>Opened from this week's shopping list: its items without a product come first.</summary>
     [SupplyParameterFromQuery] public string? Week { get; set; }
+    /// <summary>Every ingredient without a product, not only the most used.</summary>
+    [SupplyParameterFromQuery] public bool All { get; set; }
+    private const int First = 25;
     private IReadOnlyList<ProductLink>? links;
+    private GetProductCoverageResponse coverage = new();
     private IReadOnlyList<string> unlinked = [];
 
     protected override async Task OnInitializedAsync()
@@ -82,6 +98,10 @@
             Week = null;
         }
 
+        coverage = await Api.GetProductCoverageAsync();
         links = await Api.ListProductLinksAsync();
     }
+
+    private IReadOnlyList<ProductLink> Similar(UnlinkedIngredient? item) =>
+        item is null ? [] : [.. item.SimilarLinkIds.Select(id => links!.FirstOrDefault(l => l.Id == id)).OfType<ProductLink>()];
 }

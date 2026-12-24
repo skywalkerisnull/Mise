@@ -1,0 +1,37 @@
+@inject IOptions<ColesOptions> Coles
+@* An ingredient with no product: use one we already have for something like it, or find or link its own. *@
+<li class="row product-row" data-unlinked="@Name">
+    <div class="row__body">
+        <span class="row__title">@Name</span>
+        @if (Item is { RecipeCount: > 0 }) { <span class="row__sub t-num">@ProductText.Recipes(Item.RecipeCount)</span> }
+        @if (Item is not null && ProductText.AlsoWritten(Item.Names, Name) is { Length: > 0 } also) { <span class="row__sub">Also @also</span> }
+        @foreach (var link in Similar)
+        {
+            <form method="post" action="/products/save" class="product-row__same">
+                <AntiforgeryToken />
+                <input type="hidden" name="ingredient" value="@Name" />
+                <input type="hidden" name="week" value="@Week" />
+                <input type="hidden" name="url" value="@link.Url" />
+                <input type="hidden" name="name" value="@link.Name" />
+                @if (link.PackQuantity > 0)
+                {
+                    <input type="hidden" name="packQuantity" value="@link.PackQuantity.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)" />
+                    <input type="hidden" name="packUnit" value="@link.PackUnit" />
+                }
+                <span class="row__sub">@ProductText.Named(link.Store, link.Name)</span>
+                <Button Variant="ButtonVariant.Secondary" Size="UiSize.Sm" aria-label="@($"Use {link.Name} for {Name}, the same as {link.Ingredient}")">Same as @link.Ingredient.ToLowerInvariant()</Button>
+            </form>
+        }
+    </div>
+    <div class="row__trail">
+        @if (Coles.Value.Enabled) { <FindOnColes Ingredient="@Name" Week="@Week" /> }
+        <Button Href="@ProductText.New(Name, week: Week)" Variant="ButtonVariant.Secondary" Size="UiSize.Sm" aria-label="@($"Link {Name}")">Link</Button>
+    </div>
+</li>
+
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter] public Mise.Contracts.Products.V1.UnlinkedIngredient? Item { get; set; }
+    [Parameter] public IReadOnlyList<ProductLink> Similar { get; set; } = [];
+    [Parameter] public string? Week { get; set; }
+}

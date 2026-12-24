@@ -21,6 +21,16 @@ public static class ProductText
     public static string ToBuy(ShoppingProduct product) =>
         Named(product.Store, product.Name) + (product.Packs > 0 ? $" × {product.Packs}" : "");
 
+    /// <summary>"1 recipe", "12 recipes".</summary>
+    public static string Recipes(int count) => count == 1 ? "1 recipe" : $"{count} recipes";
+
+    /// <summary>The other ways an ingredient is written: "melted butter, softened butter", and how many more after four.</summary>
+    public static string AlsoWritten(IEnumerable<string> names, string name)
+    {
+        var others = names.Where(n => ShoppingListBuilder.Key(n) != ShoppingListBuilder.Key(name)).Select(n => n.ToLowerInvariant()).ToList();
+        return string.Join(", ", others.Take(4)) + (others.Count > 4 ? $" and {others.Count - 4} more" : "");
+    }
+
     /// <summary>"500 g a pack", "12 a pack", or what's missing.</summary>
     public static string Pack(ProductLink link) => link.PackQuantity <= 0 ? "Pack size not set"
         : $"{link.PackQuantity.ToString("0.###", CultureInfo.InvariantCulture)}{(link.PackUnit.Length > 0 ? " " + link.PackUnit : "")} a pack";

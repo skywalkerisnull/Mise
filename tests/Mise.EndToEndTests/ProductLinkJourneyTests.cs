@@ -211,6 +211,45 @@ public class ProductLinkJourneyTests(E2eFixture fixture)
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
+    public async Task An_ingredient_without_a_product_takes_a_similar_ones(bool javaScript)
+    {
+        var setup = await fixture.SignInAsync("ashley", width: 390, height: 844);
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        await setup.GotoAsync(fixture.BaseUrl + "/recipes/new");
+        await setup.FillAsync("#title", $"Cake {tag}");
+        await setup.FillAsync("#servings", "4");
+        await setup.FillAsync("#ingredients", $"100 g {tag} sugar\n50 g melted {tag} butter");
+        await setup.ClickAsync("button:has-text('Save recipe')");
+        await Expect(setup.Locator("h1")).ToHaveTextAsync($"Cake {tag}");
+        foreach (var (ingredient, slug, code) in new[] { ($"white {tag} sugar", $"white-{tag}x-sugar-1kg", 5422530), ($"{tag} butter", $"butter-{tag}x-500g", 210604) })
+        {
+            await setup.GotoAsync(fixture.BaseUrl + "/products/new?ingredient=" + Uri.EscapeDataString(ingredient));
+            await setup.FillAsync("#p-url", $"https://www.coles.com.au/product/{slug}-{code}");
+            await setup.ClickAsync("button:has-text('Save')");
+            await setup.WaitForURLAsync(u => new Uri(u).AbsolutePath == "/products");
+        }
+
+        var page = await fixture.SignInAsync(javaScript ? "ashley" : "ashley-nojs", javaScript: javaScript, width: 390, height: 844);
+        await page.GotoAsync(fixture.BaseUrl + "/products?all=true");
+        await Expect(page.Locator("[data-link-id]", new() { HasText = $"butter {tag}x 500g" }).Locator(".product-row__covers")).ToHaveTextAsync($"In 1 recipe, also as melted {tag} butter");
+        var row = page.Locator($"[data-unlinked='{tag} sugar']");
+        await Expect(row).ToContainTextAsync("1 recipe");
+        Assert.True(await page.EvaluateAsync<bool>("document.documentElement.scrollWidth <= 390"));
+        if (javaScript && Environment.GetEnvironmentVariable("MISE_SHOTS") is { Length: > 0 } shots)
+        {
+            await row.ScrollIntoViewIfNeededAsync();
+            await page.ScreenshotAsync(new() { Path = Path.Combine(shots, "products-unlinked.png") });
+        }
+
+        await row.GetByRole(AriaRole.Button, new() { Name = $"the same as white {tag} sugar" }).ClickAsync();
+        await page.WaitForURLAsync(u => new Uri(u).AbsolutePath == "/products" && !u.Contains("all", StringComparison.Ordinal));
+        await Expect(page.Locator($"[data-unlinked='{tag} sugar']")).ToHaveCountAsync(0);
+        await Expect(page.Locator("[data-link-id]", new() { HasText = $"white {tag}x sugar 1kg" })).ToHaveCountAsync(2);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
     public async Task An_item_is_found_on_coles_and_sent_back(bool javaScript)
     {
         var setup = await fixture.SignInAsync("ashley", width: 390, height: 844);

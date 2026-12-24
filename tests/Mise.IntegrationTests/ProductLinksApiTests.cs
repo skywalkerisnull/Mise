@@ -34,6 +34,24 @@ public class ProductLinksApiTests(MiseFixture fixture)
     private static string Coles(string slug, int code = 7654321) => $"https://www.coles.com.au/product/{slug}-{code}";
 
     [Fact]
+    public async Task Ingredients_without_a_product_are_listed_with_ones_they_may_be_the_same_as()
+    {
+        var parent = await fixture.ApiClientAsync("parent");
+        var tag = Tag();
+        await ReadAsync(await parent.PostAsJsonAsync("/v1/recipes",
+            new { title = $"Cake {tag}", servings = 4, ingredients = new[] { new { name = $"{tag} sugar" }, new { name = $"melted {tag} butter" } } }, Ct));
+        var white = Text(await ReadAsync(await LinkAsync(parent, $"white {tag} sugar", Coles($"white-{tag}-1kg"))), "id");
+        var butter = Text(await ReadAsync(await LinkAsync(parent, $"{tag} butter", Coles($"butter-{tag}-500g", 7654322))), "id");
+
+        var coverage = await ReadAsync(await (await fixture.ApiClientAsync("child")).GetAsync("/v1/product-links:coverage", Ct));
+        var sugar = Assert.Single(coverage["unlinked"]!.AsArray(), u => Text(u!, "ingredient").Contains(tag, StringComparison.Ordinal))!;
+        Assert.Equal(($"{tag} sugar", 1), (Text(sugar, "ingredient"), sugar["recipeCount"]!.GetValue<int>()));
+        Assert.Equal(white, Assert.Single(sugar["similarLinkIds"]!.AsArray())!.GetValue<string>());
+        var covers = Assert.Single(coverage["linked"]!.AsArray(), l => Text(l!, "linkId") == butter)!;
+        Assert.Equal($"melted {tag} butter", Assert.Single(covers["names"]!.AsArray())!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task A_pasted_address_is_enough_and_the_shopping_list_says_how_many_packs()
     {
         var parent = await fixture.ApiClientAsync("parent");

@@ -1,0 +1,71 @@
+using Mise.Contracts.Products.V1;
+using Mise.Server.Data;
+
+namespace Mise.Server.Products;
+
+/// <summary>Which of the recipes' ingredients have a product, which don't, and what those might be another name for. Pure.</summary>
+public static class ProductCoverage
+{
+    private const int MostSimilar = 3;
+
+    // In front of another ingredient these make a different one: coconut milk isn't a kind of milk.
+    private static readonly HashSet<string> Different = new(StringComparer.Ordinal)
+    {
+        "almond", "cashew", "chickpea", "coconut", "condensed", "evaporated", "ice", "icing", "nut", "oat", "peanut", "rice", "sour", "soy", "sun", "sweet",
+    };
+
+    private static readonly HashSet<string> Waters = new(StringComparer.Ordinal) { "water", "tap water", "boiling water", "hot water", "warm water", "cold water", "iced water" };
+
+    public static GetProductCoverageResponse Of(IEnumerable<(Guid Recipe, string Name)> ingredients, IReadOnlyList<ProductLinkEntity> links)
+    {
+        var chooser = new ProductChooser(links);
+        var lines = ingredients.Select(i => (i.Recipe, Name: i.Name.Trim(), Plain: IngredientNames.Plain(i.Name), Link: chooser.For(i.Recipe, i.Name)?.Link)).ToList();
+        var shared = links.Where(l => l.RecipeId is null)
+            .OrderByDescending(l => l.Usual).ThenBy(l => l.Store).ThenBy(l => l.Id)
+            .Select(l => (Link: new ChosenProduct(l), Words: Split(IngredientNames.Plain(l.Ingredient)))).ToList();
+
+        var response = new GetProductCoverageResponse();
+        response.Linked.AddRange(lines.Where(l => l.Link is not null).GroupBy(l => l.Link!.Id).Select(g =>
+        {
+            var linked = new LinkedIngredient { LinkId = g.Key.ToString(), RecipeCount = Recipes(g.Select(l => l.Recipe)) };
+            linked.Names.AddRange(Names(g.Select(l => l.Name)));
+            return linked;
+        }));
+        response.Unlinked.AddRange(lines.Where(l => l.Link is null && l.Plain.Length > 0 && !Waters.Contains(l.Plain)).GroupBy(l => l.Plain, StringComparer.Ordinal).Select(g =>
+        {
+            var names = Names(g.Select(l => l.Name));
+            var unlinked = new UnlinkedIngredient { Ingredient = names[0], RecipeCount = Recipes(g.Select(l => l.Recipe)) };
+            unlinked.Names.AddRange(names);
+            var words = Split(g.Key);
+            unlinked.SimilarLinkIds.AddRange(shared.Where(s => Similar(words, s.Words)).OrderBy(s => Math.Abs(s.Words.Length - words.Length))
+                .DistinctBy(s => s.Link.Identity).Take(MostSimilar).Select(s => s.Link.Link.Id.ToString()));
+            return unlinked;
+        }).OrderByDescending(u => u.RecipeCount).ThenBy(u => u.Ingredient, StringComparer.OrdinalIgnoreCase));
+        return response;
+    }
+
+    /// <summary>
+    /// Whether one could be a looser or closer name for the other: "sugar" and "white sugar", "full cream milk" and "milk",
+    /// "egg yolk" and "egg". Only ever a suggestion for a person to take up.
+    /// </summary>
+    public static bool Similar(string a, string b) => Similar(Split(IngredientNames.Plain(a)), Split(IngredientNames.Plain(b)));
+
+    private static bool Similar(string[] a, string[] b)
+    {
+        var (few, many) = a.Length <= b.Length ? (a, b) : (b, a);
+        if (few.Length == 0 || !few.All(many.Contains)) return false;
+        var extra = many.Except(few).ToList();
+        if (extra.Exists(Different.Contains)) return false;
+        var end = many.Length;
+        while (end > 1 && (many[end - 1].EndsWith('%') || many[end - 1] is "yolk" or "white")) end--; // "egg yolk", "dark chocolate 70%"
+        return few[^1] == many[^1] || few[^1] == many[end - 1];
+    }
+
+    private static string[] Split(string plain) => plain.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+    private static int Recipes(IEnumerable<Guid> recipes) => recipes.Distinct().Count();
+
+    /// <summary>The ways it's written, the commonest first.</summary>
+    private static List<string> Names(IEnumerable<string> names) =>
+        [.. names.GroupBy(n => n, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).ThenBy(g => g.Key.Length).ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase).Select(g => g.Key)];
+}

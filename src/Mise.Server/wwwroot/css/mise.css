@@ -1119,6 +1119,7 @@ a.board__day:hover { background: var(--surface); } a.board__day--today:hover { b
 .product-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); overflow-wrap: anywhere; text-underline-offset: 3px; }
 .shopping-item__product { margin-left: 44px; font-size: .875rem; }
 .product-row__photo { flex: none; width: 72px; height: 72px; border-radius: var(--r-md); --photo: #fff; background: var(--photo); object-fit: contain; } /* white in dark mode too: the photos are */
+.product-row__same { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--s2); margin-top: 6px; }
 .product-row a.row__sub { overflow-wrap: anywhere; text-decoration: underline; }
 
 /* Offline (js/pwa.js, offline.html). A saved page can't switch its view: only the one last shown is kept. */

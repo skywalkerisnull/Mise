@@ -233,6 +233,10 @@ public sealed class MiseApiClient(HttpClient http)
     public async Task<IReadOnlyList<ProductLink>> ListProductLinksAsync(CancellationToken ct = default) =>
         (await SendAsync<ListProductLinksResponse>(HttpMethod.Get, "v1/product-links", null, ct)).Links;
 
+    /// <summary>The recipes' ingredients with no product, and what each link covers.</summary>
+    public Task<GetProductCoverageResponse> GetProductCoverageAsync(CancellationToken ct = default) =>
+        SendAsync<GetProductCoverageResponse>(HttpMethod.Get, "v1/product-links:coverage", null, ct);
+
     /// <summary>Coles products for <paramref name="query"/>, the likeliest first.</summary>
     public Task<SearchProductsResponse> SearchProductsAsync(string query, CancellationToken ct = default) =>
         SendAsync<SearchProductsResponse>(HttpMethod.Get, "v1/products:search?query=" + Uri.EscapeDataString(query), null, ct);

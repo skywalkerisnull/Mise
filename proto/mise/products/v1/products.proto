@@ -42,6 +42,12 @@ service ProductLinkService {
     option (google.api.http) = {delete: "/v1/product-links/{id}"};
   }
 
+  // How the links cover the recipes' ingredients: those with no product yet, the most used first, each with links
+  // it might be another name for; and what each link covers. Water is left out.
+  rpc GetProductCoverage(GetProductCoverageRequest) returns (GetProductCoverageResponse) {
+    option (google.api.http) = {get: "/v1/product-links:coverage"};
+  }
+
   // Looks for an ingredient among Coles products, the likeliest first, to link one. The words go to the
   // product search the household has set up (Coles:SearchPartner), nothing else does; FAILED_PRECONDITION
   // when there's none, UNAVAILABLE when it doesn't answer. What's found is kept: the same words
@@ -127,6 +133,38 @@ message DeleteProductLinkRequest {
 }
 
 message DeleteProductLinkResponse {}
+
+message GetProductCoverageRequest {}
+
+message GetProductCoverageResponse {
+  // Ingredients without a product, used by the most recipes first.
+  repeated UnlinkedIngredient unlinked = 1;
+  // What each link is used for; a link no recipe uses isn't here.
+  repeated LinkedIngredient linked = 2;
+}
+
+// An ingredient of at least one recipe that has no product there. Different ways of writing it are one.
+message UnlinkedIngredient {
+  // The way it's most often written, to link it by.
+  string ingredient = 1;
+  // Every way it's written, the commonest first.
+  repeated string names = 2;
+  // How many recipes use it without a product.
+  int32 recipe_count = 3;
+  // The household's links for something like it ("white sugar" for "sugar"), the closest first; at most 3.
+  // A suggestion only: link it to the same product when it's right.
+  repeated string similar_link_ids = 4;
+}
+
+// What a link covers.
+message LinkedIngredient {
+  // The link.
+  string link_id = 1;
+  // Every way the recipes write what it's used for, the commonest first.
+  repeated string names = 2;
+  // How many recipes use it.
+  int32 recipe_count = 3;
+}
 
 message SearchProductsRequest {
   // What to look for, e.g. "cocoa powder". Required, 200 characters or fewer.
