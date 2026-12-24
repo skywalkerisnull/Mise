@@ -28,15 +28,7 @@ public class E2eFixture : IAsyncLifetime
         .WithWaitStrategy(Wait.ForUnixContainer().UntilHttpRequestIsSucceeded(r => r.ForPath("/isalive").ForPort(8080)))
         .Build();
 
-    // The browser runs in the Playwright image (its system libraries included) on the host network,
-    // so "localhost" means the same thing to it as to the server and the OIDC container's mapped port.
-    private static readonly int BrowserPort = FreePort();
-
-    private readonly IContainer browserServer = new ContainerBuilder("mcr.microsoft.com/playwright:v1.66.0-noble")
-        .WithCreateParameterModifier(p => p.HostConfig!.NetworkMode = "host")
-        .WithCommand("/bin/sh", "-c", $"npx -y playwright@1.66.0 run-server --port {BrowserPort} --host 127.0.0.1")
-        .WithWaitStrategy(Wait.ForUnixContainer().UntilMessageIsLogged("Listening on"))
-        .Build();
+    private readonly BrowserServer browserServer = new();
 
     private WebApplicationFactory<Program>? factory;
     private IPlaywright? playwright;
@@ -90,7 +82,7 @@ public class E2eFixture : IAsyncLifetime
         }
 
         playwright = await Playwright.CreateAsync();
-        Browser = await playwright.Chromium.ConnectAsync($"ws://127.0.0.1:{BrowserPort}/");
+        Browser = await browserServer.ConnectAsync(playwright);
     }
 
     /// <summary>The mock provider's issuer, for a subclass that needs its own tokens.</summary>

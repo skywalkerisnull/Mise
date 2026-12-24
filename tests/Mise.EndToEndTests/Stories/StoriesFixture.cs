@@ -1,7 +1,5 @@
 using System.Net;
 using System.Net.Sockets;
-using DotNet.Testcontainers.Builders;
-using DotNet.Testcontainers.Containers;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Playwright;
@@ -14,13 +12,7 @@ namespace Mise.EndToEndTests.Stories;
 /// </summary>
 public sealed class StoriesFixture : IAsyncLifetime
 {
-    private static readonly int BrowserPort = FreePort();
-
-    private readonly IContainer browserServer = new ContainerBuilder("mcr.microsoft.com/playwright:v1.66.0-noble")
-        .WithCreateParameterModifier(p => p.HostConfig!.NetworkMode = "host")
-        .WithCommand("/bin/sh", "-c", $"npx -y playwright@1.66.0 run-server --port {BrowserPort} --host 127.0.0.1")
-        .WithWaitStrategy(Wait.ForUnixContainer().UntilMessageIsLogged("Listening on"))
-        .Build();
+    private readonly BrowserServer browserServer = new();
 
     private readonly List<IBrowserContext> contexts = [];
     private WebApplicationFactory<Mise.Stories.Program>? factory;
@@ -48,7 +40,7 @@ public sealed class StoriesFixture : IAsyncLifetime
 
         await browserStart;
         playwright = await Playwright.CreateAsync();
-        Browser = await playwright.Chromium.ConnectAsync($"ws://127.0.0.1:{BrowserPort}/");
+        Browser = await browserServer.ConnectAsync(playwright);
     }
 
     public async ValueTask DisposeAsync()
