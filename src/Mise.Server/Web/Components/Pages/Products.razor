@@ -81,7 +81,7 @@
                             @if (covers is not null)
                             {
                                 var also = ProductText.AlsoWritten(covers.Names, link.Ingredient);
-                                <span class="row__sub product-row__covers">In @ProductText.Recipes(covers.RecipeCount)@(also.Length > 0 ? $", also as {also}" : "")</span>
+                                <IngredientUses Uses="@covers.Uses" Count="@covers.RecipeCount" Also="@(also.Length > 0 ? $", also as {also}" : "")" />
                             }
                         </div>
                         <div class="row__trail"><Button Href="@ProductText.Edit(link.Id)" Variant="ButtonVariant.Secondary" Size="UiSize.Sm" aria-label="@($"Edit {link.Name} for {link.Ingredient}")">Edit</Button></div>

@@ -15,6 +15,7 @@
         <input type="hidden" name="ingredient" value="@Ingredient" />
         <input type="hidden" name="recipe" value="@Recipe" />
         <input type="hidden" name="week" value="@Week" />
+        @if (Only) { <input type="hidden" name="only" value="true" /> }
         <div class="product-search__box">
             <TextField Id="q" Name="q" Label="Search Coles products" Type="search" Value="@(Q ?? Ingredient)" required maxlength="200" autocomplete="off" enterkeyhint="search" />
             <Button Variant="ButtonVariant.Secondary" Icon="IconName.Search">Search</Button>
@@ -74,6 +75,9 @@
     /// <summary>The words to search for; none yet when the page has just been opened.</summary>
     [SupplyParameterFromQuery] public string? Q { get; set; }
 
+    /// <summary>Asked for just the recipe.</summary>
+    [SupplyParameterFromQuery] public bool Only { get; set; }
+
     private SearchProductsResponse? found;
     private string? recipeTitle;
     private string? error;
@@ -98,7 +102,7 @@
         }
 
         if (found is null || !Guid.TryParse(Recipe, out _)) return;
-        ownChoice = ProductText.Lookup(await Api.ListProductLinksAsync()).For(null, Ingredient) is not null;
+        ownChoice = Only || ProductText.Lookup(await Api.ListProductLinksAsync()).For(null, Ingredient) is not null;
         recipeTitle = (await Api.GetRecipeAsync(Recipe!))?.Title;
     }
 }

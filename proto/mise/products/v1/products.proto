@@ -163,6 +163,18 @@ message UnlinkedIngredient {
   // The household's links for something like it ("white sugar" for "sugar"), the closest first; at most 3.
   // A suggestion only: link it to the same product when it's right.
   repeated string similar_link_ids = 4;
+  // Where it's used without a product, by recipe title.
+  repeated IngredientUse uses = 5;
+}
+
+// One recipe's use of an ingredient.
+message IngredientUse {
+  // The recipe.
+  string recipe_id = 1;
+  // The recipe's title.
+  string recipe_title = 2;
+  // The line as the recipe writes it, e.g. "1 cup sugar".
+  string text = 3;
 }
 
 // What a link covers.
@@ -173,6 +185,8 @@ message LinkedIngredient {
   repeated string names = 2;
   // How many recipes use it.
   int32 recipe_count = 3;
+  // Where it's used, by recipe title.
+  repeated IngredientUse uses = 4;
 }
 
 message SetProductNotSameRequest {

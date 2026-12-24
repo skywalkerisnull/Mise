@@ -3,7 +3,7 @@
 <li class="@(Similar.Count > 0 ? "row product-row product-row--asked" : "row product-row")" data-unlinked="@Name">
     <div class="row__body">
         <span class="row__title">@ProductText.Sentence(Name)</span>
-        @if (Item is { RecipeCount: > 0 }) { <span class="row__sub t-num">@ProductText.Recipes(Item.RecipeCount)</span> }
+        @if (Item is { RecipeCount: > 0 }) { <IngredientUses Uses="@Item.Uses" Count="@Item.RecipeCount" Choose="@Name" /> }
         @if (Item is not null && ProductText.AlsoWritten(Item.Names, Name) is { Length: > 0 } also) { <span class="row__sub">Also @also</span> }
         @foreach (var link in Similar)
         {

@@ -231,12 +231,17 @@ public class ProductLinkJourneyTests(E2eFixture fixture)
 
         var page = await fixture.SignInAsync(javaScript ? "ashley" : "ashley-nojs", javaScript: javaScript, width: 390, height: 844);
         await page.GotoAsync(fixture.BaseUrl + "/products?view=linked");
-        await Expect(page.Locator("[data-link-id]", new() { HasText = $"butter {tag}x 500g" }).Locator(".product-row__covers")).ToHaveTextAsync($"In 1 recipe, also as melted {tag} butter");
+        await Expect(page.Locator("[data-link-id]", new() { HasText = $"butter {tag}x 500g" }).Locator(".ingredient-uses summary")).ToHaveTextAsync($"1 recipe, also as melted {tag} butter");
         await page.GetByRole(AriaRole.Radio, new() { Name = "Needs a product" }).ClickAsync();
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Needs a product" })).ToBeVisibleAsync();
         await page.GotoAsync(fixture.BaseUrl + "/products?view=needs&all=true");
         var row = page.Locator($"[data-unlinked='{tag} sugar']");
         await Expect(row).ToContainTextAsync("1 recipe");
+        // Which recipe, how it writes it, and a product for just that one.
+        await row.Locator("summary").ClickAsync();
+        await Expect(row.Locator(".ingredient-uses li")).ToContainTextAsync($"100 g {tag} sugar");
+        await Expect(row.GetByRole(AriaRole.Link, new() { Name = $"Cake {tag}", Exact = true })).ToBeVisibleAsync();
+        var only = (await row.GetByRole(AriaRole.Link, new() { Name = $"just for Cake {tag}" }).GetAttributeAsync("href"))!;
         Assert.True(await page.EvaluateAsync<bool>("document.documentElement.scrollWidth <= 390"));
         if (javaScript && Environment.GetEnvironmentVariable("MISE_SHOTS") is { Length: > 0 } shots)
         {
@@ -247,6 +252,13 @@ public class ProductLinkJourneyTests(E2eFixture fixture)
             await page.ScreenshotAsync(new() { Path = Path.Combine(shots, "products-asked-wide.png") });
             await page.SetViewportSizeAsync(390, 844);
             await page.EmulateMediaAsync(new() { ColorScheme = ColorScheme.Light });
+        }
+
+        await using (var context = await page.Context.Browser!.NewContextAsync(new() { StorageState = await page.Context.StorageStateAsync(), JavaScriptEnabled = false }))
+        {
+            var search = await context.NewPageAsync();
+            await search.GotoAsync(fixture.BaseUrl + only + "&q=cocoa");
+            await Expect(search.GetByLabel($"Only in Cake {tag}")).ToBeCheckedAsync();
         }
 
         // It says what the tap will do, then what it did, and can be undone.

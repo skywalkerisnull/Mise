@@ -16,10 +16,21 @@ public class ProductCoverageTests
         Stockcode = code, Name = code, Url = "https://shop.example/" + code, PackUnit = "", Usual = true,
     };
 
+    private static GetProductCoverageResponse Of((Guid Recipe, string Name)[] lines, ProductLinkEntity[] links, HashSet<(string, string)>? notSame = null) =>
+        ProductCoverage.Of(lines.Select(l => new RecipeLine(l.Recipe, l.Recipe == Cake ? "Cake" : "Apple pie", l.Name, $"1 cup {l.Name}")), links, notSame);
+
+    [Fact]
+    public void Each_ingredient_says_which_recipes_use_it_and_how()
+    {
+        var found = Of([(Cake, "sugar"), (Pie, "Sugar"), (Cake, "butter")], [Link("butter", "b")]);
+        Assert.Equal(["Apple pie: 1 cup Sugar", "Cake: 1 cup sugar"], Assert.Single(found.Unlinked).Uses.Select(u => $"{u.RecipeTitle}: {u.Text}"));
+        Assert.Equal("Cake", Assert.Single(Assert.Single(found.Linked).Uses).RecipeTitle);
+    }
+
     [Fact]
     public void What_has_no_product_is_listed_once_however_its_written_the_most_used_first()
     {
-        var found = ProductCoverage.Of([(Cake, "Lemon"), (Cake, "garlic cloves"), (Pie, "Garlic"), (Pie, "garlic"), (Pie, "boiling water"), (Pie, "butter")], [Link("butter", "b")]);
+        var found = Of([(Cake, "Lemon"), (Cake, "garlic cloves"), (Pie, "Garlic"), (Pie, "garlic"), (Pie, "boiling water"), (Pie, "butter")], [Link("butter", "b")]);
         Assert.Equal(["Garlic", "Lemon"], found.Unlinked.Select(u => u.Ingredient));
         Assert.Equal((2, "Garlic|garlic cloves"), (found.Unlinked[0].RecipeCount, string.Join('|', found.Unlinked[0].Names)));
     }
@@ -28,7 +39,7 @@ public class ProductCoverageTests
     public void Each_link_says_what_it_covers_and_a_recipes_own_covers_only_that_recipe()
     {
         var (butter, sugar) = (Link("butter", "b"), Link("sugar", "brown", Cake));
-        var found = ProductCoverage.Of([(Cake, "melted butter"), (Pie, "butter"), (Cake, "sugar"), (Pie, "sugar")], [butter, sugar]);
+        var found = Of([(Cake, "melted butter"), (Pie, "butter"), (Cake, "sugar"), (Pie, "sugar")], [butter, sugar]);
         Assert.Equal(2, found.Linked.Single(l => l.LinkId == butter.Id.ToString()).RecipeCount);
         Assert.Equal(1, found.Linked.Single(l => l.LinkId == sugar.Id.ToString()).RecipeCount);
         Assert.Equal(("sugar", 1), (Assert.Single(found.Unlinked).Ingredient, found.Unlinked[0].RecipeCount));
@@ -39,7 +50,7 @@ public class ProductCoverageTests
     public void The_closest_names_are_suggested_each_product_once()
     {
         var (white, same, raw) = (Link("white sugar", "w"), Link("fine white sugar", "w"), Link("organic raw sugar", "r"));
-        var found = ProductCoverage.Of([(Cake, "sugar")], [raw, same, white]);
+        var found = Of([(Cake, "sugar")], [raw, same, white]);
         Assert.Equal([white.Id.ToString(), raw.Id.ToString()], Assert.Single(found.Unlinked).SimilarLinkIds);
     }
 
@@ -48,7 +59,7 @@ public class ProductCoverageTests
     {
         var links = new[] { Link("salt", "s"), Link("table salt", "s"), Link("cooking salt", "c") };
         var notSame = new HashSet<(string, string)> { ("sea salt", "salt") };
-        Assert.Empty(Assert.Single(ProductCoverage.Of([(Cake, "Sea Salt")], links, notSame).Unlinked).SimilarLinkIds);
+        Assert.Empty(Assert.Single(Of([(Cake, "Sea Salt")], links, notSame).Unlinked).SimilarLinkIds);
     }
 
     [Theory]

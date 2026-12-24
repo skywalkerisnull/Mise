@@ -39,9 +39,9 @@ public sealed class ProductLinkGrpcService(MiseDbContext db, TimeProvider clock,
     {
         var ct = context.CancellationToken;
         var links = await db.ProductLinks.AsNoTracking().ToListAsync(ct);
-        var names = await db.Recipes.AsNoTracking().SelectMany(r => r.Ingredients.Select(i => new { r.Id, i.Name })).ToListAsync(ct);
+        var lines = await db.Recipes.AsNoTracking().SelectMany(r => r.Ingredients.Select(i => new { r.Id, r.Title, i.Name, i.OriginalText })).ToListAsync(ct);
         var notSame = await db.ProductsNotSame.AsNoTracking().ToListAsync(ct);
-        return ProductCoverage.Of(names.Select(n => (n.Id, n.Name)), links, notSame.Select(n => (n.Ingredient, n.Other)).ToHashSet());
+        return ProductCoverage.Of(lines.Select(l => new RecipeLine(l.Id, l.Title, l.Name, l.OriginalText)), links, notSame.Select(n => (n.Ingredient, n.Other)).ToHashSet());
     }
 
     [Authorize(Policy = MisePolicies.Parent)]

@@ -21,6 +21,10 @@ public static class ProductText
     public static string ToBuy(ShoppingProduct product) =>
         Named(product.Store, product.Name) + (product.Packs > 0 ? $" × {product.Packs}" : "");
 
+    /// <summary>To pick a product for one recipe only: from Coles' when that's on, else by its address.</summary>
+    public static string Only(string ingredient, string recipe, bool coles) =>
+        coles ? Search(ingredient, recipe) + "&only=true" : New(ingredient, recipe) + "&everywhere=false";
+
     /// <summary>The products suggested for an ingredient without one.</summary>
     public static IReadOnlyList<ProductLink> Similar(UnlinkedIngredient? item, IReadOnlyList<ProductLink> links) =>
         item is null ? [] : [.. item.SimilarLinkIds.Select(id => links.FirstOrDefault(l => l.Id == id)).OfType<ProductLink>()];

@@ -1,0 +1,27 @@
+@inject IOptions<ColesOptions> Coles
+@* "12 recipes", opening to which ones and how each writes the ingredient. Without a product, one recipe can have its own. *@
+<details class="ingredient-uses">
+    <summary class="row__sub">@ProductText.Recipes(Count)@Also</summary>
+    <ul>
+        @foreach (var use in Uses.GroupBy(u => u.RecipeId))
+        {
+            var recipe = use.First();
+            <li>
+                <span><a href="/recipes/@recipe.RecipeId">@recipe.RecipeTitle</a> <span class="row__sub">@string.Join("; ", use.Select(u => u.Text))</span></span>
+                @if (Choose is not null)
+                {
+                    <a class="ingredient-uses__own" href="@ProductText.Only(Choose, recipe.RecipeId, Coles.Value.Enabled)" aria-label="@($"Choose {Choose} just for {recipe.RecipeTitle}")">Choose just for this</a>
+                }
+            </li>
+        }
+    </ul>
+</details>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<IngredientUse> Uses { get; set; } = [];
+    [Parameter, EditorRequired] public int Count { get; set; }
+    /// <summary>More for the line that opens it.</summary>
+    [Parameter] public string Also { get; set; } = "";
+    /// <summary>The ingredient, to offer each recipe a product of its own.</summary>
+    [Parameter] public string? Choose { get; set; }
+}

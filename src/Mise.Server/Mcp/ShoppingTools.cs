@@ -59,8 +59,22 @@ internal sealed class ShoppingTools(MiseApiClient api, TimeProvider clock, IConf
 
     [Rpc("GetProductCoverage")]
     [McpServerTool(Name = "list_unlinked_ingredients", Title = "Ingredients without a product", ReadOnly = true, OpenWorld = false)]
-    [Description("The recipes' ingredients with no shop product yet, the most used first, with products already linked to something similar (similarLinkIds, from list_products); and which ingredients each link covers. Ask before treating a similar one as the same, then link it with link_product.")]
-    public async Task<string> Coverage(CancellationToken ct) => McpJson.Of(await api.GetProductCoverageAsync(ct));
+    [Description("The recipes' ingredients with no shop product yet, the most used first, with products already linked to something similar (similarLinkIds, from list_products); and which ingredients each link covers. Ask before treating a similar one as the same, then link it with link_product. Name one ingredient to see the recipes using it and how each writes it.")]
+    public async Task<string> Coverage([Description("Only this ingredient, with its recipes.")] string? ingredient = null, CancellationToken ct = default)
+    {
+        var all = await api.GetProductCoverageAsync(ct);
+        if (!string.IsNullOrWhiteSpace(ingredient))
+        {
+            var plain = Mise.Server.Products.IngredientNames.Plain(ingredient);
+            return McpJson.Of(("unlinked", all.Unlinked.Where(u => u.Names.Any(IsIt))), ("linked", all.Linked.Where(l => l.Names.Any(IsIt))));
+            bool IsIt(string name) => Mise.Server.Products.IngredientNames.Plain(name) == plain;
+        }
+
+        // Every recipe of every ingredient is too much at once.
+        foreach (var unlinked in all.Unlinked) unlinked.Uses.Clear();
+        foreach (var linked in all.Linked) linked.Uses.Clear();
+        return McpJson.Of(all);
+    }
 
     [Rpc("SetProductNotSame")]
     [McpServerTool(Name = "set_product_not_same", Title = "Not the same ingredient", Destructive = false, Idempotent = true, OpenWorld = false)]

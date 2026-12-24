@@ -1124,6 +1124,12 @@ a.board__day:hover { background: var(--surface); } a.board__day--today:hover { b
 .product-row--asked { flex-direction: column; align-items: stretch; gap: var(--s2); }
 .product-row--asked > .row__trail, .product-row[data-unlinked] > .row__trail { flex-wrap: wrap; justify-content: flex-start; }
 .product-row__refused { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s2); }
+.ingredient-uses > summary { min-height: 28px; display: list-item; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; width: fit-content; max-width: 100%; }
+.ingredient-uses ul { list-style: none; margin: var(--s1) 0 var(--s2); padding: 0; }
+.ingredient-uses li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s4); padding: 4px 0; }
+.ingredient-uses li + li { border-top: 1px solid var(--border); }
+.ingredient-uses a { color: var(--ink); display: inline-flex; align-items: center; min-height: 44px; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.ingredient-uses li .row__sub { display: block; margin-top: -10px; } .ingredient-uses__own { font-size: 13px; }
 .product-view { max-width: 32rem; margin: var(--s3) 0; }
 .product-done { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); } .product-done > .alert { flex: 1 1 16rem; }
 /* On a phone the buttons go under the ingredient, so a suggestion has the whole width. */
