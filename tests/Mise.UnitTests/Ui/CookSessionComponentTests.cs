@@ -112,6 +112,37 @@ public class CookSessionComponentTests
     }
 
     [Fact]
+    public async Task The_last_step_finishes_the_cook_when_nothing_is_left_to_ask()
+    {
+        // Step 9 to do, everything else done, nothing to freeze: one press, on the phone and the desktop.
+        var session = AllDoneSession();
+        session.ExtraToFreeze = 0;
+        session.Plan.Steps[8].DoneByPersonId = "";
+        var root = await Render(session, step: 9);
+        foreach (var id in new[] { "next", "d-next" })
+        {
+            var button = root.QuerySelector($"form[action='/cook/sessions/s1/steps/9/complete'] button#{id}")!;
+            Assert.Equal("Finish", button.TextContent.Trim());
+            Assert.Equal("1", button.Closest("form")!.QuerySelector("input[name=finish]")!.GetAttribute("value"));
+        }
+        Assert.Equal("/cook/sessions/s1/finish", root.QuerySelector("a#note-first")!.GetAttribute("href"));
+
+        // Every step ticked off already: it finishes, and only a parent's marks the meal cooked.
+        session.Plan.Steps[8].DoneByPersonId = "mum";
+        foreach (var parent in new[] { true, false })
+        {
+            var done = await RenderModel(CookSessionModel.Create(session, FlowPeople(), CookView.Step, 9, FlowNow, Zone) with { IsParent = parent });
+            var form = done.QuerySelector("#next")!.Closest("form")!;
+            Assert.Equal("/cook/sessions/s1/finish", form.GetAttribute("action"));
+            Assert.Equal(parent, form.QuerySelector("input[name=cooked]") is not null);
+        }
+
+        // Extra to freeze: the finish screen asks about it.
+        session.ExtraToFreeze = 4;
+        Assert.Equal("Done", (await Render(session, step: 9)).QuerySelector("#next")!.TextContent.Trim());
+    }
+
+    [Fact]
     public async Task The_desktop_board_has_three_columns()
     {
         var root = await Render(FlowSession());
@@ -336,7 +367,7 @@ public class CookSessionComponentTests
         Assert.Equal("500", note.GetAttribute("maxlength"));
         Assert.Equal("Sam asked for seconds", note.GetAttribute("placeholder"));
         var done = form.QuerySelector("button.btn--primary.btn--lg.btn--block")!;
-        Assert.Equal("Done", done.TextContent.Trim());
+        Assert.Equal("Finish", done.TextContent.Trim());
         Assert.Null(root.QuerySelector("textarea[style], [style]"));
     }
 
@@ -350,7 +381,7 @@ public class CookSessionComponentTests
         Assert.Null(root.QuerySelector(".k-freezer"));
         Assert.Contains("Ask a parent to mark it cooked.", root.QuerySelector("form.cook-finish p.muted")!.TextContent);
         Assert.NotNull(root.QuerySelector("textarea#note"));
-        Assert.Equal("Done", root.QuerySelector("form.cook-finish button.btn--primary")!.TextContent.Trim());
+        Assert.Equal("Finish", root.QuerySelector("form.cook-finish button.btn--primary")!.TextContent.Trim());
     }
 
     [Fact]
@@ -392,7 +423,7 @@ public class CookSessionComponentTests
         Assert.Contains("Frozen: 4 portions", Text(root));
         Assert.Contains("Sam asked for seconds", root.QuerySelector(".cook-finish__note")!.TextContent);
         var done = root.QuerySelector("a#back-to-cook")!;
-        Assert.Equal("Done", done.TextContent.Trim());
+        Assert.Equal("Back to Cook", done.TextContent.Trim());
         Assert.Equal("/cook", done.GetAttribute("href"));
         Assert.Empty(root.QuerySelectorAll("[style]"));
 

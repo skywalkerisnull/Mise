@@ -91,6 +91,21 @@ public sealed record CookSessionModel(CookSession Session, IReadOnlyList<Person>
         Plan.Steps.FirstOrDefault(s => s.Number == n) is { } step && step.DoneByPersonId.Length == 0
         && (step.ClaimedByPersonId.Length == 0 || step.ClaimedByPersonId == MeId);
 
+    /// <summary>The last step's button finishes the cook in one tap ("Finish"): nothing left for the finish screen to ask.</summary>
+    public bool CanFinishNow => !Finished && ReadyToFinish(Session, Step, Now)
+        && (Current is null || Current.DoneByPersonId.Length > 0 || CanComplete(Step));
+
+    /// <summary>Nothing is left once step <paramref name="n"/> is done: it is the last, every other is done, there is no extra
+    /// to freeze, and no timer is still going (finishing would stop it).</summary>
+    public static bool ReadyToFinish(CookSession session, int n, DateTimeOffset now)
+    {
+        var steps = session.Plan?.Steps ?? [];
+        return session.ExtraToFreeze == 0
+            && steps.All(s => s.Number <= n && (s.Number == n || s.DoneByPersonId.Length > 0))
+            && !session.Timers.Any(t => t.State == CookTimerState.Paused
+                || (t.State == CookTimerState.Running && t.EndTime?.ToDateTimeOffset() > now));
+    }
+
     /// <summary>Where a timer is up to now: RUNNING past its end is DONE, even between the API's read and this render.</summary>
     public CookTimerState StateOf(CookTimer timer) =>
         timer.State == CookTimerState.Running && timer.EndTime is { } end && end.ToDateTimeOffset() <= Now ? CookTimerState.Done : timer.State;

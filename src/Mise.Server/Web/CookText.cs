@@ -287,6 +287,14 @@ public static class CookText
         return $"{count}{by}. {session.Servings} to eat{freeze}.";
     }
 
+    /// <summary>What the Cook tab says once a cook is finished: "Spaghetti bolognese is finished. It's marked as cooked on the plan."</summary>
+    public static string FinishedNotice(CookSession session, bool parent)
+    {
+        var plan = session.MarkedCooked ? " It's marked as cooked on the plan."
+            : session.MealEntryId.Length > 0 && !parent ? " Ask a parent to mark it cooked." : "";
+        return $"{session.Title} is finished.{plan}{(session.FrozenBatchId.Length > 0 ? " The extra is in the freezer." : "")}";
+    }
+
     private static string StepText(CookPlan plan, int n) => plan.Steps.FirstOrDefault(s => s.Number == n)?.Text ?? "";
 
     private static string NameOf(string personId, IReadOnlyList<Person> people) =>

@@ -465,8 +465,10 @@
 
   // ---- Cook mode ----
 
+  var shownAt = 0;
   function show(which, number) {
     view = which;
+    shownAt = Date.now();
     step = Math.max(1, Math.min(cook.plan.steps.length, number || step));
     document.title = 'Cooking ' + cook.title + ' · Mise';
     document.body.classList.add('oc-cooking');
@@ -527,7 +529,7 @@
   }
   function nav(total) {
     return '<nav class="cook-nav" aria-label="Steps">' + (step > 1 ? act('step', step - 1, 'Previous', 'btn--ghost', { before: 'ChevronLeft' }) : '<span></span>')
-      + act('view', 'steps', 'All steps', 'btn--ghost', { before: 'List' }) + act('next', step, step >= total ? 'Done' : 'Next', 'btn--primary', { after: step >= total ? 'Check' : 'ChevronRight' }) + '</nav>';
+      + act('view', 'steps', 'All steps', 'btn--ghost', { before: 'List' }) + act('next', step, canFinish() ? 'Finish' : step >= total ? 'Done' : 'Next', 'btn--primary', { after: step >= total ? 'Check' : 'ChevronRight' }) + '</nav>';
   }
   function tick(index) {
     var line = cook.plan.ingredients[index], on = !!cook.ticks[index], from = calc.scaledFrom(line, calc.scaleOf(cook.plan, index)), amount = calc.amount(line);
@@ -548,6 +550,13 @@
       + '<p class="t-h2" id="oc-next"></p>' + timeline(calc.rows(cook.plan, cook.profile), Date.now()) + '</div>' + single();
   }
 
+  // As CookSessionModel.CanFinishNow: the last step leaves nothing to ask, so its button finishes the cook.
+  function canFinish() {
+    return cook.extra === 0 && !cook.taken[step]
+      && cook.plan.steps.every(function (s) { return s.number <= step && (s.number === step || cook.done[s.number]); })
+      && !cook.timers.some(function (t) { return ['running', 'paused'].indexOf(state(t, Date.now())) >= 0; });
+  }
+
   function finishView() {
     var html = '<div class="cook-body cook-finish-body">' + progress() + '<section class="cook-finish__head"><h2 class="t-display">Ready to eat</h2><p class="muted">' + esc(doneCount(cook)) + '. ' + cook.servings + ' to eat' + (cook.extra > 0 ? ', ' + cook.extra + ' to freeze' : '') + '.</p></section><form id="oc-finish" class="cook-finish form-stack">';
     if (data.parent) {
@@ -555,16 +564,20 @@
       if (cook.extra > 0) html += checkbox('freeze', 'Freeze ' + (cook.extra === 1 ? '1 portion' : cook.extra + ' portions'));
     } else if (cook.entryId) html += '<p class="muted">Ask a parent to mark it cooked.</p>';
     if (cook.sessionId) html += '<div class="field"><label class="field__label" for="oc-note">How was it? <span class="muted">Optional</span></label><textarea class="textarea" id="oc-note" name="note" maxlength="500" rows="3"></textarea></div>';
-    return html + '<button type="submit" class="btn btn--primary btn--lg btn--block" id="oc-done">Done</button></form></div>' + single();
+    return html + '<button type="submit" class="btn btn--primary btn--lg btn--block" id="oc-done">Finish</button></form></div>' + single();
   }
   function checkbox(name, label) {
     return '<label class="row check-row check-label"><input type="checkbox" name="' + name + '" value="on" checked class="sr-only" /><span class="check" aria-hidden="true">' + icon('Check', 16) + '</span><span class="row__body"><span class="row__title">' + esc(label) + '</span></span></label>';
   }
 
-  function finish(form) {
-    var f = new FormData(form), cooked = f.get('cooked') === 'on', freeze = f.get('freeze') === 'on' ? cook.extra : 0, options = { user: data.user, undo: false };
+  function finishForm(form) {
+    var f = new FormData(form);
+    finish(f.get('cooked') === 'on', f.get('freeze') === 'on' ? cook.extra : 0, f.get('note') || '');
+  }
+  function finish(cooked, freeze, note) {
+    var options = { user: data.user, undo: false };
     if (cook.sessionId) {
-      pwa.queue('/cook/sessions/' + cook.sessionId + '/finish', [['freeze', String(freeze)], ['note', f.get('note') || '']].concat(cooked ? [['cooked', 'on']] : []), cook.title + ': finished', options);
+      pwa.queue('/cook/sessions/' + cook.sessionId + '/finish', [['freeze', String(freeze)], ['note', note]].concat(cooked ? [['cooked', 'on']] : []), cook.title + ': finished', options);
     } else if (cooked) {
       // Marking it cooked also freezes the meal's extra, so it's told how much that came to.
       pwa.queue('/plan/entries/' + cook.entryId + '/cook', [['date', cook.date], ['extra', String(freeze)]], cook.title + ': cooked', options);
@@ -628,8 +641,11 @@
     view: function (v) { show(v, step); },
     step: function (v) { show('step', Number(v)); },
     next: function () {
+      var last = canFinish();
+      if (last && Date.now() - shownAt < 700) return; // the second tap of a double tap on "Next"
       if (cook.plan.steps.length > 0 && !cook.taken[step]) complete(step, true);
       keep();
+      if (last) { finish(!!(data.parent && cook.entryId), 0, ''); return; }
       if (step >= cook.plan.steps.length) show('finish', step); else show('step', step + 1);
     },
     undo: function (v) { complete(Number(v), false); keep(); cookDraw(); },
@@ -668,7 +684,7 @@
   root.addEventListener('submit', function (event) {
     event.preventDefault();
     if (event.target.id === 'oc-sheet') { readSheet(); begin(); }
-    if (event.target.id === 'oc-finish') finish(event.target);
+    if (event.target.id === 'oc-finish') finishForm(event.target);
   });
   document.addEventListener('visibilitychange', function () { if (cook && !document.hidden) { if (window.miseCook) window.miseCook.keepAwake(); beat(); } });
 

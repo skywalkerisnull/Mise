@@ -63,6 +63,46 @@ public class CookSessionModelTests
     }
 
     [Fact]
+    public void Ready_to_finish_only_when_nothing_is_left()
+    {
+        CookSession Ready()
+        {
+            var s = AllDoneSession();
+            s.ExtraToFreeze = 0;
+            s.Plan.Steps[8].DoneByPersonId = "";
+            return s;
+        }
+
+        Assert.True(Model(Ready(), step: 9).CanFinishNow);
+        Assert.False(Model(Ready(), step: 8).CanFinishNow);
+
+        var skipped = Ready();
+        skipped.Plan.Steps[4].DoneByPersonId = "";
+        Assert.False(Model(skipped, step: 9).CanFinishNow);
+
+        var someoneElses = Ready();
+        someoneElses.Plan.Steps[8].ClaimedByPersonId = "ella";
+        Assert.False(Model(someoneElses, step: 9).CanFinishNow);
+
+        var extra = Ready();
+        extra.ExtraToFreeze = 1;
+        Assert.False(Model(extra, step: 9).CanFinishNow);
+
+        // A timer still going would be stopped; one that has gone off is only waiting to be silenced.
+        var timed = Ready();
+        timed.Timers.Add(FlowSession().Timers[0]);
+        Assert.False(Model(timed, step: 9).CanFinishNow);
+        timed.Timers[0].State = CookTimerState.Paused;
+        Assert.False(Model(timed, step: 9).CanFinishNow);
+        timed.Timers[0].State = CookTimerState.Done;
+        Assert.True(Model(timed, step: 9).CanFinishNow);
+
+        var finished = Ready();
+        finished.State = CookSessionState.Finished;
+        Assert.False(Model(finished, step: 9).CanFinishNow);
+    }
+
+    [Fact]
     public void Back_keeps_the_view_and_step()
     {
         Assert.Equal("/cook/sessions/s1?step=4", Model(FlowSession()).BackUrl);

@@ -124,7 +124,8 @@ One ASP.NET Core host (`src/Mise.Server`) holds both halves; `src/Mise.AppHost` 
   never a state change and never a circuit. Cook mode (`/cook/sessions/{id}`, `/steps`, `/ingredients`, `/finish`,
   `/timeline`; `CookLayout`) is one `#cook-live` region; every action is a form post (`Web/CookEndpoints.cs`) that htmx
   swaps in, and `wwwroot/js/cook-live.js` re-fetches it when a newer version arrives and counts timers down from
-  server end times. Finish goes through `Plans/MealCooking`, the same code as `:cook`: marking cooked and freezing the
+  server end times. The last step's "Finish" ends an ordinary cook in one press (`CookSessionModel.ReadyToFinish`, mirrored in `offline-cook.js`'s `canFinish`); with extra to
+  freeze, or a step or timer still going, it opens `/finish`. Either way the finisher lands on `/cook?finished=`. Finish goes through `Plans/MealCooking`, the same code as `:cook`: marking cooked and freezing the
   extra are parent-only. The Cook tab is `/cook` (tonight, cooking now, join); "What can we make?" is
   `/what-can-we-make`.
 - **Step timing rules** — `Recipe.method` (`RecipeStep` + `StepTiming`) stored as `recipe_steps.timing_*`: none /

@@ -1,6 +1,15 @@
 @* Next (or "Done" on the last step). It ticks the step off and moves on when the step is mine or nobody's (a complete form
-   with next=1); otherwise it is a plain link that changes nothing (Call 4). *@
-@if (Model.Step > 0 && Model.CanComplete(Model.Step))
+   with next=1); otherwise it is a plain link that changes nothing (Call 4). When the last step leaves nothing to ask
+   (CanFinishNow) it reads "Finish" and finishes the cook there and then, marking a parent's meal cooked. *@
+@if (Model.CanFinishNow && Model.Step > 0 && Model.CanComplete(Model.Step))
+{
+    <CookForm Action="@($"{Model.Base}/steps/{Model.Step}/complete")" Back="@Model.BackUrl" Class="cook-next-form cook-finish-now"><input type="hidden" name="next" value="1" /><input type="hidden" name="finish" value="1" /><Button Size="Size" id="@Id">Finish<Icon Name="Icon" Size="18" /></Button></CookForm>
+}
+else if (Model.CanFinishNow)
+{
+    <CookForm Action="@($"{Model.Base}/finish")" Back="@Model.BackUrl" Class="cook-next-form cook-finish-now">@if (Model.IsParent && Model.Session.MealEntryId.Length > 0){<input type="hidden" name="cooked" value="on" />}<Button Size="Size" id="@Id">Finish<Icon Name="Icon" Size="18" /></Button></CookForm>
+}
+else if (Model.Step > 0 && Model.CanComplete(Model.Step))
 {
     <CookForm Action="@($"{Model.Base}/steps/{Model.Step}/complete")" Back="@Model.BackUrl" Class="cook-next-form"><input type="hidden" name="next" value="1" /><Button Size="Size" id="@Id">@Text<Icon Name="Icon" Size="18" /></Button></CookForm>
 }

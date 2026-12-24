@@ -19,6 +19,7 @@
 //   than the region's data-kt-stamp re-fetches it. kitchen-timers.js counts them down and rings, and asks for a
 //   re-fetch (window.miseCookLive.refresh) when one runs out.
 // - Stay awake: a screen wake lock while the session is active, asked for again when the page is visible again.
+// - Finish: the last step's "Finish" sits where "Next" was, so a press just after it appears (a double tap) is ignored.
 // - Finished: once #cook-live says data-state=finished, it stops watching.
 // - Fail quietly: with no htmx nothing happens; with no signalR there are countdowns and chimes but no live updates.
 (function () {
@@ -143,11 +144,26 @@
     var state = kept;
     kept = null;
     if (!r) return;
+    seeFinish();
     if (state) restoreFinishForm(r, state);
     if (!active(r)) { stopWatching(); return; }
     if (versionOf(r) < latest) refresh();
     tick();
   });
+
+  // ---- Finish in one press --------------------------------------------------------------------------------------
+
+  var DOUBLE_TAP_MS = 700, finishShown = !!document.querySelector(".cook-finish-now"), finishSince = 0;
+  function seeFinish() {
+    var there = !!document.querySelector(".cook-finish-now");
+    if (there && !finishShown) finishSince = Date.now();
+    finishShown = there;
+  }
+  document.addEventListener("click", function (event) {
+    if (Date.now() - finishSince > DOUBLE_TAP_MS || !event.target.closest || !event.target.closest(".cook-finish-now")) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
 
   // ---- Count down and chime -------------------------------------------------------------------------------------
 

@@ -61,6 +61,7 @@
             <p class="step__text">@step.Text</p>
             <CookClaim Model="Model" Step="step" />
         </section>
+        @if (Model.CanFinishNow){<a href="@($"{Model.Base}/finish")" class="text-link cook-note-first" id="note-first">Add a note before finishing</a>}
         @if (alarms.Count == 0)
         {
             var indexes = step.IngredientIndexes.Where(i => i >= 0 && i < Model.Plan.Ingredients.Count).ToList();

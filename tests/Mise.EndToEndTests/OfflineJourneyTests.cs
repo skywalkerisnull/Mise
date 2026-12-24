@@ -331,6 +331,37 @@ public sealed class OfflineJourneyTests(E2eFixture fixture) : IAsyncDisposable
     }
 
     [Fact]
+    public async Task An_ordinary_dinner_is_finished_in_one_press_away_from_home()
+    {
+        var page = await SignInAsync();
+        var (title, _, _) = await PlanTonightAsync(page);
+        await SavedAsync(page, "/offline/data", title);
+        var id = RecipeIdOf(await page.EvaluateAsync<string>(
+            "async (title) => JSON.parse(await (await (await caches.open('mise-pages-v1')).match('/offline/data')).text()).recipes.find(r => r.title === title).id", title));
+        await SavedAsync(page, "/offline/recipes/" + id);
+        await AwayAsync(page);
+
+        await page.GotoAsync(fixture.BaseUrl + "/cook");
+        await page.Locator(".tonight__actions a[href*='" + id + "']").ClickAsync();
+        await page.Locator("label", new() { HasText = "Start now" }).ClickAsync();
+        await page.FillAsync("#oc-extra", "0");
+        await page.ClickAsync("#oc-start");
+        // The second tap of a double tap on Next is ignored: the last step stays up.
+        await page.GetByRole(AriaRole.Button, new() { Name = "Next", Exact = true }).DblClickAsync();
+        await Expect(page.Locator("#step-h")).ToHaveTextAsync("Step 2 of 2");
+        await Task.Delay(1000, TestContext.Current.CancellationToken);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Finish", Exact = true }).ClickAsync();
+        await Expect(page.Locator("#sync-bar summary")).ToHaveTextAsync("1 change to send");
+
+        await HomeAsync(page);
+        await BackOnlineAsync(page);
+        await Expect(page.Locator("#sync-bar")).ToHaveCountAsync(0);
+        await page.GotoAsync($"{fixture.BaseUrl}/plan/{PlanUi.WeekOf(PlanUi.Today())}/day/{PlanUi.Today()}");
+        await Expect(PlanUi.DayPanel(page).Locator(".entry", new() { HasText = title })).ToContainTextAsync("Had it");
+        await page.Context.CloseAsync();
+    }
+
+    [Fact]
     public async Task A_dishs_vegetables_changed_on_the_offline_start_sheet_are_cooked_and_saved_to_the_plan_on_return()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -434,7 +465,7 @@ public sealed class OfflineJourneyTests(E2eFixture fixture) : IAsyncDisposable
         await Expect(page.Locator(".cook-phone").GetByRole(AriaRole.Checkbox, new() { Name = mince })).ToHaveAttributeAsync("aria-checked", "true");
         await page.GotoAsync(fixture.BaseUrl + session + "/finish");
         await page.ClickAsync("#finish");
-        await Expect(page.Locator("#back-to-cook")).ToBeVisibleAsync();
+        await Expect(page.Locator("#cook-finished")).ToBeVisibleAsync();
         await page.Context.CloseAsync();
     }
 

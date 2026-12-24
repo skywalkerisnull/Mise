@@ -93,7 +93,14 @@ internal static class CookEndpoints
         {
             var reopen = form["reopen"].FirstOrDefault() == "true";
             var next = !reopen && form["next"].FirstOrDefault() == "1";
-            return ActAsync(http, id, form, (api, ct) => api.CompleteCookStepAsync(id, n, reopen, ct),
+            var finish = next && form["finish"].FirstOrDefault() == "1";
+            return ActAsync(http, id, form, async (api, ct) =>
+                {
+                    var session = await api.CompleteCookStepAsync(id, n, reopen, ct);
+                    // "Finish" on the last step: checked again here, as another cook may have started a timer or undone a step since.
+                    if (!finish || !CookSessionModel.ReadyToFinish(session, n, http.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow())) return session;
+                    return await api.FinishCookSessionAsync(id, PlanView.IsParent(http.User) && session.MealEntryId.Length > 0, 0, 0, "", "", ct);
+                },
                 next ? session => Onward(session, n) : null);
         }).CookAction();
         app.MapPost("/cook/sessions/{id}/ingredients/{i:int}/tick", (string id, int i, IFormCollection form, HttpContext http) =>
@@ -115,7 +122,7 @@ internal static class CookEndpoints
             ActAsync(http, id, form, (api, ct) => api.StopCookTimerAsync(id, t, ct))).CookAction();
 
         // Finish (m-cook-finished): "Mark as cooked" and "Freeze 4 portions" are parent-only, which the API re-checks; the
-        // answer is the finished summary at /finish.
+        // answer is the Cook tab, which says it's finished (ActAsync).
         app.MapPost("/cook/sessions/{id}/finish", (string id, IFormCollection form, HttpContext http) =>
         {
             var cooked = form["cooked"].FirstOrDefault() == "on";
@@ -123,8 +130,7 @@ internal static class CookEndpoints
             var perContainer = int.TryParse(form["perContainer"].FirstOrDefault(), out var each) ? each : 0;
             var part = form["part"].FirstOrDefault() ?? "";
             var note = form["note"].FirstOrDefault() ?? "";
-            return ActAsync(http, id, form, (api, ct) => api.FinishCookSessionAsync(id, cooked, freeze, perContainer, part, note, ct),
-                session => ($"/cook/sessions/{Uri.EscapeDataString(session.Id)}/finish", CookView.Finish, null));
+            return ActAsync(http, id, form, (api, ct) => api.FinishCookSessionAsync(id, cooked, freeze, perContainer, part, note, ct));
         }).CookAction();
 
         // "Done with this?" on the Cook tab: ends a cook finished another way (or given up) without its steps; with cooked,
@@ -175,6 +181,7 @@ internal static class CookEndpoints
     /// <summary>
     /// One cook mode action. Without htmx: 303 to the form's <c>back</c> (or onward), with <c>error=</c> when refused. With
     /// htmx: <see cref="CookLive"/> for it, the refusal in an alert at its top; moving onward also replaces the address.
+    /// An action that finished the cook goes straight to the Cook tab: there is nothing left to press here.
     /// </summary>
     private static async Task<IResult> ActAsync(HttpContext http, string id, IFormCollection form,
         Func<MiseApiClient, CancellationToken, Task<Mise.Contracts.Cooking.V1.CookSession>> call,
@@ -189,6 +196,7 @@ internal static class CookEndpoints
         try
         {
             var session = await call(api, ct);
+            if (session.State == Mise.Contracts.Cooking.V1.CookSessionState.Finished) return Go(http, $"/cook?finished={Uri.EscapeDataString(session.Id)}");
             if (onward is not null) target = onward(session);
         }
         catch (ApiValidationException e)

@@ -50,6 +50,7 @@
                     {
                         <CookTimerCard Model="Model" Step="step" Prefix="d-" />
                     }
+                    @if (Model.CanFinishNow){<a href="@($"{Model.Base}/finish")" class="text-link cook-note-first" id="d-note-first">Add a note before finishing</a>}
                     <div class="cook-current__nav">
                         @if (Model.Step > 1){<Button Href="@Model.StepUrl(Model.Step - 1)" Variant="ButtonVariant.Ghost" Icon="IconName.ChevronLeft" id="d-prev">Previous</Button>}
                         <span class="cook-current__gap"></span>

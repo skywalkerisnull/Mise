@@ -127,13 +127,17 @@ public class CookFinishJourneyTests(E2eFixture fixture) : IAsyncLifetime
         await page.Locator("textarea#note").FillAsync("Sam asked for seconds");
         await page.Locator("button#finish").ClickAsync();
 
-        // The read-only summary.
+        // Straight to the Cook tab, which says so. The read-only summary is still at the session's address.
+        await page.WaitForURLAsync(u => new Uri(u).AbsolutePath == "/cook");
+        await Expect(page.Locator("#cook-finished")).ToHaveTextAsync($"{title} is finished. It's marked as cooked on the plan. The extra is in the freezer.");
+        await Expect(page.Locator(".cook-now", new() { HasTextString = title })).ToHaveCountAsync(0);
+        await page.GotoAsync(fixture.BaseUrl + session + "/finish");
         await Expect(page.Locator("#cook-live")).ToHaveAttributeAsync("data-state", "finished");
         await Expect(page.Locator(".cook-finish-body")).ToContainTextAsync("Frozen: 4 portions (2 containers of 2) · Just the ragu");
         await Expect(page.Locator(".cook-finish__note")).ToHaveTextAsync("Sam asked for seconds");
         await Expect(page.Locator("form")).ToHaveCountAsync(0);
         Assert.Equal(session + "/finish", new Uri(page.Url).AbsolutePath);
-        await Expect(page.Locator("a#back-to-cook")).ToHaveTextAsync("Done");
+        await Expect(page.Locator("a#back-to-cook")).ToHaveTextAsync("Back to Cook");
 
         // The freezer has the batch, and the plan shows tonight's dinner was had.
         await page.GotoAsync($"{fixture.BaseUrl}/freezer");
@@ -142,11 +146,49 @@ public class CookFinishJourneyTests(E2eFixture fixture) : IAsyncLifetime
         await page.GotoAsync($"{fixture.BaseUrl}/plan/{PlanUi.WeekOf(today)}/day/{today}");
         await Expect(PlanUi.DayPanel(page).Locator(".entry.planned", new() { HasTextString = title }).Locator(".chip--success")).ToHaveTextAsync("Had it");
 
-        // Done goes back to the Cook tab, where it is no longer cooking now.
+        // Its button goes back to the Cook tab, where it is no longer cooking now.
         await page.GotoAsync(fixture.BaseUrl + session + "/finish");
         await page.Locator("a#back-to-cook").ClickAsync();
         await page.WaitForURLAsync(u => new Uri(u).AbsolutePath == "/cook");
         await Expect(page.Locator(".cook-now", new() { HasTextString = title })).ToHaveCountAsync(0);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_last_step_finishes_an_ordinary_dinner_in_one_press(bool javaScript)
+    {
+        var (id, title) = await CreateRecipeAsync("Finish once");
+        var session = await PlanAndStartTonightAsync(id, title, servings: 4, extra: 0);
+        var page = await OpenAsync(session, "", javaScript);
+        await page.Locator("nav.cook-nav #next").ClickAsync();
+        await Expect(Phone(page).Locator(".step__count")).ToHaveTextAsync("Step 2 of 3");
+        if (javaScript)
+        {
+            // A double tap on Next stops at the last step: its second tap lands where "Finish" now is.
+            await HtmxIdleAsync(page);
+            await page.EvaluateAsync("""
+                () => document.addEventListener('htmx:afterSettle', () => document.querySelector('nav.cook-nav #next').click(), { once: true })
+                """);
+        }
+
+        await page.Locator("nav.cook-nav #next").ClickAsync();
+        await Expect(Phone(page).Locator(".step__count")).ToHaveTextAsync("Step 3 of 3");
+        await Expect(page.Locator("nav.cook-nav #next")).ToHaveTextAsync("Finish");
+        await Expect(Phone(page).Locator("a#note-first")).ToBeVisibleAsync();
+        if (Environment.GetEnvironmentVariable("MISE_SHOTS") is { Length: > 0 } shots && javaScript)
+            await page.ScreenshotAsync(new() { Path = Path.Combine(shots, "cook-finish-once.png") });
+        await Task.Delay(1000, TestContext.Current.CancellationToken);
+        Assert.Equal(session, new Uri(page.Url).AbsolutePath);
+
+        await page.Locator("nav.cook-nav #next").ClickAsync();
+        await page.WaitForURLAsync(u => new Uri(u).AbsolutePath == "/cook");
+        await Expect(page.Locator("#cook-finished")).ToHaveTextAsync($"{title} is finished. It's marked as cooked on the plan.");
+        if (Environment.GetEnvironmentVariable("MISE_SHOTS") is { Length: > 0 } after && javaScript)
+            await page.ScreenshotAsync(new() { Path = Path.Combine(after, "cook-finished.png") });
+        var today = PlanUi.Today();
+        await page.GotoAsync($"{fixture.BaseUrl}/plan/{PlanUi.WeekOf(today)}/day/{today}");
+        await Expect(PlanUi.DayPanel(page).Locator(".entry.planned", new() { HasTextString = title }).Locator(".chip--success")).ToHaveTextAsync("Had it");
     }
 
     [Fact]
@@ -162,7 +204,7 @@ public class CookFinishJourneyTests(E2eFixture fixture) : IAsyncLifetime
         await Expect(finisher.Locator(".k-freezer")).ToHaveCountAsync(0);
         await HtmxIdleAsync(finisher);
         await finisher.Locator("button#finish").ClickAsync();
-        await Expect(finisher.Locator("#cook-live")).ToHaveAttributeAsync("data-state", "finished");
+        await Expect(finisher.Locator("#cook-finished")).ToBeVisibleAsync();
 
         // The other phone swaps to the summary without a reload, and stops watching.
         await Expect(watcher.Locator("#cook-live")).ToHaveAttributeAsync("data-state", "finished", new() { Timeout = 5_000 });
@@ -187,7 +229,9 @@ public class CookFinishJourneyTests(E2eFixture fixture) : IAsyncLifetime
         if (javaScript) await HtmxIdleAsync(page);
         await page.Locator("textarea#note").FillAsync("Yum");
         await page.Locator("button#finish").ClickAsync();
+        await Expect(page.Locator("#cook-finished")).ToHaveTextAsync($"{title} is finished.");
 
+        await page.GotoAsync(fixture.BaseUrl + session + "/finish");
         await Expect(page.Locator("#cook-live")).ToHaveAttributeAsync("data-state", "finished");
         await Expect(page.Locator(".cook-finish__note")).ToHaveTextAsync("Yum");
         await Expect(page.Locator(".cook-finish-body")).Not.ToContainTextAsync("Frozen:");
@@ -260,6 +304,8 @@ public class CookFinishJourneyTests(E2eFixture fixture) : IAsyncLifetime
 
         // Done freezes nothing.
         await finisher.Locator("button#finish").ClickAsync();
+        await Expect(finisher.Locator("#cook-finished")).ToBeVisibleAsync();
+        await finisher.GotoAsync(fixture.BaseUrl + session + "/finish");
         await Expect(finisher.Locator("#cook-live")).ToHaveAttributeAsync("data-state", "finished");
         await Expect(finisher.Locator(".cook-finish-body")).Not.ToContainTextAsync("Frozen:");
         await Expect(finisher.Locator(".cook-finish-body")).Not.ToContainTextAsync("Marked as cooked");

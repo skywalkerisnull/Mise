@@ -19,6 +19,10 @@
 @if (loaded)
 {
     <PageHeader Title="Cook" />
+    @if (finished is not null)
+    {
+        <Alert Tone="AlertTone.Success" id="cook-finished">@CookText.FinishedNotice(finished, Parent)</Alert>
+    }
 
     <section class="tonight" aria-labelledby="tonight-h">
         <span class="tonight__label">Tonight · @MealText.DayAndDate(today)</span>
@@ -170,7 +174,11 @@
     [SupplyParameterFromQuery(Name = "go")] public string? Go { get; set; }
     [SupplyParameterFromQuery(Name = "timerError")] public string? TimerError { get; set; }
 
+    /// <summary>The cook just finished, which cook mode came here from.</summary>
+    [SupplyParameterFromQuery(Name = "finished")] public string? FinishedId { get; set; }
+
     private bool loaded;
+    private CookSession? finished;
     private DateOnly today;
     private IReadOnlyList<Person> people = [];
     private IReadOnlyList<CookSession> sessions = [];
@@ -191,6 +199,8 @@
             Nav.NavigateTo("/what-can-we-make" + new Uri(Nav.Uri).Query);
             return;
         }
+
+        if (FinishedId is { Length: > 0 } id && Guid.TryParse(id, out _) && await Api.GetCookSessionAsync(id) is { State: CookSessionState.Finished } done) finished = done;
 
         today = Weeks.Today(Clock, Configuration);
         var weekTask = Api.GetWeekAsync(Weeks.ToText(Weeks.StartOf(today)));

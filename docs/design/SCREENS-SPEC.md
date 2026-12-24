@@ -139,7 +139,7 @@ inline in the page. Keyboard: show a focus ring on one control per screen where 
   a second (SignalR push), shown by a small "Live · 3 cooking" indicator with avatars.
   Phone: one step at a time — `.progress` bar, "Step 4 of 9", big `.step__text`, "For this step" ingredients
   (scaled, checkable), the step's `.timer`, claim/assign, bottom `.cook-nav`: Previous | All steps | Next
-  (Next becomes "Done" on the last step). Running timers from other steps float as `.timer--mini` chips.
+  (Next becomes "Finish" on the last step, which finishes the cook when nothing is left to ask: no extra to freeze, no step or timer still going; otherwise "Done", which opens the finish screen). Running timers from other steps float as `.timer--mini` chips.
   "All steps" = `.steplist` with states and avatars. Desktop/tablet: three columns — ingredients (checkable) |
   steps (current highlighted, big) | timers + cooks.
 - **Takeaway** and **leftovers** meal kinds; **planning board** + drag and drop on desktop (see the existing

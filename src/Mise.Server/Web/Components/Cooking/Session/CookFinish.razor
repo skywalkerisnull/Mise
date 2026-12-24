@@ -1,6 +1,6 @@
 @* Finishing (m-cook-finished): how far it got and who did it, then one form (Call 10). A parent may mark the meal cooked
    (a meal entry's session only) and freeze the extra as a new batch; a child is told to ask a parent (the API
-   re-checks both). "Done" finishes the session whatever is ticked. Once the session has finished it is a read-only
+   re-checks both). "Finish" finishes the session whatever is ticked and goes to the Cook tab. Once the session has finished it is a read-only
    summary, which is what every other cook's screen swaps to. Another cook's change still re-fetches it, but cook-live.js
    keeps this form's ticks and note through the swap, so a declined freeze or a half-typed note is never lost. *@
 @{
@@ -28,7 +28,7 @@
         {
             <blockquote class="cook-finish__note">@Model.Session.Note</blockquote>
         }
-        <Button Href="/cook" Size="UiSize.Lg" Block="true" id="back-to-cook">Done</Button>
+        <Button Href="/cook" Size="UiSize.Lg" Block="true" id="back-to-cook">Back to Cook</Button>
     }
     else
     {
@@ -67,7 +67,7 @@
                 <label class="field__label" for="note">How was it? <span class="muted">Optional</span></label>
                 <textarea class="textarea cook-finish__textarea" id="note" name="note" maxlength="500" rows="3" placeholder="Sam asked for seconds"></textarea>
             </div>
-            <Button Size="UiSize.Lg" Block="true" id="finish">Done</Button>
+            <Button Size="UiSize.Lg" Block="true" id="finish">Finish</Button>
         </CookForm>
     }
 </div>
