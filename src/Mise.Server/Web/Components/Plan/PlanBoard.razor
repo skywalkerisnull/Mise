@@ -4,33 +4,42 @@
 <div class="board-main">
     <div class="toolbar">
         <h1 class="t-h1">@Model.WeekTitle</h1>
-        <WeekNav BasePath="/plan" Start="Model.Start" Today="Model.Today" Label="@(Model.WeekLabel ?? "Week of…")" />
+        <WeekNav BasePath="/plan" Start="Model.Start" Today="Model.Today" Label="@(Model.Rolls ? "Week of…" : Model.WeekLabel ?? "Week of…")" />
         <Button Href="@Model.ShoppingUrl" Variant="ButtonVariant.Secondary" Icon="IconName.Cart"><span>Shopping list</span>@ToBuy</Button>
     </div>
+    @if (Model.ContainsToday && Model.Range is not null)
+    {
+        <PlanRangeSwitch Model="Model" />
+    }
 
-    <div class="@Css.Join("board", shown.Any(s => s.Slot == MealSlot.Snacks) ? "board--snacks" : null, shown.Any(s => s.Slot == MealSlot.Supper) ? "board--supper" : null)" role="grid" aria-label="Meals for @Model.WeekTitle">
-        @* Rows are display: contents, so the cells sit straight in the board's CSS grid. *@
-        <div class="board__row" role="row">
-            <span class="board__corner" role="presentation"></span>
-            @foreach (var day in Model.Days)
-            {
-                var today = day.Date == Model.Today;
-                <a class="@(today ? "board__day board__day--today" : "board__day")" role="columnheader" href="@Model.DayUrl(day.Date)"
-                   aria-current="@(today ? "date" : null)"
-                   data-panel hx-get="@Model.DayFragmentUrl(day.Date)" hx-target="#panel-host" hx-swap="innerHTML"><span>@(today ? $"{Short(day.Date)}, today" : Short(day.Date))</span><b>@day.Date.Day</b></a>
-            }
-        </div>
-        @foreach (var (slot, name) in shown)
-        {
+    @* Two weeks are two boards, one above the other. *@
+    @foreach (var days in weeks)
+    {
+        var title = weeks.Count == 1 ? Model.WeekTitle : PlanModel.Title(days);
+        <div class="@Css.Join("board", days.Length < 7 ? $"board--{days.Length}" : null, shown.Any(s => s.Slot == MealSlot.Snacks) ? "board--snacks" : null, shown.Any(s => s.Slot == MealSlot.Supper) ? "board--supper" : null)" role="grid" aria-label="Meals for @title">
+            @* Rows are display: contents, so the cells sit straight in the board's CSS grid. *@
             <div class="board__row" role="row">
-                <span class="board__rowlabel" role="rowheader">@name</span>
-                @foreach (var day in Model.Days)
+                <span class="board__corner" role="presentation"></span>
+                @foreach (var day in days)
                 {
-                    @Cell(day, slot, name)
+                    var today = day.Date == Model.Today;
+                    <a class="@(today ? "board__day board__day--today" : Model.IsPast(day.Date) ? "board__day board__day--past" : "board__day")" role="columnheader" href="@Model.DayUrl(day.Date)"
+                       aria-current="@(today ? "date" : null)"
+                       data-panel hx-get="@Model.DayFragmentUrl(day.Date)" hx-target="#panel-host" hx-swap="innerHTML"><span>@(today ? $"{Short(day.Date)}, today" : Short(day.Date))</span><b>@day.Date.Day</b></a>
                 }
             </div>
-        }
-    </div>
+            @foreach (var (slot, name) in shown)
+            {
+                <div class="board__row" role="row">
+                    <span class="board__rowlabel" role="rowheader">@name</span>
+                    @foreach (var day in days)
+                    {
+                        @Cell(day, slot, name)
+                    }
+                </div>
+            }
+        </div>
+    }
 
     @if (Model.IsParent)
     {
@@ -65,7 +74,13 @@
 
     private IReadOnlyList<(MealSlot Slot, string Name)> shown = [];
 
-    protected override void OnParametersSet() => shown = [.. PlanView.Shown(Model.Days)];
+    private IReadOnlyList<DayPlan[]> weeks = [];
+
+    protected override void OnParametersSet()
+    {
+        weeks = [.. Model.ShownDays.Chunk(7)];
+        shown = [.. PlanView.Shown(Model.ShownDays)];
+    }
 
     private static string Short(DateOnly date) => date.ToString("ddd", Au);
 

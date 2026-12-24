@@ -137,7 +137,7 @@ public class PlanComponentTests
     {
         var root = await RenderAsync(Model());
 
-        Assert.Equal("Rest of the week", root.QuerySelector("h2.t-h2")!.TextContent.Trim());
+        Assert.Equal("19 – 25 December", root.QuerySelector("h2.t-h2")!.TextContent.Trim());
         var tiles = root.QuerySelectorAll(".week-tiles > .tile");
         Assert.Equal(["2026-12-20", "2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25"], tiles.Select(t => t.GetAttribute("data-date")));
 
@@ -404,6 +404,23 @@ public class PlanComponentTests
         var tuesday = await RenderDayAsync(DayPanelModel.From(Model(week), new DateOnly(2026, 12, 22), new Dictionary<string, string>()));
         Assert.Equal("Had it", tuesday.QuerySelector(".entry.planned .chip.chip--success")!.TextContent.Trim());
         Assert.Null(tuesday.QuerySelector("form[action$='/cook']"));
+    }
+
+    [Fact]
+    public async Task Past_days_are_shown_without_anything_to_add()
+    {
+        var root = await RenderAsync(Model(today: new DateOnly(2026, 12, 24)) with { Range = PlanRange.Week });
+
+        var past = root.QuerySelectorAll(".week-tiles--past > *");
+        Assert.Equal(["2026-12-22", "2026-12-23"], past.Select(t => t.GetAttribute("data-date")));
+        Assert.All(past, t => Assert.Contains("tile--past", t.ClassList));
+        Assert.Equal(["22", "23", "24", "25"], root.QuerySelectorAll(".board .board__day b").Select(b => b.TextContent));
+        Assert.Contains("board--4", root.QuerySelector(".board")!.ClassList);
+
+        var range = root.QuerySelector(".only-phone form[action='/plan/range']")!;
+        Assert.Equal(["This week", "Rolling week", "Two weeks"], range.QuerySelectorAll("button[name=range]").Select(b => b.TextContent));
+        Assert.Equal("week", range.QuerySelector("button[aria-checked=true]")!.GetAttribute("value"));
+        Assert.Equal("/plan/2026-12-19?earlier=1", root.QuerySelector(".only-phone .plan-range__earlier")!.GetAttribute("href"));
     }
 
     [Fact]

@@ -107,6 +107,19 @@ internal static class WebEndpoints
     /// </summary>
     private static void MapPlanEndpoints(this WebApplication app)
     {
+        // Which days the plan opens on: a plain post that this device remembers. Anyone's own choice, so it needs only the fallback policy.
+        app.MapPost("/plan/range", async Task<IResult> ([FromForm] string? range, HttpContext http, MiseApiClient api, TimeProvider clock, CancellationToken ct) =>
+        {
+            var choice = PlanRanges.Parse(range);
+            http.Response.Cookies.Append(PlanRanges.CookieName, PlanRanges.Name(choice), Theme.CookieOptions(http.Request.IsHttps, clock.GetUtcNow()));
+            if (!IsHtmx(http)) return Results.Redirect("/plan");
+            http.Response.Headers["HX-Replace-Url"] = "/plan";
+            return new RazorComponentResult<PlanBody>(new
+            {
+                Model = await PlanLoader.LoadAsync(api, null, Today(http), PlanView.IsParent(http.User), null, ct, SignedIn.Name(http.User), null, choice),
+            });
+        });
+
         app.MapGet("/plan/{week}/_add", async (string week, [AsParameters] AddMealQuery query, HttpContext http, MiseApiClient api, CancellationToken ct) =>
         {
             var model = await AddMealModel.LoadAsync(api, week, query.ToRequest(), Today(http), ct);
@@ -1024,7 +1037,7 @@ internal static class WebEndpoints
             if (!IsHtmx(http)) return Results.Redirect($"/plan/{weekStart}/day/{day}{ErrorQuery(error)}");
             var plan = await PlanLoader.LoadAsync(api, day, Today(http), PlanView.IsParent(http.User), null, ct, SignedIn.Name(http.User));
             var panel = await DayPanelModel.LoadAsync(api, plan, date, ct) with { Error = error };
-            return new RazorComponentResult<DayPanelUpdate>(new { Model = panel });
+            return new RazorComponentResult<DayPanelUpdate>(new { Model = panel, Behind = await PlanBehindAsync(http, api, day, null, ct) });
         });
     }
 
@@ -1131,10 +1144,30 @@ internal static class WebEndpoints
 
     private static async Task<IResult> PlanBodyAsync(HttpContext http, MiseApiClient api, string weekText, string? error, CancellationToken ct)
     {
-        var model = await PlanLoader.LoadAsync(api, weekText, Today(http), PlanView.IsParent(http.User), error, ct, SignedIn.Name(http.User));
+        var model = await PlanBehindAsync(http, api, weekText, error, ct);
         // The panel the action came from has closed, so the address becomes the week's (a reload shows the plan).
-        http.Response.Headers["HX-Replace-Url"] = $"/plan/{model.WeekStart}";
+        http.Response.Headers["HX-Replace-Url"] = $"/plan/{model.WeekStart}{(model.Earlier ? "?earlier=1" : "")}";
         return new RazorComponentResult<PlanBody>(new { Model = model });
+    }
+
+    /// <summary>
+    /// The plan to show after a change to a day in <paramref name="weekText"/>'s week: that week, unless the page is on today's and
+    /// its range already reaches there (a rolling week's next Saturday), when it stays where it is.
+    /// </summary>
+    private static Task<PlanModel> PlanBehindAsync(HttpContext http, MiseApiClient api, string? weekText, string? error, CancellationToken ct)
+    {
+        var today = Today(http);
+        var range = PlanRanges.FromRequest(http.Request);
+        var earlier = false;
+        if (Uri.TryCreate(http.Request.Headers["HX-Current-URL"].FirstOrDefault(), UriKind.Absolute, out var page))
+        {
+            var path = page.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            var onToday = path is ["plan"] || (path is ["plan", var on, ..] && Weeks.TryParse(on, out var shown) && Weeks.StartOf(shown) == Weeks.StartOf(today));
+            if (onToday && Weeks.TryParse(weekText, out var date) && PlanRanges.WeeksOf(range, today).Contains(Weeks.StartOf(date))) weekText = Weeks.ToText(today);
+            earlier = onToday && page.Query.Contains("earlier=1", StringComparison.Ordinal);
+        }
+
+        return PlanLoader.LoadAsync(api, weekText, today, PlanView.IsParent(http.User), error, ct, SignedIn.Name(http.User), null, range, earlier);
     }
 
     private static async Task<IResult> ShoppingListAsync(HttpContext http, MiseApiClient api, string weekStart, CancellationToken ct, string? error = null,

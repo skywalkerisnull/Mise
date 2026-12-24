@@ -61,6 +61,10 @@ public class LayoutSweepTests(E2eFixture fixture, LayoutSweepTests.SweepRecipe r
     public async Task The_planning_board_fits_1280_without_scrolling_sideways(string path)
     {
         var page = await fixture.SignInAsync("ashley", width: 1280, height: 800);
+        // A rolling week always has all seven days; this week leaves off the ones long gone.
+        await page.GotoAsync(fixture.BaseUrl + "/plan");
+        await page.Locator(".plan-desk .plan-range button[value=rolling]").ClickAsync();
+        await Expect(page.Locator(".plan-desk .plan-range button[value=rolling]")).ToHaveAttributeAsync("aria-checked", "true");
         await OpenAsync(page, path);
 
         await Expect(page.Locator(".board")).ToBeVisibleAsync();

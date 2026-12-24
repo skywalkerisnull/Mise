@@ -45,6 +45,70 @@ public class PlanModelTests
         Assert.Null(Build(new Week { WeekStart = "2027-01-02" }, Saturday).WeekLabel);
     }
 
+    private static readonly DateOnly Thursday = new(2026, 12, 24);
+
+    /// <summary>The plan with the weeks its range reaches into, as PlanLoader gives it.</summary>
+    private static PlanModel Ranged(PlanRange? range, DateOnly today, bool earlier = false)
+    {
+        var week = new Week { WeekStart = PlanModel.WeekOf(today) };
+        var days = PlanRanges.WeeksOf(range ?? PlanRange.Week, today).SelectMany(w => PlanView.DaysOf(new Week { WeekStart = PlanModel.WeekOf(w) }));
+        return Build(week, today) with { Range = range, Earlier = earlier, Days = [.. days] };
+    }
+
+    [Theory]
+    [InlineData(PlanRange.Week, "2026-12-24", "2026-12-22", "2026-12-25", 1)]
+    [InlineData(PlanRange.Week, "2026-12-19", "2026-12-19", "2026-12-25", 1)] // Saturday: nothing of this week has gone by
+    [InlineData(PlanRange.Week, "2026-12-20", "2026-12-19", "2026-12-25", 1)]
+    [InlineData(PlanRange.Rolling, "2026-12-24", "2026-12-22", "2026-12-28", 2)]
+    [InlineData(PlanRange.Rolling, "2026-12-19", "2026-12-17", "2026-12-23", 2)]
+    [InlineData(PlanRange.Rolling, "2026-12-21", "2026-12-19", "2026-12-25", 1)]
+    [InlineData(PlanRange.Fortnight, "2026-12-24", "2026-12-22", "2027-01-04", 3)]
+    public void A_range_shows_at_most_two_past_days(PlanRange range, string today, string from, string to, int weeks)
+    {
+        var on = DateOnly.Parse(today, System.Globalization.CultureInfo.InvariantCulture);
+        var model = Ranged(range, on);
+
+        Assert.Equal(weeks, PlanRanges.WeeksOf(range, on).Count);
+        Assert.Equal(from, model.ShownDays[0].DateText);
+        Assert.Equal(to, model.ShownDays[^1].DateText);
+        Assert.InRange(model.PastDays.Count, 0, 2);
+        Assert.DoesNotContain(model.RestOfWeek, d => d.Date <= on);
+    }
+
+    [Fact]
+    public void Earlier_days_of_this_week_are_still_there_to_ask_for()
+    {
+        Assert.True(Ranged(PlanRange.Week, Thursday).HidesEarlier);
+        Assert.False(Ranged(PlanRange.Rolling, Thursday).HidesEarlier);
+        Assert.False(Ranged(PlanRange.Week, Saturday).HidesEarlier);
+
+        var all = Ranged(PlanRange.Week, Thursday, earlier: true);
+        Assert.Equal(7, all.ShownDays.Count);
+        Assert.False(all.HidesEarlier);
+
+        // Another week is always whole.
+        var next = Build(new Week { WeekStart = "2026-12-26" }, Thursday) with { Range = PlanRange.Rolling };
+        Assert.Equal(7, next.ShownDays.Count);
+        Assert.Equal("26 December – 1 January", next.WeekTitle);
+    }
+
+    [Fact]
+    public void Links_to_a_day_carry_its_own_week()
+    {
+        var model = Ranged(PlanRange.Rolling, Thursday);
+        Assert.Equal("22 – 28 December", model.WeekTitle);
+        Assert.Equal("/plan/2026-12-26/day/2026-12-27", model.DayUrl(new(2026, 12, 27)));
+        Assert.Equal("/plan/2026-12-26/add?date=2026-12-27&slot=3", model.AddUrl(new(2026, 12, 27)));
+        Assert.Equal("/plan/2026-12-19/day/2026-12-23", model.DayUrl(new(2026, 12, 23)));
+    }
+
+    [Theory]
+    [InlineData(null, PlanRange.Week)]
+    [InlineData("nonsense", PlanRange.Week)]
+    [InlineData("rolling", PlanRange.Rolling)]
+    [InlineData("fortnight", PlanRange.Fortnight)]
+    public void The_range_is_read_from_the_cookie(string? text, PlanRange expected) => Assert.Equal(expected, PlanRanges.Parse(text));
+
     [Fact]
     public void The_morning_after_asks_parents_about_last_nights_dinner()
     {

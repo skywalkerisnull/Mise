@@ -5,7 +5,7 @@
 @if (dinners.Count > 0)
 {
     var first = dinners[0];
-    <a class="@($"tile {Ui.KindClass(MealText.Tone(first))}")" href="@Model.DayUrl(Day.Date)" data-date="@Day.DateText"
+    <a class="@($"tile {Ui.KindClass(MealText.Tone(first))}{(past ? " tile--past" : "")}")" href="@Model.DayUrl(Day.Date)" data-date="@Day.DateText"
        data-panel hx-get="@Model.DayFragmentUrl(Day.Date)" hx-target="#panel-host" hx-swap="innerHTML">
         <DayBlock Date="Day.Date" Kind="MealText.Tone(first)" />
         <span class="tile__body">
@@ -14,7 +14,7 @@
                 <span class="tile__title">@EatersText.Title(dinner, dinners.Count, Model.People)</span>
                 @if (DishText.Line(Day.Dishes(dinner)) is { } served) { <span class="tile__with">@served</span> }
             }
-            <span class="tile__sub">@MealText.Detail(first, Model.People.Count)@(MealText.ServeClock(first) is { } serveAt ? " · serve " + serveAt : "")@(homeLine is null ? "" : " · " + homeCount)</span>
+            <span class="tile__sub">@MealText.Detail(first, Model.People.Count)@(MealText.ServeClock(first) is { } serveAt ? " · serve " + serveAt : "")@(past && first.Cooked ? " · had it" : "")@(homeLine is null ? "" : " · " + homeCount)</span>
             @if (first.FinishRecipeTitle.Length > 0) { <span class="tile__sub still-needs">Still needs: @first.FinishRecipeTitle</span> }
             @if (dinners.Any(d => d.LeftoversPastFridge))
             {
@@ -28,7 +28,7 @@
         </span>
         <Icon Name="MealText.Icon(first)" Size="22" class="tile__icon" />
     </a>
-    @if (Model.IsParent)
+    @if (Model.IsParent && !past)
     {
         @* The tile opens the day sheet; this goes straight to the add sheet for another dinner alongside. *@
         <Button Href="@Model.AddUrl(Day.Date)" Variant="ButtonVariant.Ghost" Size="UiSize.Sm" Icon="IconName.Plus" class="tile-add"
@@ -36,11 +36,18 @@
                 data-panel hx-get="@Model.AddFragmentUrl(Day.Date)" hx-target="#panel-host" hx-swap="innerHTML">Add another dinner</Button>
     }
 }
-@if (options.Count > 0)
+@if (options.Count > 0 && !past)
 {
     <VoteTile Model="Model" Day="Day" />
 }
-@if (dinners.Count == 0 && options.Count == 0)
+@if (dinners.Count == 0 && past)
+{
+    <a class="tile tile--past" href="@Model.DayUrl(Day.Date)" data-date="@Day.DateText" data-panel hx-get="@Model.DayFragmentUrl(Day.Date)" hx-target="#panel-host" hx-swap="innerHTML">
+        <DayBlock Date="Day.Date" State="DayBlockState.Empty" />
+        <span class="tile__body"><span class="tile__title">Nothing planned</span>@Lines</span>
+    </a>
+}
+else if (dinners.Count == 0 && options.Count == 0)
 {
     var hasOthers = homeLine is not null || Day.Entries.Any(e => e.Status != MealEntryStatus.Candidate);
     if (Model.IsParent)
@@ -66,6 +73,8 @@
     [Parameter, EditorRequired] public PlanModel Model { get; set; } = null!;
     [Parameter, EditorRequired] public DayPlan Day { get; set; } = null!;
 
+    /// <summary>A day gone by, beside today: what it was, with nothing to add or vote on.</summary>
+    private bool past;
     private IReadOnlyList<MealEntry> dinners = [];
     private IReadOnlyList<MealEntry> options = [];
     /// <summary>"3 of 4 home · Ella at Nan's" when someone's out for dinner, else null.</summary>
@@ -76,6 +85,7 @@
 
     protected override void OnParametersSet()
     {
+        past = Model.IsPast(Day.Date);
         dinners = Day.Planned(MealSlot.Dinner);
         options = Day.Options(MealSlot.Dinner);
         allergy = WarningText.Headlines(dinners.SelectMany(d => Day.Dishes(d).Prepend(d)).SelectMany(d => d.Warnings)).FirstOrDefault();

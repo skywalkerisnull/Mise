@@ -71,27 +71,56 @@ public sealed record PlanModel(
     public bool CanMarkOut(Person person) => IsParent || person.IsMe;
 
     /// <summary>The mark-out sheet for a day and meal.</summary>
-    public string OutUrl(DateOnly date, MealSlot slot) => PlanLinks.Out(WeekStart, date, slot);
+    public string OutUrl(DateOnly date, MealSlot slot) => PlanLinks.Out(WeekOf(date), date, slot);
 
-    public string OutFragmentUrl(DateOnly date, MealSlot slot) => PlanLinks.OutFragment(WeekStart, date, slot);
+    public string OutFragmentUrl(DateOnly date, MealSlot slot) => PlanLinks.OutFragment(WeekOf(date), date, slot);
 
-    public DateOnly Start => Days[0].Date;
+    /// <summary>The Saturday of the week in the address. <see cref="Days"/> may hold the weeks either side too (<see cref="Range"/>).</summary>
+    public DateOnly Start => Weeks.TryParse(WeekStart, out var start) ? start : Days[0].Date;
 
-    public bool ContainsToday => Today >= Start && Today <= Start.AddDays(6);
+    /// <summary>How the days round today are shown; null shows the whole week, and so does a week without today.</summary>
+    public PlanRange? Range { get; init; }
 
-    /// <summary>The days after today when this week holds today, else all seven.</summary>
-    public IReadOnlyList<DayPlan> RestOfWeek => ContainsToday ? Days.Where(d => d.Date > Today).ToList() : Days;
+    /// <summary>The whole week was asked for, with the days <see cref="PlanRange.Week"/> leaves off ("Earlier this week").</summary>
+    public bool Earlier { get; init; }
 
-    /// <summary>"19 – 25 December", or "26 December – 1 January" across two months.</summary>
-    public string WeekTitle
+    /// <summary>The days on the page: at most <see cref="PlanRanges.PastDays"/> before today, unless <see cref="Earlier"/>.</summary>
+    public IReadOnlyList<DayPlan> ShownDays
     {
         get
         {
-            var end = Start.AddDays(6);
-            var first = Start.Month == end.Month ? Start.Day.ToString(Au) : Start.ToString("d MMMM", Au);
-            return $"{first} – {end.ToString("d MMMM", Au)}";
+            var (from, to) = Range is { } range && ContainsToday && !(Earlier && range == PlanRange.Week)
+                ? PlanRanges.Window(range, Today) : (Start, Start.AddDays(6));
+            return [.. Days.Where(d => d.Date >= from && d.Date <= to)];
         }
     }
+
+    /// <summary>Days of this week too far back to show.</summary>
+    public bool HidesEarlier => ContainsToday && Range == PlanRange.Week && ShownDays[0].Date > Start;
+
+    public IReadOnlyList<DayPlan> PastDays => ContainsToday ? [.. ShownDays.Where(d => d.Date < Today)] : [];
+
+    /// <summary>A day before today, on the page that holds today.</summary>
+    public bool IsPast(DateOnly date) => ContainsToday && date < Today;
+
+    /// <summary>The week a day is in, as its links carry it: a rolling week crosses into the next.</summary>
+    public static string WeekOf(DateOnly date) => Weeks.ToText(Weeks.StartOf(date));
+
+    public bool ContainsToday => Today >= Start && Today <= Start.AddDays(6);
+
+    /// <summary>The days shown after today when this week holds today, else all seven.</summary>
+    public IReadOnlyList<DayPlan> RestOfWeek => ContainsToday ? [.. ShownDays.Where(d => d.Date > Today)] : ShownDays;
+
+    /// <summary>"19 – 25 December", or "26 December – 1 January" across two months: the week, or the days a rolling range shows.</summary>
+    public string WeekTitle => Rolls ? Title(ShownDays) : Title(Start, Start.AddDays(6));
+
+    /// <summary>The days move along with today rather than being one week.</summary>
+    public bool Rolls => ContainsToday && Range is PlanRange.Rolling or PlanRange.Fortnight;
+
+    public static string Title(IReadOnlyList<DayPlan> days) => Title(days[0].Date, days[^1].Date);
+
+    private static string Title(DateOnly start, DateOnly end) =>
+        $"{(start.Month == end.Month ? start.Day.ToString(Au) : start.ToString("d MMMM", Au))} – {end.ToString("d MMMM", Au)}";
 
     public string? WeekLabel => (Start.DayNumber - Weeks.StartOf(Today).DayNumber) switch
     {
@@ -108,23 +137,23 @@ public sealed record PlanModel(
 
     public string WeekUrl(int weeks) => $"/plan/{Weeks.ToText(Start.AddDays(7 * weeks))}";
 
-    public string DayUrl(DateOnly date) => $"/plan/{WeekStart}/day/{Weeks.ToText(date)}";
+    public string DayUrl(DateOnly date) => $"/plan/{WeekOf(date)}/day/{Weeks.ToText(date)}";
 
-    public string DayFragmentUrl(DateOnly date) => $"/plan/{WeekStart}/_day/{Weeks.ToText(date)}";
+    public string DayFragmentUrl(DateOnly date) => $"/plan/{WeekOf(date)}/_day/{Weeks.ToText(date)}";
 
     /// <summary>The add sheet for another dish of a planned meal.</summary>
     public string AddDishUrl(MealEntry meal, bool fragment = false) =>
-        $"/plan/{WeekStart}/{(fragment ? "_add" : "add")}?date={meal.Date}&slot={(int)meal.Slot}&with={Uri.EscapeDataString(meal.Id)}";
+        $"/plan/{(Weeks.TryParse(meal.Date, out var on) ? WeekOf(on) : WeekStart)}/{(fragment ? "_add" : "add")}?date={meal.Date}&slot={(int)meal.Slot}&with={Uri.EscapeDataString(meal.Id)}";
 
-    public string AddUrl(DateOnly date, MealSlot slot = MealSlot.Dinner) => PlanLinks.Add(WeekStart, date, slot);
+    public string AddUrl(DateOnly date, MealSlot slot = MealSlot.Dinner) => PlanLinks.Add(WeekOf(date), date, slot);
 
-    public string AddFragmentUrl(DateOnly date, MealSlot slot = MealSlot.Dinner) => PlanLinks.AddFragment(WeekStart, date, slot);
+    public string AddFragmentUrl(DateOnly date, MealSlot slot = MealSlot.Dinner) => PlanLinks.AddFragment(WeekOf(date), date, slot);
 
     public string ShoppingUrl => $"/shopping/{WeekStart}";
 
     public bool IsThisWeek => WeekLabel == "This week";
 
-    /// <summary>An entry anywhere in this week (to name the leftovers a meal feeds).</summary>
+    /// <summary>An entry anywhere in the weeks loaded (to name the leftovers a meal feeds).</summary>
     public MealEntry? Find(string id) => Days.SelectMany(d => d.Entries).FirstOrDefault(e => e.Id == id);
 }
 
@@ -247,20 +276,26 @@ public sealed record DayPanelModel(string WeekStart, DayPlan Day, bool IsParent,
 public static class PlanLoader
 {
     public static async Task<PlanModel> LoadAsync(MiseApiClient api, string? weekText, DateOnly today, bool isParent, string? error,
-        CancellationToken ct, string? myName = null, string? shelfQuery = null)
+        CancellationToken ct, string? myName = null, string? shelfQuery = null, PlanRange? range = null, bool earlier = false)
     {
         var start = Weeks.StartOf(Weeks.TryParse(weekText, out var w) ? w : today);
-        var week = api.GetWeekAsync(Weeks.ToText(start), ct);
+        var loading = new Dictionary<DateOnly, Task<Week>>();
+        Task<Week> WeekAsync(DateOnly s) => loading.TryGetValue(s, out var task) ? task : loading[s] = api.GetWeekAsync(Weeks.ToText(s), ct);
+        var week = WeekAsync(start);
+        // A rolling range reaches into the weeks either side of this one.
+        var starts = range is { } r && start == Weeks.StartOf(today) ? PlanRanges.WeeksOf(r, today).Append(start).Distinct().Order().ToList() : [start];
+        var weeks = starts.Select(WeekAsync).ToList();
         // Saturday morning asks about Friday, which is last week.
-        var previous = isParent && today == start ? api.GetWeekAsync(Weeks.ToText(start.AddDays(-7)), ct) : null;
+        var previous = isParent && today == start ? WeekAsync(start.AddDays(-7)) : null;
         var freezer = isParent ? api.ListFreezerBatchesAsync(false, ct) : null;
         var people = api.ListPeopleAsync(ct);
-        var absences = api.ListAbsencesAsync(Weeks.ToText(start), Weeks.ToText(start.AddDays(6)), ct);
+        var absences = api.ListAbsencesAsync(Weeks.ToText(starts[0]), Weeks.ToText(starts[^1].AddDays(6)), ct);
         var toBuy = ToBuyAsync(api, Weeks.ToText(start), ct);
-        var shelf = freezer is null ? null : ShelfAsync(api, today, shelfQuery, freezer, d => d == start ? week : api.GetWeekAsync(Weeks.ToText(d), ct), ct);
+        var shelf = freezer is null ? null : ShelfAsync(api, today, shelfQuery, freezer, WeekAsync, ct);
 
         var model = PlanView.Build(await week, previous is null ? null : await previous, today, isParent,
             freezer is null ? [] : await freezer, error) with { People = await people, Absences = await absences };
+        model = model with { Range = range, Earlier = earlier, Days = [.. (await Task.WhenAll(weeks)).SelectMany(PlanView.DaysOf)] };
         // Votes carry the voter's person's name, so "(your vote)" matches on the caller's person when they have one.
         model = model with { MyName = model.People.FirstOrDefault(p => p.IsMe)?.Name ?? myName };
 

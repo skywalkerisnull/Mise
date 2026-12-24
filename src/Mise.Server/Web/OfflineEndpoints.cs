@@ -38,7 +38,8 @@ internal static class OfflineEndpoints
 
             var entries = weeks.SelectMany(w => w.Entries).ToList();
             var household = string.Join("|", people.Select(p => p.ToString())) + string.Join("|", profiles.Select(p => p.ToString()))
-                + Weeks.ToText(today) + SignedIn.Name(http.User) + PlanView.IsParent(http.User) + http.Request.Cookies[Theme.CookieName];
+                + Weeks.ToText(today) + SignedIn.Name(http.User) + PlanView.IsParent(http.User) + http.Request.Cookies[Theme.CookieName]
+                + PlanRanges.Name(PlanRanges.FromRequest(http.Request));
             var plan = household + string.Join("|", weeks.Select(w => w.ToString()));
             var recipeStamp = recipes.ToDictionary(r => r.Id, r => Stamp(r.ToString(), household));
 

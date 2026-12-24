@@ -1,0 +1,21 @@
+@* Which days the plan opens on, while it holds today: this week, a rolling week or two weeks. A plain form post that htmx
+   answers with the plan; the device remembers it (mise-plan-range). "Earlier this week" shows the days left off. *@
+<div class="plan-range">
+    <form method="post" action="/plan/range" hx-post="/plan/range" hx-target="#plan" hx-swap="outerHTML">
+        <AntiforgeryToken />
+        <div class="segmented" role="radiogroup" aria-label="Days to show">
+            @foreach (var (range, name, text) in PlanRanges.All)
+            {
+                <button type="submit" name="range" value="@name" role="radio" aria-checked="@(Model.Range == range ? "true" : "false")">@text</button>
+            }
+        </div>
+    </form>
+    @if (Model.HidesEarlier)
+    {
+        <a class="t-small text-link plan-range__earlier" href="/plan/@Model.WeekStart?earlier=1">Earlier this week</a>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public PlanModel Model { get; set; } = null!;
+}

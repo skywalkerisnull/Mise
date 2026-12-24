@@ -7,8 +7,8 @@
         @if (Model.IsParent)
         {
             <Menu Label="@($"Actions for {Entry.RecipeTitle}")" class="board__menu">
-                <MenuItem Text="Move to…" Href="@PlanLinks.MoveTo(Model.WeekStart, Entry.Id)"
-                          data-panel hx-get="@PlanLinks.MoveToFragment(Model.WeekStart, Entry.Id)" hx-target="#panel-host" hx-swap="innerHTML" />
+                <MenuItem Text="Move to…" Href="@PlanLinks.MoveTo(PlanModel.WeekOf(date), Entry.Id)"
+                          data-panel hx-get="@PlanLinks.MoveToFragment(PlanModel.WeekOf(date), Entry.Id)" hx-target="#panel-host" hx-swap="innerHTML" />
                 @if (!Entry.Cooked && !Entry.FreezerCook)
                 {
                     <MenuItem Text="Add a dish" Href="@Model.AddDishUrl(Entry)"
@@ -16,8 +16,8 @@
                 }
                 @if (!Entry.Cooked)
                 {
-                    <MenuItem Text="Didn't happen" Href="@PlanLinks.DidntHappen(Model.WeekStart, Entry.Id)"
-                              data-panel hx-get="@PlanLinks.DidntHappenFragment(Model.WeekStart, Entry.Id)" hx-target="#panel-host" hx-swap="innerHTML" />
+                    <MenuItem Text="Didn't happen" Href="@PlanLinks.DidntHappen(PlanModel.WeekOf(date), Entry.Id)"
+                              data-panel hx-get="@PlanLinks.DidntHappenFragment(PlanModel.WeekOf(date), Entry.Id)" hx-target="#panel-host" hx-swap="innerHTML" />
                 }
                 <PlanForm Action="@($"/plan/entries/{Uri.EscapeDataString(Entry.Id)}/delete")" Date="date">
                     <MenuItem Text="Remove" Danger="true" />
@@ -38,8 +38,8 @@
     }
     @if (Model.IsParent && inSlot > 1 && Model.People.Count > 0 && Entry.EatingIds.Count == 0)
     {
-        <a class="t-small board__eaters text-link" href="@PlanLinks.Eaters(Model.WeekStart, Entry.Id)" aria-label="@($"Who's eating {Entry.RecipeTitle}?")"
-           data-panel hx-get="@PlanLinks.EatersFragment(Model.WeekStart, Entry.Id)" hx-target="#panel-host" hx-swap="innerHTML">Who's eating?</a>
+        <a class="t-small board__eaters text-link" href="@PlanLinks.Eaters(PlanModel.WeekOf(date), Entry.Id)" aria-label="@($"Who's eating {Entry.RecipeTitle}?")"
+           data-panel hx-get="@PlanLinks.EatersFragment(PlanModel.WeekOf(date), Entry.Id)" hx-target="#panel-host" hx-swap="innerHTML">Who's eating?</a>
     }
     @foreach (var (food, group) in WarningText.AllergyGroups([.. Entry.Warnings, .. dishes.SelectMany(d => d.Warnings)]))
     {

@@ -172,7 +172,7 @@ public class PlanJourneyTests(E2eFixture fixture)
             var tonight = page.Locator("section.tonight");
             await Expect(tonight).ToContainTextAsync(title);
             await Expect(tonight.Locator(".chip.k-recipe")).ToHaveTextAsync("Recipe");
-            await Expect(page.Locator("h2", new() { HasText = "Rest of the week" })).ToHaveCountAsync(1);
+            await Expect(page.Locator(".plan-phone .plan-range")).ToHaveCountAsync(1);
             await Expect(page.Locator(".week-tiles .tile[data-date='" + today + "']")).ToHaveCountAsync(0);
             // No clock control here, so the morning prompt is covered by PlanModelTests and PlanComponentTests.
         }

@@ -1,4 +1,4 @@
-@* The week's plan. On the phone: the morning prompt, Tonight, the week header and one tile per remaining day. From
+@* The week's plan. On the phone: the morning prompt, Tonight, the week header and one tile per day shown: up to two past ones, then those to come. From
    64rem: the planning board and (parents) the shelf. One markup, toggled by .only-phone / .only-desktop. Every plan
    action swaps this whole #plan under htmx (and closes any open panel). *@
 <div id="plan" class="plan" data-closes-panel hx-swap-oob="@(Oob ? "true" : null)">
@@ -18,15 +18,19 @@
             <div class="week-head__title">
                 @if (Model.ContainsToday)
                 {
-                    <h2 class="t-h2">Rest of the week</h2>
+                    <h2 class="t-h2">@Model.WeekTitle</h2>
                 }
                 else
                 {
                     <h1 class="t-h1">@Model.WeekTitle</h1>
                 }
             </div>
-            <WeekNav BasePath="/plan" Start="Model.Start" Today="Model.Today" Label="@(Model.WeekLabel ?? "Week of…")" />
+            <WeekNav BasePath="/plan" Start="Model.Start" Today="Model.Today" Label="@(Model.Rolls ? "Week of…" : Model.WeekLabel ?? "Week of…")" />
         </div>
+        @if (Model.ContainsToday && Model.Range is not null)
+        {
+            <PlanRangeSwitch Model="Model" />
+        }
 
         @if (Model.IsEmpty && !Model.ContainsToday && !Model.AnyoneOut)
         {
@@ -47,6 +51,20 @@
         }
         else
         {
+            @if (Model.PastDays.Count > 0)
+            {
+                <h3 class="section-title">@(Model.PastDays.Count switch { 1 => "Yesterday", 2 => "Last 2 days", _ => "Earlier this week" })</h3>
+                <div class="list week-tiles week-tiles--past">
+                    @foreach (var day in Model.PastDays)
+                    {
+                        <MealTile Model="Model" Day="day" />
+                    }
+                </div>
+                @if (Model.RestOfWeek.Count > 0)
+                {
+                    <h3 class="section-title">Coming up</h3>
+                }
+            }
             <div class="list week-tiles">
                 @foreach (var day in Model.RestOfWeek)
                 {

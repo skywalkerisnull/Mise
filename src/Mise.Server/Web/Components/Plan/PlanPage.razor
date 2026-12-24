@@ -14,11 +14,13 @@
     [Parameter] public PlanModel? Model { get; set; }
     /// <summary>The shelf's search (desktop, no JS: /plan/{week}?q=).</summary>
     [Parameter] public string? ShelfQuery { get; set; }
+    /// <summary>The whole of this week, days left off included (/plan/{week}?earlier=1).</summary>
+    [Parameter] public bool Earlier { get; set; }
     [CascadingParameter] public HttpContext HttpContext { get; set; } = null!;
 
     private PlanModel? model;
 
     protected override async Task OnInitializedAsync() =>
         model = Model ?? await PlanLoader.LoadAsync(Api, Week, Weeks.Today(Clock, Configuration), PlanView.IsParent(HttpContext.User), Error,
-            default, SignedIn.Name(HttpContext.User), ShelfQuery);
+            default, SignedIn.Name(HttpContext.User), ShelfQuery, PlanRanges.FromRequest(HttpContext.Request), Earlier);
 }

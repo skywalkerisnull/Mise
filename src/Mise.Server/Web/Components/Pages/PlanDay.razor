@@ -30,7 +30,7 @@
         }
 
         var plan = await PlanLoader.LoadAsync(Api, Weeks.ToText(date), Weeks.Today(Clock, Configuration), PlanView.IsParent(HttpContext.User), null,
-            default, SignedIn.Name(HttpContext.User));
+            default, SignedIn.Name(HttpContext.User), null, PlanRanges.FromRequest(HttpContext.Request));
         day = await DayPanelModel.LoadAsync(Api, plan, date, default) with { Error = Error };
     }
 }

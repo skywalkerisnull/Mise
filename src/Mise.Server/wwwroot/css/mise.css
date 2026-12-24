@@ -1069,7 +1069,14 @@ a.board__day:hover { background: var(--surface); } a.board__day--today:hover { b
 .board__more { align-self: flex-end; margin-top: auto; }
 .board__cell--drop > * { opacity: 0.35; }
 .board__cell--drop::after { content: attr(data-drop-label); font-size: 13px; font-weight: 700; color: var(--outline); }
-.plan-desk .board { grid-template-columns: 68px repeat(7, minmax(0, 1fr)); gap: 8px; }
+.plan-desk .board { grid-template-columns: 68px repeat(var(--days, 7), minmax(0, 1fr)); gap: 8px; }
+.board--3 { --days: 3; } .board--4 { --days: 4; } .board--5 { --days: 5; } .board--6 { --days: 6; }
+.board__day--past b { color: var(--muted); }
+.plan-range { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); }
+.plan-range form { margin: 0; flex: 1 1 100%; max-width: 26rem; }
+.plan-desk .plan-range form { flex-basis: 22rem; flex-grow: 0; }
+.plan-phone > .section-title { margin: 0 0 calc(-1 * var(--s2)); }
+.tile--past { min-height: 56px; background: transparent; border: 1.5px solid var(--border); }
 .plan-desk .d-aside { width: auto; padding: 0; border: 0; display: grid; grid-template-columns: auto minmax(0, 24rem) 1fr auto; align-items: center; gap: var(--s3) var(--s4); }
 .plan-desk .shelf__hint { margin: 0; }
 .plan-desk .shelf__results { grid-column: 1 / -1; }
@@ -1117,7 +1124,7 @@ a.board__day:hover { background: var(--surface); } a.board__day--today:hover { b
 /* Offline (js/pwa.js, offline.html). A saved page can't switch its view: only the one last shown is kept. */
 .offline-bar { padding: 10px 14px; margin-bottom: var(--s3); border-radius: var(--r-md); background: var(--warn-bg); color: var(--ink); font-weight: 600; }
 .offline-bar[hidden], #install[hidden], #install-button[hidden] { display: none; }
-html[data-saved] .shopping-view { display: none; }
+html[data-saved] .shopping-view, html[data-saved] .plan-range { display: none; }
 .offline-page { max-width: 32rem; margin: 0 auto; padding: calc(var(--s8) + env(safe-area-inset-top)) var(--s5); display: flex; flex-direction: column; gap: var(--s4); }
 /* The page fills the whole screen (viewport-fit=cover): on its side, keep clear of the notch. */
 html.mise body { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }

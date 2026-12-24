@@ -54,7 +54,7 @@ public static class PlanView
     public static PlanModel Build(Week week, Week? previousWeek, DateOnly today, bool isParent, IReadOnlyList<FreezerBatch> freezer, string? error)
     {
         var start = Weeks.TryParse(week.WeekStart, out var s) ? Weeks.StartOf(s) : Weeks.StartOf(today);
-        var days = Weeks.Days(start).Select(d => new DayPlan(d, Order(week.Entries.Where(e => e.Date == Weeks.ToText(d))))).ToList();
+        var days = Days(week, start);
         var tonight = days.FirstOrDefault(d => d.Date == today);
 
         MealEntry? askAbout = null;
@@ -69,6 +69,12 @@ public static class PlanView
         return new PlanModel(Weeks.ToText(start), today, isParent, days, tonight, askAbout,
             freezer.Where(b => b.Stale).ToList(), week.ShoppedTime?.ToDateTimeOffset(), error);
     }
+
+    /// <summary>A week's seven days, as <see cref="Build"/> makes them.</summary>
+    public static IReadOnlyList<DayPlan> DaysOf(Week week) => Weeks.TryParse(week.WeekStart, out var start) ? Days(week, Weeks.StartOf(start)) : [];
+
+    private static List<DayPlan> Days(Week week, DateOnly start) =>
+        Weeks.Days(start).Select(d => new DayPlan(d, Order(week.Entries.Where(e => e.Date == Weeks.ToText(d))))).ToList();
 
     /// <summary>By slot, status and the slot's order (when each was put there, then added), which says whose meal comes first.</summary>
     private static List<MealEntry> Order(IEnumerable<MealEntry> entries) =>
