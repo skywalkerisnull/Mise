@@ -16,13 +16,14 @@ public static class ProductCoverage
 
     private static readonly HashSet<string> Waters = new(StringComparer.Ordinal) { "water", "tap water", "boiling water", "hot water", "warm water", "cold water", "iced water" };
 
-    public static GetProductCoverageResponse Of(IEnumerable<(Guid Recipe, string Name)> ingredients, IReadOnlyList<ProductLinkEntity> links)
+    public static GetProductCoverageResponse Of(IEnumerable<(Guid Recipe, string Name)> ingredients, IReadOnlyList<ProductLinkEntity> links,
+        IReadOnlySet<(string Ingredient, string Other)>? notSame = null)
     {
         var chooser = new ProductChooser(links);
         var lines = ingredients.Select(i => (i.Recipe, Name: i.Name.Trim(), Plain: IngredientNames.Plain(i.Name), Link: chooser.For(i.Recipe, i.Name)?.Link)).ToList();
         var shared = links.Where(l => l.RecipeId is null)
             .OrderByDescending(l => l.Usual).ThenBy(l => l.Store).ThenBy(l => l.Id)
-            .Select(l => (Link: new ChosenProduct(l), Words: Split(IngredientNames.Plain(l.Ingredient)))).ToList();
+            .Select(l => (Link: new ChosenProduct(l), Plain: IngredientNames.Plain(l.Ingredient), Words: Split(IngredientNames.Plain(l.Ingredient)))).ToList();
 
         var response = new GetProductCoverageResponse();
         response.Linked.AddRange(lines.Where(l => l.Link is not null).GroupBy(l => l.Link!.Id).Select(g =>
@@ -37,7 +38,9 @@ public static class ProductCoverage
             var unlinked = new UnlinkedIngredient { Ingredient = names[0], RecipeCount = Recipes(g.Select(l => l.Recipe)) };
             unlinked.Names.AddRange(names);
             var words = Split(g.Key);
-            unlinked.SimilarLinkIds.AddRange(shared.Where(s => Similar(words, s.Words)).OrderBy(s => Math.Abs(s.Words.Length - words.Length))
+            // A product turned down isn't offered again under another name it's bought for.
+            var refused = shared.Where(s => notSame?.Contains((g.Key, s.Plain)) == true).Select(s => s.Link.Identity).ToHashSet(StringComparer.Ordinal);
+            unlinked.SimilarLinkIds.AddRange(shared.Where(s => Similar(words, s.Words) && !refused.Contains(s.Link.Identity)).OrderBy(s => Math.Abs(s.Words.Length - words.Length))
                 .DistinctBy(s => s.Link.Identity).Take(MostSimilar).Select(s => s.Link.Link.Id.ToString()));
             return unlinked;
         }).OrderByDescending(u => u.RecipeCount).ThenBy(u => u.Ingredient, StringComparer.OrdinalIgnoreCase));

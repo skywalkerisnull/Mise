@@ -21,6 +21,10 @@ public static class ProductText
     public static string ToBuy(ShoppingProduct product) =>
         Named(product.Store, product.Name) + (product.Packs > 0 ? $" × {product.Packs}" : "");
 
+    /// <summary>The products suggested for an ingredient without one.</summary>
+    public static IReadOnlyList<ProductLink> Similar(UnlinkedIngredient? item, IReadOnlyList<ProductLink> links) =>
+        item is null ? [] : [.. item.SimilarLinkIds.Select(id => links.FirstOrDefault(l => l.Id == id)).OfType<ProductLink>()];
+
     /// <summary>"Sea salt flakes": recipes write ingredients every which way.</summary>
     public static string Sentence(string name) => name.Length == 0 ? "" : char.ToUpperInvariant(name[0]) + name[1..];
 

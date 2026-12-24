@@ -43,6 +43,14 @@ public class ProductCoverageTests
         Assert.Equal([white.Id.ToString(), raw.Id.ToString()], Assert.Single(found.Unlinked).SimilarLinkIds);
     }
 
+    [Fact]
+    public void A_product_turned_down_isnt_offered_under_another_name()
+    {
+        var links = new[] { Link("salt", "s"), Link("table salt", "s"), Link("cooking salt", "c") };
+        var notSame = new HashSet<(string, string)> { ("sea salt", "salt") };
+        Assert.Empty(Assert.Single(ProductCoverage.Of([(Cake, "Sea Salt")], links, notSame).Unlinked).SimilarLinkIds);
+    }
+
     [Theory]
     [InlineData("sugar", "white sugar", true)]
     [InlineData("flour", "plain flour", true)]

@@ -62,6 +62,16 @@ internal sealed class ShoppingTools(MiseApiClient api, TimeProvider clock, IConf
     [Description("The recipes' ingredients with no shop product yet, the most used first, with products already linked to something similar (similarLinkIds, from list_products); and which ingredients each link covers. Ask before treating a similar one as the same, then link it with link_product.")]
     public async Task<string> Coverage(CancellationToken ct) => McpJson.Of(await api.GetProductCoverageAsync(ct));
 
+    [Rpc("SetProductNotSame")]
+    [McpServerTool(Name = "set_product_not_same", Title = "Not the same ingredient", Destructive = false, Idempotent = true, OpenWorld = false)]
+    [Description("Says an ingredient isn't the same as one a product is linked for, so list_unlinked_ingredients stops suggesting it; or takes that back. Parents only.")]
+    public async Task<string> NotSame([Description("The ingredient without a product.")] string ingredient, [Description("The suggested link, from similarLinkIds.")] string productLinkId,
+        [Description("False suggests it again.")] bool notSame = true, CancellationToken ct = default)
+    {
+        await api.SetProductNotSameAsync(ingredient, productLinkId, notSame, ct);
+        return notSame ? "Won't be suggested again." : "Suggested again.";
+    }
+
     [Rpc("SearchProducts")]
     [McpServerTool(Name = "search_coles_products", Title = "Search Coles products", ReadOnly = true, OpenWorld = true)]
     [Description("Looks for an ingredient among Coles products, the likeliest first, with sizes and guide prices in cents. Link one with link_product, using its url, packQuantity and packUnit.")]

@@ -16,7 +16,7 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223233427_ProductCache";
+    public override string LastMigrationId => "20261224104026_ProductsNotSame";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1045,6 +1045,23 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("ck_product_links_store", "store BETWEEN 1 AND 5");
                     });
+            });
+
+        modelBuilder.Entity("Mise.Server.Data.ProductNotSameEntity", b =>
+            {
+                b.Property<string>("Ingredient")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("ingredient");
+
+                b.Property<string>("Other")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("other");
+
+                b.HasKey("Ingredient", "Other");
+
+                b.ToTable("products_not_same");
             });
 
         modelBuilder.Entity("Mise.Server.Data.ProductSearchEntity", b =>

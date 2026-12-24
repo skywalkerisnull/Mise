@@ -242,11 +242,30 @@ public class ProductLinkJourneyTests(E2eFixture fixture)
         {
             await row.ScrollIntoViewIfNeededAsync();
             await page.ScreenshotAsync(new() { Path = Path.Combine(shots, "products-unlinked.png") });
+            await page.SetViewportSizeAsync(1400, 900);
+            await page.EmulateMediaAsync(new() { ColorScheme = ColorScheme.Dark });
+            await page.ScreenshotAsync(new() { Path = Path.Combine(shots, "products-asked-wide.png") });
+            await page.SetViewportSizeAsync(390, 844);
+            await page.EmulateMediaAsync(new() { ColorScheme = ColorScheme.Light });
         }
 
         // It says what the tap will do, then what it did, and can be undone.
         var also = row.GetByRole(AriaRole.Button, new() { Name = $"Buy it for {tag} sugar too" });
         await Expect(row).ToContainTextAsync($"You already buy this for white {tag} sugar:");
+        await row.GetByRole(AriaRole.Button, new() { Name = "Not the same" }).ClickAsync();
+        await Expect(also).ToHaveCountAsync(0);
+        if (!javaScript)
+        {
+            await page.WaitForURLAsync(u => u.EndsWith("/products?view=needs", StringComparison.Ordinal));
+            await page.GotoAsync(fixture.BaseUrl + "/products?view=needs&all=true");
+            await Expect(also).ToHaveCountAsync(0);
+        }
+
+        await Expect(row.GetByRole(AriaRole.Link, new() { Name = $"Find {tag} sugar on Coles" })).ToBeVisibleAsync();
+        if (!javaScript) return; // without it there's no undo beside the row
+        if (Environment.GetEnvironmentVariable("MISE_SHOTS") is { Length: > 0 } refused) await page.ScreenshotAsync(new() { Path = Path.Combine(refused, "products-not-same.png") });
+        await Expect(row).ToContainTextAsync($"OK, not the same as white {tag} sugar.");
+        await row.GetByRole(AriaRole.Button, new() { Name = "Undo" }).ClickAsync();
         await also.ClickAsync();
         var done = page.GetByText($"{Mise.Server.Web.ProductText.Sentence(tag + " sugar")} is now bought as White {tag}x sugar 1kg, in 1 recipe.");
         await Expect(done).ToBeVisibleAsync();

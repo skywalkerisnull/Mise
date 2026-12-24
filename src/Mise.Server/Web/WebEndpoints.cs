@@ -629,6 +629,24 @@ internal static class WebEndpoints
             static string With(string path, string query) => path + (path.Contains('?', StringComparison.Ordinal) ? "&" : "?") + query;
         }).RequireAuthorization(MisePolicies.Parent);
 
+        // "Not the same" (and Undo) on a suggestion: the ingredient's row again, without it.
+        app.MapPost("/products/not-same", async Task<IResult> ([FromForm] NotSameForm form, HttpContext http, MiseApiClient api, CancellationToken ct) =>
+        {
+            var name = form.Ingredient ?? "";
+            var error = await TryAsync(() => api.SetProductNotSameAsync(name, form.Link ?? "", form.NotSame, ct));
+            var week = Weeks.TryParse(form.Week, out var date) ? Weeks.ToText(Weeks.StartOf(date)) : null;
+            if (!IsHtmx(http) || error is not null)
+            {
+                var page = week is null ? "/products?view=needs" : $"/products?week={week}";
+                if (IsHtmx(http)) http.Response.Headers["HX-Redirect"] = page + "&error=" + Uri.EscapeDataString(error!);
+                return IsHtmx(http) ? Results.NoContent() : Results.Redirect(error is null ? page : page + "&error=" + Uri.EscapeDataString(error));
+            }
+
+            var links = await api.ListProductLinksAsync(ct);
+            var item = (await api.GetProductCoverageAsync(ct)).Unlinked.FirstOrDefault(u => u.Names.Contains(name, StringComparer.OrdinalIgnoreCase));
+            return new RazorComponentResult<UnlinkedRow>(new { Name = name, Item = item, Similar = ProductText.Similar(item, links), Week = week, Refused = form.NotSame ? links.FirstOrDefault(l => l.Id == form.Link) : null });
+        }).RequireAuthorization(MisePolicies.Parent);
+
         app.MapPost("/products/{id}/delete", async (string id, [FromForm] ProductForm form, MiseApiClient api, CancellationToken ct) =>
         {
             await api.DeleteProductLinkAsync(id, ct);
@@ -1374,6 +1392,15 @@ internal static class WebEndpoints
         public string? Person { get; set; }
         public string? Date { get; set; }
         public int? Slot { get; set; }
+        public string? Week { get; set; }
+    }
+
+    internal sealed class NotSameForm
+    {
+        public string? Ingredient { get; set; }
+        /// <summary>The link that was suggested.</summary>
+        public string? Link { get; set; }
+        public bool NotSame { get; set; }
         public string? Week { get; set; }
     }
 

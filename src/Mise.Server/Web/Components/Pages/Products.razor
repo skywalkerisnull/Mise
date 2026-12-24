@@ -33,7 +33,7 @@
                     @foreach (var name in unlinked)
                     {
                         var item = coverage.Unlinked.FirstOrDefault(u => u.Names.Contains(name, StringComparer.OrdinalIgnoreCase));
-                        <UnlinkedRow Name="@name" Item="@item" Similar="@Similar(item)" Week="@Week" />
+                        <UnlinkedRow Name="@name" Item="@item" Similar="@ProductText.Similar(item, links)" Week="@Week" />
                     }
                 </ul>
             }
@@ -54,7 +54,7 @@
             @if (coverage.Unlinked.Count == 0) { <p class="muted">Every ingredient in our recipes has one.</p> }
             else { <p class="muted">We don't know what to buy for these yet. Choose a product once and every recipe uses it. The most used are first.</p> }
             <ul class="list list--divided">
-                @foreach (var item in coverage.Unlinked.Take(shown)) { <UnlinkedRow Name="@item.Ingredient" Item="@item" Similar="@Similar(item)" /> }
+                @foreach (var item in coverage.Unlinked.Take(shown)) { <UnlinkedRow Name="@item.Ingredient" Item="@item" Similar="@ProductText.Similar(item, links)" /> }
             </ul>
             @if (shown < coverage.Unlinked.Count) { <p><a class="product-link" href="/products?view=needs&all=true">Show all @coverage.Unlinked.Count</a></p> }
         </section>
@@ -126,7 +126,4 @@
         coverage = await Api.GetProductCoverageAsync();
         links = await Api.ListProductLinksAsync();
     }
-
-    private IReadOnlyList<ProductLink> Similar(UnlinkedIngredient? item) =>
-        item is null ? [] : [.. item.SimilarLinkIds.Select(id => links!.FirstOrDefault(l => l.Id == id)).OfType<ProductLink>()];
 }

@@ -48,6 +48,15 @@ service ProductLinkService {
     option (google.api.http) = {get: "/v1/product-links:coverage"};
   }
 
+  // Says an ingredient isn't the same as one a link is for ("sea salt" isn't "salt"), so GetProductCoverage stops suggesting
+  // it; or takes that back. Parents only.
+  rpc SetProductNotSame(SetProductNotSameRequest) returns (SetProductNotSameResponse) {
+    option (google.api.http) = {
+      post: "/v1/product-links:notSame"
+      body: "*"
+    };
+  }
+
   // Looks for an ingredient among Coles products, the likeliest first, to link one. The words go to the
   // product search the household has set up (Coles:SearchPartner), nothing else does; FAILED_PRECONDITION
   // when there's none, UNAVAILABLE when it doesn't answer. What's found is kept: the same words
@@ -165,6 +174,17 @@ message LinkedIngredient {
   // How many recipes use it.
   int32 recipe_count = 3;
 }
+
+message SetProductNotSameRequest {
+  // The ingredient without a product, however it's written. Required.
+  string ingredient = 1;
+  // The link suggested for it. Required.
+  string link_id = 2;
+  // True for not the same; false to suggest it again.
+  bool not_same = 3;
+}
+
+message SetProductNotSameResponse {}
 
 message SearchProductsRequest {
   // What to look for, e.g. "cocoa powder". Required, 200 characters or fewer.

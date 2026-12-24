@@ -1121,6 +1121,9 @@ a.board__day:hover { background: var(--surface); } a.board__day--today:hover { b
 .product-row__photo { flex: none; width: 72px; height: 72px; border-radius: var(--r-md); --photo: #fff; background: var(--photo); object-fit: contain; } /* white in dark mode too: the photos are */
 .product-row__same { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); margin-top: var(--s2); padding: 10px 12px; border-radius: var(--r-md); background: var(--raised); }
 .product-row__have { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; } .product-row__have .row__sub { display: block; }
+.product-row--asked { flex-direction: column; align-items: stretch; gap: var(--s2); }
+.product-row--asked > .row__trail, .product-row[data-unlinked] > .row__trail { flex-wrap: wrap; justify-content: flex-start; }
+.product-row__refused { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s2); }
 .product-view { max-width: 32rem; margin: var(--s3) 0; }
 .product-done { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); } .product-done > .alert { flex: 1 1 16rem; }
 /* On a phone the buttons go under the ingredient, so a suggestion has the whole width. */

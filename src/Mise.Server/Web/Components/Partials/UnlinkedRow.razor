@@ -1,30 +1,53 @@
 @inject IOptions<ColesOptions> Coles
-@* An ingredient with no product: use one we already have for something like it, or find or link its own. *@
-<li class="row product-row" data-unlinked="@Name">
+@* An ingredient with no product: use one we already buy for something like it, say it isn't the same, or choose its own. *@
+<li class="@(Similar.Count > 0 ? "row product-row product-row--asked" : "row product-row")" data-unlinked="@Name">
     <div class="row__body">
         <span class="row__title">@ProductText.Sentence(Name)</span>
         @if (Item is { RecipeCount: > 0 }) { <span class="row__sub t-num">@ProductText.Recipes(Item.RecipeCount)</span> }
         @if (Item is not null && ProductText.AlsoWritten(Item.Names, Name) is { Length: > 0 } also) { <span class="row__sub">Also @also</span> }
         @foreach (var link in Similar)
         {
-            <form method="post" action="/products/save" class="product-row__same">
-                <input type="hidden" name="same" value="true" />
+            <div class="product-row__same">
+                <span class="product-row__have"><span class="row__sub">You already buy this for @link.Ingredient.ToLowerInvariant():</span> <strong>@link.Name</strong></span>
+                <form method="post" action="/products/save">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="same" value="true" />
+                    <input type="hidden" name="ingredient" value="@Name" />
+                    <input type="hidden" name="week" value="@Week" />
+                    <input type="hidden" name="url" value="@link.Url" />
+                    <input type="hidden" name="name" value="@link.Name" />
+                    @if (link.PackQuantity > 0)
+                    {
+                        <input type="hidden" name="packQuantity" value="@link.PackQuantity.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)" />
+                        <input type="hidden" name="packUnit" value="@link.PackUnit" />
+                    }
+                    <Button Variant="ButtonVariant.Secondary" Size="UiSize.Sm" Icon="IconName.Check" aria-label="@($"Buy it for {Name.ToLowerInvariant()} too: {link.Name}")">Buy it for @Name.ToLowerInvariant() too</Button>
+                </form>
+                <form method="post" action="/products/not-same" hx-post="/products/not-same" hx-target="closest li" hx-swap="outerHTML">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="ingredient" value="@Name" />
+                    <input type="hidden" name="link" value="@link.Id" />
+                    <input type="hidden" name="notSame" value="true" />
+                    <input type="hidden" name="week" value="@Week" />
+                    <Button Variant="ButtonVariant.Secondary" Size="UiSize.Sm" Icon="IconName.Close" aria-label="@($"Not the same: {Name.ToLowerInvariant()} isn't {link.Ingredient.ToLowerInvariant()}")">Not the same</Button>
+                </form>
+            </div>
+        }
+        @if (Refused is not null)
+        {
+            <form method="post" action="/products/not-same" hx-post="/products/not-same" hx-target="closest li" hx-swap="outerHTML" class="product-row__refused">
                 <AntiforgeryToken />
                 <input type="hidden" name="ingredient" value="@Name" />
+                <input type="hidden" name="link" value="@Refused.Id" />
+                <input type="hidden" name="notSame" value="false" />
                 <input type="hidden" name="week" value="@Week" />
-                <input type="hidden" name="url" value="@link.Url" />
-                <input type="hidden" name="name" value="@link.Name" />
-                @if (link.PackQuantity > 0)
-                {
-                    <input type="hidden" name="packQuantity" value="@link.PackQuantity.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)" />
-                    <input type="hidden" name="packUnit" value="@link.PackUnit" />
-                }
-                <span class="product-row__have"><span class="row__sub">You already buy this for @link.Ingredient.ToLowerInvariant():</span> <strong>@link.Name</strong></span>
-                <Button Variant="ButtonVariant.Secondary" Size="UiSize.Sm" Icon="IconName.Check" aria-label="@($"Buy it for {Name.ToLowerInvariant()} too: {link.Name}")">Buy it for @Name.ToLowerInvariant() too</Button>
+                <span class="row__sub" role="status">OK, not the same as @Refused.Ingredient.ToLowerInvariant(). Choose its own product.</span>
+                <Button Variant="ButtonVariant.Ghost" Size="UiSize.Sm" aria-label="@($"Undo: {Name.ToLowerInvariant()} may be the same as {Refused.Ingredient.ToLowerInvariant()}")">Undo</Button>
             </form>
         }
     </div>
     <div class="row__trail">
+        @if (Similar.Count > 0) { <span class="row__sub">Or choose another:</span> }
         @if (Coles.Value.Enabled) { <FindOnColes Ingredient="@Name" Week="@Week" /> }
         <Button Href="@ProductText.New(Name, week: Week)" Variant="ButtonVariant.Secondary" Size="UiSize.Sm" aria-label="@($"Paste a link for {Name}")">Paste a link</Button>
     </div>
@@ -35,4 +58,6 @@
     [Parameter] public Mise.Contracts.Products.V1.UnlinkedIngredient? Item { get; set; }
     [Parameter] public IReadOnlyList<ProductLink> Similar { get; set; } = [];
     [Parameter] public string? Week { get; set; }
+    /// <summary>The suggestion just turned down, to undo.</summary>
+    [Parameter] public ProductLink? Refused { get; set; }
 }

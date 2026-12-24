@@ -237,6 +237,10 @@ public sealed class MiseApiClient(HttpClient http)
     public Task<GetProductCoverageResponse> GetProductCoverageAsync(CancellationToken ct = default) =>
         SendAsync<GetProductCoverageResponse>(HttpMethod.Get, "v1/product-links:coverage", null, ct);
 
+    /// <summary>Stops suggesting a link's product for <paramref name="ingredient"/>, or starts again.</summary>
+    public Task SetProductNotSameAsync(string ingredient, string linkId, bool notSame, CancellationToken ct = default) =>
+        SendAsync<SetProductNotSameResponse>(HttpMethod.Post, "v1/product-links:notSame", new SetProductNotSameRequest { Ingredient = ingredient, LinkId = linkId, NotSame = notSame }, ct);
+
     /// <summary>Coles products for <paramref name="query"/>, the likeliest first.</summary>
     public Task<SearchProductsResponse> SearchProductsAsync(string query, CancellationToken ct = default) =>
         SendAsync<SearchProductsResponse>(HttpMethod.Get, "v1/products:search?query=" + Uri.EscapeDataString(query), null, ct);

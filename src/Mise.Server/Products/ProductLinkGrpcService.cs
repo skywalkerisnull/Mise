@@ -40,7 +40,27 @@ public sealed class ProductLinkGrpcService(MiseDbContext db, TimeProvider clock,
         var ct = context.CancellationToken;
         var links = await db.ProductLinks.AsNoTracking().ToListAsync(ct);
         var names = await db.Recipes.AsNoTracking().SelectMany(r => r.Ingredients.Select(i => new { r.Id, i.Name })).ToListAsync(ct);
-        return ProductCoverage.Of(names.Select(n => (n.Id, n.Name)), links);
+        var notSame = await db.ProductsNotSame.AsNoTracking().ToListAsync(ct);
+        return ProductCoverage.Of(names.Select(n => (n.Id, n.Name)), links, notSame.Select(n => (n.Ingredient, n.Other)).ToHashSet());
+    }
+
+    [Authorize(Policy = MisePolicies.Parent)]
+    public override async Task<SetProductNotSameResponse> SetProductNotSame(SetProductNotSameRequest request, ServerCallContext context)
+    {
+        var ct = context.CancellationToken;
+        var ingredient = IngredientNames.Plain(request.Ingredient);
+        if (ingredient.Length is 0 or > 200) throw RpcErrors.Invalid("ingredient", "Name the ingredient, in 200 characters or fewer.");
+        var other = IngredientNames.Plain((await FindAsync(request.LinkId, ct)).Ingredient);
+        if (request.NotSame)
+        {
+            await db.Database.ExecuteSqlAsync($"INSERT INTO products_not_same (ingredient, other) VALUES ({ingredient}, {other}) ON CONFLICT DO NOTHING", ct);
+        }
+        else
+        {
+            await db.ProductsNotSame.Where(n => n.Ingredient == ingredient && n.Other == other).ExecuteDeleteAsync(ct);
+        }
+
+        return new SetProductNotSameResponse();
     }
 
     [Authorize(Policy = MisePolicies.Parent)]

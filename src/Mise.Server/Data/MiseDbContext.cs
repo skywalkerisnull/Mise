@@ -9,6 +9,7 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
     public DbSet<MealVoteEntity> MealVotes => Set<MealVoteEntity>();
     public DbSet<ShoppingCheckEntity> ShoppingChecks => Set<ShoppingCheckEntity>();
     public DbSet<ShoppedWeekEntity> ShoppedWeeks => Set<ShoppedWeekEntity>();
+    public DbSet<ProductNotSameEntity> ProductsNotSame => Set<ProductNotSameEntity>();
     public DbSet<ShopProductEntity> ShopProducts => Set<ShopProductEntity>();
     public DbSet<ProductSearchEntity> ProductSearches => Set<ProductSearchEntity>();
     public DbSet<ColesSendEntity> ColesSends => Set<ColesSendEntity>();
@@ -326,6 +327,14 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             e.HasOne(p => p.Recipe).WithMany().HasForeignKey(p => p.RecipeId).OnDelete(DeleteBehavior.Cascade);
             // One per store (other shops, 5, are told apart by address). The household's default has no recipe, so nulls count as equal.
             e.HasIndex(p => new { p.RecipeId, p.IngredientKey, p.Store }).IsUnique().AreNullsDistinct(false).HasFilter("store < 5");
+        });
+
+        model.Entity<ProductNotSameEntity>(e =>
+        {
+            e.ToTable("products_not_same");
+            e.HasKey(n => new { n.Ingredient, n.Other });
+            e.Property(n => n.Ingredient).HasColumnName("ingredient").HasMaxLength(200);
+            e.Property(n => n.Other).HasColumnName("other").HasMaxLength(200);
         });
 
         model.Entity<ShoppingCheckEntity>(e =>

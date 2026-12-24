@@ -47,6 +47,21 @@ public class ProductLinksApiTests(MiseFixture fixture)
         var sugar = Assert.Single(coverage["unlinked"]!.AsArray(), u => Text(u!, "ingredient").Contains(tag, StringComparison.Ordinal))!;
         Assert.Equal(($"{tag} sugar", 1), (Text(sugar, "ingredient"), sugar["recipeCount"]!.GetValue<int>()));
         Assert.Equal(white, Assert.Single(sugar["similarLinkIds"]!.AsArray())!.GetValue<string>());
+        // Turned down, it's not suggested again until that's taken back; however the ingredient is written.
+        Assert.Equal(HttpStatusCode.Forbidden, (await NotSameAsync(await fixture.ApiClientAsync("child"), true)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await parent.PostAsJsonAsync("/v1/product-links:notSame", new { ingredient = "sugar", linkId = Guid.NewGuid() }, Ct)).StatusCode);
+        await ReadAsync(await NotSameAsync(parent, true));
+        await ReadAsync(await NotSameAsync(parent, true));
+        Assert.Equal(0, await SuggestedAsync());
+        await ReadAsync(await NotSameAsync(parent, false));
+        Assert.Equal(1, await SuggestedAsync());
+
+        Task<HttpResponseMessage> NotSameAsync(HttpClient client, bool notSame) =>
+            client.PostAsJsonAsync("/v1/product-links:notSame", new { ingredient = $"100g {tag} Sugar", linkId = white, notSame }, Ct);
+
+        async Task<int> SuggestedAsync() => Assert.Single((await ReadAsync(await parent.GetAsync("/v1/product-links:coverage", Ct)))["unlinked"]!.AsArray(),
+            u => Text(u!, "ingredient") == $"{tag} sugar")!["similarLinkIds"]?.AsArray().Count ?? 0;
+
         var covers = Assert.Single(coverage["linked"]!.AsArray(), l => Text(l!, "linkId") == butter)!;
         Assert.Equal($"melted {tag} butter", Assert.Single(covers["names"]!.AsArray())!.GetValue<string>());
     }

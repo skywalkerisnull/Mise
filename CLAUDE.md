@@ -89,7 +89,7 @@ One ASP.NET Core host (`src/Mise.Server`) holds both halves; `src/Mise.AppHost` 
 - **Product links** — `ProductLinkService` (`mise.products.v1`, `/v1/product-links`): the shop product an ingredient is bought
   as, the household's default or one recipe's own, one per store with one marked usual. The first linked is everyone's; a recipe's
   own is ticked by default only when there's already one. `IngredientNames` (amounts, preparation and spellings dropped) lets butter's link do for "melted butter"; brown, unsalted or dried stay different.
-  `GetProductCoverage` (`ProductCoverage`, pure) lists the recipes' ingredients without a product for `/products`, with links they may be another name for ("Same as white sugar"): suggested, never assumed. `ProductAddress` reads store, stockcode,
+  `GetProductCoverage` (`ProductCoverage`, pure) lists the recipes' ingredients without a product for `/products`, with links they may be another name for ("Buy it for sugar too"): suggested, never assumed, and "Not the same" (`products_not_same`, plain names) stops it. `ProductAddress` reads store, stockcode,
   name and pack size from the pasted address alone (nothing is fetched). `ShoppingListBuilder` groups by product, so a recipe's
   own product is a separate line (key `ingredient#product`), and `ProductPacks` rounds up to packs. Pages: `/products`,
   `/recipes/{id}/products`.
