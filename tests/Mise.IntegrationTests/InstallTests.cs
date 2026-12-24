@@ -32,6 +32,18 @@ public partial class InstallTests(MiseFixture fixture)
         }
     }
 
+    [Theory]
+    [InlineData("/apple-touch-icon.png", "/icons/apple-touch-icon.png")]
+    [InlineData("/apple-touch-icon-precomposed.png", "/icons/apple-touch-icon.png")]
+    [InlineData("/favicon.ico", "/icons/favicon-32.png")]
+    public async Task Browsers_that_look_for_the_icon_at_its_usual_address_find_it(string usual, string icon)
+    {
+        var client = await fixture.ApiClientAsync(null); // the phone asks without the session
+        var response = await client.GetAsync(usual, Ct);
+        Assert.Equal((HttpStatusCode.OK, "image/png"), (response.StatusCode, response.Content.Headers.ContentType?.MediaType));
+        Assert.Equal(await client.GetByteArrayAsync(icon, Ct), await response.Content.ReadAsByteArrayAsync(Ct));
+    }
+
     [Fact]
     public async Task A_page_shared_to_the_app_opens_the_product_form_but_only_for_a_parent()
     {

@@ -92,6 +92,17 @@ else
 // A file asked for by its content (AssetVersions) is kept for good. Anything else is asked about each time (a 304 when it hasn't
 // changed): without this browsers guess how long to keep it, and a deploy's pages could run with the old styles and scripts.
 var assets = app.Services.GetRequiredService<AssetVersions>();
+// Where browsers and phones look for the icon whatever the page says, without a session: public, or they'd get the sign-in page.
+app.Use((context, next) =>
+{
+    context.Request.Path = context.Request.Path.Value switch
+    {
+        "/apple-touch-icon.png" or "/apple-touch-icon-precomposed.png" => "/icons/apple-touch-icon.png",
+        "/favicon.ico" => "/icons/favicon-32.png",
+        _ => context.Request.Path,
+    };
+    return next(context);
+});
 app.UseStaticFiles(new StaticFileOptions { OnPrepareResponse = c => c.Context.Response.Headers.CacheControl = assets.CacheControl(c.Context.Request) });
 app.UseAuthentication();
 app.UseAuthorization();
