@@ -58,7 +58,7 @@ public sealed class OfflineJourneyTests(E2eFixture fixture) : IAsyncDisposable
               const read = async (key) => { const saved = await cache.match(key); return saved ? await saved.text() : ''; };
               const plan = await read('/plan/' + week);
               // The plan's recipe shelf names every recipe, planned or not.
-              return plan.includes(title) && !plan.includes('Nothing planned') && (await read('/shopping/' + week)).includes(title);
+              return plan.includes(title) && !plan.includes('Nothing planned for tonight') && (await read('/shopping/' + week)).includes(title);
             }
             """, new[] { title, PlanUi.WeekOf(PlanUi.Today()) });
         return (title, mince, onion);

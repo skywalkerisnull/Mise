@@ -418,7 +418,7 @@ public class PlanComponentTests
         Assert.Contains("board--4", root.QuerySelector(".board")!.ClassList);
 
         var range = root.QuerySelector(".only-phone form[action='/plan/range']")!;
-        Assert.Equal(["This week", "Rolling week", "Two weeks"], range.QuerySelectorAll("button[name=range]").Select(b => b.TextContent));
+        Assert.Equal(["Rolling week", "This week", "Two weeks"], range.QuerySelectorAll("button[name=range]").Select(b => b.TextContent));
         Assert.Equal("week", range.QuerySelector("button[aria-checked=true]")!.GetAttribute("value"));
         Assert.Equal("/plan/2026-12-19?earlier=1", root.QuerySelector(".only-phone .plan-range__earlier")!.GetAttribute("href"));
     }

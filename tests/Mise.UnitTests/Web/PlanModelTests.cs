@@ -103,8 +103,9 @@ public class PlanModelTests
     }
 
     [Theory]
-    [InlineData(null, PlanRange.Week)]
-    [InlineData("nonsense", PlanRange.Week)]
+    [InlineData(null, PlanRange.Rolling)]
+    [InlineData("nonsense", PlanRange.Rolling)]
+    [InlineData("week", PlanRange.Week)]
     [InlineData("rolling", PlanRange.Rolling)]
     [InlineData("fortnight", PlanRange.Fortnight)]
     public void The_range_is_read_from_the_cookie(string? text, PlanRange expected) => Assert.Equal(expected, PlanRanges.Parse(text));

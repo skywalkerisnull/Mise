@@ -2,11 +2,11 @@ using Mise.Server.Plans;
 
 namespace Mise.Server.Web;
 
-/// <summary>Which days the plan opens on: this week (Saturday to Friday), or days that move along with today.</summary>
+/// <summary>Which days the plan opens on: days that move along with today, or this week (Saturday to Friday).</summary>
 public enum PlanRange
 {
-    Week,
     Rolling,
+    Week,
     Fortnight,
 }
 
@@ -20,12 +20,12 @@ public static class PlanRanges
     public const int PastDays = 2;
 
     public static readonly IReadOnlyList<(PlanRange Range, string Name, string Text)> All =
-        [(PlanRange.Week, "week", "This week"), (PlanRange.Rolling, "rolling", "Rolling week"), (PlanRange.Fortnight, "fortnight", "Two weeks")];
+        [(PlanRange.Rolling, "rolling", "Rolling week"), (PlanRange.Week, "week", "This week"), (PlanRange.Fortnight, "fortnight", "Two weeks")];
 
     public static string Name(PlanRange range) => All.First(r => r.Range == range).Name;
 
-    /// <summary>The range named in the form or the cookie, else this week.</summary>
-    public static PlanRange Parse(string? text) => All.FirstOrDefault(r => r.Name == text).Range;
+    /// <summary>The range named in the form or the cookie, else a rolling week, which every device starts on.</summary>
+    public static PlanRange Parse(string? text) => All.Where(r => r.Name == text).Select(r => r.Range).FirstOrDefault(PlanRange.Rolling);
 
     public static PlanRange FromRequest(HttpRequest request) => Parse(request.Cookies[CookieName]);
 

@@ -66,7 +66,7 @@ One ASP.NET Core host (`src/Mise.Server`) holds both halves; `src/Mise.AppHost` 
   main entry plus **dishes**: entries with `with_entry_id` and a `course`. A dish takes its meal's day, slot, eaters and servings, is on the
   shopping list, and is moved, skipped, cooked and removed with it; it never takes anyone from the meal. Kind NOTE is something simple with
   no recipe. Several ticks in the add sheet make one meal (main first) unless "These are separate meals" is ticked.
-  The plan page shows today's week, a rolling week (2 days back, 4 ahead) or two weeks (`PlanRange`, a cookie per device), never more than 2 past days
+  The plan page shows a rolling week (2 days back, 4 ahead; the default), today's week or two weeks (`PlanRange`, a cookie per device; e2e sign-ins start on today's week), never more than 2 past days
   (`?earlier=1` shows the rest of this week). A rolling range crosses weeks, so a day's links carry its own week (`PlanModel.WeekOf`) and htmx answers go through `PlanBehindAsync`.
   A meal's `serve_time` (HH:mm, `:serveTime`, anyone may set it; a dish reports and sets its meal's) is what the start sheet eats at by default and what the Cook tab works back from ("Start by 2:01 pm · Out of the fridge").
   **Saved meals** (`SavedMealService`, `/v1/saved-meals`, page `/meals`) keep such a combination by name; `:planSaved` plans it whole, and it's the

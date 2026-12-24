@@ -21,12 +21,15 @@ public class PlanRangeJourneyTests(E2eFixture fixture)
     [InlineData(false)]
     public async Task The_plan_remembers_the_days_chosen(bool javaScript)
     {
-        var page = await fixture.SignInAsync("ashley", javaScript: javaScript, width: 390, height: 844);
+        var page = await fixture.SignInAsync("ashley", javaScript: javaScript, width: 390, height: 844, planRange: null);
         await page.GotoAsync(fixture.BaseUrl + "/plan");
         var phone = page.Locator(".plan-phone");
-        await Expect(phone.Locator(".plan-range button[aria-checked=true]")).ToHaveTextAsync("This week");
-        await ShotAsync(page, $"range-week-390-{javaScript}");
+        // A device that has never chosen has two days back, today and four ahead.
+        await Expect(phone.Locator(".plan-range button[aria-checked=true]")).ToHaveTextAsync("Rolling week");
+        await ExpectDaysAsync(4);
 
+        await phone.GetByRole(AriaRole.Radio, new() { Name = "This week" }).ClickAsync();
+        await Expect(phone.Locator(".plan-range button[aria-checked=true]")).ToHaveTextAsync("This week");
         await phone.GetByRole(AriaRole.Radio, new() { Name = "Rolling week" }).ClickAsync();
         await Expect(phone.Locator(".plan-range button[aria-checked=true]")).ToHaveTextAsync("Rolling week");
         await Expect(page).ToHaveURLAsync(fixture.BaseUrl + "/plan");
