@@ -27,7 +27,10 @@ public class ProductSearchTests
 
     [Theory]
     [InlineData("cocoa powder", "cocoa powder")]
-    [InlineData("canned diced tomatoes", "canned diced tomatoes|diced tomatoes")]
+    [InlineData("canned diced tomatoes", "canned diced tomatoes|canned tomatoes")]
+    [InlineData("sprinkle of nut-meg", "sprinkle of nut-meg|nutmeg")]
+    [InlineData("dark chocolate nestle", "dark chocolate nestle|chocolate nestle|dark chocolate")]
+    [InlineData("cooking dark chocolate nestle", "cooking dark chocolate nestle|dark chocolate nestle|cooking dark chocolate|chocolate nestle|dark chocolate|cooking dark")]
     [InlineData("green peppercorns in brine", "green peppercorns in brine|green peppercorns")]
     [InlineData("lemon, juiced", "lemon, juiced|lemon")]
     [InlineData("butter", "butter")]
@@ -47,6 +50,22 @@ public class ProductSearchTests
 
         var read = ProductAddress.Read(product.Url)!;
         Assert.Equal(("123", (decimal?)(decimal)pack, packUnit), (read.Stockcode, read.PackQuantity, read.PackUnit));
+    }
+
+    [Fact]
+    public void A_brand_the_search_had_to_drop_still_goes_first() => Assert.Equal("Baking Dark Chocolate",
+        ProductRanking.Best("dark chocolate", [Found("Dark Chocolate", "Dark chocolate"), Found("Baking Dark Chocolate", "Baking dark chocolate", "NESTLÉ")], "dark chocolate nestle").First().Title);
+
+    [Fact]
+    public async Task Its_own_errors_are_asked_again_a_few_times()
+    {
+        var shop = new Shop { Results = 1, Failures = 2 };
+        var search = new ProductSearch(new HttpClient(shop), new SearchToken(), Options.Create(new ColesOptions { Enabled = true, SearchPartner = "someone" }));
+        Assert.Single(await search.SearchAsync("salt", TestContext.Current.CancellationToken));
+
+        shop.Failures = 3;
+        await Assert.ThrowsAsync<HttpRequestException>(() => search.SearchAsync("salt", TestContext.Current.CancellationToken));
+        Assert.Equal(0, shop.Failures);
     }
 
     [Fact]
@@ -73,6 +92,7 @@ public class ProductSearchTests
     {
         public int Results { get; set; }
         public int Tokens { get; private set; }
+        public int Failures { get; set; }
         public string Valid { get; set; } = "t1";
         public List<string> Searches { get; } = [];
 
@@ -80,6 +100,7 @@ public class ProductSearchTests
         {
             if (request.Method == HttpMethod.Post) return Json($$"""{"data":{"accessToken":"t{{++Tokens}}"} }""");
             if (request.Headers.Authorization?.Parameter != Valid) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized));
+            if (Failures > 0 && Failures-- > 0) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError));
             var page = Searches.Count;
             Searches.Add(request.RequestUri!.AbsoluteUri);
             return Json($$"""

@@ -10,22 +10,20 @@ public sealed record ChosenProduct(ProductLinkEntity Link)
     public string Identity => Link.Stockcode.Length > 0 ? $"{Link.Store}:{Link.Stockcode}" : $"{Link.Store}:{Link.Url}";
 }
 
-/// <summary>Which product a recipe's ingredient is bought as: the recipe's own link, else the household's default. Pure.</summary>
+/// <summary>
+/// Which product a recipe's ingredient is bought as: the recipe's own link, else the household's. Each is looked for by the exact name
+/// first, then by what it plainly is (<see cref="IngredientNames"/>), so butter's product is melted butter's too. Pure.
+/// </summary>
 public sealed class ProductChooser
 {
-    private readonly Dictionary<(Guid? Recipe, string Key), ChosenProduct> chosen;
+    private readonly ProductLookup<ChosenProduct> links;
 
-    public ProductChooser(IEnumerable<ProductLinkEntity> links) =>
-        chosen = links.GroupBy(l => (l.RecipeId, l.IngredientKey))
-            .ToDictionary(g => g.Key, g => new ChosenProduct(g.OrderByDescending(l => l.Usual).ThenBy(l => l.Store).ThenBy(l => l.Id).First()));
+    public ProductChooser(IEnumerable<ProductLinkEntity> links) => this.links = new(
+        links.OrderByDescending(l => l.Usual).ThenBy(l => l.Store).ThenBy(l => l.Id).Select(l => (l.RecipeId, l.Ingredient, new ChosenProduct(l))));
 
     public static ProductChooser None { get; } = new([]);
 
-    public ChosenProduct? For(Guid? recipe, string ingredient)
-    {
-        var key = ShoppingListBuilder.Key(ingredient);
-        return recipe is not null && chosen.TryGetValue((recipe, key), out var own) ? own : chosen.GetValueOrDefault((null, key));
-    }
+    public ChosenProduct? For(Guid? recipe, string ingredient) => links.For(recipe, ingredient);
 
     public static string StoreName(Store store) => store switch
     {
@@ -35,4 +33,29 @@ public sealed class ProductChooser
         Store.Iga => "IGA",
         _ => "",
     };
+}
+
+/// <summary>Links by the ingredient they're for, given the usual ones first.</summary>
+public sealed class ProductLookup<T> where T : class
+{
+    private readonly Dictionary<(Guid? Recipe, string Key), T> exact = [];
+    private readonly Dictionary<(Guid? Recipe, string Plain), T> plain = [];
+
+    public ProductLookup(IEnumerable<(Guid? Recipe, string Ingredient, T Link)> links)
+    {
+        // Of several names for one thing, the plainest speaks for the rest: "butter" before "melted butter".
+        foreach (var (recipe, ingredient, link) in links.OrderBy(l => ShoppingListBuilder.Key(l.Ingredient).Length))
+        {
+            exact.TryAdd((recipe, ShoppingListBuilder.Key(ingredient)), link);
+            if (IngredientNames.Plain(ingredient) is { Length: > 0 } name) plain.TryAdd((recipe, name), link);
+        }
+    }
+
+    public T? For(Guid? recipe, string ingredient)
+    {
+        var (key, name) = (ShoppingListBuilder.Key(ingredient), IngredientNames.Plain(ingredient));
+        return (recipe is null ? null : Find(recipe)) ?? Find(null);
+
+        T? Find(Guid? of) => exact.GetValueOrDefault((of, key)) ?? plain.GetValueOrDefault((of, name));
+    }
 }

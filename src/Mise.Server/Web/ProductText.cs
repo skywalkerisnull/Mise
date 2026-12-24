@@ -13,6 +13,10 @@ public static class ProductText
     public static string Named(Store store, string name) =>
         ProductChooser.StoreName(store) is { Length: > 0 } shop ? $"{shop} · {name}" : name;
 
+    /// <summary>The links by ingredient, as the shopping list chooses between them (they're listed usual first).</summary>
+    public static ProductLookup<ProductLink> Lookup(IEnumerable<ProductLink> links) =>
+        new(links.Select(l => (Guid.TryParse(l.RecipeId, out var recipe) ? recipe : (Guid?)null, l.Ingredient, l)));
+
     /// <summary>The shopping list's line: the product, and how many packs when that's known.</summary>
     public static string ToBuy(ShoppingProduct product) =>
         Named(product.Store, product.Name) + (product.Packs > 0 ? $" × {product.Packs}" : "");

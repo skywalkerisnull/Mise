@@ -59,6 +59,59 @@ public class ShoppingProductsTests
         Assert.Equal(2, item.Shares.Count);
     }
 
+    [Theory]
+    [InlineData("butter", "melted butter")]
+    [InlineData("butter", "Softened butter")]
+    [InlineData("butter", "melted butter for greasing")]
+    [InlineData("plain flour", "225g plain flour")]
+    [InlineData("coconut milk", "x 340ml coconut milk")]
+    [InlineData("coconut milk", "1 tin (400ml coconut milk)")]
+    [InlineData("Sprinkle of nut-meg", "nutmeg")]
+    [InlineData("sour cream", "cartons sour cream")]
+    [InlineData("soda bi-carb", "soda - bi carb")]
+    [InlineData("soda bi-carb", "bicarbonate of soda")]
+    [InlineData("self-raising flour", "s.r. flour")]
+    [InlineData("cornflour", "corn flour")]
+    [InlineData("garlic", "garlic cloves")]
+    [InlineData("white sugar", "granulated sugar 1 cups")]
+    [InlineData("Canned Tomatoes", "can chopped tomatoes")]
+    [InlineData("Canned Tomatoes", "canned diced tomatoes")]
+    [InlineData("sweetened condensed milk", "x 400g condensed milk")]
+    [InlineData("unsweetened cocoa powder", "cocoa powder 6.5 tablespoons")]
+    [InlineData("eggs", "beaten eggs")]
+    public void One_product_does_for_every_way_an_ingredient_is_written(string linked, string written)
+    {
+        var chooser = new ProductChooser([Link(linked, "1", null)]);
+        Assert.Equal("1", chooser.For(Curry, written)?.Link.Stockcode);
+    }
+
+    [Theory]
+    [InlineData("sugar", "brown sugar")]
+    [InlineData("brown sugar", "sugar - brown/caster")]
+    [InlineData("white sugar", "caster sugar")]
+    [InlineData("butter", "unsalted butter")]
+    [InlineData("butter", "peanut butter")]
+    [InlineData("plain flour", "self-raising flour")]
+    [InlineData("dark chocolate", "dark chocolate 70%")]
+    [InlineData("garlic", "garlic powder")]
+    [InlineData("salt", "salt & pepper")]
+    [InlineData("tomatoes", "sun-dried tomatoes")]
+    [InlineData("coconut cream", "coconut cream/milk")]
+    [InlineData("milk", "full cream milk")]
+    [InlineData("chinese spice", "chinese 5 spice")]
+    [InlineData("cloves", "garlic cloves")]
+    public void What_is_really_something_else_keeps_its_own_product(string linked, string written) =>
+        Assert.Null(new ProductChooser([Link(linked, "1", null)]).For(Curry, written));
+
+    [Fact]
+    public void The_nearest_link_wins()
+    {
+        var chooser = new ProductChooser([Link("softened butter", "soft", null), Link("butter", "usual", null), Link("butter", "own", null, recipe: Lasagne)]);
+        Assert.Equal("own", chooser.For(Lasagne, "melted butter")!.Link.Stockcode);
+        Assert.Equal("usual", chooser.For(Curry, "melted butter")!.Link.Stockcode);
+        Assert.Equal("soft", chooser.For(Curry, "softened butter")!.Link.Stockcode);
+    }
+
     [Fact]
     public void Without_links_items_are_as_they_were() =>
         Assert.Null(Assert.Single(Build([], Recipe(Curry, "1 onion"))).Product);

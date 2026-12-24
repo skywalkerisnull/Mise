@@ -197,7 +197,11 @@ public class ProductLinkJourneyTests(E2eFixture fixture)
         await Expect(page.Locator(".shopping-item", new() { HasText = cocoa }).Locator(".shopping-item__product"))
             .ToHaveTextAsync(new System.Text.RegularExpressions.Regex("^Coles · Coles cocoa powder 250g × [0-9]+$"));
 
-        // From a recipe, it's only for that recipe unless they say otherwise.
+        // From a recipe, the first product for an ingredient is everyone's; another for one that has it is that recipe's own.
+        await page.GotoAsync($"{fixture.BaseUrl}/products/search?ingredient={Uri.EscapeDataString("nibs " + cocoa)}&recipe={new Uri(recipe).Segments[^1]}&q=cocoa");
+        await Expect(page.GetByLabel($"Only in {title}")).Not.ToBeCheckedAsync();
+        await page.GotoAsync($"{fixture.BaseUrl}/products/new?ingredient={Uri.EscapeDataString("nibs " + cocoa)}&recipe={new Uri(recipe).Segments[^1]}");
+        await Expect(page.GetByLabel($"Only in {title}")).Not.ToBeCheckedAsync();
         await page.GotoAsync($"{fixture.BaseUrl}/products/search?ingredient={Uri.EscapeDataString(cocoa)}&recipe={new Uri(recipe).Segments[^1]}&q=cocoa");
         await Expect(page.GetByLabel($"Only in {title}")).ToBeCheckedAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "Use Nestle Bakers' Choice Baking Cocoa Powder 190g" }).ClickAsync();

@@ -623,7 +623,7 @@ internal static class WebEndpoints
             var typed = $"url={Uri.EscapeDataString(link.Url)}&name={Uri.EscapeDataString(link.Name)}&pack={pack}&unit={Uri.EscapeDataString(form.PackUnit ?? "")}"
                 + (creating ? "" : $"&usual={(form.Usual ? "true" : "false")}") + $"&error={Uri.EscapeDataString(error)}";
             return Results.Redirect(creating
-                ? With(ProductText.New(link.Ingredient, form.Recipe, form.Week), typed + (form.OnlyRecipe ? "" : "&everywhere=true"))
+                ? With(ProductText.New(link.Ingredient, form.Recipe, form.Week), typed + (form.OnlyRecipe ? "&everywhere=false" : "&everywhere=true"))
                 : With(ProductText.Edit(link.Id, form.Recipe, form.Week), typed));
 
             static string With(string path, string query) => path + (path.Contains('?', StringComparison.Ordinal) ? "&" : "?") + query;

@@ -35,7 +35,7 @@
                 @if (recipeTitle is not null)
                 {
                     <label class="check-label">
-                        <input type="checkbox" name="onlyRecipe" value="true" checked class="sr-only" />
+                        <input type="checkbox" name="onlyRecipe" value="true" checked="@ownChoice" class="sr-only" />
                         <span class="check" aria-hidden="true"><Icon Name="IconName.Check" Size="16" /></span>
                         Only in @recipeTitle
                     </label>
@@ -77,6 +77,8 @@
     private SearchProductsResponse? found;
     private string? recipeTitle;
     private string? error;
+    /// <summary>There's already a product for this everywhere, so another picked from a recipe is that recipe's own.</summary>
+    private bool ownChoice;
 
     protected override async Task OnInitializedAsync()
     {
@@ -95,6 +97,8 @@
             error = "The product search isn't answering. Try again soon, or search Coles' website.";
         }
 
-        if (found is not null && Guid.TryParse(Recipe, out _)) recipeTitle = (await Api.GetRecipeAsync(Recipe!))?.Title;
+        if (found is null || !Guid.TryParse(Recipe, out _)) return;
+        ownChoice = ProductText.Lookup(await Api.ListProductLinksAsync()).For(null, Ingredient) is not null;
+        recipeTitle = (await Api.GetRecipeAsync(Recipe!))?.Title;
     }
 }

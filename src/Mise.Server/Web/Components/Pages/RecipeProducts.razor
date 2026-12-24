@@ -56,14 +56,8 @@ else if (loaded)
         var found = await Api.GetRecipeAsync(Id);
         if (found is not null)
         {
-            // Listed usual first within the recipe's own and the household's, so the first match is the one bought.
-            var links = await Api.ListProductLinksAsync();
-            rows = [.. found.Ingredients.DistinctBy(i => ShoppingListBuilder.Key(i.Name)).Select(i =>
-            {
-                var key = ShoppingListBuilder.Key(i.Name);
-                return (i.Name, links.FirstOrDefault(l => l.IngredientKey == key && l.RecipeId == found.Id)
-                    ?? links.FirstOrDefault(l => l.IngredientKey == key && l.RecipeId.Length == 0));
-            })];
+            var links = ProductText.Lookup(await Api.ListProductLinksAsync());
+            rows = [.. found.Ingredients.DistinctBy(i => ShoppingListBuilder.Key(i.Name)).Select(i => (i.Name, links.For(Guid.Parse(found.Id), i.Name)))];
         }
 
         recipe = found;

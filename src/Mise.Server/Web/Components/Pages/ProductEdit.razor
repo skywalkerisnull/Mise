@@ -26,7 +26,7 @@
                 @if (recipeTitle is not null)
                 {
                     <label class="check-label">
-                        <input type="checkbox" name="onlyRecipe" value="true" checked="@(Everywhere != true)" class="sr-only" />
+                        <input type="checkbox" name="onlyRecipe" value="true" checked="@(Everywhere is { } everywhere ? !everywhere : ownChoice)" class="sr-only" />
                         <span class="check" aria-hidden="true"><Icon Name="IconName.Check" Size="16" /></span>
                         Only in @recipeTitle
                     </label>
@@ -93,13 +93,16 @@
 
     private ProductLink? link;
     private string? recipeTitle;
+    /// <summary>There's already a product for this everywhere, so another linked from a recipe is that recipe's own.</summary>
+    private bool ownChoice;
     private string Heading => Id is null ? "Link a product" : "Edit product";
 
     private static string UnitOf(string unit) => Units.FirstOrDefault(u => string.Equals(u.Value, unit, StringComparison.OrdinalIgnoreCase))?.Value ?? "";
 
     protected override async Task OnInitializedAsync()
     {
-        var found = Id is null ? new ProductLink { PackUnit = "g" } : (await Api.ListProductLinksAsync()).FirstOrDefault(l => l.Id == Id);
+        var links = Id is not null || Guid.TryParse(Recipe, out _) ? await Api.ListProductLinksAsync() : [];
+        var found = Id is null ? new ProductLink { PackUnit = "g" } : links.FirstOrDefault(l => l.Id == Id);
         if (found is null)
         {
             Navigation.NavigateTo("/products?error=" + Uri.EscapeDataString("That's no longer there: someone else may have changed it."));
@@ -108,6 +111,7 @@
 
         if (Id is null && Guid.TryParse(Recipe, out _)) recipeTitle = (await Api.GetRecipeAsync(Recipe!))?.Title;
         if (Id is null && Ingredient is not null) found.Ingredient = Ingredient;
+        ownChoice = Id is null && ProductText.Lookup(links).For(null, found.Ingredient) is not null;
         if (Url is not null) found.Url = Url;
         if (Name is not null) found.Name = Name;
         // Sent from the shop's page: show what its address says, to check before saving.

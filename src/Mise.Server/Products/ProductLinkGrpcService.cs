@@ -124,7 +124,7 @@ public sealed class ProductLinkGrpcService(MiseDbContext db, TimeProvider clock,
 
             if (found.Count == 0) continue;
             response.Query = words;
-            response.Products.AddRange(ProductRanking.Best(words, found).Take(30).Select(p => p.ToContract()));
+            response.Products.AddRange(ProductRanking.Best(words, found, query).Take(30).Select(p => p.ToContract()));
             break;
         }
 

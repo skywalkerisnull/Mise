@@ -78,6 +78,7 @@ public sealed class ProductSearch(HttpClient http, SearchToken token, IOptions<C
     private const string StoreId = "0584";
     private const int PageSize = 100;
     private const int MostPages = 3;
+    private const int Agains = 2;
 
     public async Task<IReadOnlyList<FoundProduct>> SearchAsync(string words, CancellationToken ct)
     {
@@ -101,18 +102,29 @@ public sealed class ProductSearch(HttpClient http, SearchToken token, IOptions<C
         for (var fresh = token.Value is null; ; fresh = true)
         {
             var bearer = fresh ? token.Value = await NewTokenAsync(ct) : token.Value!;
-            using var request = new HttpRequestMessage(HttpMethod.Get, url);
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
-            using var response = await http.SendAsync(request, ct);
+            using var response = await SendAsync(() => new HttpRequestMessage(HttpMethod.Get, url) { Headers = { Authorization = new AuthenticationHeaderValue("Bearer", bearer) } }, ct);
             if (!fresh && response.StatusCode is (HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)) continue; // yesterday's
             response.EnsureSuccessStatusCode();
             return await response.Content.ReadFromJsonAsync<Answer>(ct) ?? new Answer(null, null);
         }
     }
 
+    /// <summary>It fails now and then for a few seconds: one of its own errors is asked again, twice, before giving up.</summary>
+    private async Task<HttpResponseMessage> SendAsync(Func<HttpRequestMessage> ask, CancellationToken ct)
+    {
+        for (var again = 1; ; again++)
+        {
+            using var request = ask();
+            var response = await http.SendAsync(request, ct);
+            if ((int)response.StatusCode < 500 || again > Agains) return response;
+            response.Dispose();
+            await Task.Delay(TimeSpan.FromMilliseconds(400 * again), ct);
+        }
+    }
+
     private async Task<string> NewTokenAsync(CancellationToken ct)
     {
-        using var response = await http.PostAsJsonAsync(TokenUrl, new { host = options.Value.SearchPartner }, ct);
+        using var response = await SendAsync(() => new HttpRequestMessage(HttpMethod.Post, TokenUrl) { Content = JsonContent.Create(new { host = options.Value.SearchPartner }) }, ct);
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<TokenAnswer>(ct))?.Data?.AccessToken ?? throw new HttpRequestException("The product search gave no token.");
     }

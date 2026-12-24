@@ -66,7 +66,8 @@ enum Store {
 message ProductLink {
   // Server-assigned identifier (UUID). Empty on create.
   string id = 1;
-  // The ingredient, e.g. "canned tomatoes". Required on create.
+  // The ingredient, e.g. "canned tomatoes". It does for the same thing written another way ("melted butter" for "butter")
+  // unless that has a link of its own. Required on create.
   string ingredient = 2;
   // The ingredient as recipes and the shopping list match it: lower case, singular. Output only.
   string ingredient_key = 3;

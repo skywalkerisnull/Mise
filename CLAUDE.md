@@ -87,7 +87,8 @@ One ASP.NET Core host (`src/Mise.Server`) holds both halves; `src/Mise.AppHost` 
   `RecipeService.MatchRecipes` ("what can we make") and pre-ticks the shopping list; a stored tick or untick for
   the week overrides it (`shopping_checks.checked`).
 - **Product links** — `ProductLinkService` (`mise.products.v1`, `/v1/product-links`): the shop product an ingredient is bought
-  as, the household's default or one recipe's own, one per store with one marked usual. `ProductAddress` reads store, stockcode,
+  as, the household's default or one recipe's own, one per store with one marked usual. The first linked is everyone's; a recipe's
+  own is ticked by default only when there's already one. `IngredientNames` (amounts, preparation and spellings dropped) lets butter's link do for "melted butter"; brown, unsalted or dried stay different. `ProductAddress` reads store, stockcode,
   name and pack size from the pasted address alone (nothing is fetched). `ShoppingListBuilder` groups by product, so a recipe's
   own product is a separate line (key `ingredient#product`), and `ProductPacks` rounds up to packs. Pages: `/products`,
   `/recipes/{id}/products`.

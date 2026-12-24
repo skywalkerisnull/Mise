@@ -1,4 +1,6 @@
+using System.Text;
 using System.Text.RegularExpressions;
+using Mise.Server.Products;
 
 namespace Mise.Server.Coles;
 
@@ -8,6 +10,8 @@ namespace Mise.Server.Coles;
 /// </summary>
 public static partial class ProductRanking
 {
+    private const int MostTries = 6;
+
     // Words that don't make it something else.
     private static readonly HashSet<string> Plain = new(StringComparer.Ordinal)
     {
@@ -15,29 +19,37 @@ public static partial class ProductRanking
         "pack", "bag", "block", "punnet", "herb", "bunch", "leaf", "leave", "each", "approx", "natural", "classic", "pure", "brushed", "washed",
     };
 
-    public static IEnumerable<FoundProduct> Best(string words, IEnumerable<FoundProduct> products)
+    /// <param name="asked">Everything typed, when <paramref name="words"/> are the plainer ones that found something: a brand in it goes first.</param>
+    public static IEnumerable<FoundProduct> Best(string words, IEnumerable<FoundProduct> products, string? asked = null)
     {
         var wanted = Words(words);
-        return wanted.Count == 0 ? products : products.OrderByDescending(p => Score(wanted, p)); // a stable sort
+        if (wanted.Count == 0) return products;
+        var dropped = Words(asked ?? "").Except(wanted).ToList();
+        return products.OrderByDescending(p => Score(wanted, p) + (4 * dropped.Count(Words($"{p.Brand} {p.Title}").Contains))); // a stable sort
     }
 
     /// <summary>
-    /// The words, then plainer ones for when those find nothing: without what comes after "in" or "to" ("peppercorns in brine"),
-    /// then one fewer from the front at a time ("canned diced tomatoes"), down to two.
+    /// The words, then plainer ones for when those find nothing: as you'd shop for it (<see cref="IngredientNames"/>), without what
+    /// comes after "in" or "to" ("peppercorns in brine"), then fewer words, from the front ("canned diced tomatoes") and the end
+    /// ("dark chocolate nestle"), down to two.
     /// </summary>
     public static IReadOnlyList<string> Tries(string words)
     {
         var tries = new List<string> { words };
-        var left = After().Replace(words, "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        for (; left.Length > 0 && tries.Count < 4; left = left[1..])
+        Add(IngredientNames.Clean(words));
+        var left = IngredientNames.Clean(After().Replace(words, "")).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        Add(string.Join(' ', left));
+        for (var count = left.Length - 1; count >= 2; count--)
         {
-            if (left.Length < 2 && tries.Count > 1) break;
-            var next = string.Join(' ', left);
-            if (!tries.Contains(next, StringComparer.OrdinalIgnoreCase)) tries.Add(next);
-            if (left.Length <= 2) break;
+            for (var start = left.Length - count; start >= 0; start--) Add(string.Join(' ', left.Skip(start).Take(count)));
         }
 
         return tries;
+
+        void Add(string next)
+        {
+            if (next.Length > 0 && tries.Count < MostTries && !tries.Contains(next, StringComparer.OrdinalIgnoreCase)) tries.Add(next);
+        }
     }
 
     private static double Score(List<string> wanted, FoundProduct product)
@@ -52,13 +64,18 @@ public static partial class ProductRanking
         int Others(List<string> found) => found.Count(w => !wanted.Contains(w) && !Plain.Contains(w));
     }
 
-    private static List<string> Words(string text) => [.. Word().Matches(text.ToLowerInvariant()).Select(m => Singular(m.Value))];
+    private static List<string> Words(string text) =>
+        [.. Word().Matches(Accents().Replace(text.Normalize(NormalizationForm.FormD), "").ToLowerInvariant()).Select(m => Singular(m.Value))];
 
     private static string Singular(string w) =>
         w.Length > 4 && w.EndsWith("ies", StringComparison.Ordinal) ? w[..^3] + "y"
         : w.EndsWith("oes", StringComparison.Ordinal) ? w[..^2]
         : w.Length > 3 && w.EndsWith('s') && !w.EndsWith("ss", StringComparison.Ordinal) ? w[..^1]
         : w;
+
+    // Nestlé is as often typed Nestle.
+    [GeneratedRegex(@"\p{Mn}")]
+    private static partial Regex Accents();
 
     [GeneratedRegex(@"\p{L}[\p{L}\p{N}]*")]
     private static partial Regex Word();
