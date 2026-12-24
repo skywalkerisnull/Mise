@@ -31,7 +31,7 @@ public class ProductLinkJourneyTests(E2eFixture fixture)
 
         await page.GotoAsync($"{fixture.BaseUrl}/shopping/{week}?view=all");
         await page.ClickAsync("text=Link items to shop products");
-        await page.ClickAsync($"a[aria-label='Link {mince}']");
+        await page.ClickAsync($"a[aria-label='Paste a link for {mince}']");
         await Expect(page.Locator("#p-ingredient")).ToHaveValueAsync(mince);
 
         // Not a product's page: refused, with what was typed kept.
@@ -230,8 +230,11 @@ public class ProductLinkJourneyTests(E2eFixture fixture)
         }
 
         var page = await fixture.SignInAsync(javaScript ? "ashley" : "ashley-nojs", javaScript: javaScript, width: 390, height: 844);
-        await page.GotoAsync(fixture.BaseUrl + "/products?all=true");
+        await page.GotoAsync(fixture.BaseUrl + "/products?view=linked");
         await Expect(page.Locator("[data-link-id]", new() { HasText = $"butter {tag}x 500g" }).Locator(".product-row__covers")).ToHaveTextAsync($"In 1 recipe, also as melted {tag} butter");
+        await page.GetByRole(AriaRole.Radio, new() { Name = "Needs a product" }).ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Needs a product" })).ToBeVisibleAsync();
+        await page.GotoAsync(fixture.BaseUrl + "/products?view=needs&all=true");
         var row = page.Locator($"[data-unlinked='{tag} sugar']");
         await Expect(row).ToContainTextAsync("1 recipe");
         Assert.True(await page.EvaluateAsync<bool>("document.documentElement.scrollWidth <= 390"));
@@ -241,10 +244,28 @@ public class ProductLinkJourneyTests(E2eFixture fixture)
             await page.ScreenshotAsync(new() { Path = Path.Combine(shots, "products-unlinked.png") });
         }
 
-        await row.GetByRole(AriaRole.Button, new() { Name = $"the same as white {tag} sugar" }).ClickAsync();
-        await page.WaitForURLAsync(u => new Uri(u).AbsolutePath == "/products" && !u.Contains("all", StringComparison.Ordinal));
-        await Expect(page.Locator($"[data-unlinked='{tag} sugar']")).ToHaveCountAsync(0);
-        await Expect(page.Locator("[data-link-id]", new() { HasText = $"white {tag}x sugar 1kg" })).ToHaveCountAsync(2);
+        // It says what the tap will do, then what it did, and can be undone.
+        var also = row.GetByRole(AriaRole.Button, new() { Name = $"Buy it for {tag} sugar too" });
+        await Expect(row).ToContainTextAsync($"You already buy this for white {tag} sugar:");
+        await also.ClickAsync();
+        var done = page.GetByText($"{Mise.Server.Web.ProductText.Sentence(tag + " sugar")} is now bought as White {tag}x sugar 1kg, in 1 recipe.");
+        await Expect(done).ToBeVisibleAsync();
+        if (javaScript && Environment.GetEnvironmentVariable("MISE_SHOTS") is { Length: > 0 } after)
+        {
+            await page.ScreenshotAsync(new() { Path = Path.Combine(after, "products-done.png") });
+            await page.SetViewportSizeAsync(1400, 900);
+            await page.EmulateMediaAsync(new() { ColorScheme = ColorScheme.Dark });
+            await page.ScreenshotAsync(new() { Path = Path.Combine(after, "products-wide.png") });
+            await page.SetViewportSizeAsync(390, 844);
+        }
+
+        await page.GetByRole(AriaRole.Button, new() { Name = "Undo" }).ClickAsync();
+        await Expect(done).ToHaveCountAsync(0);
+        await page.GotoAsync(fixture.BaseUrl + "/products?view=needs&all=true");
+        await also.ClickAsync();
+        await Expect(done).ToBeVisibleAsync();
+        await page.GotoAsync(fixture.BaseUrl + "/products?view=linked");
+        await Expect(page.Locator("[data-link-id]", new() { HasText = $"White {tag}x sugar 1kg" })).ToHaveCountAsync(2);
     }
 
     [Theory]

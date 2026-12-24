@@ -12,10 +12,20 @@
 @if (links is not null)
 {
     @if (Error is not null) { <Alert Tone="AlertTone.Error">@Error</Alert> }
+    @if (links.FirstOrDefault(l => l.Id == Done) is { } done)
+    {
+        <div class="product-done">
+            <Alert Tone="AlertTone.Success"><strong>@ProductText.Sentence(done.Ingredient)</strong> is now bought as <strong>@done.Name</strong>@(coverage.Linked.FirstOrDefault(c => c.LinkId == done.Id) is { } used ? $", in {ProductText.Recipes(used.RecipeCount)}" : "").</Alert>
+            @if (Undo)
+            {
+                <form method="post" action="/products/@Uri.EscapeDataString(done.Id)/delete"><AntiforgeryToken /><Button Variant="ButtonVariant.Secondary" Size="UiSize.Sm" aria-label="@($"Undo: {done.Ingredient} has no product")">Undo</Button></form>
+            }
+        </div>
+    }
     @if (Week is not null)
     {
         <section aria-labelledby="unlinked">
-            <h2 class="section-title" id="unlinked">On the list without a product <span class="t-num">(@unlinked.Count)</span></h2>
+            <h2 id="unlinked">On the list without a product <span class="t-num">(@unlinked.Count)</span></h2>
             @if (unlinked.Count == 0) { <p class="muted">Everything on the list has one.</p> }
             else
             {
@@ -30,33 +40,41 @@
             <p><a href="@ProductText.Back(null, Week)">Back to the shopping list</a></p>
         </section>
     }
-    else if (coverage.Unlinked.Count > 0)
+    else
+    {
+        <form method="get" action="/products" class="product-view">
+            <Segmented Label="Which ingredients" Name="view" Selected="@(Linked ? "linked" : "needs")" Options="Views" />
+        </form>
+    }
+    @if (Week is null && !Linked)
     {
         var shown = All ? coverage.Unlinked.Count : Math.Min(First, coverage.Unlinked.Count);
         <section aria-labelledby="unlinked">
-            <h2 class="section-title" id="unlinked">Without a product <span class="t-num">(@coverage.Unlinked.Count)</span></h2>
-            <p class="muted">From all our recipes, the most used first. Link one and every recipe uses it, however it's written.</p>
+            <h2 id="unlinked">Needs a product</h2>
+            @if (coverage.Unlinked.Count == 0) { <p class="muted">Every ingredient in our recipes has one.</p> }
+            else { <p class="muted">We don't know what to buy for these yet. Choose a product once and every recipe uses it. The most used are first.</p> }
             <ul class="list list--divided">
                 @foreach (var item in coverage.Unlinked.Take(shown)) { <UnlinkedRow Name="@item.Ingredient" Item="@item" Similar="@Similar(item)" /> }
             </ul>
-            @if (shown < coverage.Unlinked.Count) { <p><a class="product-link" href="/products?all=true">Show all @coverage.Unlinked.Count</a></p> }
+            @if (shown < coverage.Unlinked.Count) { <p><a class="product-link" href="/products?view=needs&all=true">Show all @coverage.Unlinked.Count</a></p> }
         </section>
     }
-    @if (links.Count == 0)
+    @if (Week is null && !Linked) { }
+    else if (links.Count == 0)
     {
         <EmptyState Title="No products yet" Icon="IconName.Link">Paste a product's web address to link it to an ingredient.</EmptyState>
     }
     else
     {
         <section aria-labelledby="linked">
-            <h2 class="section-title" id="linked">Linked <span class="t-num">(@links.Count)</span></h2>
+            <h2 id="linked">Has a product</h2>
             <ul class="list list--divided">
                 @foreach (var link in links)
                 {
                     var covers = coverage.Linked.FirstOrDefault(c => c.LinkId == link.Id);
                     <li class="row product-row" data-link-id="@link.Id">
                         <div class="row__body">
-                            <span class="row__title">@link.Ingredient</span>
+                            <span class="row__title">@ProductText.Sentence(link.Ingredient)</span>
                             @if (link.RecipeTitle.Length > 0) { <span class="row__sub">Only in @link.RecipeTitle</span> }
                             <a class="row__sub" href="@link.Url" rel="noopener noreferrer nofollow" target="_blank">@ProductText.Named(link.Store, link.Name)</a>
                             <span class="row__sub">@ProductText.Pack(link)@(link.Usual ? "" : " · not the usual")</span>
@@ -81,6 +99,13 @@
     [SupplyParameterFromQuery] public string? Week { get; set; }
     /// <summary>Every ingredient without a product, not only the most used.</summary>
     [SupplyParameterFromQuery] public bool All { get; set; }
+    /// <summary>"needs" (what has no product; to start with, while there's any) or "linked".</summary>
+    [SupplyParameterFromQuery] public string? View { get; set; }
+    /// <summary>The link just made, to say what it did; <see cref="Undo"/> when it was one tap.</summary>
+    [SupplyParameterFromQuery] public string? Done { get; set; }
+    [SupplyParameterFromQuery] public bool Undo { get; set; }
+    private bool Linked => View == "linked" || (View != "needs" && coverage.Unlinked.Count == 0);
+    private IReadOnlyList<SegmentedOption> Views => [new("needs", $"Needs a product ({coverage.Unlinked.Count})"), new("linked", $"Has a product ({links!.Count})")];
     private const int First = 25;
     private IReadOnlyList<ProductLink>? links;
     private GetProductCoverageResponse coverage = new();

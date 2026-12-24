@@ -614,9 +614,9 @@ internal static class WebEndpoints
             if (error is null)
             {
                 http.Response.Cookies.Delete(FindingProduct.CookieName); // found it
-                return Results.Redirect(creating && link.PackQuantity <= 0
-                    ? With(ProductText.Edit(link.Id, form.Recipe, form.Week), "ask=true")
-                    : ProductText.Back(form.Recipe, form.Week));
+                if (creating && link.PackQuantity <= 0 && !form.Same) return Results.Redirect(With(ProductText.Edit(link.Id, form.Recipe, form.Week), "ask=true"));
+                var back = ProductText.Back(form.Recipe, form.Week);
+                return Results.Redirect(back == "/products" ? $"/products?done={Uri.EscapeDataString(link.Id)}{(creating && form.Same ? "&undo=true" : "")}" : back);
             }
 
             var pack = form.PackQuantity?.ToString(CultureInfo.InvariantCulture) ?? "";
@@ -1384,6 +1384,8 @@ internal static class WebEndpoints
         /// <summary>The recipe the form was opened from; the link is its own only with <see cref="OnlyRecipe"/>.</summary>
         public string? Recipe { get; set; }
         public bool OnlyRecipe { get; set; }
+        /// <summary>One tap on a product already bought for something similar.</summary>
+        public bool Same { get; set; }
         public string? Week { get; set; }
         public string? Url { get; set; }
         public string? Name { get; set; }

@@ -2,12 +2,13 @@
 @* An ingredient with no product: use one we already have for something like it, or find or link its own. *@
 <li class="row product-row" data-unlinked="@Name">
     <div class="row__body">
-        <span class="row__title">@Name</span>
+        <span class="row__title">@ProductText.Sentence(Name)</span>
         @if (Item is { RecipeCount: > 0 }) { <span class="row__sub t-num">@ProductText.Recipes(Item.RecipeCount)</span> }
         @if (Item is not null && ProductText.AlsoWritten(Item.Names, Name) is { Length: > 0 } also) { <span class="row__sub">Also @also</span> }
         @foreach (var link in Similar)
         {
             <form method="post" action="/products/save" class="product-row__same">
+                <input type="hidden" name="same" value="true" />
                 <AntiforgeryToken />
                 <input type="hidden" name="ingredient" value="@Name" />
                 <input type="hidden" name="week" value="@Week" />
@@ -18,14 +19,14 @@
                     <input type="hidden" name="packQuantity" value="@link.PackQuantity.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)" />
                     <input type="hidden" name="packUnit" value="@link.PackUnit" />
                 }
-                <span class="row__sub">@ProductText.Named(link.Store, link.Name)</span>
-                <Button Variant="ButtonVariant.Secondary" Size="UiSize.Sm" aria-label="@($"Use {link.Name} for {Name}, the same as {link.Ingredient}")">Same as @link.Ingredient.ToLowerInvariant()</Button>
+                <span class="product-row__have"><span class="row__sub">You already buy this for @link.Ingredient.ToLowerInvariant():</span> <strong>@link.Name</strong></span>
+                <Button Variant="ButtonVariant.Secondary" Size="UiSize.Sm" Icon="IconName.Check" aria-label="@($"Buy it for {Name.ToLowerInvariant()} too: {link.Name}")">Buy it for @Name.ToLowerInvariant() too</Button>
             </form>
         }
     </div>
     <div class="row__trail">
         @if (Coles.Value.Enabled) { <FindOnColes Ingredient="@Name" Week="@Week" /> }
-        <Button Href="@ProductText.New(Name, week: Week)" Variant="ButtonVariant.Secondary" Size="UiSize.Sm" aria-label="@($"Link {Name}")">Link</Button>
+        <Button Href="@ProductText.New(Name, week: Week)" Variant="ButtonVariant.Secondary" Size="UiSize.Sm" aria-label="@($"Paste a link for {Name}")">Paste a link</Button>
     </div>
 </li>
 
