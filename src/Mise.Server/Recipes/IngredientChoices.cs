@@ -20,7 +20,7 @@ public static partial class IngredientChoices
 
     // In front of a noun these say which kind: "brown or white sugar" is brown sugar or white sugar.
     private static readonly HashSet<string> Kinds = Words("""
-        almond any apple baby black brown caster cheddar cooking dark dried fresh frozen gouda green icing lemon lime mandarin milk mozzarella orange
+        almond any apple baby black brown caster cheddar cooking crystallised crystallized dark dried fresh frozen gouda green grilled icing lemon lime mandarin mozzarella orange
         parmesan peanut plain purple raw red salted self-raising smoked sour spanish sweet tasty unsalted white wholemeal yellow
         """);
 
@@ -104,7 +104,7 @@ public static partial class IngredientChoices
     private static bool IsThing(string name)
     {
         var words = Split(name);
-        return words.Length > 0 && words[0] is not ("to" or "as" or "until" or "about" or "approx" or "approximately" or "more" or "less")
+        return words.Length > 0 && words[0] is not ("or" or "to" or "as" or "until" or "about" or "approx" or "approximately" or "more" or "less")
             && !words.All(w => NotThings.Contains(w) || w.All(char.IsAsciiDigit));
     }
 

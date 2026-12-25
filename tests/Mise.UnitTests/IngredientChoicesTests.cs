@@ -17,6 +17,8 @@ public class IngredientChoicesTests
     [InlineData("400 ml coconut milk (or cream)", "400 ml coconut milk|400 ml coconut cream")]
     [InlineData("500 g small potatoes, cubed (or sweet potato)", "500 g small potatoes, cubed|500 g sweet potato, cubed")]
     [InlineData("40 g sugar (brown or white)", "40 g brown sugar|40 g white sugar")]
+    [InlineData("1/2 cup almonds or grilled/crystallized ginger", "1/2 cup almonds|1/2 cup grilled ginger|1/2 cup crystallized ginger")]
+    [InlineData("2 cups powdered milk or whey protein", "2 cups powdered milk|2 cups whey protein")]
     [InlineData("1 onion, or 3 shallots", "1 onion|3 shallots")]
     [InlineData("4 passionfruit or strawberries or cherries", "4 passionfruit|4 strawberries|4 cherries")]
     public void One_thing_or_another_is_offered_as_a_choice(string line, string options) =>
@@ -31,6 +33,7 @@ public class IngredientChoicesTests
     [InlineData("1 tsp salt, or to taste")]
     [InlineData("4 dates, mashed or blended with coconut milk (optional)")]
     [InlineData("OR Arrowroot")]
+    [InlineData("OR Arrowroot or Ginger Nuts*")]
     [InlineData("1/2 cup oranges and/or lemons")]
     [InlineData("or")]
     [InlineData("")]
