@@ -220,6 +220,11 @@ message Ingredient {
   string pick_group = 6;
   // In a pick group: picked unless someone picks otherwise. Ignored outside a group.
   bool picked_by_default = 7;
+  // In a pick group: exactly one of its lines is used ("chicken thighs or breast"), set on
+  // each of them. The usual one is the first picked by default (else the first line); with
+  // picks, the first picked line that isn't the usual one, else the usual one. So a group
+  // the picks say nothing about still gives its usual. Ignored outside a group.
+  bool pick_one = 8;
 }
 
 // Which lines of a recipe's pick groups were picked. Absent wherever it's used means the
@@ -297,7 +302,8 @@ message ParseIngredientsRequest {
   // Ingredient lines, at most 200 that aren't blank. A line "Pick from <Group>:" starts a
   // pick group (it isn't an ingredient): the lines after it belong to the group, until a
   // blank line or the next such line. In a group, a line starting "?" is offered but not
-  // picked by default; the group's other lines are picked by default. Outside a group,
+  // picked by default; the group's other lines are picked by default. A line "Pick one
+  // from <Group>:" starts a group only one line of is used (pick_one). Outside a group,
   // blank lines are ignored.
   repeated string lines = 1;
 }

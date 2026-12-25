@@ -86,6 +86,7 @@ public sealed class MiseDbContext(DbContextOptions<MiseDbContext> options) : DbC
             e.Property(i => i.OriginalText).HasColumnName("original_text").HasMaxLength(500).IsRequired();
             e.Property(i => i.PickGroup).HasColumnName("pick_group").HasMaxLength(50).IsRequired().HasDefaultValue("");
             e.Property(i => i.PickedByDefault).HasColumnName("picked_by_default").HasDefaultValue(false);
+            e.Property(i => i.PickOne).HasColumnName("pick_one").HasDefaultValue(false);
         });
 
         model.Entity<RecipeStepEntity>(e =>

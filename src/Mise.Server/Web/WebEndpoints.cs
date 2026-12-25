@@ -14,6 +14,7 @@ using Mise.Server.Auth;
 using Mise.Server.Coles;
 using Mise.Server.Household;
 using Mise.Server.Plans;
+using Mise.Server.Recipes;
 using Mise.Server.Web.Components.Cooking;
 using Mise.Server.Web.Components.Household;
 using Mise.Server.Web.Components.Partials;
@@ -61,8 +62,21 @@ internal static class WebEndpoints
 
         // htmx: preview of how the ingredient lines parse. Antiforgery-checked: it carries form data.
         app.MapPost("/recipes/_parse", async ([FromForm(Name = "Form.IngredientsText")] string? text, MiseApiClient api, CancellationToken ct) =>
-            new RazorComponentResult<IngredientPreview>(new { Ingredients = await api.ParseIngredientsAsync(RecipeForm.Lines(text ?? "").Take(400), ct) }))
-            .RequireAuthorization(MisePolicies.Parent);
+            new RazorComponentResult<IngredientPreview>(new
+            {
+                Ingredients = await api.ParseIngredientsAsync(RecipeForm.Lines(text ?? "").Take(400), ct), Choices = IngredientChoices.In(text ?? ""),
+            })).RequireAuthorization(MisePolicies.Parent);
+
+        // htmx: "Make this a choice" under the ingredients, which come back with that line rewritten. Nothing is saved.
+        app.MapPost("/recipes/_choice", async ([FromForm(Name = "Form.IngredientsText")] string? text, [FromForm(Name = "Form.Command")] string? command, MiseApiClient api, CancellationToken ct) =>
+        {
+            var form = new RecipeForm { IngredientsText = text ?? "", Command = command };
+            form.ApplyCommand();
+            return new RazorComponentResult<IngredientsBox>(new
+            {
+                Text = form.IngredientsText, Ingredients = await api.ParseIngredientsAsync(RecipeForm.Lines(form.IngredientsText).Take(400), ct),
+            });
+        }).RequireAuthorization(MisePolicies.Parent);
 
         app.MapPost("/recipes/{id}/delete", async (string id, [FromForm] string? confirm, MiseApiClient api, CancellationToken ct) =>
         {

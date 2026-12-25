@@ -11,12 +11,12 @@
                 @foreach (var (group, lines) in Groups)
                 {
                     <fieldset class="fieldset">
-                        <legend class="field__label">@group</legend>
-                        <div class="tags">
+                        <legend class="field__label">@group@(PickText.Hint(lines))</legend>
+                        <div class="tags" data-pick-one="@(lines[0].PickOne ? "" : null)">
                             @foreach (var line in lines)
                             {
                                 <Chip Element="ChipElement.Label" class="check-label">
-                                    <input type="checkbox" name="pick" value="@line.Name" class="sr-only" checked="@IngredientPicking.Uses(line, Entry.Picks)" />
+                                    <input type="checkbox" name="pick" value="@line.Name" class="sr-only" checked="@IngredientPicking.Uses(line, lines, Entry.Picks)" />
                                     <span class="check" aria-hidden="true"><Icon Name="IconName.Check" Size="16" /></span>
                                     @line.Name
                                 </Chip>

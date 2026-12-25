@@ -63,7 +63,7 @@ internal sealed class RecipeTools(MiseApiClient api)
 
     private const string IngredientLines = "One line each, e.g. \"2 cups flour, sifted\". For a choice the cook makes, a line \"Pick from Vegetables:\" starts a group; "
         + "the lines after it, until an empty line or the next \"Pick from\" line, are its options, picked by default unless they start with \"?\" (e.g. \"? 2 carrots\"). "
-        + "Only the picked options are bought and cooked.";
+        + "Only the picked options are bought and cooked. For one thing or another (\"chicken thighs or breast\"), \"Pick one from Chicken:\" with the usual first and \"?\" before the others.";
 
     [Rpc("CreateRecipe", "ParseIngredients")]
     [McpServerTool(Name = "create_recipe", Title = "Add a recipe", Destructive = false, OpenWorld = false)]

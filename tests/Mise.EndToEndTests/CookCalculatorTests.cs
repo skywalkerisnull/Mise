@@ -62,6 +62,16 @@ public class CookCalculatorTests(E2eFixture fixture)
             recipe.Ingredients.Insert(3, line);
         }
 
+        // One or the other: thighs unless the breast is picked.
+        foreach (var (name, picked) in new[] { ("chicken thighs", true), ("chicken breast", false) })
+        {
+            var line = Line(750, "g", name);
+            line.PickGroup = "Chicken";
+            line.PickOne = true;
+            line.PickedByDefault = picked;
+            recipe.Ingredients.Add(line);
+        }
+
         return recipe;
     }
 
@@ -87,7 +97,7 @@ public class CookCalculatorTests(E2eFixture fixture)
         foreach (var grams in CookPlanner.NeedsWeight(recipe) ? [100, 1250, 2600, 3333] : new[] { 0 })
         foreach (var doneness in profile is null ? [Doneness.Unspecified] : new[] { Doneness.Unspecified, Doneness.Rare, Doneness.WellDone })
         foreach (var serve in new DateTimeOffset?[] { null, Now.AddHours(1), new DateTimeOffset(2026, 12, 21, 8, 30, 0, TimeSpan.Zero) })
-        foreach (var picks in servings is 1 or 7 ? new[] { null, Picks(" CARROTS ", "pumpkin", "gone"), Picks() } : [null])
+        foreach (var picks in servings is 1 or 7 ? new[] { null, Picks(" CARROTS ", "pumpkin", "gone", "Chicken Breast", "chicken thighs"), Picks() } : [null])
         {
             yield return new CookPlanInput(recipe, profile, servings, grams, doneness, serve, serve is null ? Now : null, Now, picks);
         }

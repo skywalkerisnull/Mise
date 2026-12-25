@@ -28,7 +28,7 @@ internal static class RecipeMapping
         {
             r.Ingredients.AddRange(e.Ingredients.OrderBy(i => i.Position).Select(i =>
             {
-                var c = new Ingredient { Unit = i.Unit, Name = i.Name, Note = i.Note, OriginalText = i.OriginalText, PickGroup = i.PickGroup, PickedByDefault = i.PickGroup.Length > 0 && i.PickedByDefault };
+                var c = new Ingredient { Unit = i.Unit, Name = i.Name, Note = i.Note, OriginalText = i.OriginalText, PickGroup = i.PickGroup, PickedByDefault = i.PickGroup.Length > 0 && i.PickedByDefault, PickOne = i.PickGroup.Length > 0 && i.PickOne };
                 if (i.Quantity is { } q) c.Quantity = (double)q;
                 return c;
             }));
@@ -83,6 +83,7 @@ internal static class RecipeMapping
             OriginalText = i.OriginalText.Trim(),
             PickGroup = i.PickGroup.Trim(),
             PickedByDefault = i.PickGroup.Trim().Length > 0 && i.PickedByDefault,
+            PickOne = i.PickGroup.Trim().Length > 0 && i.PickOne,
         }).ToList();
         if (r.Method.Count > 0)
         {

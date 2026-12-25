@@ -49,6 +49,22 @@ public class ShoppingPicksTests
     }
 
     [Fact]
+    public void Exactly_one_of_a_pick_one_group_is_bought_whatever_was_picked()
+    {
+        Ingredient[] curry = [Line("rice", 300), Line("chicken thighs", 750, "Chicken", true), Line("chicken breast", 750, "Chicken")];
+        foreach (var line in curry.Skip(1)) line.PickOne = true;
+        List<string> Bought(IngredientPicks? picks) => [.. ShoppingListBuilder.Build([new("Curry", 4, 4, curry, "e-1", null, picks)]).Select(i => i.Key)];
+
+        Assert.Equal(["chicken thigh", "rice"], Bought(null));
+        Assert.Equal(["chicken breast", "rice"], Bought(Picks("Chicken breast")));
+        // Both ticked (no JavaScript to untick the usual): the change wins.
+        Assert.Equal(["chicken breast", "rice"], Bought(Picks("chicken thighs", "chicken breast")));
+        // Picks made before the recipe had the group still buy its usual.
+        Assert.Equal(["chicken thigh", "rice"], Bought(Picks("pumpkin")));
+        Assert.Equal(["chicken thigh", "rice"], Bought(Picks()));
+    }
+
+    [Fact]
     public void A_name_no_longer_in_the_recipe_is_ignored()
     {
         Assert.Equal(["carrot", "lamb leg"], Keys(Picks("carrot", "turnip")));

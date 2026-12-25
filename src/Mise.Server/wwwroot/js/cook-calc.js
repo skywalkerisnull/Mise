@@ -135,10 +135,16 @@
 
   // ---- Pick from these (IngredientPicking) ----
   function same(a, b) { return a.trim().toLowerCase() === b.trim().toLowerCase(); }
-  function usesLine(line, picks) {
+  function usesLine(line, lines, picks) {
+    if (line.pickGroup && line.pickOne) {
+      var group = lines.filter(function (l) { return l.pickGroup && same(l.pickGroup, line.pickGroup); });
+      var usual = group.find(function (l) { return l.pickedByDefault; }) || group[0];
+      var other = picks && group.find(function (l) { return !same(l.name, usual.name) && picks.names.some(function (n) { return same(n, l.name); }); });
+      return line === (other || usual);
+    }
     return !line.pickGroup || (picks ? picks.names.some(function (n) { return same(n, line.name); }) : !!line.pickedByDefault);
   }
-  function used(lines, picks) { return lines.filter(function (l) { return usesLine(l, picks); }); }
+  function used(lines, picks) { return lines.filter(function (l) { return usesLine(l, lines, picks); }); }
 
   // ---- The oven and the air fryer (CookPlanner.Heat) ----
   var APPLIANCES = ['APPLIANCE_OVEN', 'APPLIANCE_AIR_FRYER'];

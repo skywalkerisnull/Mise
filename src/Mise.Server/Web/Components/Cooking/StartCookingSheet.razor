@@ -47,8 +47,8 @@
                         var (group, lines) = dishGroups[g];
                         var groupId = $"start-dpick-{d}-{g}";
                         <fieldset class="field start-sheet__picks" aria-labelledby="@groupId">
-                            <span class="field__label" id="@groupId">@dish.Entry.RecipeTitle · @group</span>
-                            <div class="start-sheet__pick-list">
+                            <span class="field__label" id="@groupId">@dish.Entry.RecipeTitle · @group@(PickText.Hint(lines))</span>
+                            <div class="start-sheet__pick-list" data-pick-one="@(lines[0].PickOne ? "" : null)">
                                 @for (var n = 0; n < lines.Count; n++)
                                 {
                                     var line = lines[n];
@@ -118,8 +118,8 @@
                             var (group, lines) = withGroups[g];
                             var groupId = $"start-wpick-{w}-{g}";
                             <fieldset class="field start-sheet__picks" aria-labelledby="@groupId">
-                                <span class="field__label" id="@groupId">@dish.Recipe.Title · @group</span>
-                                <div class="start-sheet__pick-list">
+                                <span class="field__label" id="@groupId">@dish.Recipe.Title · @group@(PickText.Hint(lines))</span>
+                                <div class="start-sheet__pick-list" data-pick-one="@(lines[0].PickOne ? "" : null)">
                                     @for (var n = 0; n < lines.Count; n++)
                                     {
                                         var line = lines[n];
@@ -166,13 +166,13 @@
             var (group, lines) = groups[g];
             var groupId = $"start-pick-{g}";
             <fieldset class="field start-sheet__picks" aria-labelledby="@groupId">
-                <span class="field__label" id="@groupId">@group</span>
-                <div class="start-sheet__pick-list">
+                <span class="field__label" id="@groupId">@group@(PickText.Hint(lines))</span>
+                <div class="start-sheet__pick-list" data-pick-one="@(lines[0].PickOne ? "" : null)">
                     @for (var n = 0; n < lines.Count; n++)
                     {
                         var line = lines[n];
                         var id = $"{groupId}-{n}";
-                        <label class="check-line" for="@id"><input type="checkbox" id="@id" name="pick" value="@line.Name" checked="@Model.Choices.Picked(line)" /><span>@Capitalised(line.Name)</span></label>
+                        <label class="check-line" for="@id"><input type="checkbox" id="@id" name="pick" value="@line.Name" checked="@Model.Choices.Picked(line, lines)" /><span>@Capitalised(line.Name)</span></label>
                     }
                 </div>
             </fieldset>

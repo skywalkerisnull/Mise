@@ -114,8 +114,8 @@ public static partial class IngredientParser
         return ingredient;
     }
 
-    // "Pick from Vegetables:" on a line of its own starts a pick group.
-    [GeneratedRegex(@"^\s*pick\s+from\s+(?<group>\S.*?)\s*:\s*$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    // "Pick from Vegetables:" on a line of its own starts a pick group; "Pick one from Chicken:" one that only one line of is used.
+    [GeneratedRegex(@"^\s*pick\s+(?<one>one\s+)?from\s+(?<group>\S.*?)\s*:\s*$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex PickHeading();
 
     /// <summary>
@@ -123,12 +123,14 @@ public static partial class IngredientParser
     /// an ingredient itself): the lines after it belong to the group until a blank line or the next heading. In a group a line
     /// starting <c>?</c> is offered but not picked by default; the others are picked by default. Outside a group blank lines are
     /// skipped and a <c>?</c> means nothing. Group names match ignoring case and take their first spelling.
+    /// In a <c>Pick one from &lt;Group&gt;:</c> group only one line is picked by default: the first without a <c>?</c>, else the first.
     /// </summary>
     public static IReadOnlyList<Ingredient> ParseLines(IEnumerable<string> lines)
     {
         var result = new List<Ingredient>();
         var spellings = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var group = "";
+        var one = false;
         foreach (var line in lines)
         {
             if (string.IsNullOrWhiteSpace(line))
@@ -140,6 +142,7 @@ public static partial class IngredientParser
             if (HeadingOf(line) is { } heading)
             {
                 group = spellings.TryGetValue(heading, out var first) ? first : spellings[heading] = heading;
+                one = PickHeading().Match(line).Groups["one"].Success;
                 continue;
             }
 
@@ -156,7 +159,14 @@ public static partial class IngredientParser
             var ingredient = Parse(text);
             ingredient.PickGroup = group;
             ingredient.PickedByDefault = !offered;
+            ingredient.PickOne = one;
             result.Add(ingredient);
+        }
+
+        foreach (var choice in result.Where(i => i.PickOne).GroupBy(i => i.PickGroup).ToList())
+        {
+            var usual = choice.FirstOrDefault(i => i.PickedByDefault) ?? choice.First();
+            foreach (var i in choice) i.PickedByDefault = ReferenceEquals(i, usual);
         }
 
         return result;
@@ -187,7 +197,7 @@ public static partial class IngredientParser
             }
 
             if (text.Count > 0 && text[^1].Length > 0) text.Add("");
-            text.Add($"Pick from {group}:");
+            text.Add(members[0].PickOne ? $"Pick one from {group}:" : $"Pick from {group}:");
             text.AddRange(members.Select(i => i.PickedByDefault ? LineOf(i) : "? " + LineOf(i)));
             text.Add("");
         }

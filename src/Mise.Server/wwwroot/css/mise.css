@@ -594,6 +594,8 @@ html.mise body { background: var(--bg); color: var(--ink); }
 .ingredient-list, .method { list-style: none; margin: 0; padding: 0; }
 /* A "Pick from" group on the recipe page: its own small heading, then its lines. */
 .ing-group { margin-top: var(--s4); } .ing-group:first-child { margin-top: 0; } .ing-group + .ingredient-list { margin-top: var(--s4); }
+.ingredient-choice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s3); margin-bottom: var(--s3); padding: var(--s3); border-radius: var(--r-md); background: var(--tint); }
+.ingredient-choice p { margin: 0; flex: 1 1 16rem; } .ingredient-choice .muted { display: block; }
 .ing-group__title { font-size: 15px; font-weight: 700; margin: 0 0 var(--s1); } .ing__optional { font-size: 13px; }
 .scale { display: flex; align-items: flex-end; gap: var(--s2); } .scale .field { width: 7rem; }
 .search-form { display: flex; gap: var(--s2); align-items: center; } .search-form .search { flex: 1; min-width: 0; }

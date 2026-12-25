@@ -11,6 +11,13 @@
 // and ingredient also waits to be sent to everyone else. Timers are this phone's own.
 (function () {
   'use strict';
+  // "Pick one" groups ([data-pick-one]): ticking one unticks the rest, and one always stays ticked. First, so whatever else
+  // hears the change (htmx, the sheet) sends the right ticks. Without JavaScript the server takes the one that isn't the usual.
+  document.addEventListener('change', function (e) {
+    var group = e.target.type === 'checkbox' && e.target.closest('[data-pick-one]');
+    if (!group) return;
+    group.querySelectorAll('input[type=checkbox]').forEach(function (box) { box.checked = box === e.target; });
+  }, true);
 
   var calc = window.miseCalc, pwa = window.misePwa;
   var COOKS = 'mise-cooks';
@@ -283,15 +290,15 @@
     return groups;
   }
   function pickFieldset(groupId, label, lines, name, prefix, picks) {
-    return '<fieldset class="field start-sheet__picks" aria-labelledby="' + groupId + '"><span class="field__label" id="' + groupId + '">' + esc(label) + '</span><div class="start-sheet__pick-list">'
+    return '<fieldset class="field start-sheet__picks" aria-labelledby="' + groupId + '"><span class="field__label" id="' + groupId + '">' + esc(label) + (lines[0].pickOne ? ' · pick one' : '') + '</span><div class="start-sheet__pick-list"' + (lines[0].pickOne ? ' data-pick-one' : '') + '>'
       + lines.map(function (l, n) {
         var id = groupId + '-' + n;
-        return '<label class="check-line" for="' + id + '"><input type="checkbox" id="' + id + '" name="' + name + '" value="' + esc(prefix + l.name) + '"' + (calc.usesLine(l, picks) ? ' checked' : '') + ' /><span>' + esc(l.name.charAt(0).toUpperCase() + l.name.slice(1)) + '</span></label>';
+        return '<label class="check-line" for="' + id + '"><input type="checkbox" id="' + id + '" name="' + name + '" value="' + esc(prefix + l.name) + '"' + (calc.usesLine(l, lines, picks) ? ' checked' : '') + ' /><span>' + esc(l.name.charAt(0).toUpperCase() + l.name.slice(1)) + '</span></label>';
       }).join('') + '</div></fieldset>';
   }
   // The names a dish's ticks come to (IngredientPicking.Resolve), lower case and sorted, to tell a change from the planned picks.
   function resolved(recipe, picks) {
-    return recipe.ingredients.filter(function (l) { return l.pickGroup && calc.usesLine(l, picks); })
+    return recipe.ingredients.filter(function (l) { return l.pickGroup && calc.usesLine(l, recipe.ingredients, picks); })
       .map(function (l) { return l.name.trim().toLowerCase(); }).filter(function (n, i, all) { return all.indexOf(n) === i; }).sort().join('\n');
   }
   function number(name, label, value, min, placeholder) {

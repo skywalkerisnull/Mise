@@ -21,6 +21,21 @@ public class RecipePickGroupApiTests(MiseFixture fixture)
         [.. recipe["ingredients"]!.AsArray().Select(i => (i!["name"]!.GetValue<string>(), i["pickGroup"]?.GetValue<string>() ?? "", i["pickedByDefault"]?.GetValue<bool>() ?? false))];
 
     [Fact]
+    public async Task A_pick_one_group_is_parsed_and_kept()
+    {
+        var parent = await fixture.ApiClientAsync("parent");
+        var parsed = await ReadAsync(await parent.PostAsJsonAsync("/v1/ingredients:parse", new { lines = new[] { "Pick one from Chicken:", "750 g chicken thighs", "? 750 g chicken breast", "", "salt" } }, Ct));
+        var created = await ReadAsync(await parent.PostAsJsonAsync("/v1/recipes", new
+        {
+            title = "Curry " + Guid.NewGuid().ToString("N")[..8], servings = 4, ingredients = parsed["ingredients"]!.DeepClone(), steps = new[] { "Cook." },
+        }, Ct));
+
+        var fetched = await ReadAsync(await parent.GetAsync($"/v1/recipes/{created["id"]!.GetValue<string>()}", Ct));
+        Assert.Equal([("chicken thighs", "Chicken", true), ("chicken breast", "Chicken", false), ("salt", "", false)], Lines(fetched));
+        Assert.Equal([true, true, false], fetched["ingredients"]!.AsArray().Select(i => i!["pickOne"]?.GetValue<bool>() ?? false));
+    }
+
+    [Fact]
     public async Task A_recipes_pick_groups_round_trip_through_create_get_and_update()
     {
         var parent = await fixture.ApiClientAsync("parent");

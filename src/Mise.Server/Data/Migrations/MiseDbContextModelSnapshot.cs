@@ -16,7 +16,7 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224104026_ProductsNotSame";
+    public override string LastMigrationId => "20261225054423_IngredientPickOne";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1290,6 +1290,12 @@ partial class MiseDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(50)")
                     .HasDefaultValue("")
                     .HasColumnName("pick_group");
+
+                b.Property<bool>("PickOne")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false)
+                    .HasColumnName("pick_one");
 
                 b.Property<bool>("PickedByDefault")
                     .ValueGeneratedOnAdd()

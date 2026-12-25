@@ -33,8 +33,11 @@ public sealed class RecipeForm
     /// <summary>The part of a meal it usually is (<c>Course</c>'s number); 0 when nobody has said.</summary>
     public int Course { get; set; }
 
-    /// <summary>A step command from the button pressed: "add", "up:{i}", "down:{i}" or "delete:{i}" (0-based). Null on Save.</summary>
+    /// <summary>A step command from the button pressed: "add", "up:{i}", "down:{i}" or "delete:{i}" (0-based), or <see cref="ChoiceCommand"/> and an ingredient line. Null on Save.</summary>
     public string? Command { get; set; }
+
+    /// <summary>"Make this a choice": followed by the ingredient line to write as a "Pick one from" group.</summary>
+    public const string ChoiceCommand = "choice:";
 
     /// <summary>An empty form for a new recipe: one blank step row.</summary>
     public static RecipeForm New() => new() { Steps = [new StepRow()] };
@@ -87,7 +90,7 @@ public sealed class RecipeForm
     }
 
     /// <summary>
-    /// Carries out <see cref="Command"/> and clears it. True when the post was a step command (re-render, don't save),
+    /// Carries out <see cref="Command"/> and clears it. True when the post was a step command or a choice (re-render, don't save),
     /// false for a save. An index out of range changes nothing. Deleting the only row leaves one blank row.
     /// </summary>
     public bool ApplyCommand()
@@ -98,6 +101,12 @@ public sealed class RecipeForm
         if (command == "add")
         {
             Steps.Add(new StepRow());
+            return true;
+        }
+
+        if (command.StartsWith(ChoiceCommand, StringComparison.Ordinal))
+        {
+            IngredientsText = IngredientChoices.Apply(IngredientsText, command[ChoiceCommand.Length..]);
             return true;
         }
 

@@ -9,13 +9,16 @@ public static class PickText
     /// <summary>One group's picks, the first name capitalised and the rest lower case as a list reads; "none" when nothing is.</summary>
     public static string Group(string group, IEnumerable<Ingredient> lines, IngredientPicks? picks)
     {
-        var names = lines.Where(l => IngredientPicking.Uses(l, picks)).Select(l => l.Name.Trim()).ToList();
+        var names = IngredientPicking.Used(lines, picks).Select(l => l.Name.Trim()).ToList();
         return $"{group}: {(names.Count == 0 ? "none" : List(names))}";
     }
 
     /// <summary>Every group of the recipe, "; " between them; empty when it has none.</summary>
     public static string Summary(IEnumerable<Ingredient> recipeLines, IngredientPicks? picks) =>
         string.Join("; ", IngredientPicking.Groups(recipeLines).Select(g => Group(g.Group, g.Lines, picks)));
+
+    /// <summary>After a group's name: only one of its lines can be used.</summary>
+    public static string Hint(IReadOnlyList<Ingredient> lines) => lines[0].PickOne ? " · pick one" : "";
 
     private static string List(List<string> names)
     {

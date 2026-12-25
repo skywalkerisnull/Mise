@@ -1,3 +1,11 @@
+@foreach (var choice in Choices)
+{
+    <div class="ingredient-choice">
+        <p><b>@choice.Line</b><span class="muted">Use one or the other? @Sentence(choice.Reads), with the first as the usual.</span></p>
+        <Button Variant="ButtonVariant.Secondary" Size="UiSize.Sm" name="Form.Command" value="@($"{RecipeForm.ChoiceCommand}{choice.Line}")" aria-label="@($"Make this a choice: {choice.Line}")"
+                hx-post="/recipes/_choice" hx-target="#ingredients-box" hx-swap="outerHTML">Make this a choice</Button>
+    </div>
+}
 @if (Ingredients.Count > 0)
 {
     <Table Caption="How the lines read" ShowCaption="true" class="ingredient-preview">
@@ -12,7 +20,7 @@
                     <td>@i.Note</td>
                     @if (HasGroups)
                     {
-                        <td>@(i.PickGroup.Length == 0 ? "" : i.PickedByDefault ? i.PickGroup : $"{i.PickGroup} (optional)")</td>
+                        <td>@(i.PickGroup.Length == 0 ? "" : i.PickedByDefault ? i.PickGroup : $"{i.PickGroup} ({(i.PickOne ? "instead" : "optional")})")</td>
                     }
                 </tr>
             }
@@ -22,6 +30,11 @@
 
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<Ingredient> Ingredients { get; set; } = [];
+
+    /// <summary>Lines that could be a choice, each offered as one.</summary>
+    [Parameter] public IReadOnlyList<IngredientChoices.Choice> Choices { get; set; } = [];
+
+    private static string Sentence(string s) => char.ToUpperInvariant(s[0]) + s[1..];
 
     private bool HasGroups => IngredientPicking.HasGroups(Ingredients);
 }

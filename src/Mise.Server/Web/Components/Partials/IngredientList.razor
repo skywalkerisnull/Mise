@@ -17,7 +17,7 @@ else
         else
         {
             <div class="ing-group">
-                <h3 class="ing-group__title">@group<span class="muted"> · pick some</span></h3>
+                <h3 class="ing-group__title">@group<span class="muted"> · @(lines[0].PickOne ? "pick one" : "pick some")</span></h3>
                 @Lines(lines)
             </div>
         }
@@ -38,7 +38,7 @@ else
             {
                 <li class="ing">
                     <span class="ing__qty">@if (i.HasQuantity){@QuantityFormatter.Format(i.Quantity * Factor)@(string.IsNullOrEmpty(i.Unit) ? "" : " " + i.Unit)}</span>
-                    <span class="ing__name">@i.Name@if (!string.IsNullOrEmpty(i.Note)){<span class="muted">, @i.Note</span>}@if (Grouped && i.PickGroup.Length > 0 && !i.PickedByDefault){<span class="ing__optional muted"> optional</span>}</span>
+                    <span class="ing__name">@i.Name@if (!string.IsNullOrEmpty(i.Note)){<span class="muted">, @i.Note</span>}@if (Grouped && i.PickGroup.Length > 0 && !i.PickedByDefault){<span class="ing__optional muted"> @(i.PickOne ? "instead" : "optional")</span>}</span>
                     @foreach (var (text, danger) in WarningText.IngredientChips(i.Name, Warnings))
                     {
                         <Chip Variant="@(danger ? ChipVariant.Danger : ChipVariant.Default)" Icon="@(danger ? IconName.Warning : null)" class="ing__warn">@text</Chip>

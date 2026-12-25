@@ -134,7 +134,7 @@ public sealed record StartCookingChoices(IReadOnlyList<string> Eating, bool Eate
     public bool PicksPosted { get; init; }
 
     /// <summary>Whether the sheet's checkbox for <paramref name="line"/> is ticked.</summary>
-    public bool Picked(Ingredient line) => IngredientPicking.Uses(line, Picks);
+    public bool Picked(Ingredient line, IReadOnlyList<Ingredient> group) => IngredientPicking.Uses(line, group, Picks);
 }
 
 /// <summary>One of the meal's other dishes with pick groups, as the whole-meal start sheet shows it: ticked from the sheet when
@@ -142,7 +142,7 @@ public sealed record StartCookingChoices(IReadOnlyList<string> Eating, bool Eate
 public sealed record DishPickChoice(MealEntry Entry, Recipe Recipe, IngredientPicks? Picks, bool Posted)
 {
     /// <summary>Whether the sheet's checkbox for <paramref name="line"/> is ticked.</summary>
-    public bool Picked(Ingredient line) => IngredientPicking.Uses(line, Picks);
+    public bool Picked(Ingredient line) => IngredientPicking.Uses(line, Recipe.Ingredients, Picks);
 
     /// <summary>Ticked differently from the planned dish: starting saves it back (SetMealEntryPicks).</summary>
     public bool Changed
@@ -176,7 +176,7 @@ public sealed record WithDish(Recipe Recipe, RoastProfile? Profile, IngredientPi
     public string? WeightError => NeedsWeight && KgText.Trim().Length > 0 && Grams == 0 ? StartCookingModel.WeightError : null;
 
     /// <summary>Whether the sheet's checkbox for <paramref name="line"/> is ticked.</summary>
-    public bool Picked(Ingredient line) => IngredientPicking.Uses(line, Picks);
+    public bool Picked(Ingredient line) => IngredientPicking.Uses(line, Recipe.Ingredients, Picks);
 
     /// <summary>"{recipe id}:{name}", the sheet's <c>wpick</c> value.</summary>
     public string Value(string name) => $"{Recipe.Id}:{name}";

@@ -33,6 +33,8 @@ public sealed class RecipeIngredientEntity
     /// <summary>The "pick from these" group the line belongs to ("" for a line always used).</summary>
     public string PickGroup { get; set; } = "";
     public bool PickedByDefault { get; set; }
+    /// <summary>Only one of the group's lines is used ("chicken thighs or breast").</summary>
+    public bool PickOne { get; set; }
 }
 
 public sealed class RecipeStepEntity

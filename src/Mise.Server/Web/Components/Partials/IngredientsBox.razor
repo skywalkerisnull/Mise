@@ -1,0 +1,15 @@
+@* The recipe editor's ingredients: the box, and under it how its lines read and which of them could be a choice. "Make this a choice"
+   swaps the whole of this in with the line rewritten; without JavaScript it posts the form, which comes back the same way. *@
+<div id="ingredients-box" class="form-stack">
+    <TextField Id="ingredients" Name="Form.IngredientsText" Label="Ingredients" Multiline="true" Rows="10" Value="@Text" Error="@Error"
+               Hint="One per line, quantity first, like “2 cups plain flour, sifted”. For a choice, put “Pick from Vegetables:” on its own line above the options and a blank line after them; start an option with ? if it isn’t picked unless someone asks. When only one is used, like chicken thighs or breast, write “Pick one from Chicken:”."
+               hx-post="/recipes/_parse" hx-trigger="input changed delay:600ms" hx-target="#ingredient-preview" hx-include="closest form" />
+    <div id="ingredient-preview" aria-live="polite"><IngredientPreview Ingredients="Ingredients" Choices="IngredientChoices.In(Text)" /></div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Text { get; set; } = "";
+    [Parameter] public string? Error { get; set; }
+    /// <summary>How the lines read, once something changed; empty when the form is first opened.</summary>
+    [Parameter] public IReadOnlyList<Ingredient> Ingredients { get; set; } = [];
+}
