@@ -88,6 +88,8 @@ public static partial class IngredientParser
             }
         }
 
+        var asWritten = notes.Count;
+
         // Parenthetical asides become notes: "butter (softened)".
         text = Parenthetical().Replace(text, m =>
         {
@@ -103,7 +105,8 @@ public static partial class IngredientParser
             text = text[..comma];
         }
 
-        ingredient.Name = Collapse(text);
+        (ingredient.Name, var preparation) = IngredientPreparation.Split(Collapse(text), ingredient.Unit);
+        notes.Insert(asWritten, preparation);
         if (ingredient.Name.Length == 0)
         {
             // Nothing left to call it: fall back to the whole line rather than lose it.

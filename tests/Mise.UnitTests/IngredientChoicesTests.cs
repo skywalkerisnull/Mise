@@ -9,7 +9,7 @@ public class IngredientChoicesTests
     [InlineData("750 g chicken thighs or breast, diced", "750 g chicken thighs, diced|750 g chicken breast, diced")]
     [InlineData("4 chicken thighs or breasts", "4 chicken thighs|4 chicken breasts")]
     [InlineData("680 ml coconut cream/milk (2 x 340ml cans)", "680 ml coconut cream (2 x 340ml cans)|680 ml coconut milk (2 x 340ml cans)")]
-    [InlineData("1/2 cup grated tasty or parmesan cheese", "1/2 cup grated tasty cheese|1/2 cup parmesan cheese")]
+    [InlineData("1/2 cup grated tasty or parmesan cheese", "1/2 cup grated tasty cheese|1/2 cup grated parmesan cheese")]
     [InlineData("1 tsp vanilla extract or essence", "1 tsp vanilla extract|1 tsp vanilla essence")]
     [InlineData("3 tablespoons palm sugar or brown sugar", "3 tablespoons palm sugar|3 tablespoons brown sugar")]
     [InlineData("2 teaspoons cocoa or carob", "2 teaspoons cocoa|2 teaspoons carob")]
