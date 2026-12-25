@@ -218,7 +218,7 @@ public class ProductLinkJourneyTests(E2eFixture fixture)
         await setup.GotoAsync(fixture.BaseUrl + "/recipes/new");
         await setup.FillAsync("#title", $"Cake {tag}");
         await setup.FillAsync("#servings", "4");
-        await setup.FillAsync("#ingredients", $"100 g {tag} sugar\n50 g melted {tag} butter");
+        await setup.FillAsync("#ingredients", $"100 g {tag} sugar\n1 large {tag} butter");
         await setup.ClickAsync("button:has-text('Save recipe')");
         await Expect(setup.Locator("h1")).ToHaveTextAsync($"Cake {tag}");
         foreach (var (ingredient, slug, code) in new[] { ($"white {tag} sugar", $"white-{tag}x-sugar-1kg", 5422530), ($"{tag} butter", $"butter-{tag}x-500g", 210604) })
@@ -231,7 +231,7 @@ public class ProductLinkJourneyTests(E2eFixture fixture)
 
         var page = await fixture.SignInAsync(javaScript ? "ashley" : "ashley-nojs", javaScript: javaScript, width: 390, height: 844);
         await page.GotoAsync(fixture.BaseUrl + "/products?view=linked");
-        await Expect(page.Locator("[data-link-id]", new() { HasText = $"butter {tag}x 500g" }).Locator(".ingredient-uses summary")).ToHaveTextAsync($"1 recipe, also as melted {tag} butter");
+        await Expect(page.Locator("[data-link-id]", new() { HasText = $"butter {tag}x 500g" }).Locator(".ingredient-uses summary")).ToHaveTextAsync($"1 recipe, also as large {tag} butter");
         await page.GetByRole(AriaRole.Radio, new() { Name = "Needs a product" }).ClickAsync();
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Needs a product" })).ToBeVisibleAsync();
         await page.GotoAsync(fixture.BaseUrl + "/products?view=needs&all=true");
