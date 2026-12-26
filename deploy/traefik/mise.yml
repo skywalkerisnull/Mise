@@ -12,6 +12,7 @@ http:
       tls:
         certResolver: resolver
       middlewares:
+        - mise-compress
         - secureHeaders
         - secureResponse
 
@@ -26,6 +27,24 @@ http:
         - home-ipallowlist
         - secureHeaders
         - secureResponse
+
+  middlewares:
+    # Traefik compresses nothing unless asked. Only text: never text/event-stream (/mcp, /hubs), which must not be held back,
+    # nor images and fonts, which are compressed already.
+    mise-compress:
+      compress:
+        encodings:
+          - br
+          - zstd
+          - gzip
+        includedContentTypes:
+          - text/html
+          - text/css
+          - text/javascript
+          - application/javascript
+          - application/json
+          - application/manifest+json
+          - image/svg+xml
 
   services:
     mise:
